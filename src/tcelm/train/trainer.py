@@ -87,7 +87,10 @@ def auto_micro_batch(cfg: Config, world: int) -> int:
         return cfg.data.micro_batch_seqs
     name = torch.cuda.get_device_name()
     total_gb = torch.cuda.get_device_properties(0).total_memory / 2**30
-    per = 8 if total_gb > 70 else 4 if total_gb > 30 else 2
+    if "GB10" in name:   # DGX Spark: P1 sweep (reports/systems.md) - micro 4 is fastest, 29 GB of unified memory
+        per = 4
+    else:
+        per = 8 if total_gb > 70 else 4 if total_gb > 30 else 2
     G = cfg.data.global_batch_seqs
     while G % (world * per):
         per //= 2

@@ -10,7 +10,7 @@ Precision (TASK 5): fp32 master weights; under bf16 autocast all GEMMs run in bf
 accumulation, the residual stream and activations are bf16, norms/softmax/gates/loss are computed
 in fp32, DeltaNet state is fp32 inside the fla kernels, and weight gradients are produced directly
 in fp32 (`_FusedLinearFP32WGrad`). Projections that share an input are computed as one GEMM on
-concatenated weights (q|k|v, qkv|z|b|a, gate|up); low-precision copies of the weights are cached
+concatenated weights (q|k|v, z|b|a, gate|up); low-precision copies of the weights are cached
 once per optimizer step (`prepare_weights` / `release_weights`).
 """
 from __future__ import annotations
@@ -126,7 +126,10 @@ def add_rmsnorm_f(x, h, w, eps: float):
 
 
 @_maybe_compiled
-def swiglu_f(g, u):
+def swiglu_fused_f(gu):
+    """SwiGLU on the fused [gate | up] GEMM output; the (compiled) backward writes d[gate|up] directly
+    instead of concatenating two split gradients."""
+    g, u = gu.chunk(2, dim=-1)
     return F.silu(g) * u
 
 
@@ -192,8 +195,8 @@ class MLP(nn.Module):
         self.gate_up = FusedProjection(self, ["gate_proj", "up_proj"])
 
     def forward(self, x):
-        g, u = self.gate_up(x)
-        return self.down_proj(swiglu_f(g, u))
+        gu = fused_linear(x, self.gate_up.weights(), self.gate_up.cache)
+        return self.down_proj(swiglu_fused_f(gu))
 
 
 class GatedAttention(nn.Module):
@@ -260,13 +263,15 @@ class GatedDeltaNet(nn.Module):
         self.A_log = nn.Parameter(torch.zeros(self.Hv))
         self.norm = GatedRMSNorm(self.Dv, cfg.norm_eps, cfg.gated_norm_backend)
         self.out_proj = Linear(self.value_dim, d, bias=False)
-        self.in_proj = FusedProjection(self, ["in_proj_qkv", "in_proj_z", "in_proj_b", "in_proj_a"])
+        # qkv is its own GEMM (contiguous input for the conv, no split-gradient concat); z|b|a fused
+        self.in_proj_zba = FusedProjection(self, ["in_proj_z", "in_proj_b", "in_proj_a"])
         self.gdr = K.GDR_BACKENDS[cfg.dn_backend]
         self.conv = K.CONV_BACKENDS[cfg.conv_backend]
 
     def forward(self, x, ctx: "SeqContext", diag: dict | None = None):
         n = x.shape[0]
-        mixed, z, b, a = self.in_proj(x)
+        mixed = self.in_proj_qkv(x)
+        z, b, a = self.in_proj_zba(x)
         mixed = self.conv(mixed, self.conv1d.weight[:, 0, :].to(mixed.dtype), ctx.cu_seqlens)
         q, k, v = torch.split(mixed, [self.key_dim, self.key_dim, self.value_dim], dim=-1)
         q = q.reshape(n, self.Hk, self.Dk)
@@ -450,8 +455,7 @@ class TCELM(nn.Module):
         for m in self.modules():
             if isinstance(m, Linear):
                 m._w_lp = m.weight.to(dtype)
-            for attr in ("gate_up", "qkv", "in_proj"):
-                fp = m.__dict__.get(attr)
+            for fp in m.__dict__.values():
                 if isinstance(fp, FusedProjection):
                     fp.cache = torch.cat([w.to(dtype) for w in fp.weights()])
         self._out_w_lp = self.embed_tokens.weight.to(dtype)
@@ -460,8 +464,7 @@ class TCELM(nn.Module):
         for m in self.modules():
             if isinstance(m, Linear):
                 m._w_lp = None
-            for attr in ("gate_up", "qkv", "in_proj"):
-                fp = m.__dict__.get(attr)
+            for fp in m.__dict__.values():
                 if isinstance(fp, FusedProjection):
                     fp.cache = None
         self._out_w_lp = None

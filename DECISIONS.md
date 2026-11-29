@@ -116,13 +116,16 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   (`torch.mm(..., out_dtype=float32)`, same speed), split back per parameter.
   *Tried first:* plain autocast, where each micro-batch's weight gradient is rounded to BF16 (~2⁻⁹) before
   accumulating. That made the accumulated gradient depend on the micro-batch split (found while diagnosing T8).
-- **Fused projections** (q|k|v; qkv|z|b|a; gate|up) as one GEMM on concatenated weights. BF16 copies of all
+- **Fused projections** (q|k|v; z|b|a; gate|up) as one GEMM on concatenated weights. SwiGLU runs on the
+  unsplit gate|up output inside a compiled function, so its backward writes d[gate|up] directly. The DeltaNet
+  qkv projection stays its own GEMM, giving the conv a contiguous input. *Tried first:* qkv|z|b|a fused and
+  `torch.split` of gate|up. Autograd's split backward then concatenated gradients (8.3% of GPU time, now 3.4%). BF16 copies of all
   weights are cached once per optimizer step, not cast per micro-batch. Residual adds are fused into the next
   RMSNorm (`add_rmsnorm_f`). The elementwise pieces are `torch.compile`d as pure functions shared by all layers.
 - **Cross-entropy:** chunked linear+CE+z-loss (8,192-token chunks; never full logits), plus a Triton kernel that
   computes logsumexp and writes dlogits in one pass over the FP32 chunk logits. Gradients are formed in the
   forward pass.
-- Effect (GB10, micro-batch 4×4096): 7.6k → 8.8k tok/s (see `reports/systems.md`).
+- Effect (GB10, micro-batch 4×4096): 7.6k → 9.3k tok/s (see `reports/systems.md`).
 
 ### D-013 Nondeterminism
 - FlashAttention's backward accumulates `dq` with atomics (run-to-run differences ~1e-6 relative at the
@@ -167,8 +170,9 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   the resume. A real-data variant on the full model is run separately (see `reports/systems.md`).
 
 ### D-018 Micro-batch size on the Spark
-- micro 2/4/8 sequences gave 8.68k / 8.69k / 8.84k tok/s with 18 / 29 / 52 GB peak memory (unified 128 GB shared
-  with the OS and page cache). The Spark default is **micro 8 (accum 32)** (`auto_micro_batch`: >70 GB → 8).
+- After the final P1 optimizations, micro 4 / 8 sequences gave 9.30k / 9.04k tok/s with 29 / 52 GB peak memory
+  (unified 128 GB shared with the OS and page cache). Before them, micro 2/4/8 were within ±2% of each other.
+  The Spark default is **micro 4 (accum 64)** (`auto_micro_batch`); other GPUs: 8 if > 70 GB, else 4/2.
 
 ### D-019 LR sweep settings
 - 1B tokens = 954 steps, WSD with 20% decay (`decay_start` 763) and the **same 500-step warmup** as the main run

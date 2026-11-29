@@ -1,0 +1,165 @@
+{
+ "device": "NVIDIA GB10",
+ "libraries": {
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "machine": "aarch64",
+  "torch": "2.14.0+cu130",
+  "triton": "3.8.0",
+  "fla": "0.6.0",
+  "transformers": "5.23.0",
+  "flash_attn": null,
+  "lm_eval": "0.4.13",
+  "numpy": "2.5.5",
+  "tokenizers": "0.23.3",
+  "cuda": "13.0",
+  "cudnn": 92400,
+  "device_name": "NVIDIA GB10",
+  "device_capability": [
+   12,
+   1
+  ],
+  "device_count": 1
+ },
+ "runs": [
+  {
+   "micro": 8,
+   "compile": true,
+   "attn": "varlen",
+   "total_gpu_ms": 10384.215384999992,
+   "note": "CUDA kernel time over 3 micro-steps (fwd+bwd) + 1 optimizer step",
+   "share": {
+    "gemm": 0.436645491343494,
+    "deltanet_fla": 0.24748242103223625,
+    "compiled_elementwise_norm_swiglu": 0.14739935269553106,
+    "other_elementwise": 0.08545967625844045,
+    "weight_cache_cat": 0.0339781053183552,
+    "cross_entropy_triton": 0.028274468134021697,
+    "optimizer": 0.02021246605720304,
+    "cross_entropy_other": 0.0005480191607176995
+   },
+   "top_kernels": [
+    [
+     845.94,
+     "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x256_32x3_tn_align8>(cutlass_80_tensorop_bf16_s16"
+    ],
+    [
+     683.46,
+     "void cutlass::Kernel2<cutlass_80_tensorop_s16816gemm_bf16_128x256_32x3_nt_align8>(cutlass_80_tensorop_s16816gemm_bf16_12"
+    ],
+    [
+     669.77,
+     "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x256_32x3_nn_align8>(cutlass_80_tensorop_bf16_s16"
+    ],
+    [
+     586.78,
+     "nvjet_sm121_tst_mma_128x208x64_2_32x104x64_tmaAB_bz_NNNN"
+    ],
+    [
+     473.48,
+     "triton_poi_fused_cat_mul_silu_silu_backward_split_0"
+    ],
+    [
+     394.29,
+     "nvjet_sm121_tst_mma_128x208x64_2_32x104x64_tmaAB_bz_TNNN"
+    ],
+    [
+     336.8,
+     "chunk_bwd_kernel_dqkwg"
+    ],
+    [
+     315.57,
+     "nvjet_sm121_tss_mma_192x144x64_2_48x72x64_tmaAB_bz_NTNN"
+    ],
+    [
+     306.5,
+     "causal_conv1d_bwd_kernel"
+    ],
+    [
+     293.61,
+     "_ce_fwd_bwd_kernel"
+    ],
+    [
+     293.38,
+     "chunk_gated_delta_rule_fwd_kernel_h_blockdim64"
+    ],
+    [
+     283.25,
+     "void at::native::(anonymous namespace)::CatArrayBatchedCopy_vectorized<at::native::(anonymous namespace)::OpaqueType<2u>"
+    ],
+    [
+     278.03,
+     "causal_conv1d_fwd_kernel"
+    ],
+    [
+     261.59,
+     "triton_per_fused__to_copy_add_div_expand_mul_pow_sum_0"
+    ],
+    [
+     247.72,
+     "triton_poi_fused_mul_silu_split_0"
+    ],
+    [
+     241.23,
+     "void pytorch_flash::flash_bwd_dq_dk_dv_loop_seqk_parallel_kernel<Flash_bwd_kernel_traits<256, 64, 32, 8, 4, 1, 2, true, "
+    ],
+    [
+     236.38,
+     "recompute_w_u_fwd_kernel"
+    ],
+    [
+     231.2,
+     "triton_per_fused__to_copy_add_mean_mul_pow_rsqrt_0"
+    ],
+    [
+     224.03,
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::T"
+    ],
+    [
+     223.41,
+     "nvjet_sm121_tss_mma_128x208x64_2_32x104x64_tmaAB_bz_TNNN"
+    ],
+    [
+     213.28,
+     "prepare_wy_repr_bwd_kernel"
+    ],
+    [
+     208.51,
+     "chunk_gated_delta_rule_bwd_kernel_dhu_blockdim64"
+    ],
+    [
+     188.94,
+     "Memcpy DtoD (Device -> Device)"
+    ],
+    [
+     144.9,
+     "chunk_fwd_kernel_o"
+    ],
+    [
+     139.74,
+     "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul>, fa"
+    ],
+    [
+     132.68,
+     "l2norm_bwd_kernel"
+    ],
+    [
+     125.08,
+     "nvjet_sm121_tst_mma_256x112x64_2_64x56x64_tmaAB_bz_NNNN"
+    ],
+    [
+     123.3,
+     "nvjet_sm121_tss_mma_128x208x32_4_32x104x32_tmaAB_bz_NTNN"
+    ],
+    [
+     120.57,
+     "layer_norm_gated_bwd_kernel"
+    ],
+    [
+     113.84,
+     "void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<c10::BFloat16>, std::array<char*, 1ul>, false>"
+    ]
+   ]
+  }
+ ]
+}

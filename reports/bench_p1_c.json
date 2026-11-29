@@ -1,0 +1,62 @@
+{
+ "device": "NVIDIA GB10",
+ "libraries": {
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "machine": "aarch64",
+  "torch": "2.14.0+cu130",
+  "triton": "3.8.0",
+  "fla": "0.6.0",
+  "transformers": "5.23.0",
+  "flash_attn": null,
+  "lm_eval": "0.4.13",
+  "numpy": "2.5.5",
+  "tokenizers": "0.23.3",
+  "cuda": "13.0",
+  "cudnn": 92400,
+  "device_name": "NVIDIA GB10",
+  "device_capability": [
+   12,
+   1
+  ],
+  "device_count": 1
+ },
+ "runs": [
+  {
+   "micro": 4,
+   "compile": true,
+   "attn": "varlen",
+   "act_ckpt": false,
+   "data": "cosmopedia_v2",
+   "micro_step_s": 1.7593327760696411,
+   "fwd_bwd_tokens_per_s": 9312.621365812296,
+   "optimizer_step_s": 0.14373183250427246,
+   "est_step_s_256x4096": 112.7410295009613,
+   "est_tokens_per_s": 9300.748845752372,
+   "optimizer_share": 0.0012748848679180007,
+   "peak_mem_gb": 28.945892810821533,
+   "mean_visible_keys": 388.0577663845486,
+   "train_flops_per_token": 3007719121.666667,
+   "mfu_vs_peak": 0.3411468310876658,
+   "peak_flops": 82000000000000.0
+  },
+  {
+   "micro": 8,
+   "compile": true,
+   "attn": "varlen",
+   "act_ckpt": false,
+   "data": "cosmopedia_v2",
+   "micro_step_s": 3.619901418685913,
+   "fwd_bwd_tokens_per_s": 9052.18021431516,
+   "optimizer_step_s": 0.12431979179382324,
+   "est_step_s_256x4096": 115.96116518974304,
+   "est_tokens_per_s": 9042.47554156819,
+   "optimizer_share": 0.0010720812574658359,
+   "peak_mem_gb": 52.1165714263916,
+   "mean_visible_keys": 386.9249572753906,
+   "train_flops_per_token": 3007524242.25,
+   "mfu_vs_peak": 0.33165200489291496,
+   "peak_flops": 82000000000000.0
+  }
+ ]
+}

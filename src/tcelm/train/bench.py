@@ -164,16 +164,17 @@ def profile(micro: int, compile_: bool, attn: str, T: int = 4096) -> dict:
     batches = [b.to("cuda") for b in batches]
 
     def step(mb, with_opt):
-        model.prepare_weights(torch.bfloat16)
         with torch.autocast("cuda", dtype=torch.bfloat16):
             out = model(mb.input_ids, mb.cu_seqlens, labels=mb.labels, max_seqlen=mb.max_seqlen, z_coef=1e-4)
         out.loss.backward()
-        model.release_weights()
         if with_opt:
+            model.release_weights()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
             opt.zero_grad(set_to_none=True)
+            model.prepare_weights(torch.bfloat16)  # once per optimizer step, as in the trainer
 
+    model.prepare_weights(torch.bfloat16)
     for mb in batches[:3]:
         step(mb, True)
     torch.cuda.synchronize()
@@ -184,15 +185,17 @@ def profile(micro: int, compile_: bool, attn: str, T: int = 4096) -> dict:
         torch.cuda.synchronize()
     cats = defaultdict(float)
     total = 0.0
-    rules = [("gemm", ("gemm", "cutlass", "sm90_xmma", "sm80_xmma", "nvjet", "cublas", "ampere_", "_mma")),
+    rules = [("cross_entropy_triton", ("_ce_fwd_bwd",)),
+             ("gemm", ("gemm", "cutlass", "sm90_xmma", "sm80_xmma", "nvjet", "cublas", "ampere_", "_mma")),
              ("deltanet_fla", ("chunk_", "gated_delta", "fwd_kernel", "bwd_kernel", "recompute", "solve_tril",
                                "prepare_wy", "wy_", "chunk_local", "l2norm")),
              ("short_conv_fla", ("causal_conv", "conv1d")),
              ("attention", ("flash", "fmha", "attention", "flex")),
              ("optimizer", ("adam", "multi_tensor", "foreach")),
-             ("cross_entropy", ("logsumexp", "gather", "scatter", "index_put", "exp_kernel", "_ce_")),
+             ("cross_entropy_other", ("logsumexp", "gather", "scatter", "index_put", "exp_kernel")),
+             ("weight_cache_cat", ("catarraybatchedcopy",)),
              ("norm_gate_fla", ("layer_norm", "rms_norm", "norm_gated", "layernorm")),
-             ("elementwise_triton", ("triton_",)),
+             ("compiled_elementwise_norm_swiglu", ("triton_",)),
              ]
     kernels = [e for e in prof.events() if e.device_type == torch.autograd.DeviceType.CUDA]
     agg = defaultdict(float)
