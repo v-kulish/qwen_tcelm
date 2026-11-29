@@ -1,0 +1,103 @@
+"""Export to Hugging Face `Qwen3_5ForCausalLM` (weights-only, BF16 by default).
+
+Our parameter names equal the HF names without the `model.` prefix, so conversion is a prefix plus a
+config. The MTP head (if any) is written under `mtp.*`, which HF ignores on load.
+
+Usage:
+  python -m tcelm.eval.export_hf --ckpt runs/<run>/checkpoints/step_XXXXXX --out exports/<name>
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import torch
+
+from tcelm.config import ModelConfig, load_config
+
+TOKENIZER = ("HuggingFaceTB/SmolLM2-360M", "f8027fd0eaeea54caa13c31d31b9fdc459c38b49")
+
+
+def hf_config(mc: ModelConfig, eos_id: int = 0):
+    from transformers import Qwen3_5TextConfig
+
+    types = ["linear_attention" if t == "linear" else "full_attention" for t in mc.layer_types()]
+    return Qwen3_5TextConfig(
+        vocab_size=mc.vocab_size, hidden_size=mc.d_model, intermediate_size=mc.ffn_dim,
+        num_hidden_layers=mc.n_layers, num_attention_heads=mc.n_heads, num_key_value_heads=mc.n_kv_heads,
+        head_dim=mc.head_dim, hidden_act="silu", max_position_embeddings=max(32768, mc.max_seq_len),
+        rms_norm_eps=mc.norm_eps, tie_word_embeddings=mc.tie_embeddings, attention_bias=False,
+        linear_conv_kernel_dim=mc.dn_conv_kernel, linear_key_head_dim=mc.dn_head_k_dim,
+        linear_value_head_dim=mc.dn_head_v_dim, linear_num_key_heads=mc.dn_num_k_heads,
+        linear_num_value_heads=mc.dn_num_v_heads, layer_types=types,
+        rope_parameters={"rope_type": "default", "rope_theta": mc.rope_theta,
+                         "partial_rotary_factor": mc.partial_rotary_factor},
+        bos_token_id=None, eos_token_id=eos_id, pad_token_id=eos_id, use_cache=True,
+    )
+
+
+def to_hf_state_dict(sd: dict) -> dict:
+    out = {}
+    for k, v in sd.items():
+        if k.startswith("mtp."):
+            out[k] = v
+        elif k in ("log_p0", "logit_prior_beta", "logit_prior_beta_buf"):
+            continue
+        else:
+            out["model." + k] = v
+    return out
+
+
+def build_hf_model(mc: ModelConfig, sd: dict, dtype=torch.bfloat16, attn_impl: str = "sdpa"):
+    from transformers import Qwen3_5ForCausalLM
+
+    cfg = hf_config(mc)
+    cfg._attn_implementation = attn_impl
+    with torch.device("meta"):
+        model = Qwen3_5ForCausalLM(cfg)
+    hsd = {k: v for k, v in to_hf_state_dict(sd).items() if not k.startswith("mtp.")}
+    hsd["lm_head.weight"] = hsd["model.embed_tokens.weight"]
+    model.load_state_dict(hsd, strict=True, assign=True)
+    model.tie_weights()
+    # non-persistent buffers (rotary inv_freq) were created on meta: rebuild them
+    rot = model.model.rotary_emb
+    inv, _ = rot.compute_default_rope_parameters(cfg, device="cpu")
+    rot.inv_freq = inv
+    rot.original_inv_freq = inv.clone()
+    return model.to(dtype)
+
+
+def export(ckpt: str | Path, out: str | Path, dtype=torch.bfloat16, extra_meta: dict | None = None) -> Path:
+    ckpt, out = Path(ckpt), Path(out)
+    run_dir = ckpt.parent.parent
+    cfg = load_config(str(run_dir / "config.resolved.yaml"))
+    sd = torch.load(ckpt / "model.pt", map_location="cpu", weights_only=True)
+    return export_state_dict(cfg.model, sd, out, dtype, {"source_checkpoint": str(ckpt), **(extra_meta or {})})
+
+
+def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bfloat16,
+                      meta: dict | None = None) -> Path:
+    from transformers import AutoTokenizer
+
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    model = build_hf_model(mc, sd, dtype)
+    model.save_pretrained(out, safe_serialization=True)
+    AutoTokenizer.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1]).save_pretrained(out)
+    (out / "tcelm_export.json").write_text(json.dumps({"dtype": str(dtype), **(meta or {})}, indent=2))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ckpt", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float32"])
+    a = ap.parse_args()
+    p = export(a.ckpt, a.out, getattr(torch, a.dtype))
+    print(f"exported to {p}")
+
+
+if __name__ == "__main__":
+    main()

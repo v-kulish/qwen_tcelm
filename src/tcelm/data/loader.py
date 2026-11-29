@@ -1,0 +1,215 @@
+"""Deterministic packed-sequence loader (TASK 3.4, 7.2).
+
+Global sequence i  = stream tokens [i*T, (i+1)*T + 1)  (T inputs + 1 extra token for the last target)
+Step s consumes logical sequences [s*G, (s+1)*G) (G = global_batch_seqs), optionally remapped around
+`skip_ranges` (instability handling). Rank r of W gets the contiguous slice [r*G/W, (r+1)*G/W) of the
+step's sequences, split into micro-batches of m sequences. Hence the set of tokens seen at a step
+depends only on (s, G, skip_ranges), never on world size or micro-batch size.
+
+cu_seqlens for a sequence come from doc_index (document start offsets in the stream): every document
+start strictly inside the sequence opens a new segment. A document cut at a sequence boundary
+continues in the next sequence as a new segment (positions restart at 0).
+"""
+from __future__ import annotations
+
+import json
+import queue
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import torch
+
+
+class TokenStream:
+    """Concatenation of uint16 shard files, memory-mapped (no in-RAM copy)."""
+
+    def __init__(self, data_dir: str | Path, bin_glob: str = "shard_*.bin"):
+        self.dir = Path(data_dir)
+        files = sorted(self.dir.glob(bin_glob))
+        if not files:
+            raise FileNotFoundError(f"no shards in {self.dir}")
+        self.mms = [np.memmap(f, dtype=np.uint16, mode="r") for f in files]
+        sizes = np.array([len(m) for m in self.mms], dtype=np.int64)
+        self.bounds = np.concatenate([[0], np.cumsum(sizes)])
+        self.n_tokens = int(self.bounds[-1])
+        di = self.dir / "doc_index.npy"
+        self.doc_starts = np.load(di, mmap_mode="r") if di.exists() else np.zeros(1, np.int64)
+        self.files = [f.name for f in files]
+
+    def read(self, start: int, length: int) -> np.ndarray:
+        end = start + length
+        if start < 0 or end > self.n_tokens:
+            raise IndexError(f"read [{start}, {end}) outside stream of {self.n_tokens}")
+        out = np.empty(length, dtype=np.uint16)
+        s = int(np.searchsorted(self.bounds, start, side="right")) - 1
+        pos, o = start, 0
+        while pos < end:
+            lo = pos - self.bounds[s]
+            k = min(end - pos, self.bounds[s + 1] - pos)
+            out[o:o + k] = self.mms[s][lo:lo + k]
+            pos += k
+            o += k
+            s += 1
+        return out
+
+    def doc_boundaries_in(self, start: int, end: int) -> np.ndarray:
+        """Document starts d with start < d < end."""
+        ds = self.doc_starts
+        a = int(np.searchsorted(ds, start, side="right"))
+        b = int(np.searchsorted(ds, end, side="left"))
+        return np.asarray(ds[a:b], dtype=np.int64)
+
+
+class ValStream(TokenStream):
+    """A single validation .bin + .idx.npz (doc_starts includes the final end)."""
+
+    def __init__(self, val_dir: str | Path, name: str):
+        self.dir = Path(val_dir)
+        mm = np.memmap(self.dir / f"{name}.bin", dtype=np.uint16, mode="r")
+        self.mms = [mm]
+        self.bounds = np.array([0, len(mm)], dtype=np.int64)
+        self.n_tokens = len(mm)
+        idx = np.load(self.dir / f"{name}.idx.npz")
+        self.doc_starts = idx["doc_starts"][:-1]
+        self.doc_nbytes = idx["doc_nbytes"]
+        self.files = [f"{name}.bin"]
+
+
+@dataclass
+class MicroBatch:
+    input_ids: torch.Tensor       # [m*T] int64
+    labels: torch.Tensor          # [m*T] int64
+    cu_seqlens: torch.Tensor      # [S+1] int32
+    max_seqlen: int
+    seq_ids: list                 # global (physical) sequence indices
+    n_tokens: int
+
+    def to(self, device, non_blocking=True):
+        return MicroBatch(self.input_ids.to(device, non_blocking=non_blocking),
+                          self.labels.to(device, non_blocking=non_blocking),
+                          self.cu_seqlens.to(device, non_blocking=non_blocking), self.max_seqlen, self.seq_ids,
+                          self.n_tokens)
+
+
+class SequenceSource:
+    def __init__(self, stream: TokenStream, seq_len: int):
+        self.stream, self.T = stream, seq_len
+
+    @property
+    def n_sequences(self) -> int:
+        return (self.stream.n_tokens - 1) // self.T
+
+    def sequence(self, i: int, length: int | None = None) -> tuple[np.ndarray, np.ndarray]:
+        T = self.T if length is None else length
+        start = i * self.T
+        toks = self.stream.read(start, T + 1)
+        b = self.stream.doc_boundaries_in(start, start + T) - start
+        cu = np.concatenate([[0], b, [T]]).astype(np.int32)
+        return toks, cu
+
+    def collate(self, seq_ids: list[int], lengths: list[int] | None = None) -> MicroBatch:
+        toks, cus, off = [], [], 0
+        for j, i in enumerate(seq_ids):
+            t, cu = self.sequence(i, None if lengths is None else lengths[j])
+            toks.append(t)
+            last = j == len(seq_ids) - 1
+            cus.append(cu + off if last else cu[:-1] + off)  # sequence end == next sequence's start
+            off += len(t) - 1
+        ids = np.concatenate([t[:-1] for t in toks]).astype(np.int64)
+        lab = np.concatenate([t[1:] for t in toks]).astype(np.int64)
+        cu = np.concatenate(cus).astype(np.int32)
+        max_len = int(np.diff(cu).max())
+        return MicroBatch(torch.from_numpy(ids), torch.from_numpy(lab), torch.from_numpy(cu), max_len,
+                          list(seq_ids), len(ids))
+
+
+class BatchPlan:
+    def __init__(self, global_batch_seqs: int, skip_ranges: list | None = None):
+        self.G = global_batch_seqs
+        self.skips = sorted((int(a), int(b)) for a, b in (skip_ranges or []))
+
+    def physical(self, logical: int) -> int:
+        p = logical
+        for a, b in self.skips:
+            if p >= a:
+                p += b - a
+            else:
+                break
+        return p
+
+    def step_sequences(self, step: int) -> list[int]:
+        """Physical sequence indices for optimizer step `step` (0-based: the step-th update)."""
+        return [self.physical(step * self.G + j) for j in range(self.G)]
+
+    def rank_micro_batches(self, step: int, rank: int, world: int, micro: int) -> list[list[int]]:
+        if self.G % (world * micro):
+            raise ValueError(f"global batch {self.G} not divisible by world {world} x micro {micro}")
+        seqs = self.step_sequences(step)
+        per = self.G // world
+        mine = seqs[rank * per:(rank + 1) * per]
+        return [mine[i:i + micro] for i in range(0, per, micro)]
+
+
+class TrainLoader:
+    """Yields (step, [MicroBatch, ...]) for this rank, starting at `start_step`, with a prefetch thread."""
+
+    def __init__(self, source: SequenceSource, plan: BatchPlan, rank: int, world: int, micro: int,
+                 start_step: int, end_step: int, prefetch: int = 2):
+        self.source, self.plan = source, plan
+        self.rank, self.world, self.micro = rank, world, micro
+        self.step, self.end = start_step, end_step
+        last_needed = plan.physical((end_step) * plan.G - 1)
+        if last_needed >= source.n_sequences:
+            raise ValueError(f"stream has {source.n_sequences} sequences; run needs up to {last_needed}")
+        self.q: queue.Queue = queue.Queue(maxsize=prefetch)
+        self._stop = False
+        self.th = threading.Thread(target=self._work, daemon=True)
+        self.th.start()
+
+    def batch_for(self, step: int) -> list[MicroBatch]:
+        mbs = self.plan.rank_micro_batches(step, self.rank, self.world, self.micro)
+        out = []
+        for ids in mbs:
+            mb = self.source.collate(ids)
+            mb.input_ids = mb.input_ids.pin_memory() if torch.cuda.is_available() else mb.input_ids
+            mb.labels = mb.labels.pin_memory() if torch.cuda.is_available() else mb.labels
+            out.append(mb)
+        return out
+
+    def _work(self):
+        s = self.step
+        while not self._stop and s < self.end:
+            self.q.put((s, self.batch_for(s)))
+            s += 1
+        self.q.put(None)
+
+    def __iter__(self):
+        while True:
+            item = self.q.get()
+            if item is None:
+                return
+            yield item
+
+    def close(self):
+        self._stop = True
+
+
+def val_micro_batches(stream: ValStream, seq_len: int, micro: int, max_tokens: int = 0):
+    """Packs a validation stream into T-token sequences (+ a shorter tail); yields MicroBatches.
+    Every token except the first of the stream is a prediction target exactly once."""
+    src = SequenceSource(stream, seq_len)
+    n = stream.n_tokens - 1 if not max_tokens else min(stream.n_tokens - 1, max_tokens)
+    n_full = n // seq_len
+    lengths = [seq_len] * n_full + ([n - n_full * seq_len] if n % seq_len else [])
+    for i in range(0, len(lengths), micro):
+        ids = list(range(i, min(i + micro, len(lengths))))
+        yield src.collate(ids, [lengths[j] for j in ids])
+
+
+def manifest_hash(manifest_path: str | Path) -> str | None:
+    p = Path(manifest_path)
+    if not p.exists():
+        return None
+    return json.loads(p.read_text()).get("train", {}).get("stream_sha256")

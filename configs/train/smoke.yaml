@@ -1,0 +1,14 @@
+# P3 smoke run: ~300M tokens through the full pipeline on real data with the production model and batch.
+# train -> checkpoint -> kill/resume (different micro-batch) -> val -> WSD decay -> export -> HF load -> eval.
+include: [baseline.yaml]
+run: {name: smoke}
+train:
+  total_steps: 286              # 286 x 2^20 = 299.9M tokens
+  warmup_steps: 50
+  decay_frac: 0.2               # decay steps 230..286
+  ckpt_every: 50
+  ckpt_milestones: [100]        # branch point for the smoke decay-branch test
+  export_every_tokens: 1.0e8
+  val_every: 50
+  val_max_tokens: 2000000       # 2M tokens per *_small set during the smoke run
+  diag_every: 25

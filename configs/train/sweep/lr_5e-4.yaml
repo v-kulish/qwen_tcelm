@@ -1,0 +1,9 @@
+# P4 LR sweep point: 1B tokens (954 steps), WSD with 20% decay, seed 0, same warmup (500) as the main run.
+include: [../baseline.yaml]
+run: {name: sweep_lr5e-4}
+train:
+  peak_lr: 5e-4
+  total_steps: 954
+  ckpt_milestones: []
+  ckpt_every: 250
+  export_every_tokens: 0.0

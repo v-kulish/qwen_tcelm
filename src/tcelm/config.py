@@ -1,0 +1,251 @@
+"""Typed run configuration. YAML files under configs/ are merged into these dataclasses.
+
+Conventions
+- A run config is one YAML with top-level keys `model`, `data`, `train`, `aux`, `run`.
+- `include:` lists other YAML files merged first (later files and CLI overrides win).
+- CLI overrides use dotted keys: `train.peak_lr=2e-3 model.mtp.enabled=true`.
+- The fully resolved config is written to runs/<run>/config.resolved.yaml.
+"""
+from __future__ import annotations
+
+import copy
+import dataclasses
+from dataclasses import dataclass, field, fields, is_dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+
+@dataclass
+class MTPConfig:
+    enabled: bool = False
+    num_layers: int = 1          # 1-layer MTP head predicting token t+2
+    loss_weight: float = 0.3     # only used when enabled (E2 control)
+
+
+@dataclass
+class LogitPriorConfig:
+    """E5 hook: logits += beta * log p0(w); p0 from unigram counts. Disabled for the baseline."""
+    enabled: bool = False
+    beta: float = 0.0
+    learnable: bool = False
+    counts_path: str = "data/unigram_counts.npz"
+    counts_key: str = "all"
+    smoothing: float = 1.0       # add-k smoothing on counts
+
+
+@dataclass
+class ModelConfig:
+    vocab_size: int = 49152
+    d_model: int = 1024
+    n_layers: int = 28
+    # one entry per layer in a repeating pattern; "linear" = Gated DeltaNet, "full" = gated attention
+    layer_pattern: list = field(default_factory=lambda: ["linear", "linear", "linear", "full"])
+    ffn_dim: int = 3072
+    norm_eps: float = 1e-6
+    tie_embeddings: bool = True
+    max_seq_len: int = 4096
+    # gated attention
+    n_heads: int = 8
+    n_kv_heads: int = 2
+    head_dim: int = 256
+    rope_theta: float = 10_000_000.0
+    partial_rotary_factor: float = 0.25
+    # gated deltanet
+    dn_num_k_heads: int = 8
+    dn_num_v_heads: int = 8
+    dn_head_k_dim: int = 128
+    dn_head_v_dim: int = 128
+    dn_conv_kernel: int = 4
+    # init
+    init_std: float = 0.02
+    dn_A_min: float = 0.01
+    dn_A_max: float = 16.0
+    dn_dt_min: float = 0.001
+    dn_dt_max: float = 0.1
+    dn_dt_floor: float = 1e-4
+    # kernels: attention "auto" | "varlen" | "flex" | "sdpa"; deltanet "fla" | "naive" (reference, slow)
+    attn_backend: str = "auto"
+    dn_backend: str = "fla"
+    conv_backend: str = "fla"     # "fla" (varlen triton) | "torch" (per-segment reference)
+    gated_norm_backend: str = "fla"  # "fla" fused | "torch"
+    mtp: MTPConfig = field(default_factory=MTPConfig)
+    logit_prior: LogitPriorConfig = field(default_factory=LogitPriorConfig)
+
+    def layer_types(self) -> list[str]:
+        p = self.layer_pattern
+        return [p[i % len(p)] for i in range(self.n_layers)]
+
+
+@dataclass
+class DataConfig:
+    train_dir: str = "data/train"
+    val_dir: str = "data/val"
+    manifest: str = "data/manifest.json"
+    seq_len: int = 4096
+    global_batch_seqs: int = 256          # 256 x 4096 = 2^20 tokens per step
+    micro_batch_seqs: int = 0             # 0 = auto (from memory probe / platform default)
+    # list of [start_seq, end_seq) ranges of global sequence indices to skip (instability handling)
+    skip_ranges: list = field(default_factory=list)
+    val_sets: list = field(default_factory=lambda: ["val_fwe_small", "val_cosmo_small", "val_web_raw_small"])
+    synthetic: bool = False               # tests only: random token stream
+
+
+@dataclass
+class TrainConfig:
+    total_steps: int = 9537
+    warmup_steps: int = 500
+    decay_start: int = -1                 # -1: total_steps - round(decay_frac * total_steps)
+    decay_frac: float = 0.2
+    decay_shape: str = "1-sqrt"
+    peak_lr: float = 2e-3
+    min_lr: float = 0.0
+    beta1: float = 0.9
+    beta2: float = 0.95
+    eps: float = 1e-8
+    weight_decay: float = 0.1
+    grad_clip: float = 1.0
+    z_loss: float = 1e-4
+    ce_chunk_tokens: int = 8192           # chunked cross-entropy chunk size
+    init_seed: int = 0
+    precision: str = "bf16"               # bf16 autocast matmuls, fp32 master weights/optimizer/loss
+    compile: bool = True
+    activation_checkpointing: bool = False
+    deterministic: bool = False
+    # checkpoints
+    ckpt_every: int = 250
+    ckpt_keep: int = 3
+    ckpt_milestones: list = field(default_factory=lambda: [1907, 3815, 7629])
+    export_every_tokens: float = 0.0      # weights-only HF exports every N tokens (seed 0 for E1); 0 = off
+    export_final: bool = True             # weights-only HF export of the final (decayed) model
+    # logging / eval
+    log_every: int = 1
+    diag_every: int = 100
+    val_every: int = 250
+    val_max_tokens: int = 0               # 0 = full *_small set
+    wandb: bool = False
+    wandb_project: str = "tcelm"
+    stop_after_steps: int = 0             # 0 = run to total_steps (used by tests / smoke resume)
+
+
+@dataclass
+class AuxLossSpec:
+    name: str = ""
+    module: str = ""                      # import path "pkg.mod:Class"
+    weight: float = 0.0
+    warmup_steps: int = 0
+    cap: float = 0.0                      # 0 = weight
+    kwargs: dict = field(default_factory=dict)
+
+
+@dataclass
+class RunConfig:
+    name: str = "debug"
+    out_dir: str = "runs"
+    resume: str = ""                      # path to a checkpoint dir, or "auto" (latest in run dir)
+    branch_of: str = ""                   # lineage: parent run/ckpt for decay branches
+
+
+@dataclass
+class Config:
+    model: ModelConfig = field(default_factory=ModelConfig)
+    data: DataConfig = field(default_factory=DataConfig)
+    train: TrainConfig = field(default_factory=TrainConfig)
+    aux: list = field(default_factory=list)   # list[AuxLossSpec]; empty for the baseline
+    run: RunConfig = field(default_factory=RunConfig)
+
+    # ---- derived quantities ----
+    def decay_start_step(self) -> int:
+        t = self.train
+        return t.decay_start if t.decay_start >= 0 else t.total_steps - round(t.decay_frac * t.total_steps)
+
+    def tokens_per_step(self) -> int:
+        return self.data.global_batch_seqs * self.data.seq_len
+
+
+# --------------------------------------------------------------------------------------
+def _merge(a: dict, b: dict) -> dict:
+    out = copy.deepcopy(a)
+    for k, v in b.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v)
+        else:
+            out[k] = copy.deepcopy(v)
+    return out
+
+
+def _load_with_includes(path: Path) -> dict:
+    raw = yaml.safe_load(path.read_text()) or {}
+    base: dict = {}
+    for inc in raw.pop("include", []) or []:
+        p = Path(inc)
+        if not p.is_absolute():
+            p = (path.parent / inc) if (path.parent / inc).exists() else Path(inc)
+        base = _merge(base, _load_with_includes(p))
+    return _merge(base, raw)
+
+
+def _parse_scalar(s: str) -> Any:
+    return yaml.safe_load(s)
+
+
+def apply_overrides(d: dict, overrides: list[str]) -> dict:
+    d = copy.deepcopy(d)
+    for ov in overrides:
+        key, _, val = ov.partition("=")
+        cur = d
+        parts = key.split(".")
+        for p in parts[:-1]:
+            cur = cur.setdefault(p, {})
+        cur[parts[-1]] = _parse_scalar(val)
+    return d
+
+
+def _build(cls, d: dict | None):
+    if d is None:
+        return cls()
+    kw = {}
+    names = {f.name: f for f in fields(cls)}
+    for k, v in d.items():
+        if k not in names:
+            raise KeyError(f"unknown config key {cls.__name__}.{k}")
+        f = names[k]
+        ftype = f.type if not isinstance(f.type, str) else eval(f.type, globals())  # noqa: S307
+        if is_dataclass(ftype) and isinstance(v, dict):
+            kw[k] = _build(ftype, v)
+        else:
+            kw[k] = _coerce(v, f)
+    return cls(**kw)
+
+
+def _coerce(v, f):
+    # YAML reads "1e-3" as a string; coerce numerics by the dataclass default's type
+    default = f.default if f.default is not dataclasses.MISSING else None
+    if isinstance(default, float) and isinstance(v, (str, int)) and not isinstance(v, bool):
+        return float(v)
+    if isinstance(default, int) and not isinstance(default, bool) and isinstance(v, str):
+        return int(float(v))
+    return v
+
+
+def config_from_dict(d: dict) -> Config:
+    d = copy.deepcopy(d)
+    aux = [AuxLossSpec(**a) for a in d.pop("aux", []) or []]
+    cfg = _build(Config, d)
+    cfg.aux = aux
+    return cfg
+
+
+def load_config(path: str | None = None, overrides: list[str] | None = None) -> Config:
+    d = _load_with_includes(Path(path)) if path else {}
+    d = apply_overrides(d, overrides or [])
+    return config_from_dict(d)
+
+
+def config_to_dict(cfg: Config) -> dict:
+    return dataclasses.asdict(cfg)
+
+
+def save_config(cfg: Config, path: str | Path) -> None:
+    Path(path).write_text(yaml.safe_dump(config_to_dict(cfg), sort_keys=False))

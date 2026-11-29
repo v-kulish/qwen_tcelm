@@ -1,0 +1,9 @@
+# Smoke decay branch from step 100: decay over 25 steps (20% of 125).
+include: [../smoke.yaml]
+run: {name: smoke_d125, branch_of: smoke@100}
+train:
+  total_steps: 125
+  decay_start: 100
+  ckpt_milestones: []
+  ckpt_every: 0
+  export_every_tokens: 0.0

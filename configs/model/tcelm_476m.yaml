@@ -1,0 +1,32 @@
+# TASK section 4: dense hybrid decoder, [GDN, GDN, GDN, GatedAttn] x 7, 476,720,592 parameters.
+model:
+  vocab_size: 49152
+  d_model: 1024
+  n_layers: 28
+  layer_pattern: [linear, linear, linear, full]
+  ffn_dim: 3072
+  norm_eps: 1.0e-6
+  tie_embeddings: true
+  max_seq_len: 4096
+  n_heads: 8
+  n_kv_heads: 2
+  head_dim: 256
+  rope_theta: 10000000.0
+  partial_rotary_factor: 0.25
+  dn_num_k_heads: 8
+  dn_num_v_heads: 8
+  dn_head_k_dim: 128
+  dn_head_v_dim: 128
+  dn_conv_kernel: 4
+  init_std: 0.02
+  dn_A_min: 0.01
+  dn_A_max: 16.0
+  dn_dt_min: 0.001
+  dn_dt_max: 0.1
+  dn_dt_floor: 1.0e-4
+  attn_backend: auto          # varlen FlashAttention (torch.nn.attention.varlen) on bf16
+  dn_backend: fla
+  conv_backend: fla
+  gated_norm_backend: fla
+  mtp: {enabled: false, num_layers: 1, loss_weight: 0.3}
+  logit_prior: {enabled: false, beta: 0.0, learnable: false, counts_path: data/unigram_counts.npz, counts_key: all, smoothing: 1.0}

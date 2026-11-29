@@ -1,0 +1,440 @@
+"""Training loop (TASK sections 5, 7). Single process on the Spark; `torchrun` + DDP on multi-GPU.
+
+    python -m tcelm.train.trainer --config configs/train/baseline.yaml [key=value ...]
+    torchrun --nproc_per_node 8 -m tcelm.train.trainer --config ... run.resume=auto
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import math
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.distributed as dist
+
+from tcelm.config import Config, load_config, save_config
+from tcelm.data.loader import BatchPlan, SequenceSource, TokenStream, TrainLoader, ValStream, manifest_hash, \
+    val_micro_batches
+from tcelm.hooks.aux import AuxLossRegistry
+from tcelm.hooks.flops import accounting_report, peak_flops
+from tcelm.model.model import TCELM, mtp_labels_from
+from tcelm.train import checkpoint as C
+from tcelm.train.optim import build_optimizer, param_groups, wsd_lr
+from tcelm.utils import atomic_write_json, container_digest, git_info, library_versions, nvidia_smi_q
+
+
+# ======================================================================================= system stats
+class GpuSampler:
+    """Background nvidia-smi sampler (temperature, power, SM clock) for thermal-throttle detection."""
+
+    def __init__(self, period: float = 5.0):
+        self.latest: dict = {}
+        self._stop = False
+        self.period = period
+        self.th = threading.Thread(target=self._run, daemon=True)
+        self.th.start()
+
+    def _run(self):
+        import subprocess
+
+        q = "temperature.gpu,power.draw,clocks.sm,clocks_throttle_reasons.active"
+        while not self._stop:
+            try:
+                idx = os.environ.get("LOCAL_RANK", "0")
+                out = subprocess.check_output(["nvidia-smi", f"--id={idx}", f"--query-gpu={q}",
+                                               "--format=csv,noheader,nounits"], timeout=10).decode().strip()
+                t, p, c, r = [x.strip() for x in out.split(",")]
+                self.latest = {"gpu_temp_c": _num(t), "gpu_power_w": _num(p), "gpu_sm_clock_mhz": _num(c),
+                               "gpu_throttle_reasons": r}
+            except Exception:
+                pass
+            time.sleep(self.period)
+
+    def stop(self):
+        self._stop = True
+
+
+def _num(s):
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+# ======================================================================================= helpers
+def setup_dist():
+    """torchrun env -> (rank, world, local device). TCELM_DIST_BACKEND=gloo and TCELM_SHARE_DEVICE=1 let
+    several ranks share one GPU (tests of the DDP path on a single-GPU machine only)."""
+    if "RANK" in os.environ and int(os.environ.get("WORLD_SIZE", "1")) > 1:
+        dist.init_process_group(os.environ.get("TCELM_DIST_BACKEND", "nccl"))
+        rank, world = dist.get_rank(), dist.get_world_size()
+        local = 0 if os.environ.get("TCELM_SHARE_DEVICE") == "1" else int(os.environ["LOCAL_RANK"])
+    else:
+        rank, world, local = 0, 1, 0
+    torch.cuda.set_device(local)
+    return rank, world, local
+
+
+def auto_micro_batch(cfg: Config, world: int) -> int:
+    if cfg.data.micro_batch_seqs > 0:
+        return cfg.data.micro_batch_seqs
+    name = torch.cuda.get_device_name()
+    total_gb = torch.cuda.get_device_properties(0).total_memory / 2**30
+    per = 8 if total_gb > 70 else 4 if total_gb > 30 else 2
+    G = cfg.data.global_batch_seqs
+    while G % (world * per):
+        per //= 2
+    return max(1, per)
+
+
+class JsonlLogger:
+    def __init__(self, path: Path, enabled: bool):
+        self.enabled = enabled
+        self.f = open(path, "a") if enabled else None
+
+    def log(self, rec: dict):
+        if self.enabled:
+            self.f.write(json.dumps(rec, default=_jdefault) + "\n")
+            self.f.flush()
+
+
+def _jdefault(o):
+    if isinstance(o, torch.Tensor):
+        return o.item() if o.numel() == 1 else o.tolist()
+    if isinstance(o, (np.floating, np.integer)):
+        return o.item()
+    return str(o)
+
+
+def export_steps(cfg: Config) -> dict[int, str]:
+    """Weights-only exports every `export_every_tokens` (stable/decay phase labelled)."""
+    out = {}
+    if cfg.train.export_every_tokens > 0:
+        tps = cfg.tokens_per_step()
+        k = 1
+        while True:
+            s = round(k * cfg.train.export_every_tokens / tps)
+            if s > cfg.train.total_steps:
+                break
+            out[s] = f"{k * cfg.train.export_every_tokens / 1e9:g}B"
+            k += 1
+    return out
+
+
+# ======================================================================================= evaluation
+@torch.no_grad()
+def evaluate(model, cfg: Config, device, sets: list[str], max_tokens: int = 0, micro: int = 4) -> dict:
+    raw = model.module if hasattr(model, "module") else model
+    was = raw.training
+    raw.eval()
+    out = {}
+    for name in sets:
+        vs = ValStream(cfg.data.val_dir, name)
+        nll_sum, n_tok = 0.0, 0
+        for mb in val_micro_batches(vs, cfg.data.seq_len, micro, max_tokens):
+            mb = mb.to(device)
+            with torch.autocast("cuda", dtype=torch.bfloat16):
+                o = raw(mb.input_ids, mb.cu_seqlens, labels=mb.labels, max_seqlen=mb.max_seqlen,
+                        ce_chunk=cfg.train.ce_chunk_tokens)
+            nll_sum += o.ce.item() * mb.n_tokens
+            n_tok += mb.n_tokens
+        nbytes = vs.doc_nbytes.sum() if not max_tokens else vs.doc_nbytes.sum() * n_tok / (vs.n_tokens - 1)
+        out[name] = {"loss": nll_sum / n_tok, "bpb": nll_sum / math.log(2) / float(nbytes), "tokens": n_tok}
+    raw.train(was)
+    return out
+
+
+# ======================================================================================= main loop
+def train(cfg: Config) -> dict:
+    rank, world, local = setup_dist()
+    device = torch.device("cuda", local)
+    is_main = rank == 0
+    if cfg.train.deterministic:
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+        torch.use_deterministic_algorithms(True, warn_only=True)
+        torch.backends.cudnn.benchmark = False
+    torch.backends.cuda.matmul.allow_tf32 = False  # fp32 matmuls stay fp32; bf16 via autocast
+    torch.backends.cudnn.allow_tf32 = False
+
+    run_dir = Path(cfg.run.out_dir) / cfg.run.name
+    resume_path = None
+    if cfg.run.resume == "auto":
+        resume_path = C.latest_checkpoint(run_dir)
+    elif cfg.run.resume:
+        resume_path = Path(cfg.run.resume)
+    if is_main:
+        run_dir.mkdir(parents=True, exist_ok=True)
+        save_config(cfg, run_dir / "config.resolved.yaml")
+
+    # ------------------------------------------------------------------ data
+    if cfg.data.synthetic:
+        stream = _synthetic_stream(cfg)
+        mhash = "synthetic"
+    else:
+        stream = TokenStream(cfg.data.train_dir)
+        mhash = manifest_hash(cfg.data.manifest)
+    source = SequenceSource(stream, cfg.data.seq_len)
+    plan = BatchPlan(cfg.data.global_batch_seqs, cfg.data.skip_ranges)
+    micro = auto_micro_batch(cfg, world)
+    accum = cfg.data.global_batch_seqs // (world * micro)
+
+    # ------------------------------------------------------------------ model / optimizer
+    torch.manual_seed(cfg.train.init_seed)
+    model = TCELM(cfg.model, init_seed=cfg.train.init_seed).to(device)
+    if cfg.model.logit_prior.enabled:
+        counts = np.load(cfg.model.logit_prior.counts_path)[cfg.model.logit_prior.counts_key]
+        model.load_unigram_prior(torch.from_numpy(counts))
+    model.activation_checkpointing = cfg.train.activation_checkpointing
+    aux = AuxLossRegistry(cfg.aux, cfg.model).to(device)
+    optimizer = build_optimizer(_ParamsOf(model, aux), cfg.train)
+    start_step, lineage = 0, []
+    if resume_path is not None:
+        st = C.load_checkpoint(resume_path, model, optimizer, map_location=device)
+        start_step = st["step"]
+        lineage = st.get("lineage", []) + [str(resume_path)]
+        if st.get("stream_hash") not in (None, mhash):
+            raise SystemExit(f"STOP: checkpoint stream hash {st.get('stream_hash')} != data {mhash}")
+        if is_main:
+            print(f"resumed from {resume_path} at step {start_step} (micro={micro}, accum={accum}, world={world})")
+    from tcelm.model.model import set_compile
+    set_compile(cfg.train.compile)
+    ddp_model = model
+    if world > 1:
+        ddp_model = torch.nn.parallel.DistributedDataParallel(model, device_ids=[local], broadcast_buffers=False,
+                                                              gradient_as_bucket_view=True)
+    shared_params = [p for p in model.parameters() if p.requires_grad]
+
+    # ------------------------------------------------------------------ run metadata
+    decay_start = cfg.decay_start_step()
+    total = cfg.train.total_steps
+    end_step = total if cfg.train.stop_after_steps <= 0 else min(total, start_step + cfg.train.stop_after_steps)
+    dev_name = torch.cuda.get_device_name()
+    acct = accounting_report(model, cfg.data.seq_len, aux)
+    peak = peak_flops(dev_name) * world
+    if is_main:
+        env = {"git": git_info(), "container_digest": container_digest(), "libraries": library_versions(),
+               "world_size": world, "micro_batch_seqs": micro, "grad_accum": accum, "data_manifest_hash": mhash,
+               "accounting": acct, "peak_bf16_flops_total": peak, "argv": sys.argv, "resume_from": str(resume_path),
+               "hostname": os.uname().nodename, "start_step": start_step, "end_step": end_step,
+               "decay_start": decay_start, "lineage": lineage, "branch_of": cfg.run.branch_of}
+        atomic_write_json(run_dir / f"env_step{start_step:06d}.json", env)
+        (run_dir / f"nvidia-smi_step{start_step:06d}.txt").write_text(nvidia_smi_q())
+        print(json.dumps({k: env[k] for k in ("world_size", "micro_batch_seqs", "grad_accum", "start_step",
+                                              "end_step", "decay_start")}))
+    logger = JsonlLogger(run_dir / "metrics.jsonl", is_main)
+    gpu = GpuSampler() if is_main else None
+    exports = export_steps(cfg)
+    if world > 1:
+        dist.barrier()
+
+    loader = TrainLoader(source, plan, rank, world, micro, start_step, end_step)
+    tps = cfg.tokens_per_step()
+    model.train()
+    t_last = time.time()
+    result = {"steps": []}
+    for step, mbs in loader:
+        update = step + 1  # the update-th optimizer update
+        lr = wsd_lr(update, cfg.train.peak_lr, cfg.train.warmup_steps, decay_start, total, cfg.train.min_lr,
+                    cfg.train.decay_shape)
+        for g in optimizer.param_groups:
+            g["lr"] = lr
+        diag_step = cfg.train.diag_every > 0 and (update % cfg.train.diag_every == 0 or update == 1)
+        if diag_step:
+            w_before = {g["name"]: [p.detach().clone() for p in g["params"]] for g in optimizer.param_groups}
+        ce_acc = torch.zeros((), device=device)
+        z_acc = torch.zeros((), device=device)
+        mtp_acc = torch.zeros((), device=device)
+        aux_acc: dict = {}
+        diag, dash = {}, {}
+        t0 = time.time()
+        model.prepare_weights(torch.bfloat16)  # bf16 weight copies for this step's micro-batches
+        for i, mb in enumerate(mbs):
+            mb = mb.to(device)
+            last = i == len(mbs) - 1
+            sync_ctx = ddp_model.no_sync() if (world > 1 and not last) else contextlib.nullcontext()
+            with sync_ctx:
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    out = ddp_model(mb.input_ids, mb.cu_seqlens, labels=mb.labels, max_seqlen=mb.max_seqlen,
+                                    z_coef=cfg.train.z_loss, ce_chunk=cfg.train.ce_chunk_tokens,
+                                    collect_diag=diag_step and i == 0,
+                                    return_hidden_layers=aux.hidden_layers or None,
+                                    mtp_labels=mtp_labels_from(mb.labels, mb.cu_seqlens) if model.mtp else None)
+                    loss = out.loss
+                    if len(aux):
+                        aux_total, parts = aux.compute(out, mb, update)
+                        if aux_total is not None:
+                            loss = loss + aux_total
+                        for k, (li, lam) in parts.items():
+                            aux_acc[k] = aux_acc.get(k, 0.0) + li.detach() / len(mbs)
+                        if diag_step and i == 0:
+                            dash = AuxLossRegistry.grad_dashboard(out.loss, parts, shared_params)
+                (loss / len(mbs)).backward()
+            ce_acc += out.ce.detach() / len(mbs)
+            z_acc += out.z.detach() / len(mbs)
+            if out.mtp_ce is not None:
+                mtp_acc += out.mtp_ce.detach() / len(mbs)
+            if diag_step and i == 0:
+                diag = out.diag
+        if world > 1:
+            for t in (ce_acc, z_acc, mtp_acc):
+                dist.all_reduce(t, op=dist.ReduceOp.AVG)
+        model.release_weights()
+        grad_norm = torch.nn.utils.clip_grad_norm_(shared_params, cfg.train.grad_clip)
+        optimizer.step()
+        optimizer.zero_grad(set_to_none=True)
+        torch.cuda.synchronize()
+        step_time = time.time() - t0
+        wall = time.time() - t_last
+        t_last = time.time()
+
+        ce_v, gn_v = ce_acc.item(), grad_norm.item()
+        rec = {"step": update, "tokens": update * tps, "lr": lr, "loss": ce_v + cfg.train.z_loss * z_acc.item(),
+               "ce": ce_v, "z_loss": z_acc.item(), "grad_norm": gn_v, "step_time": step_time, "wall_time": wall,
+               "tokens_per_s": tps / step_time, "mfu": acct["train_flops_per_token_total"] * tps / step_time / peak,
+               "mem_alloc_gb": torch.cuda.max_memory_allocated() / 2**30,
+               "mem_reserved_gb": torch.cuda.memory_reserved() / 2**30, "time": time.time()}
+        if model.mtp is not None:
+            rec["mtp_ce"] = mtp_acc.item()
+        for k, v in aux_acc.items():
+            rec[f"aux/{k}"] = float(v)
+            rec[f"aux/{k}_coef"] = aux.schedules[k](update)
+        if gpu is not None:
+            rec.update(gpu.latest)
+        if diag_step:
+            rec.update(_diag_record(diag, optimizer, w_before))
+            rec.update({f"dash/{k}": v for k, v in dash.items()})
+        if not math.isfinite(ce_v) or not math.isfinite(gn_v):
+            rec["nonfinite"] = True
+        torch.cuda.reset_peak_memory_stats()
+
+        # ---------------- validation (rank 0; other ranks wait at a barrier)
+        do_val = cfg.train.val_every > 0 and (update % cfg.train.val_every == 0 or update == end_step) \
+            and not cfg.data.synthetic
+        if do_val and is_main:
+            tv = time.time()
+            ev = evaluate(model, cfg, device, cfg.data.val_sets, cfg.train.val_max_tokens)
+            for k, v in ev.items():
+                rec[f"val/{k}/loss"] = v["loss"]
+                rec[f"val/{k}/bpb"] = v["bpb"]
+            rec["val_time"] = time.time() - tv
+        if do_val and world > 1:
+            dist.barrier()
+        logger.log(rec)
+        result["steps"].append({"step": update, "loss": rec["loss"], "ce": ce_v})
+        if is_main and (update % cfg.train.log_every == 0 or update == 1):
+            print(f"step {update:6d} | loss {rec['loss']:.4f} ce {ce_v:.4f} | gn {gn_v:.3f} | lr {lr:.2e} | "
+                  f"{rec['tokens_per_s']:,.0f} tok/s | mfu {rec['mfu']:.3f} | {rec['mem_alloc_gb']:.1f} GB"
+                  + (f" | val {rec.get('val/' + cfg.data.val_sets[0] + '/loss', float('nan')):.4f}"
+                     if 'val_time' in rec else ""), flush=True)
+
+        # ---------------- checkpoints / exports
+        milestone = update in set(cfg.train.ckpt_milestones) or update == total
+        periodic = cfg.train.ckpt_every > 0 and update % cfg.train.ckpt_every == 0
+        is_end = update == end_step
+        if is_main and (milestone or periodic or is_end):
+            state = {"tokens": update * tps, "next_logical_seq": update * cfg.data.global_batch_seqs,
+                     "stream_hash": mhash, "lr": lr, "decay_start": decay_start, "total_steps": total,
+                     "lineage": lineage, "config_name": cfg.run.name, "world_size": world, "micro": micro}
+            p = C.save_checkpoint(run_dir, update, model, optimizer, state, milestone=milestone)
+            C.prune_checkpoints(run_dir, cfg.train.ckpt_keep)
+            print(f"  saved {p}", flush=True)
+        if is_main and update == total and cfg.train.export_final and update not in exports:
+            exports[update] = f"final_{update * tps / 1e9:g}B"
+        if is_main and update in exports:
+            from tcelm.eval.export_hf import export_state_dict
+
+            phase = "stable" if update <= decay_start else ("decayed" if update == total else "decay")
+            export_state_dict(cfg.model, {k: v.detach().cpu() for k, v in model.state_dict().items()},
+                              run_dir / "exports" / f"{exports[update]}_{phase}_step{update:06d}",
+                              meta={"step": update, "tokens": update * tps, "phase": phase, "run": cfg.run.name})
+        if world > 1 and (milestone or periodic or is_end):
+            dist.barrier()
+        if not math.isfinite(ce_v):
+            if is_main:
+                print("STOP: non-finite loss", flush=True)
+            break
+    loader.close()
+    if gpu:
+        gpu.stop()
+    if world > 1:
+        dist.destroy_process_group()
+    return result
+
+
+class _ParamsOf(torch.nn.Module):
+    """Optimizer view over model + aux-loss parameters (aux heads are trained, EMA copies are not)."""
+
+    def __init__(self, model, aux):
+        super().__init__()
+        self.model = model
+        self.aux = aux
+
+    def named_parameters(self, *a, **k):
+        for n, p in self.model.named_parameters():
+            yield n, p
+        for n, p in self.aux.named_parameters():
+            yield "aux." + n, p
+
+
+@torch.no_grad()
+def _diag_record(diag: dict, optimizer, w_before: dict) -> dict:
+    rec = {}
+    for layer, d in diag.items():
+        for k, v in d.items():
+            rec[f"diag/L{layer:02d}/{k}"] = float(v)
+    for g in optimizer.param_groups:
+        num = sum((p.detach() - q).float().pow(2).sum() for p, q in zip(g["params"], w_before[g["name"]]))
+        den = sum(q.float().pow(2).sum() for q in w_before[g["name"]])
+        rec[f"diag/update_ratio/{g['name']}"] = float((num / den.clamp_min(1e-30)).sqrt())
+    return rec
+
+
+def _synthetic_stream(cfg: Config):
+    """Tests only: deterministic documents from a sparse random Markov chain over 2,000 symbols
+    (learnable structure, so the loss keeps decreasing like on real text) in a temporary memmap."""
+    import tempfile
+
+    n = max(64 * cfg.data.seq_len * cfg.data.global_batch_seqs + cfg.data.seq_len + 1, 20_000_000)
+    d = Path(tempfile.gettempdir()) / f"tcelm_synth_markov_{cfg.model.vocab_size}_{n}"
+    if not (d / "doc_index.npy").exists():
+        d.mkdir(parents=True, exist_ok=True)
+        rng = np.random.default_rng(1234)
+        V = min(2000, cfg.model.vocab_size - 1)
+        succ = rng.integers(1, V + 1, size=(V + 1, 4))      # each symbol has 4 likely successors
+        p = np.array([0.55, 0.25, 0.1, 0.05])
+        choice = rng.choice(5, size=n, p=np.append(p, 0.05))  # 5 = uniform random symbol
+        rnd = rng.integers(1, V + 1, size=n)
+        toks = np.empty(n, dtype=np.int64)
+        toks[0] = 1
+        for i in range(1, n):
+            c = choice[i]
+            toks[i] = succ[toks[i - 1], c] if c < 4 else rnd[i]
+        lens = rng.integers(50, 3000, size=n // 50)
+        starts = np.concatenate([[0], np.cumsum(lens)])
+        starts = starts[starts < n]
+        toks[starts[1:] - 1] = 0
+        tmp = d / "shard_00000.bin.tmp"
+        toks.astype(np.uint16).tofile(tmp)
+        os.replace(tmp, d / "shard_00000.bin")
+        np.save(d / "doc_index.npy", starts.astype(np.int64))
+    return TokenStream(d)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", required=True)
+    ap.add_argument("overrides", nargs="*")
+    a = ap.parse_args(argv)
+    cfg = load_config(a.config, a.overrides)
+    train(cfg)
+
+
+if __name__ == "__main__":
+    main()

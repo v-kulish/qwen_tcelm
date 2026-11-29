@@ -1,0 +1,186 @@
+# Decision log
+
+Every non-trivial choice the task spec (`docs/TASK_baseline_E1.md`) leaves open: what was chosen, why,
+and what was tried first. Numbers come from `reports/test_results.jsonl`, `reports/*.json` and run logs.
+
+---
+
+## Environment
+
+### D-001 Software environment: venv on the Spark; NGC container prepared but not yet built
+- **Chosen:** Python 3.12 venv (`.venv`) with pip `torch==2.14.0+cu130` (aarch64 wheel, runs natively on
+  GB10 / sm_121), `flash-linear-attention==0.6.0`, `transformers==5.23.0`, `lm_eval==0.4.13`; exact pins in
+  `requirements.lock`. `docker/Dockerfile` builds the multi-arch image on `nvcr.io/nvidia/pytorch:26.11-py3`
+  (pinned by index digest `sha256:0d31ce7e…`; it ships PyTorch 2.15.0a0, CUDA 13.5).
+- **Why:** the agent's user cannot reach the Docker daemon (`/var/run/docker.sock`: permission denied), so the
+  container could not be built or tested here. Every acceptance test and benchmark in this repo ran in the venv.
+- **Tried first:** `docker images` / `docker ps` (permission denied). Other venvs on the machine
+  confirmed that pip torch cu130 wheels work on this GB10.
+- **Owner action:** either add the user to the `docker` group and build/run the image (then run
+  `scripts/cloud_preflight.sh` inside it, which re-runs T1–T4/T7 and a throughput test), or keep the venv on the
+  Spark and use the image only in the cloud. Checkpoints are plain `state_dict`s, so they resume across both.
+  `env_step*.json` in each run records the libraries actually used; `TCELM_IMAGE_DIGEST` is `none (venv)`.
+
+### D-002 FlashAttention: PyTorch's bundled varlen FlashAttention (preference 1)
+- **Chosen:** `torch.nn.attention.varlen.varlen_attn` (FlashAttention-2 varlen kernels compiled into PyTorch
+  2.14, GQA via `enable_gqa`, causal via `window_size=(-1, 0)`), head_dim 256, bf16. It passes T3 on the GB10.
+- **Why:** it is FlashAttention varlen (spec preference 1) without building the `flash-attn` package from source
+  for aarch64/sm_121. `flex_attention` (preference 2) and per-segment SDPA (preference 3) are implemented
+  and also pass T3; `sdpa_math` is a deterministic reference used by bitwise tests (D-010).
+- **Tried first:** nothing else was needed; the standalone `flash-attn` package was not attempted.
+
+### D-003 TF32 in Triton FP32 dots
+- Triton compiles fp32 `tl.dot` as TF32 by default. fla's FP32 gated-delta-rule then has rel. error 1.5e-3 vs the
+  FP32 reference (fails T1's 1e-4). With `TRITON_F32_DEFAULT=ieee` the error is 2.2e-5 (passes). Training feeds
+  BF16 to the kernels (T1-BF16: 4–5e-3 < 1e-2), so this only affects FP32 testing. `tests/conftest.py` sets IEEE
+  mode for the test session.
+
+## Tokenizer and data
+
+### D-004 Tokenizer facts (`HuggingFaceTB/SmolLM2-360M` @ `f8027fd0`)
+- 49,152 tokens; `<|endoftext|>`=0 (used as EOS), `<|im_start|>`=1, `<|im_end|>`=2; no BOS is added.
+- **Numbers are split into single digits** ("2024" → 2|0|2|4, "3.14159" → 3|.|1|4|1|5|9). Unchanged.
+- Round trip `decode(encode(x)) == x`: see `reports/tokenizer_checks.json` (0 failures).
+- Every document is followed by exactly one EOS (id 0); stored as uint16.
+
+### D-005 Sources for the out-of-distribution / long validation sets
+- `val_web_raw`: `HuggingFaceFW/fineweb` @ `9bb295dd`, dump **CC-MAIN-2025-26** (newest dump; it postdates the
+  smollm-corpus crawls, so overlap with training is minimal). One parquet file chosen with `data_seed`; docs
+  sampled in seeded order after hash-dedup against training.
+- `val_long`: `deepmind/pg19` is script-only on the Hub (data comes from a GCS bucket), so the parquet mirror
+  `emozilla/pg19` @ `d2f3c93e` is used. Its Apache-2.0 license tag matches the original, and the texts are US public domain
+  (Project Gutenberg, pre-1919). PG-19 test + validation together give 150 books, fewer than the required 200, so books from one seeded
+  PG-19 *train* parquet file top it up to 250 books (all ≥ 16,384 tokens).
+
+### D-006 File-selection estimate recalibrated (deterministic extension)
+- **Chosen:** select parquet files in a `data_seed` permutation until the *estimated* tokens reach 110% of need.
+  The estimate first used the dataset card's 220B tokens for fineweb-edu-dedup; the measured SmolLM2-token rate
+  is 0.3535 tokens/parquet-byte (194.4B total), so 11 files gave only ~8.86B (< 8.95B needed).
+- **Fix:** config updated to the measured 194.4B. Re-planning walks the same permutation, so the first 11 files are
+  unchanged and one more is appended (12 files, est. 9.95B = 111%). Cosmopedia-v2's card value
+  (28B) matched the measured rate (0.2304 tok/byte); 7 files, est. 1.88B = 117%.
+
+### D-007 Document boundaries, packing and targets
+- A sequence is `T=4096` inputs plus 1 extra token for the last target. Document starts strictly inside a
+  sequence open new segments (`cu_seqlens`); positions restart at 0 in every segment, including the
+  continuation of a document cut at a sequence boundary.
+- Every position has a target, including **EOS → first token of the next document**. The EOS position only
+  sees its own document (masking), so it learns the document-start distribution. The first token of each
+  document is otherwise unconditioned (no BOS exists).
+
+### D-008 Interleaving and the mix guarantee (T6)
+- Documents are shuffled within each subset with `data_seed`. The interleaver draws the next subset at random with
+  the target probabilities, but forces the lagging subset whenever its deficit exceeds 200k tokens
+  (`mix_max_deficit_tokens`). That bounds the drift to ≪ 1 pp per 100M-token window.
+- Validation docs are carved first: the head of each subset's shuffled order, with a 6% margin that is used for
+  dedup removals. The last training document is truncated to land exactly on 10.5B tokens.
+
+### D-009 Contamination checks
+- **Hash dedup:** xxh64 of NFKC-normalized, lowercased, whitespace-collapsed text; any validation doc whose
+  hash equals a *used* training doc's hash is removed (counts in the manifest).
+- **13-gram overlap:** token 13-grams of a seeded 1% sample of each validation set's documents (5% for the 250-book
+  `val_long`) are checked against *all* 13-grams of the full 10.5B-token training stream (rolling 64-bit hash).
+  Reported per set as n-gram hit rate and the fraction of sampled docs with any hit. Token-level 13-grams were
+  chosen because the tokenizer is fixed and lossless.
+
+## Model
+
+### D-010 Matching `transformers` `qwen3_5_text`
+- Parameter names equal HF's (minus the `model.` prefix), so the export is a prefix copy: zero-centered
+  RMSNorm (`(1+w)`, init 0), `q_proj` with per-head `[query | gate]` (elementwise sigmoid gate of width
+  head_dim, as in HF), QK-norm on head_dim, partial rotate-half RoPE on the first 64 of 256 dims (θ=1e7),
+  DeltaNet `in_proj_qkv|z|b|a`, depthwise `conv1d` (k=4, SiLU), `A_log`, `dt_bias`, gated RMSNorm
+  (standard parameterization, init 1). **No design differences from the reference were needed**: all head counts
+  are expressible.
+- **Parameter count: 476,720,592 exactly** (embedding 50,331,648; attention layer 16,779,776; DeltaNet
+  layer 14,710,928). This equals the spec's planning figure.
+- T7: the BF16 export loads in `Qwen3_5ForCausalLM`. FP32 logits match at 1.3–1.5e-5 relative; BF16 inference
+  matches with mean KL 4.7e-4 nats/token (random-init model).
+
+### D-011 Initialization
+- All `nn.Linear` and the DeltaNet `conv1d` weights ~ N(0, 0.02). Output projections (`o_proj`, `out_proj`,
+  `down_proj`) use 0.02/√(2·28). Embedding (tied output head) ~ N(0, 0.02). Norm weights take their identity values
+  (0 for zero-centered RMSNorm, 1 for gated RMSNorm). fla and HF both init the conv with N(0, 0.02).
+- **DeltaNet decay:** `A_log = log U(0.01, 16)` (fla's U(0,16) with HF's 0.01 floor, which avoids log 0),
+  `dt_bias = softplus⁻¹(dt)`, `dt ~ logU(0.001, 0.1)` clamped ≥ 1e-4 (fla/Mamba2 default). HF's `dt_bias=1` is
+  only a placeholder for loading pretrained weights and gives very fast decay (softplus(1)·A up to ~21).
+- Init draws come from a CPU `torch.Generator(init_seed)` in fixed parameter order, so they are identical on any
+  device. Optional modules (MTP) draw from a separate stream, so enabling them never changes base init (T10).
+
+### D-012 Precision and fusion choices (decided in P1, before any main run)
+- **BF16 residual stream and activations** under autocast (Megatron/HF default). Norms, softmax, gates, the loss
+  and the DeltaNet state are computed in FP32; master weights and AdamW states are FP32.
+  *Tried first:* autocast's FP32 residual stream. It doubled the residual/elementwise traffic on a device with
+  ~170 GB/s achievable bandwidth (P1 profile).
+- **FP32 weight-gradient accumulation:** the wgrad GEMM takes BF16 inputs but writes FP32 directly
+  (`torch.mm(..., out_dtype=float32)`, same speed), split back per parameter.
+  *Tried first:* plain autocast, where each micro-batch's weight gradient is rounded to BF16 (~2⁻⁹) before
+  accumulating. That made the accumulated gradient depend on the micro-batch split (found while diagnosing T8).
+- **Fused projections** (q|k|v; qkv|z|b|a; gate|up) as one GEMM on concatenated weights. BF16 copies of all
+  weights are cached once per optimizer step, not cast per micro-batch. Residual adds are fused into the next
+  RMSNorm (`add_rmsnorm_f`). The elementwise pieces are `torch.compile`d as pure functions shared by all layers.
+- **Cross-entropy:** chunked linear+CE+z-loss (8,192-token chunks; never full logits), plus a Triton kernel that
+  computes logsumexp and writes dlogits in one pass over the FP32 chunk logits. Gradients are formed in the
+  forward pass.
+- Effect (GB10, micro-batch 4×4096): 7.6k → 8.8k tok/s (see `reports/systems.md`).
+
+### D-013 Nondeterminism
+- FlashAttention's backward accumulates `dq` with atomics (run-to-run differences ~1e-6 relative at the
+  attention layer). Through the BF16 backward chain these become ~1e-4..1e-3 relative in lower layers' gradients.
+  fla's gated-delta-rule, conv and gated-norm kernels, the CE kernel and the GEMMs were each checked to be
+  deterministic in isolation.
+- Bitwise tests (T11, T8 acceptance) use `attn_backend=sdpa_math` (deterministic). Measured effect of the production
+  kernel on T8: max per-step loss difference 5.9e-4 (< 1e-3).
+
+### D-014 MTP head (disabled; E2 control)
+- Qwen3.5/DeepSeek-V3 style: `fc([norm(h_t); norm(emb(x_{t+1}))])` → one full-attention decoder layer → norm →
+  the shared (tied) output head, predicting x_{t+2}. Targets are masked where t and t+1 are in different segments.
+  Loss weight 0.3 when enabled. Parameter names follow HF's `mtp.*` (ignored by HF on load).
+
+## Training
+
+### D-015 Optimizer groups and schedule details
+- AdamW (fused). Weight decay 0.1 on 2-D matrices except the embedding (= tied output head). No decay on norms,
+  embedding, `A_log`, `dt_bias`, conv kernels (3-D) or a logit-prior scalar.
+- WSD: `lr(k)` for the k-th update (1-based). Linear warmup over k=1..500; constant to `decay_start` =
+  total − round(0.2·total) (main run: 7,630); then `peak·(1−√((k−decay_start)/(total−decay_start)))`, reaching
+  exactly 0 at the final update. A branch from stable checkpoint S over D steps uses `decay_start=S`,
+  `total=S+D` (2.5B: 1,907+477; 5.0B: 3,815+954). Both are the same final-20% rule.
+- The logged `loss` = CE + 1e-4·z-loss; `ce` and `z_loss` are logged separately.
+
+### D-016 Checkpoints and data position
+- A full checkpoint holds the FP32 model, AdamW state, step, RNG states and the data position. The data position is
+  the global step: step s consumes logical sequences [256s, 256s+256), optionally remapped around
+  `data.skip_ranges` for instability handling. It is therefore independent of world size and micro-batch.
+  Checkpoints are written to `*.tmp` and renamed (atomic) with a `COMPLETE` marker. Resume refuses a checkpoint
+  whose data-stream hash differs from the data on disk.
+- Resuming with the same micro-batch split is **bitwise identical** to the uninterrupted run (verified over 100
+  steps).
+
+### D-017 T8 setup
+- **Chosen:** reduced-width model (d=256, 4 layers), synthetic Markov-chain token stream (learnable), global batch
+  32×512, LR 1e-3, A: micro 8 for 100 steps; B: micro 8 for 50 steps → resume with micro 4 (accum 8) for 50 steps.
+  Result: max per-step loss difference 5.6e-5 (`sdpa_math`, deterministic) and 5.9e-4 (production varlen FA).
+- **Tried first:** Zipf-noise tokens, global batch 8×512, LR 3e-3. The loss sat at the unigram entropy with
+  noise-driven dynamics, and FP summation-order differences from the split (2e-5 at step 2) grew to 2e-2 by
+  step 51. Resuming with the same split stayed bitwise exact, so the issue was the toy's chaotic dynamics, not
+  the resume. A real-data variant on the full model is run separately (see `reports/systems.md`).
+
+### D-018 Micro-batch size on the Spark
+- micro 2/4/8 sequences gave 8.68k / 8.69k / 8.84k tok/s with 18 / 29 / 52 GB peak memory (unified 128 GB shared
+  with the OS and page cache). The Spark default is **micro 8 (accum 32)** (`auto_micro_batch`: >70 GB → 8).
+
+### D-019 LR sweep settings
+- 1B tokens = 954 steps, WSD with 20% decay (`decay_start` 763) and the **same 500-step warmup** as the main run
+  ("one variable at a time"). Points 1e-3, 2e-3, 4e-3. Configs for 5e-4 and 8e-3 exist for the edge rule.
+
+## Evaluation
+
+### D-020 Evaluation protocols (`tcelm.eval.run`)
+- **packed** (our checkpoints; default for training-time val): identical to training packing and masking. Every
+  token except the first of the stream is a target once. bits/byte = ΣNLL/ln2 / UTF-8 bytes of the documents.
+- **doc** (any model, used for the SmolLM2 reference check): each document from its first token, in 4096-token
+  windows. Targets are tokens 2..L (incl. the final EOS); bytes are those of the predicted tokens.
+- **Frequency deciles:** equal-mass deciles of `val_fwe` target tokens by training frequency (`unigram_counts`
+  `all`), decile 0 = rarest. **ECE:** 15 equal-width bins of the top-1 next-token probability on `val_fwe_small`.
+  **val_long:** non-overlapping 4096-token windows per book; mean NLL per position, in 64-token bins.

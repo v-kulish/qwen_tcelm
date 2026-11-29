@@ -1,0 +1,101 @@
+{
+ "device": "NVIDIA GB10",
+ "libraries": {
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "machine": "aarch64",
+  "torch": "2.14.0+cu130",
+  "triton": "3.8.0",
+  "fla": "0.6.0",
+  "transformers": "5.23.0",
+  "flash_attn": null,
+  "lm_eval": "0.4.13",
+  "numpy": "2.5.5",
+  "tokenizers": "0.23.3",
+  "cuda": "13.0",
+  "cudnn": 92400,
+  "device_name": "NVIDIA GB10",
+  "device_capability": [
+   12,
+   1
+  ],
+  "device_count": 1
+ },
+ "runs": [
+  {
+   "micro": 2,
+   "compile": true,
+   "attn": "varlen",
+   "act_ckpt": false,
+   "data": "cosmopedia_v2",
+   "micro_step_s": 0.9165271520614624,
+   "fwd_bwd_tokens_per_s": 8938.087629563912,
+   "optimizer_step_s": 0.13849504788716635,
+   "est_step_s_256x4096": 117.45397051175435,
+   "est_tokens_per_s": 8927.548344524143,
+   "optimizer_share": 0.001179143176545967,
+   "peak_mem_gb": 18.28497552871704,
+   "mean_visible_keys": 356.41773817274304,
+   "train_flops_per_token": 3002276024.3333335,
+   "mfu_vs_peak": 0.3268654189127021,
+   "peak_flops": 82000000000000.0
+  },
+  {
+   "micro": 4,
+   "compile": true,
+   "attn": "varlen",
+   "act_ckpt": false,
+   "data": "cosmopedia_v2",
+   "micro_step_s": 1.8953126668930054,
+   "fwd_bwd_tokens_per_s": 8644.483987361496,
+   "optimizer_step_s": 0.1322171688079834,
+   "est_step_s_256x4096": 121.43222784996033,
+   "est_tokens_per_s": 8635.071747967955,
+   "optimizer_share": 0.0010888144864751124,
+   "peak_mem_gb": 30.656675338745117,
+   "mean_visible_keys": 388.0577663845486,
+   "train_flops_per_token": 3007719121.666667,
+   "mfu_vs_peak": 0.31673012699179065,
+   "peak_flops": 82000000000000.0
+  },
+  {
+   "micro": 8,
+   "compile": true,
+   "attn": "varlen",
+   "act_ckpt": false,
+   "data": "cosmopedia_v2",
+   "micro_step_s": 3.7352123260498047,
+   "fwd_bwd_tokens_per_s": 8772.727529161371,
+   "optimizer_step_s": 0.12882892290751138,
+   "est_step_s_256x4096": 119.65562335650127,
+   "est_tokens_per_s": 8763.282247720852,
+   "optimizer_share": 0.0010766641741832663,
+   "peak_mem_gb": 52.2445011138916,
+   "mean_visible_keys": 386.9249572753906,
+   "train_flops_per_token": 3007524242.25,
+   "mfu_vs_peak": 0.3214119975817016,
+   "peak_flops": 82000000000000.0
+  },
+  {
+   "micro": 2,
+   "compile": true,
+   "attn": "flex",
+   "act_ckpt": false,
+   "error": "InductorError: RuntimeError: No valid triton configs. OutOfMemoryError: out of resource: triton_tem_fused_flex_attention_backward_1 Required: 114688 Hardware limit:101376 Reducing block sizes or `num_stages` may help."
+  },
+  {
+   "micro": 4,
+   "compile": true,
+   "attn": "flex",
+   "act_ckpt": false,
+   "error": "InductorError: RuntimeError: No valid triton configs. OutOfMemoryError: out of resource: triton_tem_fused_flex_attention_backward_1 Required: 114688 Hardware limit:101376 Reducing block sizes or `num_stages` may help."
+  },
+  {
+   "micro": 8,
+   "compile": true,
+   "attn": "flex",
+   "act_ckpt": false,
+   "error": "InductorError: RuntimeError: No valid triton configs. OutOfMemoryError: out of resource: triton_tem_fused_flex_attention_backward_1 Required: 114688 Hardware limit:101376 Reducing block sizes or `num_stages` may help."
+  }
+ ]
+}

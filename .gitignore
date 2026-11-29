@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+# large artifacts
+data/*
+!data/manifest.json
+!data/README.md
+runs/*
+!runs/README.md
+exports/
+*.bin
+*.npy
+*.npz
+*.pt
+*.safetensors
+wandb/

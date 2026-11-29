@@ -1,0 +1,567 @@
+"""Training-time hybrid decoder (Qwen3.5-style): [GDN, GDN, GDN, GatedAttn] x 7.
+
+Parameter names mirror `transformers` Qwen3_5ForCausalLM (`model.` prefix dropped) so that the
+HF export is a pure prefix copy (see tcelm.eval.export_hf).
+
+Input layout is varlen: input_ids [N] (a flattened micro-batch), cu_seqlens [S+1] (int32) and
+position_ids [N] (position within segment; derived from cu_seqlens if omitted).
+
+Precision (TASK 5): fp32 master weights; under bf16 autocast all GEMMs run in bf16 with fp32
+accumulation, the residual stream and activations are bf16, norms/softmax/gates/loss are computed
+in fp32, DeltaNet state is fp32 inside the fla kernels, and weight gradients are produced directly
+in fp32 (`_FusedLinearFP32WGrad`). Projections that share an input are computed as one GEMM on
+concatenated weights (q|k|v, qkv|z|b|a, gate|up); low-precision copies of the weights are cached
+once per optimizer step (`prepare_weights` / `release_weights`).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
+
+from tcelm.config import ModelConfig
+from tcelm.model import kernels as K
+from tcelm.model.loss import IGNORE, chunked_linear_ce, token_logprobs
+
+
+# ===================================================================================== GEMMs
+class _FusedLinearFP32WGrad(torch.autograd.Function):
+    """y = x @ cat(W_i)^T with low-precision GEMMs; the weight gradient GEMM writes fp32 directly
+    (bf16 inputs, fp32 accumulate + output) and is split back into one fp32 gradient per W_i.
+    Under plain autocast the per-micro-batch weight gradient would be rounded to bf16 (~2^-9) before
+    accumulation into .grad, making the accumulated gradient depend on the micro-batch split
+    (cf. Megatron's fp32 main_grad / gradient-accumulation fusion)."""
+
+    @staticmethod
+    def forward(ctx, x, w_lp, *weights):
+        xc = x.to(w_lp.dtype)
+        ctx.save_for_backward(xc, w_lp)
+        ctx.x_dtype = x.dtype
+        ctx.rows = [w.shape[0] for w in weights]
+        return F.linear(xc, w_lp)
+
+    @staticmethod
+    def backward(ctx, g):
+        xc, w_lp = ctx.saved_tensors
+        g = g.to(w_lp.dtype)
+        gx = (g @ w_lp).to(ctx.x_dtype) if ctx.needs_input_grad[0] else None
+        g2, x2 = g.reshape(-1, g.shape[-1]), xc.reshape(-1, xc.shape[-1])
+        gw = torch.mm(g2.t(), x2, out_dtype=torch.float32) if g2.dtype != torch.float32 else g2.t() @ x2
+        return (gx, None, *torch.split(gw, ctx.rows, dim=0))
+
+
+def fused_linear(x: torch.Tensor, weights: list, cached: torch.Tensor | None = None) -> torch.Tensor:
+    if torch.is_autocast_enabled("cuda") and x.is_cuda:
+        dtype = torch.get_autocast_dtype("cuda")
+        if cached is None or cached.dtype != dtype:
+            with torch.no_grad():
+                cached = torch.cat([w.to(dtype) for w in weights]) if len(weights) > 1 else weights[0].to(dtype)
+        return _FusedLinearFP32WGrad.apply(x, cached, *weights)
+    w = torch.cat(list(weights)) if len(weights) > 1 else weights[0]
+    return F.linear(x.to(w.dtype), w)
+
+
+class Linear(nn.Linear):
+    """nn.Linear (same parameter names, no bias) routed through the fp32-wgrad GEMM."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self._w_lp = None
+
+    def forward(self, x):
+        return fused_linear(x, [self.weight], self._w_lp)
+
+
+class FusedProjection:
+    """Concatenation of Linear layers that share an input (computed as one GEMM)."""
+
+    def __init__(self, owner: nn.Module, names: list[str]):
+        self.owner, self.names = owner, names
+        self.cache = None
+
+    def weights(self):
+        return [getattr(self.owner, n).weight for n in self.names]
+
+    def sizes(self):
+        return [getattr(self.owner, n).weight.shape[0] for n in self.names]
+
+    def __call__(self, x):
+        return torch.split(fused_linear(x, self.weights(), self.cache), self.sizes(), dim=-1)
+
+
+# ===================================================================================== compiled pieces
+_COMPILE = {"on": False}
+
+
+def _maybe_compiled(fn):
+    """Pure tensor functions (no module state) - compiled once, shared by all layers."""
+    compiled = {}
+
+    def wrapper(*args):
+        if not _COMPILE["on"]:
+            return fn(*args)
+        if "f" not in compiled:
+            compiled["f"] = torch.compile(fn, dynamic=False)
+        return compiled["f"](*args)
+
+    wrapper.__name__ = fn.__name__
+    wrapper.eager = fn
+    return wrapper
+
+
+@_maybe_compiled
+def rmsnorm_f(x, w, eps: float):
+    return K.rms_norm_zc(x, w, eps)
+
+
+@_maybe_compiled
+def add_rmsnorm_f(x, h, w, eps: float):
+    """Residual add fused with the following zero-centered RMSNorm (HF order: round, then norm)."""
+    s = x + h
+    return s, K.rms_norm_zc(s, w, eps)
+
+
+@_maybe_compiled
+def swiglu_f(g, u):
+    return F.silu(g) * u
+
+
+@_maybe_compiled
+def attn_qk_f(q, k, wq, wk, cos, sin, eps: float):
+    q = K.apply_partial_rope(K.rms_norm_zc(q, wq, eps), cos, sin)
+    k = K.apply_partial_rope(K.rms_norm_zc(k, wk, eps), cos, sin)
+    return q, k
+
+
+@_maybe_compiled
+def sigmoid_gate_f(o, gate):
+    return o * torch.sigmoid(gate)
+
+
+@_maybe_compiled
+def dn_gates_f(a, b, A_log, dt_bias):
+    beta = torch.sigmoid(b.float())
+    g = -A_log.float().exp() * F.softplus(a.float() + dt_bias.float())
+    return g, beta
+
+
+def set_compile(on: bool):
+    _COMPILE["on"] = on
+    if on:
+        import torch._dynamo
+
+        torch._dynamo.config.cache_size_limit = max(torch._dynamo.config.cache_size_limit, 64)
+
+
+# ===================================================================================== modules
+class ZCRMSNorm(nn.Module):
+    """Zero-centered RMSNorm (weight initialized to 0 = identity), as Qwen3_5RMSNorm."""
+
+    def __init__(self, dim: int, eps: float):
+        super().__init__()
+        self.eps = eps
+        self.weight = nn.Parameter(torch.zeros(dim))
+
+    def forward(self, x):
+        return rmsnorm_f(x, self.weight, self.eps)
+
+
+class GatedRMSNorm(nn.Module):
+    """Qwen3_5RMSNormGated (standard parameterization, weight init 1)."""
+
+    def __init__(self, dim: int, eps: float, backend: str):
+        super().__init__()
+        self.eps = eps
+        self.weight = nn.Parameter(torch.ones(dim))
+        self.fn = K.GATED_NORM_BACKENDS[backend]
+
+    def forward(self, x, gate):
+        return self.fn(x, gate, self.weight, self.eps)
+
+
+class MLP(nn.Module):
+    def __init__(self, d: int, f: int):
+        super().__init__()
+        self.gate_proj = Linear(d, f, bias=False)
+        self.up_proj = Linear(d, f, bias=False)
+        self.down_proj = Linear(f, d, bias=False)
+        self.gate_up = FusedProjection(self, ["gate_proj", "up_proj"])
+
+    def forward(self, x):
+        g, u = self.gate_up(x)
+        return self.down_proj(swiglu_f(g, u))
+
+
+class GatedAttention(nn.Module):
+    def __init__(self, cfg: ModelConfig):
+        super().__init__()
+        d, H, KV, D = cfg.d_model, cfg.n_heads, cfg.n_kv_heads, cfg.head_dim
+        self.H, self.KV, self.D = H, KV, D
+        self.eps = cfg.norm_eps
+        self.q_proj = Linear(d, H * D * 2, bias=False)  # per head: [query(D) | gate(D)]
+        self.k_proj = Linear(d, KV * D, bias=False)
+        self.v_proj = Linear(d, KV * D, bias=False)
+        self.o_proj = Linear(H * D, d, bias=False)
+        self.q_norm = ZCRMSNorm(D, cfg.norm_eps)
+        self.k_norm = ZCRMSNorm(D, cfg.norm_eps)
+        self.qkv = FusedProjection(self, ["q_proj", "k_proj", "v_proj"])
+        self.scale = D ** -0.5
+        self.backend = K.resolve_attn_backend(cfg.attn_backend)
+        self.attn_fn = K.ATTN_BACKENDS[self.backend]
+
+    def forward(self, x, ctx: "SeqContext", diag: dict | None = None):
+        n = x.shape[0]
+        qg, k, v = self.qkv(x)
+        q, gate = qg.view(n, self.H, 2 * self.D).chunk(2, dim=-1)
+        q, k = attn_qk_f(q, k.view(n, self.KV, self.D), self.q_norm.weight, self.k_norm.weight, ctx.cos, ctx.sin,
+                         self.eps)
+        v = v.view(n, self.KV, self.D)
+        if diag is not None:
+            diag["max_attn_logit"] = _max_attn_logit_sample(q, k, ctx, self.scale)
+        o = self.attn_fn(q.contiguous(), k.contiguous(), v.contiguous(), ctx.cu_seqlens, ctx.max_seqlen, self.scale)
+        o = sigmoid_gate_f(o.reshape(n, -1), gate.reshape(n, -1))
+        if diag is not None:
+            diag["gate_mean"] = torch.sigmoid(gate.float()).mean().detach()
+        return self.o_proj(o)
+
+
+@torch.no_grad()
+def _max_attn_logit_sample(q, k, ctx, scale, max_tokens: int = 1024):
+    """Max pre-softmax logit within the first segment (sampled, diagnostics only)."""
+    cu = ctx.cu_seqlens_list
+    s, e = cu[0], min(cu[1], cu[0] + max_tokens)
+    qs, ks = q[s:e].float(), k[s:e].float()
+    rep = qs.shape[1] // ks.shape[1]
+    ks = ks.repeat_interleave(rep, dim=1)
+    logits = torch.einsum("qhd,khd->hqk", qs, ks) * scale
+    mask = torch.ones(e - s, e - s, dtype=torch.bool, device=q.device).tril()
+    return logits.masked_fill(~mask, float("-inf")).max()
+
+
+class GatedDeltaNet(nn.Module):
+    def __init__(self, cfg: ModelConfig):
+        super().__init__()
+        d = cfg.d_model
+        self.Hk, self.Hv = cfg.dn_num_k_heads, cfg.dn_num_v_heads
+        self.Dk, self.Dv = cfg.dn_head_k_dim, cfg.dn_head_v_dim
+        self.key_dim, self.value_dim = self.Hk * self.Dk, self.Hv * self.Dv
+        conv_dim = 2 * self.key_dim + self.value_dim
+        self.in_proj_qkv = Linear(d, conv_dim, bias=False)
+        self.in_proj_z = Linear(d, self.value_dim, bias=False)
+        self.in_proj_b = Linear(d, self.Hv, bias=False)
+        self.in_proj_a = Linear(d, self.Hv, bias=False)
+        self.conv1d = nn.Conv1d(conv_dim, conv_dim, kernel_size=cfg.dn_conv_kernel, groups=conv_dim, bias=False,
+                                padding=cfg.dn_conv_kernel - 1)
+        self.dt_bias = nn.Parameter(torch.ones(self.Hv))
+        self.A_log = nn.Parameter(torch.zeros(self.Hv))
+        self.norm = GatedRMSNorm(self.Dv, cfg.norm_eps, cfg.gated_norm_backend)
+        self.out_proj = Linear(self.value_dim, d, bias=False)
+        self.in_proj = FusedProjection(self, ["in_proj_qkv", "in_proj_z", "in_proj_b", "in_proj_a"])
+        self.gdr = K.GDR_BACKENDS[cfg.dn_backend]
+        self.conv = K.CONV_BACKENDS[cfg.conv_backend]
+
+    def forward(self, x, ctx: "SeqContext", diag: dict | None = None):
+        n = x.shape[0]
+        mixed, z, b, a = self.in_proj(x)
+        mixed = self.conv(mixed, self.conv1d.weight[:, 0, :].to(mixed.dtype), ctx.cu_seqlens)
+        q, k, v = torch.split(mixed, [self.key_dim, self.key_dim, self.value_dim], dim=-1)
+        q = q.reshape(n, self.Hk, self.Dk)
+        k = k.reshape(n, self.Hk, self.Dk)
+        v = v.reshape(n, self.Hv, self.Dv)
+        g, beta = dn_gates_f(a, b, self.A_log, self.dt_bias)
+        o = self.gdr(q, k, v, g, beta, ctx.cu_seqlens)
+        if diag is not None:
+            diag["alpha_mean"] = g.exp().mean().detach()          # per-step decay factor alpha = exp(g)
+            diag["alpha_min"] = g.exp().amin().detach()
+            diag["beta_mean"] = beta.mean().detach()
+            diag["state_proxy_norm"] = _deltanet_state_norm(q, k, v, g, beta, ctx)
+        o = self.norm(o, z.reshape(n, self.Hv, self.Dv))
+        return self.out_proj(o.reshape(n, -1))
+
+
+@torch.no_grad()
+def _deltanet_state_norm(q, k, v, g, beta, ctx, max_tokens: int = 512):
+    """Frobenius norm of the recurrent state after (a prefix of) the first segment, from the naive fp32
+    recurrence on a short prefix; diagnostics only."""
+    cu = ctx.cu_seqlens_list
+    s, e = cu[0], min(cu[1], cu[0] + max_tokens)
+    sl = slice(s, e)
+    kk, vv, gg, bb = k[sl], v[sl], g[sl], beta[sl]
+    hk, hv = kk.shape[1], vv.shape[1]
+    kk = kk.float()
+    if hk != hv:
+        kk = kk.repeat_interleave(hv // hk, dim=1)
+    kk = kk * torch.rsqrt((kk * kk).sum(-1, keepdim=True) + 1e-6)
+    S = torch.zeros(hv, kk.shape[-1], vv.shape[-1], device=v.device)
+    for t in range(e - s):
+        S = S * gg[t].exp()[:, None, None]
+        delta = (vv[t].float() - (S * kk[t][:, :, None]).sum(-2)) * bb[t][:, None]
+        S = S + kk[t][:, :, None] * delta[:, None, :]
+    return S.flatten(1).norm(dim=-1).mean()
+
+
+class DecoderLayer(nn.Module):
+    def __init__(self, cfg: ModelConfig, layer_type: str):
+        super().__init__()
+        self.layer_type = layer_type
+        self.eps = cfg.norm_eps
+        self.input_layernorm = ZCRMSNorm(cfg.d_model, cfg.norm_eps)
+        if layer_type == "linear":
+            self.linear_attn = GatedDeltaNet(cfg)
+        elif layer_type == "full":
+            self.self_attn = GatedAttention(cfg)
+        else:
+            raise ValueError(layer_type)
+        self.post_attention_layernorm = ZCRMSNorm(cfg.d_model, cfg.norm_eps)
+        self.mlp = MLP(cfg.d_model, cfg.ffn_dim)
+
+    @property
+    def mixer(self):
+        return self.linear_attn if self.layer_type == "linear" else self.self_attn
+
+    def forward(self, x, ctx, diag=None, pending=None):
+        """Pre-norm block with deferred residual: `pending` is the previous layer's MLP output, added
+        to `x` fused with this layer's input norm. Returns (residual before the MLP add, MLP output):
+        the layer's output residual is their sum (materialized by the next layer / final norm)."""
+        if pending is None:
+            n = rmsnorm_f(x, self.input_layernorm.weight, self.eps)
+        else:
+            x, n = add_rmsnorm_f(x, pending, self.input_layernorm.weight, self.eps)
+        h = self.mixer(n, ctx, diag)
+        x, n2 = add_rmsnorm_f(x, h, self.post_attention_layernorm.weight, self.eps)
+        return x, self.mlp(n2)
+
+
+@dataclass
+class SeqContext:
+    cu_seqlens: torch.Tensor          # int32 [S+1]
+    max_seqlen: int
+    position_ids: torch.Tensor        # int64 [N]
+    cos: torch.Tensor
+    sin: torch.Tensor
+    cu_seqlens_list: list = field(default_factory=list)
+
+
+@dataclass
+class ModelOutput:
+    loss: torch.Tensor | None = None         # differentiable training loss (CE + z + MTP if enabled)
+    ce: torch.Tensor | None = None
+    z: torch.Tensor | None = None
+    mtp_ce: torch.Tensor | None = None
+    hidden: torch.Tensor | None = None       # final normed hidden [N, d]
+    hidden_layers: dict = field(default_factory=dict)  # {layer: pre-norm residual [N, d]}
+    diag: dict = field(default_factory=dict)
+
+
+class MTPHead(nn.Module):
+    """1-layer multi-token-prediction head predicting token t+2 (Qwen3.5 / DeepSeek-V3 style).
+    h'_t = Layer(fc([norm(h_t); norm(emb(x_{t+1}))])); logits via the shared (tied) output head."""
+
+    def __init__(self, cfg: ModelConfig):
+        super().__init__()
+        d = cfg.d_model
+        self.eps = cfg.norm_eps
+        self.pre_fc_norm_hidden = ZCRMSNorm(d, cfg.norm_eps)
+        self.pre_fc_norm_embedding = ZCRMSNorm(d, cfg.norm_eps)
+        self.fc = Linear(2 * d, d, bias=False)
+        self.layers = nn.ModuleList([DecoderLayer(cfg, "full") for _ in range(cfg.mtp.num_layers)])
+        self.norm = ZCRMSNorm(d, cfg.norm_eps)
+
+    def forward(self, h, next_emb, ctx):
+        x = self.fc(torch.cat([self.pre_fc_norm_hidden(h), self.pre_fc_norm_embedding(next_emb)], dim=-1))
+        pending = None
+        for layer in self.layers:
+            x, pending = layer(x, ctx, None, pending)
+        _, out = add_rmsnorm_f(x, pending, self.norm.weight, self.eps)
+        return out
+
+
+class TCELM(nn.Module):
+    def __init__(self, cfg: ModelConfig, init_seed: int | None = 0):
+        super().__init__()
+        self.cfg = cfg
+        self.embed_tokens = nn.Embedding(cfg.vocab_size, cfg.d_model)
+        self.layers = nn.ModuleList([DecoderLayer(cfg, t) for t in cfg.layer_types()])
+        self.norm = ZCRMSNorm(cfg.d_model, cfg.norm_eps)
+        if not cfg.tie_embeddings:
+            raise NotImplementedError("baseline uses tied embeddings")
+        self.rot_dim = int(cfg.head_dim * cfg.partial_rotary_factor)
+        if init_seed is not None:
+            self.init_weights(init_seed)
+        # optional modules are built after the base init with their own RNG streams, so enabling them
+        # never perturbs base-model initialization (T10)
+        self.mtp = None
+        if cfg.mtp.enabled:
+            self.mtp = MTPHead(cfg)
+            if init_seed is not None:
+                self._init_module(self.mtp, torch.Generator().manual_seed(init_seed + 1_000_003))
+        self.logit_prior_beta = None
+        if cfg.logit_prior.enabled:
+            self.register_buffer("log_p0", torch.zeros(cfg.vocab_size), persistent=True)
+            beta = torch.tensor(float(cfg.logit_prior.beta))
+            if cfg.logit_prior.learnable:
+                self.logit_prior_beta = nn.Parameter(beta)
+            else:
+                self.register_buffer("logit_prior_beta_buf", beta, persistent=True)
+        self.activation_checkpointing = False
+        self._out_w_lp = None
+
+    # ---------------------------------------------------------------------------------- init
+    @torch.no_grad()
+    def init_weights(self, seed: int):
+        gen = torch.Generator().manual_seed(seed)
+        std = self.cfg.init_std
+        self.embed_tokens.weight.copy_(torch.randn(self.embed_tokens.weight.shape, generator=gen) * std)
+        for layer in self.layers:
+            self._init_module(layer, gen)
+        self.norm.weight.zero_()
+
+    @torch.no_grad()
+    def _init_module(self, root: nn.Module, gen: torch.Generator):
+        cfg = self.cfg
+        std = cfg.init_std
+        out_std = std / math.sqrt(2 * cfg.n_layers)
+        for name, mod in root.named_modules():
+            if isinstance(mod, (nn.Linear, nn.Conv1d)):
+                is_out = name.endswith(("o_proj", "out_proj", "down_proj"))
+                mod.weight.copy_(torch.randn(mod.weight.shape, generator=gen) * (out_std if is_out else std))
+            elif isinstance(mod, ZCRMSNorm):
+                mod.weight.zero_()
+            elif isinstance(mod, GatedRMSNorm):
+                mod.weight.fill_(1.0)
+            if isinstance(mod, GatedDeltaNet):
+                hv = mod.Hv
+                A = cfg.dn_A_min + torch.rand(hv, generator=gen) * (cfg.dn_A_max - cfg.dn_A_min)
+                mod.A_log.copy_(A.log())
+                dt = torch.exp(torch.rand(hv, generator=gen) * (math.log(cfg.dn_dt_max) - math.log(cfg.dn_dt_min))
+                               + math.log(cfg.dn_dt_min)).clamp(min=cfg.dn_dt_floor)
+                mod.dt_bias.copy_(dt + torch.log(-torch.expm1(-dt)))  # inverse softplus
+
+    # ---------------------------------------------------------------------------------- weight cache
+    @torch.no_grad()
+    def prepare_weights(self, dtype=torch.bfloat16):
+        """Cache low-precision (concatenated) weights for the current optimizer step. Must be called
+        after every weight update (the trainer calls it at the start of each step) and released with
+        `release_weights()` before the optimizer step."""
+        for m in self.modules():
+            if isinstance(m, Linear):
+                m._w_lp = m.weight.to(dtype)
+            for attr in ("gate_up", "qkv", "in_proj"):
+                fp = m.__dict__.get(attr)
+                if isinstance(fp, FusedProjection):
+                    fp.cache = torch.cat([w.to(dtype) for w in fp.weights()])
+        self._out_w_lp = self.embed_tokens.weight.to(dtype)
+
+    def release_weights(self):
+        for m in self.modules():
+            if isinstance(m, Linear):
+                m._w_lp = None
+            for attr in ("gate_up", "qkv", "in_proj"):
+                fp = m.__dict__.get(attr)
+                if isinstance(fp, FusedProjection):
+                    fp.cache = None
+        self._out_w_lp = None
+
+    # ---------------------------------------------------------------------------------- helpers
+    @property
+    def output_weight(self) -> torch.Tensor:
+        return self.embed_tokens.weight
+
+    def logit_bias(self):
+        if not self.cfg.logit_prior.enabled:
+            return None
+        beta = self.logit_prior_beta if self.logit_prior_beta is not None else self.logit_prior_beta_buf
+        return beta * self.log_p0
+
+    @torch.no_grad()
+    def load_unigram_prior(self, counts: torch.Tensor):
+        c = counts.double() + self.cfg.logit_prior.smoothing
+        self.log_p0.copy_((c / c.sum()).log().float())
+
+    def make_context(self, cu_seqlens, n, position_ids=None, max_seqlen=None) -> SeqContext:
+        cu_seqlens = cu_seqlens.to(torch.int32)
+        cu_list = cu_seqlens.tolist()
+        if max_seqlen is None:
+            max_seqlen = max(b - a for a, b in zip(cu_list[:-1], cu_list[1:]))
+        if position_ids is None:
+            position_ids = K.position_ids_from_cu(cu_seqlens, n)
+        cos, sin = K.rope_cos_sin(position_ids, self.rot_dim, self.cfg.rope_theta)
+        return SeqContext(cu_seqlens, int(max_seqlen), position_ids, cos, sin, cu_list)
+
+    # ---------------------------------------------------------------------------------- forward
+    def forward(self, input_ids, cu_seqlens, labels=None, position_ids=None, max_seqlen=None,
+                return_hidden_layers=None, z_coef: float = 0.0, ce_chunk: int = 8192, collect_diag: bool = False,
+                mtp_labels=None):
+        """input_ids [N] (or [1, N]); labels [N] with IGNORE=-100 where no target.
+
+        return_hidden_layers: iterable of ints in [0, n_layers]; 0 = embedding output,
+        l = output of layer l (pre-final-norm residual stream). Returned tensors are the live
+        activations (not detached) so auxiliary objectives can use them.
+        """
+        if input_ids.dim() == 2:
+            input_ids = input_ids.reshape(-1)
+            labels = labels.reshape(-1) if labels is not None else None
+        n = input_ids.shape[0]
+        ctx = self.make_context(cu_seqlens, n, position_ids, max_seqlen)
+        want = set(return_hidden_layers or [])
+        out = ModelOutput()
+        x = self.embed_tokens(input_ids)
+        if torch.is_autocast_enabled("cuda") and x.is_cuda:
+            x = x.to(torch.get_autocast_dtype("cuda"))  # bf16 residual stream
+        pending = None
+        for i, layer in enumerate(self.layers):
+            if i in want:
+                out.hidden_layers[i] = x if pending is None else x + pending
+            d = {} if collect_diag else None
+            if self.activation_checkpointing and self.training and torch.is_grad_enabled():
+                x, pending = checkpoint(layer, x, ctx, d, pending, use_reentrant=False)
+            else:
+                x, pending = layer(x, ctx, d, pending)
+            if collect_diag:
+                d["resid_rms"] = (x + pending).detach().float().pow(2).mean().sqrt()
+                out.diag[i + 1] = d
+        h_last, h = add_rmsnorm_f(x, pending, self.norm.weight, self.cfg.norm_eps)
+        if len(self.layers) in want:
+            out.hidden_layers[len(self.layers)] = h_last
+        out.hidden = h
+        if labels is not None:
+            loss, ce, z = chunked_linear_ce(h, self.output_weight, labels, z_coef=z_coef, chunk=ce_chunk,
+                                            bias=self.logit_bias(), w_lp=self._out_w_lp)
+            out.loss, out.ce, out.z = loss, ce, z
+            if self.mtp is not None and mtp_labels is not None:
+                next_emb = self.embed_tokens(labels.clamp(min=0)).to(h_last.dtype)
+                hm = self.mtp(h_last, next_emb, ctx)
+                mloss, mce, _ = chunked_linear_ce(hm, self.output_weight, mtp_labels, z_coef=0.0, chunk=ce_chunk,
+                                                  bias=self.logit_bias(), w_lp=self._out_w_lp)
+                out.mtp_ce = mce
+                out.loss = out.loss + self.cfg.mtp.loss_weight * mloss
+        return out
+
+    @torch.no_grad()
+    def token_nll(self, input_ids, cu_seqlens, labels, want_conf=False, ce_chunk=8192):
+        out = self.forward(input_ids, cu_seqlens)
+        return token_logprobs(out.hidden, self.output_weight, labels, chunk=ce_chunk, bias=self.logit_bias(),
+                              want_conf=want_conf)
+
+    def compile_blocks(self):
+        """Compile the elementwise/norm pieces (pure functions shared by all layers); GEMMs go to
+        cuBLAS and DeltaNet/attention to their kernels either way."""
+        set_compile(True)
+
+
+def mtp_labels_from(labels: torch.Tensor, cu_seqlens: torch.Tensor) -> torch.Tensor:
+    """Target x_{t+2} for position t (= labels[t+1]) where t, t+1 are in the same segment; else IGNORE.
+    labels[t] = x_{t+1} (possibly across a boundary for the last token of a segment)."""
+    n = labels.shape[0]
+    out = torch.full_like(labels, IGNORE)
+    ok = K.same_doc(cu_seqlens, n, 1)  # t and t+1 in same segment => x_{t+2} = labels[t+1]
+    out[:-1] = torch.where(ok[:-1], labels[1:], torch.full_like(labels[1:], IGNORE))
+    return out
+
+
+def count_parameters(model: nn.Module) -> int:
+    return sum(p.numel() for p in model.parameters())

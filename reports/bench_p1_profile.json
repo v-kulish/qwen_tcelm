@@ -1,0 +1,163 @@
+{
+ "device": "NVIDIA GB10",
+ "libraries": {
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "machine": "aarch64",
+  "torch": "2.14.0+cu130",
+  "triton": "3.8.0",
+  "fla": "0.6.0",
+  "transformers": "5.23.0",
+  "flash_attn": null,
+  "lm_eval": "0.4.13",
+  "numpy": "2.5.5",
+  "tokenizers": "0.23.3",
+  "cuda": "13.0",
+  "cudnn": 92400,
+  "device_name": "NVIDIA GB10",
+  "device_capability": [
+   12,
+   1
+  ],
+  "device_count": 1
+ },
+ "runs": [
+  {
+   "micro": 4,
+   "compile": true,
+   "attn": "varlen",
+   "total_gpu_ms": 7285.245933000009,
+   "note": "CUDA kernel time over 3 micro-steps (fwd+bwd) + 1 optimizer step",
+   "share": {
+    "gemm": 0.3354124285539064,
+    "other_elementwise": 0.2738017904055289,
+    "deltanet_fla": 0.1812840034703063,
+    "elementwise_triton": 0.14948547132320839,
+    "cross_entropy": 0.03057641856549816,
+    "optimizer": 0.029439887681551695
+   },
+   "top_kernels": [
+    [
+     593.82,
+     "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x256_32x3_nn_align8>(cutlass_80_tensorop_bf16_s16"
+    ],
+    [
+     507.58,
+     "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x256_32x3_tn_align8>(cutlass_80_tensorop_bf16_s16"
+    ],
+    [
+     422.9,
+     "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul>, false>(int"
+    ],
+    [
+     352.59,
+     "void cutlass::Kernel2<cutlass_80_tensorop_s16816gemm_bf16_128x256_32x3_nt_align8>(cutlass_80_tensorop_s16816gemm_bf16_12"
+    ],
+    [
+     267.34,
+     "void at::native::vectorized_elementwise_kernel<4, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambd"
+    ],
+    [
+     241.48,
+     "triton_poi_fused_mul_silu_silu_backward_0"
+    ],
+    [
+     221.97,
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, f"
+    ],
+    [
+     219.81,
+     "void at::native::vectorized_elementwise_kernel<4, at::native::exp_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::op"
+    ],
+    [
+     215.29,
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<float> >(at::"
+    ],
+    [
+     204.2,
+     "triton_per_fused_add_div_expand_mul_pow_sum_0"
+    ],
+    [
+     171.59,
+     "nvjet_sm121_tss_mma_192x144x64_2_48x72x64_tmaAB_bz_NTNN"
+    ],
+    [
+     170.77,
+     "chunk_bwd_kernel_dqkwg"
+    ],
+    [
+     155.99,
+     "void at::native::unrolled_elementwise_kernel<at::native::CUDAFunctor_add<float>, std::array<char*, 3ul>, 4, TrivialOffse"
+    ],
+    [
+     153.98,
+     "chunk_gated_delta_rule_fwd_kernel_h_blockdim64"
+    ],
+    [
+     149.49,
+     "causal_conv1d_bwd_kernel"
+    ],
+    [
+     148.57,
+     "triton_poi_fused_mul_silu_2"
+    ],
+    [
+     147.81,
+     "causal_conv1d_fwd_kernel"
+    ],
+    [
+     131.56,
+     "triton_per_fused_add_mean_mul_pow_rsqrt_0"
+    ],
+    [
+     122.47,
+     "nvjet_sm121_tss_mma_128x208x64_2_32x104x64_tmaAB_bz_TNNN"
+    ],
+    [
+     121.59,
+     "void pytorch_flash::flash_bwd_dq_dk_dv_loop_seqk_parallel_kernel<Flash_bwd_kernel_traits<256, 64, 32, 8, 4, 1, 2, true, "
+    ],
+    [
+     120.59,
+     "nvjet_sm121_tst_mma_128x208x64_2_32x104x64_tmaAB_bz_TNNN"
+    ],
+    [
+     115.0,
+     "recompute_w_u_fwd_kernel"
+    ],
+    [
+     108.5,
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::T"
+    ],
+    [
+     107.36,
+     "chunk_gated_delta_rule_bwd_kernel_dhu_blockdim64"
+    ],
+    [
+     105.17,
+     "prepare_wy_repr_bwd_kernel"
+    ],
+    [
+     99.82,
+     "Memcpy DtoD (Device -> Device)"
+    ],
+    [
+     90.28,
+     "Optimizer.step#AdamW.step"
+    ],
+    [
+     90.26,
+     "void at::native::(anonymous namespace)::multi_tensor_apply_kernel<at::native::(anonymous namespace)::FusedOptimizerTenso"
+    ],
+    [
+     89.35,
+     "triton_poi_fused__to_copy_0"
+    ],
+    [
+     77.51,
+     "nvjet_sm121_tst_mma_256x112x64_2_64x56x64_tmaAB_bz_NNNN"
+    ]
+   ]
+  }
+ ]
+}

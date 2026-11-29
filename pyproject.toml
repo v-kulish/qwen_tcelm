@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tcelm"
+version = "0.1.0"
+description = "TCELM program: baseline (E0) training stack and geometry audit (E1)"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: requires a CUDA device",
+    "data: requires prepared data under data/",
+    "slow: takes more than ~1 minute",
+    "hf: requires transformers Qwen3_5ForCausalLM",
+]

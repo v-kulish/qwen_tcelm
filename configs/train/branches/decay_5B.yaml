@@ -1,0 +1,11 @@
+# Decay branch: from the 4.0B (step 3815) stable checkpoint, decay over 954 steps -> 5.0B decayed model.
+# Same "final 20% decay" rule (954 / 4769). Launch:
+#   scripts/launch.sh configs/train/branches/decay_5B.yaml --resume runs/<run>/checkpoints/step_003815 run.name=<run>_d5B
+include: [../baseline.yaml]
+run: {name: baseline_s0_d5B, branch_of: baseline_s0@3815}
+train:
+  total_steps: 4769
+  decay_start: 3815
+  ckpt_milestones: []
+  ckpt_every: 0
+  export_every_tokens: 0.0

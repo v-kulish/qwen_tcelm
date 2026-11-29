@@ -1,0 +1,80 @@
+{
+ "device": "NVIDIA GB10",
+ "libraries": {
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "machine": "aarch64",
+  "torch": "2.14.0+cu130",
+  "triton": "3.8.0",
+  "fla": "0.6.0",
+  "transformers": "5.23.0",
+  "flash_attn": null,
+  "lm_eval": "0.4.13",
+  "numpy": "2.5.5",
+  "tokenizers": "0.23.3",
+  "cuda": "13.0",
+  "cudnn": 92400,
+  "device_name": "NVIDIA GB10",
+  "device_capability": [
+   12,
+   1
+  ],
+  "device_count": 1
+ },
+ "runs": [
+  {
+   "micro": 2,
+   "compile": true,
+   "attn": "varlen",
+   "act_ckpt": false,
+   "data": "cosmopedia_v2",
+   "micro_step_s": 0.9422667026519775,
+   "fwd_bwd_tokens_per_s": 8693.929199603355,
+   "optimizer_step_s": 0.1382431983947754,
+   "est_step_s_256x4096": 120.7483811378479,
+   "est_tokens_per_s": 8683.97563693158,
+   "optimizer_share": 0.0011448865574185643,
+   "peak_mem_gb": 18.28497552871704,
+   "mean_visible_keys": 356.41773817274304,
+   "train_flops_per_token": 3002276024.3333335,
+   "mfu_vs_peak": 0.31794746159334725,
+   "peak_flops": 82000000000000.0
+  },
+  {
+   "micro": 4,
+   "compile": true,
+   "attn": "varlen",
+   "act_ckpt": false,
+   "data": "cosmopedia_v2",
+   "micro_step_s": 1.8842345476150513,
+   "fwd_bwd_tokens_per_s": 8695.308140240748,
+   "optimizer_step_s": 0.13010009129842123,
+   "est_step_s_256x4096": 120.7211111386617,
+   "est_tokens_per_s": 8685.937282300138,
+   "optimizer_share": 0.0010776913008113944,
+   "peak_mem_gb": 29.068451404571533,
+   "mean_visible_keys": 388.0577663845486,
+   "train_flops_per_token": 3007719121.666667,
+   "mfu_vs_peak": 0.31859584943379904,
+   "peak_flops": 82000000000000.0
+  },
+  {
+   "micro": 8,
+   "compile": true,
+   "attn": "varlen",
+   "act_ckpt": false,
+   "data": "cosmopedia_v2",
+   "micro_step_s": 3.70259952545166,
+   "fwd_bwd_tokens_per_s": 8849.99843346623,
+   "optimizer_step_s": 0.1271066665649414,
+   "est_step_s_256x4096": 118.61029148101807,
+   "est_tokens_per_s": 8840.514485775546,
+   "optimizer_share": 0.001071632697111136,
+   "peak_mem_gb": 52.2445011138916,
+   "mean_visible_keys": 386.9249572753906,
+   "train_flops_per_token": 3007524242.25,
+   "mfu_vs_peak": 0.32424465402356395,
+   "peak_flops": 82000000000000.0
+  }
+ ]
+}

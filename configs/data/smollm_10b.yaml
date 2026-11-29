@@ -1,0 +1,65 @@
+# Data preparation config for the E0/E1 baseline (TASK section 3).
+# Every value here is recorded in data/manifest.json.
+data_seed: 20261128
+
+tokenizer:
+  name: HuggingFaceTB/SmolLM2-360M
+  revision: f8027fd0eaeea54caa13c31d31b9fdc459c38b49
+
+sources:
+  corpus:
+    repo: HuggingFaceTB/smollm-corpus
+    revision: 3ba9d605774198c5868892d7a8deda78031a781f
+    license: ODC-By
+  fineweb_raw:
+    repo: HuggingFaceFW/fineweb
+    revision: 9bb295ddab0e05d785b879661af7260fed5140fc
+    dump: CC-MAIN-2025-26
+    license: ODC-By
+  pg19:
+    repo: emozilla/pg19          # parquet mirror of deepmind/pg19 (Apache-2.0); see DECISIONS.md
+    revision: d2f3c93e25bc848bd62bec2aa27a6bec14f4faf4
+    license: Apache-2.0 (dataset); texts are US public domain (Project Gutenberg)
+
+# Subset name -> share of training tokens. python-edu is excluded (share 0, never downloaded).
+mix:
+  fineweb_edu: 0.85
+  cosmopedia_v2: 0.15
+
+subsets:
+  fineweb_edu:
+    prefix: fineweb-edu-dedup/
+    # Used only to estimate tokens per file for file selection. The dataset card says 220B, but the
+    # measured SmolLM2-tokenizer rate on the first files is 0.3535 tok/parquet-byte x 550.07 GB = 194.4B
+    # (DECISIONS.md D-006); with 220B the 110% plan came out ~10% short.
+    est_total_tokens: 194.4e9
+  cosmopedia_v2:
+    prefix: cosmopedia-v2/
+    est_total_tokens: 28.0e9     # card value; measured 0.2304 tok/byte x 122.36 GB = 28.2B (consistent)
+
+train_tokens: 10_500_000_000
+oversample: 1.10                  # download ~110% of required tokens per subset
+shard_tokens: 100_000_000
+mix_window_tokens: 100_000_000    # T6 window
+mix_max_deficit_tokens: 200_000   # interleaver forces the lagging subset when its deficit exceeds this
+
+val:
+  val_fwe_tokens: 25_000_000
+  val_cosmo_tokens: 25_000_000
+  val_web_raw_tokens: 25_000_000
+  small_tokens: 10_000_000
+  val_long_min_docs: 200
+  val_long_target_docs: 250
+  val_long_min_tokens: 16384
+  probe_docs: 2000
+  probe_min_tokens: 512
+  ngram_n: 13
+  ngram_sample_frac: 0.01
+
+paths:
+  raw: data/raw
+  work: data/work
+  train: data/train
+  val: data/val
+  manifest: data/manifest.json
+  unigram: data/unigram_counts.npz

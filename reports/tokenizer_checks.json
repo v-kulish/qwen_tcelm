@@ -1,0 +1,103 @@
+{
+  "tokenizer": {
+    "name": "HuggingFaceTB/SmolLM2-360M",
+    "revision": "f8027fd0eaeea54caa13c31d31b9fdc459c38b49"
+  },
+  "class": "GPT2Tokenizer",
+  "len": 49152,
+  "vocab_size": 49152,
+  "vocab_ok": true,
+  "special_ids": {
+    "<|endoftext|>": 0,
+    "<|im_start|>": 1,
+    "<|im_end|>": 2
+  },
+  "eos_token": "<|endoftext|>",
+  "eos_id": 0,
+  "adds_bos": false,
+  "max_id_fits_uint16": true,
+  "number_splitting": {
+    "2024": [
+      "2",
+      "0",
+      "2",
+      "4"
+    ],
+    "12345": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "3.14159": [
+      "3",
+      ".",
+      "1",
+      "4",
+      "1",
+      "5",
+      "9"
+    ],
+    "1,000,000": [
+      "1",
+      ",",
+      "0",
+      "0",
+      "0",
+      ",",
+      "0",
+      "0",
+      "0"
+    ],
+    "x = 42 + 7": [
+      "x",
+      " =",
+      " ",
+      "4",
+      "2",
+      " +",
+      " ",
+      "7"
+    ],
+    "In 1999 there were 365 days.": [
+      "In",
+      " ",
+      "1",
+      "9",
+      "9",
+      "9",
+      " there",
+      " were",
+      " ",
+      "3",
+      "6",
+      "5",
+      " days",
+      "."
+    ]
+  },
+  "numbers_single_digit": true,
+  "round_trip": {
+    "n_docs": 974,
+    "n_failed": 0,
+    "failed_sources": [],
+    "sources": [
+      "CC-MAIN-2025-26/000_00042.parquet",
+      "cosmopedia-v2/train-00017-of-00104.parquet",
+      "cosmopedia-v2/train-00034-of-00104.parquet",
+      "cosmopedia-v2/train-00044-of-00104.parquet",
+      "cosmopedia-v2/train-00048-of-00104.parquet",
+      "cosmopedia-v2/train-00057-of-00104.parquet",
+      "cosmopedia-v2/train-00070-of-00104.parquet",
+      "cosmopedia-v2/train-00096-of-00104.parquet",
+      "data/test-00000-of-00001-29a571947c0b5ccc.parquet",
+      "data/train-00005-of-00023-87dece6a0ab708e8.parquet",
+      "data/validation-00000-of-00001-0f92e2337f79aeac.parquet",
+      "fineweb-edu-dedup/train-00061-of-00234.parquet",
+      "fineweb-edu-dedup/train-00077-of-00234.parquet",
+      "fineweb-edu-dedup/train-00090-of-00234.parquet",
+      "fineweb-edu-dedup/train-00119-of-00234.parquet"
+    ]
+  }
+}
