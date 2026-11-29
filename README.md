@@ -19,7 +19,7 @@ configs/        data/ model/ train/ (baseline, seeds, sweep/, branches/, smoke)
 src/tcelm/      model/  (model.py, kernels.py, loss.py)      data/ (download, prepare, loader, verify, tokenizer_checks)
                 train/  (trainer, optim, checkpoint, bench)   eval/ (run.py, export_hf.py)
                 hooks/  (aux.py, targets.py, flops.py: E2+ extension points, disabled)
-scripts/        launch.sh, smoke.sh, t8_real_data.sh, cloud_preflight.sh, sync_data.sh, sync_ckpt.sh
+scripts/        launch.sh, smoke.sh, t8_real_data.sh, cloud_preflight.sh, sync_data.sh, sync_ckpt.sh, memguard.sh
 tests/          T1–T11 + hooks + DDP
 reports/        systems.md, test_results.jsonl, tokenizer_checks.json, smoke/, bench_*.json
 data/           (not in git) raw/ work/ train/ val/ + manifest.json, unigram_counts.npz
@@ -127,5 +127,8 @@ TCELM_REMOTE=s3:bucket/tcelm scripts/sync_ckpt.sh up-run runs/baseline_s1
 
 ## Status
 
-See `reports/systems.md` (kernels, throughput), `reports/smoke/` (P3) and the decision log. Throughput on the
-DGX Spark is ~8.8k tokens/s (MFU 0.32 vs the measured 82 TFLOPS BF16 peak), i.e. ~13 days per 10B-token run.
+P0–P3 done (2026-11-29): the P3 smoke run (`reports/smoke.md`) passed every stage, and T8 passes on real data.
+Kernels and throughput: `reports/systems.md`; decisions: `DECISIONS.md`. On the DGX Spark the smoke run averaged
+9.7k tokens/s on real data (11.0–11.6k with an idle desktop), i.e. ~10.5–12 days per 10B-token run. One H100
+(Nebius) does 102.5k tokens/s (≈ 27 h per 10B run). On the Spark, run GPU jobs that are not the trainer or
+`tcelm.eval.run` under `scripts/memguard.sh` (D-024).

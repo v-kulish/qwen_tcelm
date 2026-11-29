@@ -92,3 +92,31 @@ def nvidia_smi_q() -> str:
         return subprocess.check_output(["nvidia-smi", "-q"], stderr=subprocess.STDOUT, timeout=30).decode()
     except Exception as e:  # pragma: no cover
         return f"nvidia-smi unavailable: {e}"
+
+
+# DGX Spark (GB10): the GPU allocates from the same 128 GB as the OS and the desktop, and that memory is pinned,
+# so the kernel cannot reclaim it. A job that overshoots does not get a clean CUDA OOM: the whole machine stalls
+# (seen 2026-11-29, DECISIONS D-024). Cap PyTorch's caching allocator so an overshoot raises OutOfMemoryError.
+UNIFIED_MEMORY_GPUS = ("GB10",)
+DEFAULT_UNIFIED_FRACTION = 0.75  # ~91 of 121.7 GiB; training at micro 8 peaks at ~56 GB
+
+
+def limit_gpu_memory(device: int | None = None) -> float | None:
+    """Apply TCELM_GPU_MEM_FRACTION (default 0.75 on unified-memory GPUs, no cap elsewhere; 0 or 1 disables).
+    Returns the fraction applied, or None."""
+    import torch
+
+    if not torch.cuda.is_available():
+        return None
+    dev = int(os.environ.get("LOCAL_RANK", 0)) if device is None else device
+    env = os.environ.get("TCELM_GPU_MEM_FRACTION")
+    if env is not None:
+        frac = float(env)
+    elif any(n in torch.cuda.get_device_name(dev) for n in UNIFIED_MEMORY_GPUS):
+        frac = DEFAULT_UNIFIED_FRACTION
+    else:
+        return None
+    if not 0 < frac < 1:
+        return None
+    torch.cuda.set_per_process_memory_fraction(frac, dev)
+    return frac

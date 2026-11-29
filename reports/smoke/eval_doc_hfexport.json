@@ -1,0 +1,25 @@
+{
+  "model": "runs/smoke/exports/0.3B_decayed_step000286",
+  "protocol": "doc",
+  "sets": {
+    "val_fwe_small": {
+      "loss": 3.9699613907698224,
+      "bpb": 1.2496776219910892,
+      "tokens": 509479,
+      "bytes": 2335012
+    },
+    "val_cosmo_small": {
+      "loss": 3.241115920994256,
+      "bpb": 0.8936312190422204,
+      "tokens": 354746,
+      "bytes": 1856215
+    },
+    "val_web_raw_small": {
+      "loss": 4.105732614379899,
+      "bpb": 1.2710979243570866,
+      "tokens": 392724,
+      "bytes": 1830095
+    }
+  },
+  "peak_gpu_mem_gb": 4.21
+}

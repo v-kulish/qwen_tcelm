@@ -181,7 +181,6 @@ def run_hfval(args) -> dict:
     for name in args.sets:
         vs = ValStream(args.val_dir, name)
         tot, n, nbytes = 0.0, 0, 0
-        batch = []
 
         def flush(batch):
             nonlocal tot, n, nbytes
@@ -191,19 +190,25 @@ def run_hfval(args) -> dict:
             for i, (s, e) in enumerate(batch):
                 ids[i, :e - s] = torch.from_numpy(vs.read(s, e - s).astype(np.int64))
                 mask[i, :e - s] = 1
-            logits = model(input_ids=ids.cuda(), attention_mask=mask.cuda()).logits.float()
-            lp = torch.log_softmax(logits[:, :-1], -1).gather(-1, ids[:, 1:, None].cuda())[..., 0]
-            m = mask[:, 1:].cuda().bool()
-            tot += float(-(lp[m]).double().sum())
+            logits = model(input_ids=ids.cuda(), attention_mask=mask.cuda()).logits  # BF16 [B, L, V]
+            tgt, m = ids[:, 1:].cuda(), mask[:, 1:].cuda().bool()
+            for i in range(len(batch)):  # FP32 log-probs one row at a time: <= 4096 x 49152 x 4 B = 0.8 GB
+                lp = torch.log_softmax(logits[i, :-1].float(), -1).gather(-1, tgt[i, :, None])[:, 0]
+                tot += float(-(lp[m[i]]).double().sum())
             n += int(m.sum())
             nbytes += int(tok_bytes[ids[:, 1:][m.cpu()].numpy()].sum())
+            del logits
 
-        # sort-free simple batching: windows of similar length are rare to align; use batch of 1 for long ones
-        for d, s, e in _doc_windows(vs, 4096, args.max_docs):
-            batch.append((s, e))
-            if sum(x[1] - x[0] for x in batch) >= args.batch_tokens:
+        # Batches are bounded by PADDED tokens (rows x longest window <= --batch-tokens), longest first. Bounding
+        # the sum of unpadded lengths instead let 25 short documents ride along with one 4096-token window
+        # (25 x 4096 padded, ~47 GB of logits), which exhausted the Spark's unified memory (D-024).
+        wins = sorted(((s, e) for _, s, e in _doc_windows(vs, 4096, args.max_docs)), key=lambda w: w[0] - w[1])
+        batch = []
+        for s, e in wins:
+            if batch and (len(batch) + 1) * (batch[0][1] - batch[0][0]) > args.batch_tokens:
                 flush(batch)
                 batch = []
+            batch.append((s, e))
         if batch:
             flush(batch)
         res["sets"][name] = {"loss": tot / n, "bpb": tot / LN2 / max(1, nbytes), "tokens": n, "bytes": nbytes}
@@ -296,8 +301,13 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--batch-size", default="16")
     a = ap.parse_args()
+    from tcelm.utils import limit_gpu_memory
+
+    limit_gpu_memory()
     fn = {"internal": run_internal, "docval": run_docval_internal, "hfval": run_hfval, "bench": run_bench}[a.mode]
     res = fn(a)
+    if torch.cuda.is_available():
+        res["peak_gpu_mem_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 2)
     atomic_write_json(a.out, res)
     print(f"wrote {a.out}")
 

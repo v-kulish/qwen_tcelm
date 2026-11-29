@@ -229,3 +229,38 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   11.0059 equals the Spark smoke run's (same init and data). Projections: 1B-token LR-sweep point ≈ 2.7 h on one
   H100; 10B run ≈ 27 h on one H100, ≈ 3.6 h on 8 if scaling reaches ~93% (to be measured by an 8-GPU preflight).
   Report: `reports/cloud/preflight_tcelm-a_h100/`.
+
+### D-023 T8 on real data: noise-floor control
+- **Design:** full 477M model, real data, global batch 32 × 4096, production attention (varlen FlashAttention).
+  A: 100 steps at micro 8, checkpoint at step 50. B: resume A@50 with micro 4 / accum 8. C: resume A@50 with
+  A's own split (micro 8): the run-to-run noise floor of the nondeterministic kernel.
+- **Tried first:** comparing A with an independent B run from step 0. Two identically configured runs already
+  diverged before step 50 (max 0.975 at a spike), so the test could not separate resume errors from kernel noise.
+- **Result (2026-11-29):** step 51 |B−A| 2.4e-6 (C: 0); steps 51–55 max |B−A| 1.5e-4 vs |C−A| 5.8e-5 (< 1e-3: pass);
+  steps 51–100 mean |B−A| 0.037 vs |C−A| 0.035. A different micro-batch split adds no more drift than the
+  kernel's own noise. Strict 1e-3 at every step is not reachable with this kernel (C exceeds it from step 59);
+  TASK requires it in deterministic mode, which T8 (D-017) meets. At batch 32 the run is near the edge of
+  stability (one batch spikes the loss to 9.6–10.2 in all three runs), which amplifies the noise after step 58.
+- **Offset after step 70 is noise:** B and C agreed with each other after step 70 (mean 3.8e-3) but both ended
+  0.034 above A (step 100: 6.204 / 6.238 / 6.238). A second control C2, identical to C, ended at 6.207, next to
+  A: two identical runs end 0.032 apart, so the B/C agreement was coincidence. C2's steps 51–55 max |C2−A| is
+  1.2e-4, so B's 1.5e-4 lies within the spread of two noise-floor runs. Also checked: the data (the loader is a
+  pure function of the step), code (no numerics changes between A and B/C), optimizer and schedule state (in
+  the checkpoint).
+
+### D-024 GPU memory cap on the Spark (unified memory)
+- **Incident (2026-11-29 21:28–21:37):** smoke stage E's `hfval` on the HF export filled the Spark's memory and the
+  machine froze (desktop included) until a hard reset. The kernel logged NVRM out-of-memory errors from 21:28,
+  journald memory pressure from 21:34 and hung GPU tasks at 21:37. No OOM kill: GPU allocations on GB10 come
+  from the same pinned system memory, which the kernel cannot reclaim.
+- **Cause:** `hfval` bounded each batch by the sum of unpadded window lengths (16k tokens) and then padded every
+  row to the longest window, so up to 25 short documents joined one 4096-token window: 25 × 4096 padded tokens.
+  It then made FP32 logits and log-softmax of the whole batch: ~19 GiB each plus 9 GiB of BF16 logits, on top of
+  the transformers reference implementations' activations.
+- **Fixes:** (1) `hfval` bounds batches by padded tokens (rows × longest ≤ `--batch-tokens`, longest first) and
+  computes FP32 log-probs one row at a time; peak GPU memory ~5 GB, results unchanged (val_fwe_small 3.96996
+  vs 3.96997 before). (2) `tcelm.utils.limit_gpu_memory()`, called by the trainer and `tcelm.eval.run`, caps
+  PyTorch's allocator at 75% of device memory on GB10 (≈ 91 GiB; `TCELM_GPU_MEM_FRACTION` overrides, 0 disables),
+  so an overshoot raises `OutOfMemoryError` instead of freezing the machine. Training peaks at 34 GB (micro 4) /
+  56 GB (micro 8). (3) `scripts/memguard.sh` kills a wrapped command when MemAvailable drops below 12 GB (covers
+  non-PyTorch memory); smoke stage E uses it and skips evals whose output exists.

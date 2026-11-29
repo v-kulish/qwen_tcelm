@@ -1,0 +1,41 @@
+reusing runs/_t8_real/A
+resumed from runs/_t8_real/A/checkpoints/step_000050 at step 50 (micro=8, accum=4, world=1)
+{"world_size": 1, "micro_batch_seqs": 8, "grad_accum": 4, "start_step": 50, "end_step": 100, "decay_start": 80}
+step     60 | loss 6.9835 ce 6.9721 | gn 0.818 | lr 2.00e-03 | 10,071 tok/s | mfu 0.404 | 54.1 GB
+step     70 | loss 6.7571 ce 6.7453 | gn 0.955 | lr 2.00e-03 | 10,305 tok/s | mfu 0.414 | 54.1 GB
+step     80 | loss 6.6719 ce 6.6602 | gn 0.594 | lr 2.00e-03 | 10,287 tok/s | mfu 0.413 | 54.1 GB
+step     90 | loss 6.5171 ce 6.5052 | gn 0.383 | lr 5.86e-04 | 10,200 tok/s | mfu 0.410 | 54.1 GB
+step    100 | loss 6.2383 ce 6.2261 | gn 0.281 | lr 0.00e+00 | 10,312 tok/s | mfu 0.414 | 54.1 GB
+  saved runs/_t8_real/C/checkpoints/step_000100
+resumed from runs/_t8_real/A/checkpoints/step_000050 at step 50 (micro=4, accum=8, world=1)
+{"world_size": 1, "micro_batch_seqs": 4, "grad_accum": 8, "start_step": 50, "end_step": 100, "decay_start": 80}
+step     60 | loss 6.9445 ce 6.9331 | gn 0.548 | lr 2.00e-03 | 10,214 tok/s | mfu 0.410 | 32.5 GB
+step     70 | loss 6.7523 ce 6.7406 | gn 0.480 | lr 2.00e-03 | 10,068 tok/s | mfu 0.404 | 32.5 GB
+step     80 | loss 6.6626 ce 6.6508 | gn 0.510 | lr 2.00e-03 | 10,150 tok/s | mfu 0.408 | 32.5 GB
+step     90 | loss 6.5149 ce 6.5030 | gn 0.352 | lr 5.86e-04 | 9,265 tok/s | mfu 0.372 | 32.5 GB
+step    100 | loss 6.2377 ce 6.2255 | gn 0.281 | lr 0.00e+00 | 10,182 tok/s | mfu 0.409 | 32.5 GB
+  saved runs/_t8_real/B/checkpoints/step_000100
+{
+ "test": "T8-real",
+ "time": "2026-11-29T21:18:22",
+ "model": "477M full",
+ "data": "real (data/train)",
+ "global_batch": "32x4096",
+ "attn": "varlen (FA, nondeterministic dq)",
+ "design": "A 0-100 micro8; B and C resume A@50: C micro8 (noise floor), B micro4/accum8",
+ "B_step51": 2.3834228519703515e-06,
+ "C_step51": 0.0,
+ "B_max_51_55": 0.00014884109497081965,
+ "C_max_51_55": 5.796813964842329e-05,
+ "B_max_51_100": 0.3907188583374026,
+ "C_max_51_100": 0.13687183990478502,
+ "B_mean_51_100": 0.0370861972961427,
+ "C_mean_51_100": 0.034805450424194306,
+ "loss_step100": {
+  "A": 6.204355071258545,
+  "B": 6.2377131591796875,
+  "C": 6.238292958068848
+ },
+ "pass_resume_1e-3_steps_51_55": true,
+ "pass_strict_1e-3_all_steps": false
+}

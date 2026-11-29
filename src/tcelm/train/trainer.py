@@ -543,6 +543,11 @@ def main(argv=None):
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args(argv)
     cfg = load_config(a.config, a.overrides)
+    from tcelm.utils import limit_gpu_memory
+
+    frac = limit_gpu_memory()
+    if frac:
+        print(f"[trainer] PyTorch GPU memory capped at {frac:.0%} of device memory (TCELM_GPU_MEM_FRACTION)")
     res = train(cfg)
     if res.get("preempted"):
         sys.exit(EXIT_PREEMPTED)

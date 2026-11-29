@@ -1,0 +1,67 @@
+{
+  "git": {
+    "commit": "1c73b70e70e3178091f4e6e6cc3273ad2a79d2b0",
+    "dirty": true
+  },
+  "container_digest": "none (venv: requirements.lock)",
+  "libraries": {
+    "python": "3.12.3",
+    "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+    "machine": "aarch64",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "fla": "0.6.0",
+    "transformers": "5.23.0",
+    "flash_attn": null,
+    "lm_eval": "0.4.13",
+    "numpy": "2.5.5",
+    "tokenizers": "0.23.3",
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device_name": "NVIDIA GB10",
+    "device_capability": [
+      12,
+      1
+    ],
+    "device_count": 1
+  },
+  "world_size": 1,
+  "micro_batch_seqs": 4,
+  "grad_accum": 64,
+  "data_manifest_hash": "ff66050c7a15d1597e3780a5052deace0f67c7eaca53e0f4a2ee8263e77e163a",
+  "accounting": {
+    "total_params": 476720592,
+    "backbone_params": 476720592,
+    "embedding_params": 50331648,
+    "aux_params": 0,
+    "train_flops_per_token_backbone": 3293368320.0,
+    "train_flops_per_token_aux": 0.0,
+    "flops_per_token_teacher": 0.0,
+    "train_flops_per_token_total": 3293368320.0,
+    "detail": {
+      "matmul_params": 476397568,
+      "fwd_flops_per_token": 1097789440.0,
+      "train_flops_per_token": 3293368320.0,
+      "attn_mean_ctx": 2048.5,
+      "attention_share": 0.10700520493255974,
+      "deltanet_share": 0.025073223513609313
+    }
+  },
+  "peak_bf16_flops_total": 82000000000000.0,
+  "argv": [
+    "/home/dianegative/qwen_tcelm/src/tcelm/train/trainer.py",
+    "--config",
+    "configs/train/smoke.yaml",
+    "run.resume=runs/smoke/checkpoints/step_000120",
+    "data.micro_batch_seqs=4"
+  ],
+  "resume_from": "runs/smoke/checkpoints/step_000120",
+  "hostname": "spark-e63b",
+  "start_step": 120,
+  "end_step": 286,
+  "decay_start": 229,
+  "lineage": [
+    "runs/smoke/checkpoints/step_000120"
+  ],
+  "branch_of": ""
+}

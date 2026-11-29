@@ -1,0 +1,24 @@
+{
+  "ckpt": "runs/smoke/checkpoints/step_000286",
+  "protocol": "doc",
+  "sets": {
+    "val_fwe_small": {
+      "loss": 3.9699092059651613,
+      "bpb": 1.2496611950850884,
+      "tokens": 509479,
+      "bytes": 2335012
+    },
+    "val_cosmo_small": {
+      "loss": 3.241000839309435,
+      "bpb": 0.8935994890489704,
+      "tokens": 354746,
+      "bytes": 1856215
+    },
+    "val_web_raw_small": {
+      "loss": 4.105660605454401,
+      "bpb": 1.2710756310408062,
+      "tokens": 392724,
+      "bytes": 1830095
+    }
+  }
+}

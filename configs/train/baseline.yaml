@@ -8,7 +8,7 @@ data:
   manifest: data/manifest.json
   seq_len: 4096
   global_batch_seqs: 256        # 2^20 tokens per step
-  micro_batch_seqs: 0           # 0 = auto from GPU memory (Spark: 8, accum 32)
+  micro_batch_seqs: 0           # 0 = auto (auto_micro_batch): Spark 4 (accum 64, D-018); GPUs > 70 GB 8
   val_sets: [val_fwe_small, val_cosmo_small, val_web_raw_small]
 train:
   total_steps: 9537             # ~10.0B tokens

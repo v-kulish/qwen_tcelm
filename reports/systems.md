@@ -73,7 +73,7 @@ DECISIONS D-012 mattered more than GEMM tuning (cuBLAS vs cuBLASLt made no diffe
 
 | Item | Spec assumption | Measured / projected on the Spark |
 |---|---|---|
-| Sustained throughput | ≈ 15k tok/s | **≈ 9.3k tok/s** (micro-benchmark; sustained real-data number: see §5) |
+| Sustained throughput | ≈ 15k tok/s | **≈ 9.3k tok/s** micro-benchmark; real data (§5): 9.7k overall, 11.0–11.6k with a quiet desktop |
 | 10B-token run | ≈ 7.4 days | **≈ 12.4 days** (+ validation ≈ 4%, checkpoints negligible) |
 | LR sweep (3 × 1B) | ≈ 2.5 days | **≈ 3.7 days** |
 | Seed-0 run + decay branches (+1.43B) | ≈ 8.5 days | **≈ 14.3 days** |
@@ -87,6 +87,33 @@ takes ≈ 2.7 h on one H100, a 10B run ≈ 27 h. 8× H100 would be ≈ 3.6 h per
 (TASK 7.3); not yet measured. `scripts/cloud_preflight.sh` checks MFU ≥ 0.20, all-reduce bus bandwidth and
 checkpoint write time before any run.
 
-## 5. Sustained throughput on real data
+## 5. Sustained throughput on real data (P3 smoke run, `reports/smoke.md`)
 
-*(filled in from the smoke run, P3)*
+Production model and batch (256 × 4096), real data stream, 300M tokens, 2026-11-29, desktop session active.
+Medians of per-step tokens/s over 20-step windows; GPU telemetry is logged per step in `metrics.jsonl`:
+
+| Steps | Time | Micro × accum | Tokens/s | SM clock (MHz) | GPU temp (°C) | Power (W) | Throttle flags |
+|---|---|---|---|---|---|---|---|
+| 1–40 | 11:26–12:40 | 8 × 32 | 9.2k | 2,496–2,502 | 71–74 | 66–68 | none |
+| 41–120 | 12:42–14:53 | 8 × 32 | 11.1–11.6k | 2,405–2,489 | 68–72 | 62–74 | none |
+| 121–200 | 14:58–17:10 | 4 × 64 | 11.0–11.3k | 2,437–2,496 | 68–76 | 61–73 | none |
+| 201–240 | 17:16–18:28 | 4 × 64 | 9.1–9.7k | 2,496–2,502 | 76 | 69–71 | none |
+| 241–286 | 18:30–20:03 | 4 × 64 | 8.7k | 2,496–2,502 | 74–76 | 67 | none |
+| branch 104–125 | 20:13–20:51 | 4 × 64 | 10.2–11.1k | 2,489 | 76–77 | 72–73 | none |
+
+- **Whole run:** 300M tokens in 8.60 h of training wall time = **9.7k tokens/s** including validation (~205 s per
+  evaluation of 3 × 2M tokens every 50 steps) and checkpoints (3.6–3.7% overhead); 10.1k tokens/s pure step time.
+- **The slow stretches are not the GPU throttling:** clock, temperature, power and throttle flags are the same in
+  fast and slow windows. The GB10 also drives the display, and graphics contexts share its SMs: during training
+  `nvidia-smi pmon` showed gnome-shell at ~5% and a browser GPU process at ~5% SM time (training process 83%).
+  This explains part of the drop (24% at its worst). The rest is unexplained; unified-memory bandwidth taken by
+  CPU-side work (the data upload to Nebius ran in the afternoon) is a candidate that was not measured.
+- **Real data is faster than the P1 micro-benchmark** (§2, 9.3k at micro 4): 11.0–11.6k in the quiet stretches.
+- **Micro 4 vs 8 on real data:** in T8-real (batch 32 × 4096, same data and steps, back-to-back runs) micro 8 ran
+  1.2% faster (10,291 vs 10,168 tokens/s, steps 56–100) at 55 vs 33 GB reserved. The smoke run's 11.6k (micro 8)
+  vs 11.1–11.3k (micro 4) is in different time windows and confounded by the desktop. Micro 4 stays the Spark
+  default (D-018): at most a few percent slower, with 22 GB more headroom under the 75% memory cap (D-024).
+- **10B-token run on the Spark:** ≈ 10.4 days at 11.5k tokens/s (quiet desktop, incl. up to ~4% validation and
+  checkpoint overhead), ≈ 11.9 days at the smoke run's overall 9.7k, ≈ 13.8 days at 8.7k. Seed 0 with its decay
+  branches (+1.43B tokens) adds 14%. Keeping the desktop idle (screen locked, browsers closed) or running headless
+  during long runs recovers most of the difference.

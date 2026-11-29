@@ -1,0 +1,96 @@
+model:
+  vocab_size: 49152
+  d_model: 1024
+  n_layers: 28
+  layer_pattern:
+  - linear
+  - linear
+  - linear
+  - full
+  ffn_dim: 3072
+  norm_eps: 1.0e-06
+  tie_embeddings: true
+  max_seq_len: 4096
+  n_heads: 8
+  n_kv_heads: 2
+  head_dim: 256
+  rope_theta: 10000000.0
+  partial_rotary_factor: 0.25
+  dn_num_k_heads: 8
+  dn_num_v_heads: 8
+  dn_head_k_dim: 128
+  dn_head_v_dim: 128
+  dn_conv_kernel: 4
+  init_std: 0.02
+  dn_A_min: 0.01
+  dn_A_max: 16.0
+  dn_dt_min: 0.001
+  dn_dt_max: 0.1
+  dn_dt_floor: 0.0001
+  attn_backend: auto
+  dn_backend: fla
+  conv_backend: fla
+  gated_norm_backend: fla
+  mtp:
+    enabled: false
+    num_layers: 1
+    loss_weight: 0.3
+  logit_prior:
+    enabled: false
+    beta: 0.0
+    learnable: false
+    counts_path: data/unigram_counts.npz
+    counts_key: all
+    smoothing: 1.0
+data:
+  train_dir: data/train
+  val_dir: data/val
+  manifest: data/manifest.json
+  seq_len: 4096
+  global_batch_seqs: 256
+  micro_batch_seqs: 0
+  skip_ranges: []
+  val_sets:
+  - val_fwe_small
+  - val_cosmo_small
+  - val_web_raw_small
+  synthetic: false
+train:
+  total_steps: 125
+  warmup_steps: 50
+  decay_start: 100
+  decay_frac: 0.2
+  decay_shape: 1-sqrt
+  peak_lr: 0.002
+  min_lr: 0.0
+  beta1: 0.9
+  beta2: 0.95
+  eps: 1.0e-08
+  weight_decay: 0.1
+  grad_clip: 1.0
+  z_loss: 0.0001
+  ce_chunk_tokens: 8192
+  init_seed: 0
+  precision: bf16
+  compile: true
+  activation_checkpointing: false
+  deterministic: false
+  ckpt_every: 0
+  ckpt_keep: 3
+  ckpt_milestones: []
+  ckpt_every_minutes: 0.0
+  export_every_tokens: 0.0
+  export_final: true
+  log_every: 1
+  diag_every: 25
+  val_every: 50
+  val_max_tokens: 2000000
+  wandb: false
+  wandb_project: tcelm
+  stop_after_steps: 0
+aux: []
+run:
+  name: smoke_d125
+  out_dir: runs
+  resume: runs/smoke/checkpoints/step_000100
+  branch_of: smoke@100

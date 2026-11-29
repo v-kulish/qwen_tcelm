@@ -23,20 +23,24 @@ if [[ $STAGE == all || $STAGE == C ]]; then
   scripts/launch.sh configs/train/branches/smoke_decay.yaml --resume $R/checkpoints/step_000100
 fi
 FINAL=$R/checkpoints/step_000286
-EXPORT=$(ls -d $R/exports/final_* | tail -1)
+# the export of the last step: named "final_<tokens>B_..." unless that step is already on the export schedule
+# (export_every_tokens), as it is here (0.3B), in which case the scheduled name is used
+EXPORT=$(ls -d $R/exports/*_step000286 | tail -1)
 if [[ $STAGE == all || $STAGE == D ]]; then
   TCELM_T7_CKPT=$FINAL $PY -m pytest tests/test_t7_hf_export.py -q -p no:cacheprovider | tail -2
 fi
 if [[ $STAGE == all || $STAGE == E ]]; then
-  $PY -m tcelm.eval.run internal --ckpt $FINAL --out reports/smoke/eval_internal.json --max-tokens 2000000 \
-      --max-long-windows 64
-  $PY -m tcelm.eval.run docval --ckpt $FINAL --out reports/smoke/eval_doc.json --max-docs 500 \
-      --sets val_fwe_small val_cosmo_small val_web_raw_small
-  $PY -m tcelm.eval.run hfval --model "$EXPORT" --out reports/smoke/eval_doc_hfexport.json --max-docs 500 \
-      --sets val_fwe_small val_cosmo_small val_web_raw_small
-  $PY -m tcelm.eval.run hfval --model HuggingFaceTB/SmolLM2-135M --out reports/smoke/eval_doc_smollm2_135m.json \
-      --max-docs 500 --sets val_fwe_small val_cosmo_small val_web_raw_small
-  $PY -m tcelm.eval.run bench --model "$EXPORT" --out reports/smoke/bench_export.json --limit 200
-  $PY -m tcelm.eval.run bench --model HuggingFaceTB/SmolLM2-135M --out reports/smoke/bench_smollm2_135m.json --limit 200
+  # each eval runs under scripts/memguard.sh (D-024) and is skipped if its output already exists
+  ev(){ local out=$1; shift; [[ -f $out ]] && { echo "have $out"; return; }
+        scripts/memguard.sh $PY -m tcelm.eval.run "$@" --out "$out"; }
+  ev reports/smoke/eval_internal.json internal --ckpt $FINAL --max-tokens 2000000 --max-long-windows 64
+  ev reports/smoke/eval_doc.json docval --ckpt $FINAL --max-docs 500 \
+     --sets val_fwe_small val_cosmo_small val_web_raw_small
+  ev reports/smoke/eval_doc_hfexport.json hfval --model "$EXPORT" --max-docs 500 \
+     --sets val_fwe_small val_cosmo_small val_web_raw_small
+  ev reports/smoke/eval_doc_smollm2_135m.json hfval --model HuggingFaceTB/SmolLM2-135M --max-docs 500 \
+     --sets val_fwe_small val_cosmo_small val_web_raw_small
+  ev reports/smoke/bench_export.json bench --model "$EXPORT" --limit 200
+  ev reports/smoke/bench_smollm2_135m.json bench --model HuggingFaceTB/SmolLM2-135M --limit 200
 fi
 echo "smoke stage $STAGE done"

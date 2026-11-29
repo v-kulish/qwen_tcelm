@@ -1,0 +1,105 @@
+{
+  "model": "HuggingFaceTB/SmolLM2-135M",
+  "limit": 200,
+  "tasks": {
+    "hellaswag": {
+      "metric": "acc_norm",
+      "value": 0.465,
+      "stderr": 0.035357115664894155,
+      "all": {
+        "sample_len": 200,
+        "acc,none": 0.425,
+        "acc_stderr,none": 0.03504304603451139,
+        "acc_norm,none": 0.465,
+        "acc_norm_stderr,none": 0.035357115664894155
+      }
+    },
+    "arc_easy": {
+      "metric": "acc_norm",
+      "value": 0.56,
+      "stderr": 0.03518793763172075,
+      "all": {
+        "sample_len": 200,
+        "acc,none": 0.585,
+        "acc_stderr,none": 0.034928138718973545,
+        "acc_norm,none": 0.56,
+        "acc_norm_stderr,none": 0.03518793763172075
+      }
+    },
+    "arc_challenge": {
+      "metric": "acc_norm",
+      "value": 0.275,
+      "stderr": 0.03165255790786193,
+      "all": {
+        "sample_len": 200,
+        "acc,none": 0.245,
+        "acc_stderr,none": 0.03048807329211419,
+        "acc_norm,none": 0.275,
+        "acc_norm_stderr,none": 0.03165255790786193
+      }
+    },
+    "piqa": {
+      "metric": "acc_norm",
+      "value": 0.685,
+      "stderr": 0.032928657464464904,
+      "all": {
+        "sample_len": 200,
+        "acc,none": 0.65,
+        "acc_stderr,none": 0.0338114785302567,
+        "acc_norm,none": 0.685,
+        "acc_norm_stderr,none": 0.032928657464464904
+      }
+    },
+    "winogrande": {
+      "metric": "acc",
+      "value": 0.49,
+      "stderr": 0.035436970729343695,
+      "all": {
+        "sample_len": 200,
+        "acc,none": 0.49,
+        "acc_stderr,none": 0.035436970729343695
+      }
+    },
+    "openbookqa": {
+      "metric": "acc_norm",
+      "value": 0.365,
+      "stderr": 0.034127679271557736,
+      "all": {
+        "sample_len": 200,
+        "acc,none": 0.22,
+        "acc_stderr,none": 0.02936514188266327,
+        "acc_norm,none": 0.365,
+        "acc_norm_stderr,none": 0.034127679271557736
+      }
+    },
+    "lambada_openai": {
+      "metric": "acc",
+      "value": 0.43,
+      "stderr": 0.035094989549183324,
+      "all": {
+        "sample_len": 200,
+        "perplexity,none": 18.215634675882495,
+        "perplexity_stderr,none": 3.1332171053629683,
+        "acc,none": 0.43,
+        "acc_stderr,none": 0.035094989549183324
+      }
+    },
+    "sciq": {
+      "metric": "acc_norm",
+      "value": 0.81,
+      "stderr": 0.027809473820460073,
+      "all": {
+        "sample_len": 200,
+        "acc,none": 0.84,
+        "acc_stderr,none": 0.025988014245457665,
+        "acc_norm,none": 0.81,
+        "acc_norm_stderr,none": 0.027809473820460073
+      }
+    }
+  },
+  "seconds": 26.5,
+  "versions": {
+    "lm_eval": "0.4.13"
+  },
+  "peak_gpu_mem_gb": 2.65
+}

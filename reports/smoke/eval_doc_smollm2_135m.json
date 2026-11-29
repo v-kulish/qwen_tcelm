@@ -1,0 +1,25 @@
+{
+  "model": "HuggingFaceTB/SmolLM2-135M",
+  "protocol": "doc",
+  "sets": {
+    "val_fwe_small": {
+      "loss": 2.7499022988947113,
+      "bpb": 0.865623371950274,
+      "tokens": 509479,
+      "bytes": 2335012
+    },
+    "val_cosmo_small": {
+      "loss": 1.8030968246288386,
+      "bpb": 0.4971447034668037,
+      "tokens": 354746,
+      "bytes": 1856215
+    },
+    "val_web_raw_small": {
+      "loss": 2.8053970067441267,
+      "bpb": 0.868525704713632,
+      "tokens": 392724,
+      "bytes": 1830095
+    }
+  },
+  "peak_gpu_mem_gb": 3.52
+}
