@@ -84,3 +84,6 @@
 {"test": "T9", "time": "2026-11-29T01:43:38", "device": "NVIDIA GB10", "init_ce": 11.046213150024414, "ln_vocab": 10.802672816507345, "final_ce_after_200": 0.007425174117088318, "ce_at": [11.046213150024414, 0.07105615735054016, 0.0024236422032117844, 0.002947721630334854, 0.007425174117088318]}
 {"test": "T10", "time": "2026-11-29T01:43:42", "device": "NVIDIA GB10", "base_params": 17256344, "mtp_params": 787840, "mtp_ce_start": 10.962712287902832, "mtp_ce_end": 0.0010439098114147782}
 {"test": "T11", "time": "2026-11-29T01:43:46", "device": "NVIDIA GB10", "layers": [0, 1, 4, 14, 27, 28], "shape": [512, 1024], "status": "pass"}
+{"test": "T5", "time": "2026-11-29T02:26:14", "device": "NVIDIA GB10", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T6", "time": "2026-11-29T02:26:14", "device": "NVIDIA GB10", "n_windows": 105, "worst_abs_dev_pp": 0.19580599999999837, "min_fwe": 0.84993907, "max_fwe": 0.85195806}
+{"test": "preempt", "time": "2026-11-29T02:44:50", "device": "NVIDIA GB10", "stopped_at_step": 15, "stop_seconds": 4.35, "exit_code": 75, "bitwise_equal_after_resume": true}

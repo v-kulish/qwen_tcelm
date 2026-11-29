@@ -1,0 +1,936 @@
+{
+  "created": "2026-11-29T02:19:11",
+  "data_seed": 20261128,
+  "mix": {
+    "fineweb_edu": 0.85,
+    "cosmopedia_v2": 0.15
+  },
+  "tokenizer": {
+    "name": "HuggingFaceTB/SmolLM2-360M",
+    "revision": "f8027fd0eaeea54caa13c31d31b9fdc459c38b49"
+  },
+  "sources": {
+    "corpus": {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "license": "ODC-By"
+    },
+    "fineweb_raw": {
+      "repo": "HuggingFaceFW/fineweb",
+      "revision": "9bb295ddab0e05d785b879661af7260fed5140fc",
+      "dump": "CC-MAIN-2025-26",
+      "license": "ODC-By"
+    },
+    "pg19": {
+      "repo": "emozilla/pg19",
+      "revision": "d2f3c93e25bc848bd62bec2aa27a6bec14f4faf4",
+      "license": "Apache-2.0 (dataset); texts are US public domain (Project Gutenberg)"
+    }
+  },
+  "eos_id": 0,
+  "bos": null,
+  "dtype": "uint16",
+  "train_tokens": 10500000000,
+  "shard_tokens": 100000000,
+  "downloaded_files": [
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00180-of-00234.parquet",
+      "size": 2389693216,
+      "sha256_verified": "86d26943ef7ee421b91e3b1d688e0008c6349f6957a876ad4a20a5048bab8f0c"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00061-of-00234.parquet",
+      "size": 2259554230,
+      "sha256_verified": "98d6c5f4a358d5cb80a0ec05d9588eeb130a2a4171b7d024407e7100bf044dc3"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00118-of-00234.parquet",
+      "size": 2314512817,
+      "sha256_verified": "b191bd946b382c60c8dd58770d393bbe73e80bd454ffbdceecd051e468d7b12e"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00002-of-00234.parquet",
+      "size": 2361762002,
+      "sha256_verified": "6852af18f8f2441e68b37fe70794ceaebab6cf83ba3e9e842e7eec7fd34aafd9"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00190-of-00234.parquet",
+      "size": 2401466123,
+      "sha256_verified": "a016775b5343f7be97cd0e7b8d3a042df92d2c84ae286af1b3afa1f6fcfa5897"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00148-of-00234.parquet",
+      "size": 2354095196,
+      "sha256_verified": "296bd16a071828c80dc3e6a48a2a72983b0d93d4522e499f8047b58b27397658"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00090-of-00234.parquet",
+      "size": 2286420944,
+      "sha256_verified": "4cfb6d542c6b73e05fbefae4f5866cdd1c99a2a7768e50df4222d1855b242c8a"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00136-of-00234.parquet",
+      "size": 2335105743,
+      "sha256_verified": "9dd3c6dbe865a2122e30339d268aaa6b0f54165e65720c2f12f6f59e112674f8"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00182-of-00234.parquet",
+      "size": 2403680048,
+      "sha256_verified": "89d7dd9c2a834083ad2fbdb1f581184d99bcac13e5b513e6545980b219c5ddef"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00119-of-00234.parquet",
+      "size": 2308301753,
+      "sha256_verified": "b5a0acbca28797bc03ac8795a712e1d87c8cd5a076c415a541871f658defce1f"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00077-of-00234.parquet",
+      "size": 2288757764,
+      "sha256_verified": "b256c76809ff4bf2d646612fea8c89b11787db18b6f768086b6745e1e8cfb7e5"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "fineweb-edu-dedup/train-00212-of-00234.parquet",
+      "size": 2451714671,
+      "sha256_verified": "6e521262ab56c5b2dfbce61ab44d0f4a1dce82bdfbda84db05f73a9caad39a50"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "cosmopedia-v2/train-00048-of-00104.parquet",
+      "size": 1176394240,
+      "sha256_verified": "c5468c749c247ac2030ce2cbdc7f03b9e166e70c6f9e0b637e1fe91f78b51862"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "cosmopedia-v2/train-00057-of-00104.parquet",
+      "size": 1177030306,
+      "sha256_verified": "0ac9a4c2b9faaa5368f8a93b1247ea1af025f33ce6e97b8f43953363b3751a7f"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "cosmopedia-v2/train-00044-of-00104.parquet",
+      "size": 1176607232,
+      "sha256_verified": "9a010690923fcd1eb4ee57715568d079ffc4e9eb59b5754dbaaefc6d67ca5f77"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "cosmopedia-v2/train-00096-of-00104.parquet",
+      "size": 1176422905,
+      "sha256_verified": "25cb36babeb39a95857b18cb723166ac73b4e6553c4ffe9acad54a87c2a048ca"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "cosmopedia-v2/train-00034-of-00104.parquet",
+      "size": 1175159100,
+      "sha256_verified": "f592e2be64396ee86cb7a2b7505d8ea68ac8f00eea82f623750f4ec6fa0e246e"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "cosmopedia-v2/train-00017-of-00104.parquet",
+      "size": 1177445389,
+      "sha256_verified": "4a1ce3e706011a4c900f829154b4049839d683cef89c8d7dc39a9e41f029f65c"
+    },
+    {
+      "repo": "HuggingFaceTB/smollm-corpus",
+      "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "path": "cosmopedia-v2/train-00070-of-00104.parquet",
+      "size": 1177952328,
+      "sha256_verified": "b1ce5c5f3769df303477a0d8bb32494639c3b40c351cbf8b39cae4b7053b45a1"
+    },
+    {
+      "repo": "HuggingFaceFW/fineweb",
+      "revision": "9bb295ddab0e05d785b879661af7260fed5140fc",
+      "path": "data/CC-MAIN-2025-26/000_00042.parquet",
+      "size": 2153403441,
+      "sha256_verified": "9bfea854c9af8e532743d1b8f94315f405a8ab49943d1b4879773b4164c586bf"
+    },
+    {
+      "repo": "emozilla/pg19",
+      "revision": "d2f3c93e25bc848bd62bec2aa27a6bec14f4faf4",
+      "path": "data/test-00000-of-00001-29a571947c0b5ccc.parquet",
+      "size": 24874679,
+      "sha256_verified": "9aae5ddf035760257458cff08d2575d78a15f84eff867af7a87eff0681b01bfc"
+    },
+    {
+      "repo": "emozilla/pg19",
+      "revision": "d2f3c93e25bc848bd62bec2aa27a6bec14f4faf4",
+      "path": "data/validation-00000-of-00001-0f92e2337f79aeac.parquet",
+      "size": 10803864,
+      "sha256_verified": "81680529564d4ead1c0e3859509a62d86c7126c32afc95dce6bd98e729e491ef"
+    },
+    {
+      "repo": "emozilla/pg19",
+      "revision": "d2f3c93e25bc848bd62bec2aa27a6bec14f4faf4",
+      "path": "data/train-00005-of-00023-87dece6a0ab708e8.parquet",
+      "size": 299176736,
+      "sha256_verified": "047e8d8d9609a57bff14be4091d9226cebe5fab59f504eb3e5a917c8f69df5ac"
+    }
+  ],
+  "train": {
+    "dir": "data/train",
+    "n_tokens": 10500000000,
+    "n_docs": 10872113,
+    "n_shards": 105,
+    "shards": [
+      {
+        "file": "shard_00000.bin",
+        "tokens": 100000000,
+        "sha256": "031fe9e50ed084ec3a0a07792c350e0b01caad5eb13859cb75e28cf1ef7e23a5"
+      },
+      {
+        "file": "shard_00001.bin",
+        "tokens": 100000000,
+        "sha256": "195a6136a22b45f4cb9f2e0550a5de6b301f8dedf6d0e9a13fa9506de2629cbd"
+      },
+      {
+        "file": "shard_00002.bin",
+        "tokens": 100000000,
+        "sha256": "77c26191298df3280eeb6988211a7b21b9fceea925ede64375a43c8a3ded8a1b"
+      },
+      {
+        "file": "shard_00003.bin",
+        "tokens": 100000000,
+        "sha256": "28281e5ff08a4a5cdb0dfb1a2b4fd29f0be00f4834f97e16e12a9f3b9952cc76"
+      },
+      {
+        "file": "shard_00004.bin",
+        "tokens": 100000000,
+        "sha256": "74ef2955d78712427c39b373f889823849062d5adbca0d0979f27f758b8cab49"
+      },
+      {
+        "file": "shard_00005.bin",
+        "tokens": 100000000,
+        "sha256": "95519417cef1393c3baa1da2248b865930a765ead5a9bb6869e8b474b3e3cb8f"
+      },
+      {
+        "file": "shard_00006.bin",
+        "tokens": 100000000,
+        "sha256": "9cfa301a462c9adb5f0b484d7d8c494e36db4b1a03634be93ba4ff8241354a34"
+      },
+      {
+        "file": "shard_00007.bin",
+        "tokens": 100000000,
+        "sha256": "26c3c49d31a3b2732faeb752f7be5d3f9fc3abc6957f4b6a4d713b75951361e5"
+      },
+      {
+        "file": "shard_00008.bin",
+        "tokens": 100000000,
+        "sha256": "edd969ff3c2423859709b31296145ca8219b69574ed4b3cc03c318b020fe43d9"
+      },
+      {
+        "file": "shard_00009.bin",
+        "tokens": 100000000,
+        "sha256": "ce2920cd6699e18bf4c35d629caabb7407c5cf41aa253e013eed022c1dec7605"
+      },
+      {
+        "file": "shard_00010.bin",
+        "tokens": 100000000,
+        "sha256": "782925aa5d48225292738f94839fe3f1d06ccfdc5e805d7d7c2bd8508a093281"
+      },
+      {
+        "file": "shard_00011.bin",
+        "tokens": 100000000,
+        "sha256": "fab2d15fececcb81cb2d41f0c9314688fbf5c60b443149b67110b3c5d2c77c98"
+      },
+      {
+        "file": "shard_00012.bin",
+        "tokens": 100000000,
+        "sha256": "4031785d0e2e3265c932f7a69501773557d210917597a3ac422ecb0c0eb2cc35"
+      },
+      {
+        "file": "shard_00013.bin",
+        "tokens": 100000000,
+        "sha256": "b4dbad066b53bccd16291e9e6a158b350a526b7c877fd86fde6fcead82f6bf2e"
+      },
+      {
+        "file": "shard_00014.bin",
+        "tokens": 100000000,
+        "sha256": "1833ebd97ef0aa48c6953ea5380896fecaf6a4a98a3830353f1d1cde4a0b675d"
+      },
+      {
+        "file": "shard_00015.bin",
+        "tokens": 100000000,
+        "sha256": "bf08cf2c28cb3bca2bd330ece8af364dd76ca404a03f8cbdea1aa565441eeba1"
+      },
+      {
+        "file": "shard_00016.bin",
+        "tokens": 100000000,
+        "sha256": "041ed61e37879a6b52367890c77260f048b071c8a014fe4d95b9ca8d94e89f8d"
+      },
+      {
+        "file": "shard_00017.bin",
+        "tokens": 100000000,
+        "sha256": "e7208ba143aa29cb18f402df19acbf03f47e7d28f0482926c4cb65fe9f7682c5"
+      },
+      {
+        "file": "shard_00018.bin",
+        "tokens": 100000000,
+        "sha256": "86a382f425cc9ba299faa5b28a60447d8e6e2ceee36e919e8ea28b3f0e92e82f"
+      },
+      {
+        "file": "shard_00019.bin",
+        "tokens": 100000000,
+        "sha256": "5e393bd2ed09318685e98db0b48e1528ea355b168ce8f60aa98688030afd87d0"
+      },
+      {
+        "file": "shard_00020.bin",
+        "tokens": 100000000,
+        "sha256": "7c31923129b3a02eca33a5f4dcf73471b080a7866aa04d9f87e2761b92215b34"
+      },
+      {
+        "file": "shard_00021.bin",
+        "tokens": 100000000,
+        "sha256": "7be89d6ed38bec10ac1f57ee39c5139bfe8d598167d63527662ab904512014fe"
+      },
+      {
+        "file": "shard_00022.bin",
+        "tokens": 100000000,
+        "sha256": "b9cc35e749b3934969fc1f469ed96e4346396411cf1a4f9a7a04da05cf9b1b29"
+      },
+      {
+        "file": "shard_00023.bin",
+        "tokens": 100000000,
+        "sha256": "6e53bcc0e4bc150f9cfa2ebf21110b61a39a5070f7faae19705859c1d17a87cb"
+      },
+      {
+        "file": "shard_00024.bin",
+        "tokens": 100000000,
+        "sha256": "ded7732a145ecc06867bad21424c731ef49d7857be5fb66be535367f05be854c"
+      },
+      {
+        "file": "shard_00025.bin",
+        "tokens": 100000000,
+        "sha256": "c4324487468034da1f290a88b0702ead95cd946016faef97d36f09bae6ce5cf7"
+      },
+      {
+        "file": "shard_00026.bin",
+        "tokens": 100000000,
+        "sha256": "5c5ccc297deb336fb84413c819e38e2e7d69a8981fa888a8d2ba0e8456692fcd"
+      },
+      {
+        "file": "shard_00027.bin",
+        "tokens": 100000000,
+        "sha256": "9ca52a2b31d54326414eed1318eebdccc1053bbaa0e04a4dc29e10ec02634ab4"
+      },
+      {
+        "file": "shard_00028.bin",
+        "tokens": 100000000,
+        "sha256": "c1c0c0eda9d6a689e19053724f24b63497c5641c0f26815789738451f82ba9e2"
+      },
+      {
+        "file": "shard_00029.bin",
+        "tokens": 100000000,
+        "sha256": "e1738d7470b8820cedc15de2e2cf661b8a9fdefe6ab98067261428b8cfaa5434"
+      },
+      {
+        "file": "shard_00030.bin",
+        "tokens": 100000000,
+        "sha256": "6f8574e2c260917a8b0aebfbb7218af1b0c377fe27a7227d72fecfb5d464abf5"
+      },
+      {
+        "file": "shard_00031.bin",
+        "tokens": 100000000,
+        "sha256": "ed6a45085c9b8aabe9e255b8c3b31e7b0e79a4b0d915e590aacd1d273e551a1f"
+      },
+      {
+        "file": "shard_00032.bin",
+        "tokens": 100000000,
+        "sha256": "06dc199dca6eb2836966ed008d42b4b8e81d72474b55a0b8780b795422f7c505"
+      },
+      {
+        "file": "shard_00033.bin",
+        "tokens": 100000000,
+        "sha256": "5011c64e695d25056ad0f34221a672e346b48bc86101b2823c384d1cd812d870"
+      },
+      {
+        "file": "shard_00034.bin",
+        "tokens": 100000000,
+        "sha256": "63c16ffdbeaa9d58c48c8e6672feff037afc0c61a6e1a6882b072641314d1a71"
+      },
+      {
+        "file": "shard_00035.bin",
+        "tokens": 100000000,
+        "sha256": "cd6c2d085da3378fff21923d5c5ac0482963a64d7e4980e8fd97c9a3635022a1"
+      },
+      {
+        "file": "shard_00036.bin",
+        "tokens": 100000000,
+        "sha256": "4b3388fede82a70390e6f544792e959e11825afec173cb39db6a7ec1aecdfefe"
+      },
+      {
+        "file": "shard_00037.bin",
+        "tokens": 100000000,
+        "sha256": "9321d76412971e26f9a8d1a1edac3a5fd68cd65d690f5a26493c0810d3e1f998"
+      },
+      {
+        "file": "shard_00038.bin",
+        "tokens": 100000000,
+        "sha256": "38be07de274e103b35873ff37dfa602d7085c4a9a4f0634d7c461eae1ffe9fcc"
+      },
+      {
+        "file": "shard_00039.bin",
+        "tokens": 100000000,
+        "sha256": "0f1fe2bd97990451a48bc2a6be1f6906b24e6e077c12b05f63cefd42c31f30d7"
+      },
+      {
+        "file": "shard_00040.bin",
+        "tokens": 100000000,
+        "sha256": "5ebe498e87bf2e50fa5c479535633378a841d3938abb51d35b3926545b072f08"
+      },
+      {
+        "file": "shard_00041.bin",
+        "tokens": 100000000,
+        "sha256": "a489e820ab84d967d215772829cacecc4d74a92e348644187ea77b20a316230c"
+      },
+      {
+        "file": "shard_00042.bin",
+        "tokens": 100000000,
+        "sha256": "a6499a980ddf411753d16e20c79dfd6359a077960143b018cf6c2c16b563e2ca"
+      },
+      {
+        "file": "shard_00043.bin",
+        "tokens": 100000000,
+        "sha256": "72563fdd83f59b329718e4aff5b2d09182aca7bfee9143a41fb32ef925e9a50c"
+      },
+      {
+        "file": "shard_00044.bin",
+        "tokens": 100000000,
+        "sha256": "ec7331ffd7aa64b1a3c90697fde170e99e7d54ad36b7548df8aa71c1590befad"
+      },
+      {
+        "file": "shard_00045.bin",
+        "tokens": 100000000,
+        "sha256": "44746923a9dbad480f0847ce3d6b512570b6642945189d2a381c923c9d1ea3d2"
+      },
+      {
+        "file": "shard_00046.bin",
+        "tokens": 100000000,
+        "sha256": "cdd4513350ed356fb10324b4352c8d212e816c54b7c59dae2d75a07ac3bc3049"
+      },
+      {
+        "file": "shard_00047.bin",
+        "tokens": 100000000,
+        "sha256": "d15e76015017aa72c453e4a20c27215f0868b8f841780b9d76d0b21d44f56156"
+      },
+      {
+        "file": "shard_00048.bin",
+        "tokens": 100000000,
+        "sha256": "fc69ccbd63eec8720e253df2088e4ee73c6e2e37e142b5d5881bb7a19f418b65"
+      },
+      {
+        "file": "shard_00049.bin",
+        "tokens": 100000000,
+        "sha256": "4ac3bbf2362aa9779a256339c63635d3eadda2a3ebb9866a18d1ae48a8bfb478"
+      },
+      {
+        "file": "shard_00050.bin",
+        "tokens": 100000000,
+        "sha256": "32c60a5f589a7f03fa990b75cc1fb713874e2b3bb15ef78b5a752e755923f21e"
+      },
+      {
+        "file": "shard_00051.bin",
+        "tokens": 100000000,
+        "sha256": "d5a506963e2c721a62b688bca98dc2a40de3498c2fc41283311b90f04563341e"
+      },
+      {
+        "file": "shard_00052.bin",
+        "tokens": 100000000,
+        "sha256": "ffda7cdab56b538bfe6b1f6852aee7d17ba8718fa3ab2610f7f9ba82a7960a4c"
+      },
+      {
+        "file": "shard_00053.bin",
+        "tokens": 100000000,
+        "sha256": "4f87686f85a60e0c7264b6fe2c8da28492ea26fd9e42ed42bc96afbe2b432b4f"
+      },
+      {
+        "file": "shard_00054.bin",
+        "tokens": 100000000,
+        "sha256": "e761aa03b4239f4db66df381581e969a5db2f26f3f558ef01cb1a2205e08258c"
+      },
+      {
+        "file": "shard_00055.bin",
+        "tokens": 100000000,
+        "sha256": "62f736836bd06d36190bef96d7aca2425fc784d066034248b70d923e84866fba"
+      },
+      {
+        "file": "shard_00056.bin",
+        "tokens": 100000000,
+        "sha256": "2d11d93d870e007f06dd139f6e5f819090875ad0541ddaee9c9e352efdb7fdb0"
+      },
+      {
+        "file": "shard_00057.bin",
+        "tokens": 100000000,
+        "sha256": "ed3ffea480931ccf0e8c7ae8bffd4f7ed50fded53f3e66aa03b7e7071622c637"
+      },
+      {
+        "file": "shard_00058.bin",
+        "tokens": 100000000,
+        "sha256": "c7ad54939fcab015343dc31a393da48c4df896a65c691a1b8cb37f2af20d2eaf"
+      },
+      {
+        "file": "shard_00059.bin",
+        "tokens": 100000000,
+        "sha256": "7651e2b392e33c24e2113bc0469748199d39c7a820266f1b6e6e2e6623146cac"
+      },
+      {
+        "file": "shard_00060.bin",
+        "tokens": 100000000,
+        "sha256": "b30f1f830c7c24c1983d9a3ae6bea3c3260e442b50cff5e6b72f4a37e124c629"
+      },
+      {
+        "file": "shard_00061.bin",
+        "tokens": 100000000,
+        "sha256": "6e911c27c07a07d0019eea1372a58d3ee80b17d93dfa9a4b8e13134d7515101c"
+      },
+      {
+        "file": "shard_00062.bin",
+        "tokens": 100000000,
+        "sha256": "ff7df6eb28f1d132d8bae8370716e5b6b8e31dcab8b40113c4d13389b470ca66"
+      },
+      {
+        "file": "shard_00063.bin",
+        "tokens": 100000000,
+        "sha256": "1eb45fbe201fac3b9bb88e0f35bc0d1d7f4b57d050c52a1c470d7f8a335e7235"
+      },
+      {
+        "file": "shard_00064.bin",
+        "tokens": 100000000,
+        "sha256": "43f823c80eb3b8d407012a919e17dc6c05207944dee4b37daa5292744d2825ad"
+      },
+      {
+        "file": "shard_00065.bin",
+        "tokens": 100000000,
+        "sha256": "0400cb0d9e75fdd9cc2b8e72b43f7fba36607ba516c6aec0549f67b228dd100e"
+      },
+      {
+        "file": "shard_00066.bin",
+        "tokens": 100000000,
+        "sha256": "95350019c4a770558883f570d90d4465135f3df2175413daeedcd11523628e06"
+      },
+      {
+        "file": "shard_00067.bin",
+        "tokens": 100000000,
+        "sha256": "03c4f454c5caab6eb9bd1bfdd784fa0f870b916d311868174638a373b8677abd"
+      },
+      {
+        "file": "shard_00068.bin",
+        "tokens": 100000000,
+        "sha256": "b4454d5591ba5480a9a11adcef4e428af04173c810a1feca4b58ab5b05095dc4"
+      },
+      {
+        "file": "shard_00069.bin",
+        "tokens": 100000000,
+        "sha256": "1f6f72e396a4714bd8794eb8c221a21f60b5be34a510a88d6e889e92814ade82"
+      },
+      {
+        "file": "shard_00070.bin",
+        "tokens": 100000000,
+        "sha256": "8b82b5e85ca6d2e24dd18ffafde7fb2ca5f7265a5db899c998f2680f7b82a0e0"
+      },
+      {
+        "file": "shard_00071.bin",
+        "tokens": 100000000,
+        "sha256": "4edd3d4d66541d00d27d87e62a1692751a5da35fb0f8d9b223eb467f12e5c92e"
+      },
+      {
+        "file": "shard_00072.bin",
+        "tokens": 100000000,
+        "sha256": "dbfbe837f72cd49180ff0a5ef9d3144a0142deea5a9bfe5a14b901114db8dbb8"
+      },
+      {
+        "file": "shard_00073.bin",
+        "tokens": 100000000,
+        "sha256": "d3a532ae7e416f27a6bcb66f697b18f5bd65568b2c5079e14d75e0cfa4f4e170"
+      },
+      {
+        "file": "shard_00074.bin",
+        "tokens": 100000000,
+        "sha256": "d8594c900aa31ffe06e8a54aec5367775a21450e7c747c55445f194cc8893b46"
+      },
+      {
+        "file": "shard_00075.bin",
+        "tokens": 100000000,
+        "sha256": "4ad35efd4d6ff4f5b231c8a9260b3573abcc1ee3f7cf52a466c2e5d8554ccb4d"
+      },
+      {
+        "file": "shard_00076.bin",
+        "tokens": 100000000,
+        "sha256": "eb85edac51524e03330f6457d8af5cd7d27c349fce1fd7ceeb03cad93fa56165"
+      },
+      {
+        "file": "shard_00077.bin",
+        "tokens": 100000000,
+        "sha256": "095194a9d8437c61cfb003b30c90cca1ee12b043a3876f5426389660e7bf725f"
+      },
+      {
+        "file": "shard_00078.bin",
+        "tokens": 100000000,
+        "sha256": "8107ecc354fa85e7e625856b90d1698144dc66e7ab59b17346979d249b87f14b"
+      },
+      {
+        "file": "shard_00079.bin",
+        "tokens": 100000000,
+        "sha256": "a4e47e5a8a944fb0a2709a652023e05c7eb4bb2087f2dceef014f10c8243e755"
+      },
+      {
+        "file": "shard_00080.bin",
+        "tokens": 100000000,
+        "sha256": "1a3e6806559037b52831c24f9a4fd77db18476987a07c13993e3c79b8f3b63d3"
+      },
+      {
+        "file": "shard_00081.bin",
+        "tokens": 100000000,
+        "sha256": "a9bcc9ad53828d7310236684716da6c9a95c11b16445c50040a912a1b007364c"
+      },
+      {
+        "file": "shard_00082.bin",
+        "tokens": 100000000,
+        "sha256": "48801c2c5967ff9646243ec12a2e4ec0f415905b9ce560be30c77c522fb5c232"
+      },
+      {
+        "file": "shard_00083.bin",
+        "tokens": 100000000,
+        "sha256": "12806a02917aaebb64ff4f8d42854181be07e311a4f4c94cc80469a2d9918669"
+      },
+      {
+        "file": "shard_00084.bin",
+        "tokens": 100000000,
+        "sha256": "86a8870805aabfcf07a5dca2624db4bb39c76f3f09b62643dacee4bb8077b86c"
+      },
+      {
+        "file": "shard_00085.bin",
+        "tokens": 100000000,
+        "sha256": "214c5898ee253b03e09d4625e718b6e6dfc09ed13547016542ce72c85e399fee"
+      },
+      {
+        "file": "shard_00086.bin",
+        "tokens": 100000000,
+        "sha256": "df97eeafe1702068119d2f3fedc5abdecb13406011a0c4a5bd22852a500ff746"
+      },
+      {
+        "file": "shard_00087.bin",
+        "tokens": 100000000,
+        "sha256": "593b0c00538385e67bae4adeb01b55232140eea1b240cff21fdf8cb7cf36a729"
+      },
+      {
+        "file": "shard_00088.bin",
+        "tokens": 100000000,
+        "sha256": "888f43de88a33e9501ebe3210730d49379a5a6f79ab23cbe076eb1445ca694ee"
+      },
+      {
+        "file": "shard_00089.bin",
+        "tokens": 100000000,
+        "sha256": "5df40eb21ccdfd00129842306ea013e7685494e37fc29f37b5ee7363a549d3dc"
+      },
+      {
+        "file": "shard_00090.bin",
+        "tokens": 100000000,
+        "sha256": "2f48901a20a68a1e0c09b6f116ec5fcae22ff45b45a2ffc26be839ae6ae17ad4"
+      },
+      {
+        "file": "shard_00091.bin",
+        "tokens": 100000000,
+        "sha256": "c5c0f1e2d2212b19d93dcf4fa976495b0216abec94c0ac076ff28f8e3d104531"
+      },
+      {
+        "file": "shard_00092.bin",
+        "tokens": 100000000,
+        "sha256": "321eb3d8ccd15668091abc0e60c4978edd6d5848b944b0bf264ce10367d080e0"
+      },
+      {
+        "file": "shard_00093.bin",
+        "tokens": 100000000,
+        "sha256": "c621d21867a96c055767026a6cf098b2594e5a53f93a2dd37b47e390ad2ee64c"
+      },
+      {
+        "file": "shard_00094.bin",
+        "tokens": 100000000,
+        "sha256": "f8e5cfaed220f12a1778989c16888f33b108c6fedbc066011bf622c59a4ab8fd"
+      },
+      {
+        "file": "shard_00095.bin",
+        "tokens": 100000000,
+        "sha256": "5188d8c7d50051ff9d6108f7259819e16090ad4e04ef404d00d084cfbfdbc34d"
+      },
+      {
+        "file": "shard_00096.bin",
+        "tokens": 100000000,
+        "sha256": "5ea3399ce4cb82312965cbda9f6348bef9904919399f06128cb17bac869c61d7"
+      },
+      {
+        "file": "shard_00097.bin",
+        "tokens": 100000000,
+        "sha256": "c16806520637d94a05f04a6038d5964e51f8a5003deae182e16cc1bd7b33f762"
+      },
+      {
+        "file": "shard_00098.bin",
+        "tokens": 100000000,
+        "sha256": "5485beaaa5ae9288a0b99dd3937e984239f253066a4c5b609a7832da470eb37f"
+      },
+      {
+        "file": "shard_00099.bin",
+        "tokens": 100000000,
+        "sha256": "c5871acf8c592a039acdf83f5925e5afe200e7963833acf7ac631932f4d79ec6"
+      },
+      {
+        "file": "shard_00100.bin",
+        "tokens": 100000000,
+        "sha256": "d090fdac653cf4aa819657598ea9dc7d4fb10d2675c6d95a1b4c6619eb86f968"
+      },
+      {
+        "file": "shard_00101.bin",
+        "tokens": 100000000,
+        "sha256": "d90f7d46e506a2fa311c244e367969df5769232384d777e14557af3a1dfa6287"
+      },
+      {
+        "file": "shard_00102.bin",
+        "tokens": 100000000,
+        "sha256": "32a77936f85f89e3c6651e05ad7bcd90fd860d07483e00fad2bc7c13aa2e7710"
+      },
+      {
+        "file": "shard_00103.bin",
+        "tokens": 100000000,
+        "sha256": "26b8009f4d6fe488ffc542c26c16766c1af1e54ece9b93de8cbf8c6ae272e7d7"
+      },
+      {
+        "file": "shard_00104.bin",
+        "tokens": 100000000,
+        "sha256": "201536b9d83fa672d971ee12cf2bc24d90f9e8ce331684d2ff5b38b858e2b5e8"
+      }
+    ],
+    "stream_sha256": "ff66050c7a15d1597e3780a5052deace0f67c7eaca53e0f4a2ee8263e77e163a",
+    "tokens_per_subset": {
+      "fineweb_edu": 8925198392,
+      "cosmopedia_v2": 1574801608
+    },
+    "docs_per_subset": {
+      "fineweb_edu": 8685992,
+      "cosmopedia_v2": 2186121
+    },
+    "doc_index_sha256": "e0f1b2c934e66bfede5d2435c585f32d8c093c8a51534ea926d0db6fda057410"
+  },
+  "unigram_counts": {
+    "path": "data/unigram_counts.npz",
+    "sha256": "f57cb9bbd6927b91b6a08554c7e14d83452fbc0d48ae6cebeca98c5b4972043b",
+    "total": 10500000000
+  },
+  "probe_docs": {
+    "n": 2000,
+    "min_tokens": 512,
+    "from": {
+      "val_fwe": 1000,
+      "val_cosmo": 1000
+    }
+  },
+  "dedup": {
+    "method": "xxh64 of NFKC-lowercased whitespace-collapsed text vs all training docs",
+    "per_set": {
+      "val_fwe": {
+        "candidates": 25989,
+        "removed_hash_match": 0
+      },
+      "val_cosmo": {
+        "candidates": 36756,
+        "removed_hash_match": 608
+      },
+      "val_web_raw": {
+        "candidates": 32464,
+        "removed_hash_match": 52,
+        "hash_matches_in_whole_file": 1574
+      }
+    },
+    "ngram_overlap": {
+      "n": 13,
+      "unit": "tokens",
+      "sample_frac": 0.01,
+      "per_set": {
+        "val_fwe": {
+          "n_ngrams": 248484,
+          "ngram_hit_rate": 0.06905072358783663,
+          "n_docs_sampled": 245,
+          "docs_with_any_hit": 178,
+          "doc_hit_rate": 0.726530612244898
+        },
+        "val_cosmo": {
+          "n_ngrams": 233753,
+          "ngram_hit_rate": 0.04370852994400072,
+          "n_docs_sampled": 347,
+          "docs_with_any_hit": 326,
+          "doc_hit_rate": 0.9394812680115274
+        },
+        "val_web_raw": {
+          "n_ngrams": 252042,
+          "ngram_hit_rate": 0.012981963323573055,
+          "n_docs_sampled": 324,
+          "docs_with_any_hit": 110,
+          "doc_hit_rate": 0.3395061728395062
+        },
+        "val_long": {
+          "n_ngrams": 944239,
+          "ngram_hit_rate": 0.0013968921004110187,
+          "n_docs_sampled": 12,
+          "docs_with_any_hit": 11,
+          "doc_hit_rate": 0.9166666666666666
+        }
+      }
+    }
+  },
+  "val": {
+    "val_fwe": {
+      "name": "val_fwe",
+      "n_docs": 24532,
+      "n_tokens": 25000284,
+      "n_bytes": 114523460,
+      "bytes_per_token_excl_eos": 4.585385857450858,
+      "sha256": "bbfab07e8d715ab5c0aa4d7b9564d5fd45fee9f5a5830c2618589b2a41d31905",
+      "source_files": [
+        "fineweb-edu-dedup/train-00002-of-00234.parquet",
+        "fineweb-edu-dedup/train-00061-of-00234.parquet",
+        "fineweb-edu-dedup/train-00077-of-00234.parquet",
+        "fineweb-edu-dedup/train-00090-of-00234.parquet",
+        "fineweb-edu-dedup/train-00118-of-00234.parquet",
+        "fineweb-edu-dedup/train-00119-of-00234.parquet",
+        "fineweb-edu-dedup/train-00136-of-00234.parquet",
+        "fineweb-edu-dedup/train-00148-of-00234.parquet",
+        "fineweb-edu-dedup/train-00180-of-00234.parquet",
+        "fineweb-edu-dedup/train-00182-of-00234.parquet",
+        "fineweb-edu-dedup/train-00190-of-00234.parquet",
+        "fineweb-edu-dedup/train-00212-of-00234.parquet"
+      ],
+      "small": {
+        "name": "val_fwe_small",
+        "n_docs": 9810,
+        "n_tokens": 10005038,
+        "n_bytes": 45840213,
+        "bytes_per_token_excl_eos": 4.586209839335331,
+        "sha256": "b1d4c0b13eda66207804d70afe1996da7a8f57eef07b60e448348a2c2c845e3e",
+        "source_files": [
+          "fineweb-edu-dedup/train-00002-of-00234.parquet",
+          "fineweb-edu-dedup/train-00061-of-00234.parquet",
+          "fineweb-edu-dedup/train-00077-of-00234.parquet",
+          "fineweb-edu-dedup/train-00090-of-00234.parquet",
+          "fineweb-edu-dedup/train-00118-of-00234.parquet",
+          "fineweb-edu-dedup/train-00119-of-00234.parquet",
+          "fineweb-edu-dedup/train-00136-of-00234.parquet",
+          "fineweb-edu-dedup/train-00148-of-00234.parquet",
+          "fineweb-edu-dedup/train-00180-of-00234.parquet",
+          "fineweb-edu-dedup/train-00182-of-00234.parquet",
+          "fineweb-edu-dedup/train-00190-of-00234.parquet",
+          "fineweb-edu-dedup/train-00212-of-00234.parquet"
+        ],
+        "prefix_of": "val_fwe"
+      }
+    },
+    "val_cosmo": {
+      "name": "val_cosmo",
+      "n_docs": 34742,
+      "n_tokens": 25000716,
+      "n_bytes": 129891280,
+      "bytes_per_token_excl_eos": 5.202732326806077,
+      "sha256": "d7508b91147f43fb8e565972c1997b30e52c147dfc8e34fddab88657bef181d5",
+      "source_files": [
+        "cosmopedia-v2/train-00017-of-00104.parquet",
+        "cosmopedia-v2/train-00034-of-00104.parquet",
+        "cosmopedia-v2/train-00044-of-00104.parquet",
+        "cosmopedia-v2/train-00048-of-00104.parquet",
+        "cosmopedia-v2/train-00057-of-00104.parquet",
+        "cosmopedia-v2/train-00070-of-00104.parquet",
+        "cosmopedia-v2/train-00096-of-00104.parquet"
+      ],
+      "small": {
+        "name": "val_cosmo_small",
+        "n_docs": 13878,
+        "n_tokens": 10000409,
+        "n_bytes": 51943463,
+        "bytes_per_token_excl_eos": 5.201352001010161,
+        "sha256": "b0306b093f38d5ddbd8a03e96be75246e210315a40b48f5c4a832a21ff1a7d3e",
+        "source_files": [
+          "cosmopedia-v2/train-00017-of-00104.parquet",
+          "cosmopedia-v2/train-00034-of-00104.parquet",
+          "cosmopedia-v2/train-00044-of-00104.parquet",
+          "cosmopedia-v2/train-00048-of-00104.parquet",
+          "cosmopedia-v2/train-00057-of-00104.parquet",
+          "cosmopedia-v2/train-00070-of-00104.parquet",
+          "cosmopedia-v2/train-00096-of-00104.parquet"
+        ],
+        "prefix_of": "val_cosmo"
+      }
+    },
+    "val_web_raw": {
+      "name": "val_web_raw",
+      "n_docs": 32412,
+      "n_tokens": 25001106,
+      "n_bytes": 115837486,
+      "bytes_per_token_excl_eos": 4.639308968262417,
+      "sha256": "6fe789c22cc2cec94ad8108820f43e72fa3cb05141ecd5604909085bd64361b0",
+      "source_files": [
+        "data/CC-MAIN-2025-26/000_00042.parquet"
+      ],
+      "dump": "CC-MAIN-2025-26",
+      "small": {
+        "name": "val_web_raw_small",
+        "n_docs": 13242,
+        "n_tokens": 10001103,
+        "n_bytes": 46309110,
+        "bytes_per_token_excl_eos": 4.6365392950502615,
+        "sha256": "0201973769037b8933e38b2a0a968e1e1a44553f38384511b51d07878e565d41",
+        "source_files": [
+          "data/CC-MAIN-2025-26/000_00042.parquet"
+        ],
+        "prefix_of": "val_web_raw"
+      }
+    },
+    "val_long": {
+      "name": "val_long",
+      "n_docs": 250,
+      "n_tokens": 25911702,
+      "n_bytes": 101583443,
+      "bytes_per_token_excl_eos": 3.9204072006462627,
+      "sha256": "3a5e6a42b5dd78593fd2859d19fafec55113b80f689facd7cf98ce2c30620ad7",
+      "source_files": [
+        "data/test-00000-of-00001-29a571947c0b5ccc.parquet",
+        "data/train-00005-of-00023-87dece6a0ab708e8.parquet",
+        "data/validation-00000-of-00001-0f92e2337f79aeac.parquet"
+      ],
+      "n_from_test_validation": 139,
+      "n_from_train": 111,
+      "min_doc_tokens": 16412
+    }
+  },
+  "fertility_bytes_per_token": {
+    "val_fwe": 4.585385857450858,
+    "val_cosmo": 5.202732326806077,
+    "val_web_raw": 4.639308968262417,
+    "val_long": 3.9204072006462627
+  },
+  "build_seconds": 418.3
+}

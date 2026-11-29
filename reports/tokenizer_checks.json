@@ -79,7 +79,7 @@
   },
   "numbers_single_digit": true,
   "round_trip": {
-    "n_docs": 974,
+    "n_docs": 1000,
     "n_failed": 0,
     "failed_sources": [],
     "sources": [
@@ -94,10 +94,24 @@
       "data/test-00000-of-00001-29a571947c0b5ccc.parquet",
       "data/train-00005-of-00023-87dece6a0ab708e8.parquet",
       "data/validation-00000-of-00001-0f92e2337f79aeac.parquet",
+      "fineweb-edu-dedup/train-00002-of-00234.parquet",
       "fineweb-edu-dedup/train-00061-of-00234.parquet",
       "fineweb-edu-dedup/train-00077-of-00234.parquet",
       "fineweb-edu-dedup/train-00090-of-00234.parquet",
-      "fineweb-edu-dedup/train-00119-of-00234.parquet"
+      "fineweb-edu-dedup/train-00118-of-00234.parquet",
+      "fineweb-edu-dedup/train-00119-of-00234.parquet",
+      "fineweb-edu-dedup/train-00136-of-00234.parquet",
+      "fineweb-edu-dedup/train-00148-of-00234.parquet",
+      "fineweb-edu-dedup/train-00180-of-00234.parquet",
+      "fineweb-edu-dedup/train-00182-of-00234.parquet",
+      "fineweb-edu-dedup/train-00190-of-00234.parquet",
+      "fineweb-edu-dedup/train-00212-of-00234.parquet"
     ]
+  },
+  "fertility_bytes_per_token": {
+    "val_fwe": 4.585385857450858,
+    "val_cosmo": 5.202732326806077,
+    "val_web_raw": 4.639308968262417,
+    "val_long": 3.9204072006462627
   }
 }

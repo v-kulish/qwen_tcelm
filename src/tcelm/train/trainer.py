@@ -10,6 +10,7 @@ import contextlib
 import json
 import math
 import os
+import signal
 import sys
 import threading
 import time
@@ -66,6 +67,37 @@ def _num(s):
         return float(s)
     except ValueError:
         return None
+
+
+# ======================================================================================= graceful stop
+# SIGTERM (spot preemption: the guest gets ~60 s; systemd/torchrun forward it) or SIGUSR1 request a stop.
+# The in-flight step is abandoned (parameters only change at optimizer.step(), so the state after the last
+# completed update is exact), that state is checkpointed, and the process exits with EXIT_PREEMPTED.
+EXIT_PREEMPTED = 75  # EX_TEMPFAIL: "resume later"
+_STOP = {"flag": False, "sig": None}
+
+
+def _install_stop_handlers():
+    _STOP.update(flag=False, sig=None)
+
+    def _handler(signum, frame):
+        _STOP.update(flag=True, sig=signum)
+        print(f"[trainer] signal {signum}: stopping at the next micro-batch boundary and checkpointing", flush=True)
+
+    for s in (signal.SIGTERM, signal.SIGUSR1):
+        try:
+            signal.signal(s, _handler)
+        except ValueError:  # not in the main thread (e.g. some test runners)
+            pass
+
+
+def _agree(flag: bool, world: int, device) -> bool:
+    """True on every rank if any rank says True (one tiny all-reduce)."""
+    if world == 1:
+        return flag
+    t = torch.tensor([1.0 if flag else 0.0], device=device)
+    dist.all_reduce(t, op=dist.ReduceOp.MAX)
+    return bool(t.item() > 0)
 
 
 # ======================================================================================= helpers
@@ -142,6 +174,9 @@ def evaluate(model, cfg: Config, device, sets: list[str], max_tokens: int = 0, m
         vs = ValStream(cfg.data.val_dir, name)
         nll_sum, n_tok = 0.0, 0
         for mb in val_micro_batches(vs, cfg.data.seq_len, micro, max_tokens):
+            if _STOP["flag"]:  # preemption notice: abandon validation, the stop checkpoint has priority
+                raw.train(was)
+                return None
             mb = mb.to(device)
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 o = raw(mb.input_ids, mb.cu_seqlens, labels=mb.labels, max_seqlen=mb.max_seqlen,
@@ -244,8 +279,21 @@ def train(cfg: Config) -> dict:
     tps = cfg.tokens_per_step()
     model.train()
     t_last = time.time()
-    result = {"steps": []}
+    last_ckpt_time = time.time()
+    result = {"steps": [], "preempted": False}
+    _install_stop_handlers()
+
+    def ckpt_state(upd: int, lr_now: float, **extra) -> dict:
+        return {"tokens": upd * tps, "next_logical_seq": upd * cfg.data.global_batch_seqs, "stream_hash": mhash,
+                "lr": lr_now, "decay_start": decay_start, "total_steps": total, "lineage": lineage,
+                "config_name": cfg.run.name, "world_size": world, "micro": micro, **extra}
+
     for step, mbs in loader:
+        # ---------------- graceful stop (between steps on DDP; also between micro-batches on a single GPU)
+        if _agree(_STOP["flag"], world, device):
+            aborted = True
+        else:
+            aborted = False
         update = step + 1  # the update-th optimizer update
         lr = wsd_lr(update, cfg.train.peak_lr, cfg.train.warmup_steps, decay_start, total, cfg.train.min_lr,
                     cfg.train.decay_shape)
@@ -262,6 +310,9 @@ def train(cfg: Config) -> dict:
         t0 = time.time()
         model.prepare_weights(torch.bfloat16)  # bf16 weight copies for this step's micro-batches
         for i, mb in enumerate(mbs):
+            if aborted or (world == 1 and _STOP["flag"]):
+                aborted = True
+                break
             mb = mb.to(device)
             last = i == len(mbs) - 1
             sync_ctx = ddp_model.no_sync() if (world > 1 and not last) else contextlib.nullcontext()
@@ -288,6 +339,25 @@ def train(cfg: Config) -> dict:
                 mtp_acc += out.mtp_ce.detach() / len(mbs)
             if diag_step and i == 0:
                 diag = out.diag
+        if aborted:
+            optimizer.zero_grad(set_to_none=True)
+            model.release_weights()
+            have = (C.ckpt_dir(run_dir, step) / "COMPLETE").exists()
+            if is_main and step > 0 and not have:
+                lr_prev = wsd_lr(step, cfg.train.peak_lr, cfg.train.warmup_steps, decay_start, total,
+                                 cfg.train.min_lr, cfg.train.decay_shape)
+                t_s = time.time()
+                p = C.save_checkpoint(run_dir, step, model, optimizer, ckpt_state(step, lr_prev, preempted=True))
+                C.prune_checkpoints(run_dir, cfg.train.ckpt_keep)
+                print(f"[trainer] stop checkpoint {p} ({time.time() - t_s:.1f}s); resume with --resume auto",
+                      flush=True)
+            elif is_main:
+                print(f"[trainer] stop requested; checkpoint for step {step} already exists", flush=True)
+            if world > 1:
+                dist.barrier()
+            logger.log({"step": step, "event": "stopped", "signal": _STOP["sig"], "time": time.time()})
+            result["preempted"] = True
+            break
         if world > 1:
             for t in (ce_acc, z_acc, mtp_acc):
                 dist.all_reduce(t, op=dist.ReduceOp.AVG)
@@ -325,7 +395,7 @@ def train(cfg: Config) -> dict:
             and not cfg.data.synthetic
         if do_val and is_main:
             tv = time.time()
-            ev = evaluate(model, cfg, device, cfg.data.val_sets, cfg.train.val_max_tokens)
+            ev = evaluate(model, cfg, device, cfg.data.val_sets, cfg.train.val_max_tokens) or {}
             for k, v in ev.items():
                 rec[f"val/{k}/loss"] = v["loss"]
                 rec[f"val/{k}/bpb"] = v["bpb"]
@@ -343,14 +413,16 @@ def train(cfg: Config) -> dict:
         # ---------------- checkpoints / exports
         milestone = update in set(cfg.train.ckpt_milestones) or update == total
         periodic = cfg.train.ckpt_every > 0 and update % cfg.train.ckpt_every == 0
+        if cfg.train.ckpt_every_minutes > 0:
+            periodic = _agree(periodic or time.time() - last_ckpt_time >= 60 * cfg.train.ckpt_every_minutes,
+                              world, device)
         is_end = update == end_step
         if is_main and (milestone or periodic or is_end):
-            state = {"tokens": update * tps, "next_logical_seq": update * cfg.data.global_batch_seqs,
-                     "stream_hash": mhash, "lr": lr, "decay_start": decay_start, "total_steps": total,
-                     "lineage": lineage, "config_name": cfg.run.name, "world_size": world, "micro": micro}
-            p = C.save_checkpoint(run_dir, update, model, optimizer, state, milestone=milestone)
+            p = C.save_checkpoint(run_dir, update, model, optimizer, ckpt_state(update, lr), milestone=milestone)
             C.prune_checkpoints(run_dir, cfg.train.ckpt_keep)
             print(f"  saved {p}", flush=True)
+        if milestone or periodic or is_end:
+            last_ckpt_time = time.time()
         if is_main and update == total and cfg.train.export_final and update not in exports:
             exports[update] = f"final_{update * tps / 1e9:g}B"
         if is_main and update in exports:
@@ -360,6 +432,9 @@ def train(cfg: Config) -> dict:
             export_state_dict(cfg.model, {k: v.detach().cpu() for k, v in model.state_dict().items()},
                               run_dir / "exports" / f"{exports[update]}_{phase}_step{update:06d}",
                               meta={"step": update, "tokens": update * tps, "phase": phase, "run": cfg.run.name})
+        if is_main and update == total:
+            atomic_write_json(run_dir / "DONE", {"step": update, "tokens": update * tps,
+                                                 "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
         if world > 1 and (milestone or periodic or is_end):
             dist.barrier()
         if not math.isfinite(ce_v):
@@ -461,7 +536,9 @@ def main(argv=None):
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args(argv)
     cfg = load_config(a.config, a.overrides)
-    train(cfg)
+    res = train(cfg)
+    if res.get("preempted"):
+        sys.exit(EXIT_PREEMPTED)
 
 
 if __name__ == "__main__":

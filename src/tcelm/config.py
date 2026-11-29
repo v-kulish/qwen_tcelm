@@ -117,6 +117,7 @@ class TrainConfig:
     ckpt_every: int = 250
     ckpt_keep: int = 3
     ckpt_milestones: list = field(default_factory=lambda: [1907, 3815, 7629])
+    ckpt_every_minutes: float = 0.0       # additional time-based rolling checkpoints (spot VMs); 0 = off
     export_every_tokens: float = 0.0      # weights-only HF exports every N tokens (seed 0 for E1); 0 = off
     export_final: bool = True             # weights-only HF export of the final (decayed) model
     # logging / eval

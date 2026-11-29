@@ -1,0 +1,54 @@
+{
+  "val_fwe": {
+    "n_docs": 245,
+    "ngram_hit_rate": 0.06905072358783663,
+    "doc_frac_quantiles": {
+      "0.5": 0.015647226173541962,
+      "0.9": 0.30479434930725086,
+      "0.99": 0.6617975099381113
+    },
+    "docs_over_10pct": 0.22857142857142856,
+    "docs_over_50pct": 0.04081632653061224,
+    "docs_over_90pct": 0.004081632653061225,
+    "share_of_hits_from_docs_over_50pct": 0.256381862687959
+  },
+  "val_cosmo": {
+    "n_docs": 347,
+    "ngram_hit_rate": 0.04370852994400072,
+    "doc_frac_quantiles": {
+      "0.5": 0.021341463414634148,
+      "0.9": 0.08060136489790212,
+      "0.99": 0.44137978850881454
+    },
+    "docs_over_10pct": 0.06340057636887608,
+    "docs_over_50pct": 0.008645533141210375,
+    "docs_over_90pct": 0.0,
+    "share_of_hits_from_docs_over_50pct": 0.1654105901928159
+  },
+  "val_web_raw": {
+    "n_docs": 324,
+    "ngram_hit_rate": 0.012981963323573055,
+    "doc_frac_quantiles": {
+      "0.5": 0.0,
+      "0.9": 0.02147160505034457,
+      "0.99": 0.20545760376882663
+    },
+    "docs_over_10pct": 0.030864197530864196,
+    "docs_over_50pct": 0.006172839506172839,
+    "docs_over_90pct": 0.0,
+    "share_of_hits_from_docs_over_50pct": 0.3429095354523227
+  },
+  "val_long": {
+    "n_docs": 12,
+    "ngram_hit_rate": 0.0013968921004110187,
+    "doc_frac_quantiles": {
+      "0.5": 0.00037296079949764244,
+      "0.9": 0.003221623995696237,
+      "0.99": 0.008564915698768171
+    },
+    "docs_over_10pct": 0.0,
+    "docs_over_50pct": 0.0,
+    "docs_over_90pct": 0.0,
+    "share_of_hits_from_docs_over_50pct": 0.0
+  }
+}
