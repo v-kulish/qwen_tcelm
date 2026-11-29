@@ -48,7 +48,7 @@ your machine (Spark)                      Nebius project, region eu-north1
    ```bash
    DRY_RUN=1 cloud/nebius/setup.sh     # prints what it would do
    cloud/nebius/setup.sh               # shows preemptible platforms, capacity advisor, quotas, spot price/hour;
-                                       # asks before creating the 512 GiB filesystem (~$41/month)
+                                       # asks before creating the 256 GiB filesystem (~$20/month)
    ```
    Defaults per the docs: 8 preemptible VMs per region (`compute.instance.preemptible.count`), 8 H100 or H200
    GPUs in eu-north1. H100 exists only in **eu-north1**; H200 in eu-north1, eu-west1, us-central1, eu-north2.
