@@ -253,7 +253,7 @@ def train(cfg: Config) -> dict:
             g["lr"] = lr
         diag_step = cfg.train.diag_every > 0 and (update % cfg.train.diag_every == 0 or update == 1)
         if diag_step:
-            w_before = {g["name"]: [p.detach().clone() for p in g["params"]] for g in optimizer.param_groups}
+            w_before = {n: p.detach().clone() for n, p in model.named_parameters()}
         ce_acc = torch.zeros((), device=device)
         z_acc = torch.zeros((), device=device)
         mtp_acc = torch.zeros((), device=device)
@@ -314,7 +314,7 @@ def train(cfg: Config) -> dict:
         if gpu is not None:
             rec.update(gpu.latest)
         if diag_step:
-            rec.update(_diag_record(diag, optimizer, w_before))
+            rec.update(_diag_record(diag, model, w_before))
             rec.update({f"dash/{k}": v for k, v in dash.items()})
         if not math.isfinite(ce_v) or not math.isfinite(gn_v):
             rec["nonfinite"] = True
@@ -389,16 +389,38 @@ class _ParamsOf(torch.nn.Module):
             yield "aux." + n, p
 
 
+def _param_category(name: str) -> str:
+    if "embed_tokens" in name:
+        return "embedding"
+    if "norm" in name:
+        return "norms"
+    if "A_log" in name or "dt_bias" in name:
+        return "deltanet_decay"
+    if "linear_attn" in name:
+        return "deltanet"
+    if "self_attn" in name:
+        return "attention"
+    if "mlp" in name:
+        return "mlp"
+    return "other"
+
+
 @torch.no_grad()
-def _diag_record(diag: dict, optimizer, w_before: dict) -> dict:
+def _diag_record(diag: dict, model, w_before: dict) -> dict:
     rec = {}
     for layer, d in diag.items():
         for k, v in d.items():
             rec[f"diag/L{layer:02d}/{k}"] = float(v)
-    for g in optimizer.param_groups:
-        num = sum((p.detach() - q).float().pow(2).sum() for p, q in zip(g["params"], w_before[g["name"]]))
-        den = sum(q.float().pow(2).sum() for q in w_before[g["name"]])
-        rec[f"diag/update_ratio/{g['name']}"] = float((num / den.clamp_min(1e-30)).sqrt())
+    num, den = {}, {}
+    for n, p in model.named_parameters():
+        if n not in w_before:
+            continue
+        c = _param_category(n)
+        q = w_before[n]
+        num[c] = num.get(c, 0.0) + float((p.detach() - q).float().pow(2).sum())
+        den[c] = den.get(c, 0.0) + float(q.float().pow(2).sum())
+    for c in num:
+        rec[f"diag/update_ratio/{c}"] = (num[c] / max(den[c], 1e-30)) ** 0.5
     return rec
 
 

@@ -284,6 +284,8 @@ class GatedDeltaNet(nn.Module):
             diag["alpha_min"] = g.exp().amin().detach()
             diag["beta_mean"] = beta.mean().detach()
             diag["state_proxy_norm"] = _deltanet_state_norm(q, k, v, g, beta, ctx)
+        if diag is not None:
+            diag["out_gate_mean"] = F.silu(z.float()).mean().detach()   # gated-RMSNorm output gate silu(z)
         o = self.norm(o, z.reshape(n, self.Hv, self.Dv))
         return self.out_proj(o.reshape(n, -1))
 
