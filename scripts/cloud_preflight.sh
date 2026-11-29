@@ -62,6 +62,10 @@ if [[ $NGPU -gt 1 ]]; then
 fi
 
 log "== acceptance tests T1-T4 (+T7 export parity)"
+# FP32 test cases: tf32x3 (3 TF32 tensor-core MMAs, ~FP32 accuracy). IEEE fp32 dots (the tests' default) make
+# ptxas run > 19 min on one fla autotune config for sm_90a (H100); measured: T1 FP32 rel err 2.3e-5 either way.
+# Applies to the tests only; the throughput run below uses the production settings.
+TRITON_F32_DEFAULT=${PREFLIGHT_F32_DEFAULT:-tf32x3} \
 $PY -m pytest tests/test_t1_t2_deltanet.py tests/test_t3_t4_attention_params.py tests/test_t7_hf_export.py -q \
   -p no:cacheprovider 2>&1 | tail -5 | tee -a "$OUT/summary.txt"
 [[ ${PIPESTATUS[0]} -eq 0 ]] || fail "acceptance tests failed"
