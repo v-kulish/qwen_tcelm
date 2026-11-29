@@ -1,0 +1,2 @@
+index, pcie.link.gen.current, pcie.link.gen.max, pcie.link.width.current, pcie.link.width.max
+0, 5, 5, 16, 16

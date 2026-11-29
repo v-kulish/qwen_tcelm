@@ -1,0 +1,13 @@
+== host tcelm-a, 1 GPU(s), 16 CPU cores (16 per GPU)
+== disk throughput (data/ volume)
+4294967296 bytes (4.3 GB, 4.0 GiB) copied, 3.52246 s, 1.2 GB/s
+4294967296 bytes (4.3 GB, 4.0 GiB) copied, 2.03091 s, 2.1 GB/s
+checkpoint-size write (5.4 GiB, fsync) to runs/: 11.5 s (484 MiB/s; max 40 s)
+== acceptance tests T1-T4 (+T7 export parity)
+...........                                                              [100%]
+11 passed in 257.35s (0:04:17)
+== 50-step throughput test (production config, real data)
+tokens/s=102,489 (102,489/GPU) MFU=0.341 est. scaling vs Spark per-GPU efficiency=1.07
+10B-token run ETA: 27.1 h
+throughput OK
+PREFLIGHT PASSED

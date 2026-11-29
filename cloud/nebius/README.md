@@ -113,18 +113,20 @@ accum 4; 1 GPU → micro 8 × accum 32. A run can move between the Spark and Neb
 - **Teardown:** `cloud/nebius/teardown.sh <vm>...` (VMs + boot disks).
   `cloud/nebius/teardown.sh --filesystem` deletes the filesystem with **all** runs and data (asks twice).
 
-## 5. Expected throughput and wall-clock (to be confirmed by the preflight)
+## 5. Measured throughput and wall-clock
 
-Measured on the Spark: 9.3k tok/s at MFU 0.34 (GB10). If H100 reaches a similar MFU (≥ 0.3 of 989 TFLOPS), one
-H100 does roughly 100k tok/s:
+Preflight on `tcelm-a` (1× H100 80GB HBM3, 2026-11-29): **102.5k tokens/s, MFU 0.34**; tests T1–T4 + T7 pass;
+a full checkpoint writes to the shared filesystem in 11.5 s. Report: `reports/cloud/preflight_tcelm-a_h100/`.
 
-| Job | 1× H100 (est.) | 8× H100 (est., ~93% scaling) |
+| Job | 1× H100 (measured rate) | 8× H100 (est., ~93% scaling; run an 8-GPU preflight first) |
 |---|---|---|
-| LR sweep point (1B tokens) | ~3 h | ~25 min |
-| Full run (10B) + both decay branches (+1.43B) | ~32 h | ~4.5 h |
+| LR sweep point (1B tokens) | ~2.7 h | ~22 min |
+| Full run (10B) | ~27 h | ~3.6 h |
+| Full run + both decay branches (+1.43B) | ~31 h | ~4.2 h |
 
-`cloud_preflight.sh` fails loudly if MFU < 0.20 or all-reduce bandwidth is too low. Report to the owner before
-training in that case (TASK 7.3).
+At the "Costsave" cap ($3 per GPU-hour), a sweep point costs at most ~$8 and a 10B run at most ~$81 of GPU time
+(the spot price is usually lower). `cloud_preflight.sh` fails loudly if MFU < 0.20, all-reduce bandwidth is too
+low, or a checkpoint takes > 40 s to write. Report to the owner before training in that case (TASK 7.3).
 
 ## 6. Troubleshooting
 

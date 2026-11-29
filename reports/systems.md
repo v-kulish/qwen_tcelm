@@ -81,9 +81,11 @@ DECISIONS D-012 mattered more than GEMM tuning (cuBLAS vs cuBLASLt made no diffe
 This is above the **stop threshold** of 8k tok/s (TASK 12.2), so P1 does not stop. The plan nevertheless runs
 ~1.7× longer than assumed. Recommendation: run the LR sweep and seeds 1–2 in the cloud.
 
-Cloud expectation (not measured): on H100 80GB (989 TFLOPS dense BF16, 3.35 TB/s) the same code should run at
-roughly ≥ 0.3 MFU, i.e. ≥ 100k tok/s per GPU. 8×H100 is then ~3–4 h per 10B run if scaling holds (~93%
-expected per TASK 7.3). `scripts/cloud_preflight.sh` checks MFU ≥ 0.20 and all-reduce bus bandwidth before any run.
+**Cloud, measured (Nebius 1× H100 80GB HBM3, 2026-11-29, DECISIONS D-022):** 102.5k tokens/s, MFU 0.34 against
+989 TFLOPS, same code and micro-batch 8 (accum 32), real data; T1–T4 and T7 pass. A 1B-token LR-sweep point
+takes ≈ 2.7 h on one H100, a 10B run ≈ 27 h. 8× H100 would be ≈ 3.6 h per 10B run if scaling reaches ~93%
+(TASK 7.3); not yet measured. `scripts/cloud_preflight.sh` checks MFU ≥ 0.20, all-reduce bus bandwidth and
+checkpoint write time before any run.
 
 ## 5. Sustained throughput on real data
 

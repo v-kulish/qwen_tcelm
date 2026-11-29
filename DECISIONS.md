@@ -209,3 +209,23 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **Tested:** preemption + bitwise-exact resume (`tests/test_preempt.py`); the VM job lifecycle with a
   process-group SIGTERM (exit 75 after 3.9 s, stop checkpoint 0.9 s, auto-resume, DONE no-op); cloud-init
   rendering. **Not tested:** the `nebius` CLI calls (no account access); they follow the docs as of 2026-11-29.
+
+### D-022 First Nebius VM (1× H100, preemptible): setup and preflight, 2026-11-29
+- **Setup actually used:** VM `tcelm-a` created in the console (1gpu-16vcpu-200gb, preemptible, recovery FAIL,
+  pricing policy "Costsave", max $3/GPU-hour) with the rendered `cloud-init-train.yaml`; 200 GiB boot disk; 256 GiB
+  shared filesystem `tcelm-fs` (console: 3.7 GiB/s read and 1.9 GiB/s write at any size). The `nebius` CLI calls
+  used afterwards (get-by-name, stop) worked as written.
+- **Data: uploaded, not rebuilt.** The home uplink measured 7.8 MiB/s (rsync with zstd: 30 min for 20.5 GiB),
+  comparable to a rebuild on 16 vCPUs, and byte-identical by construction. `tcelm.data.verify` on the VM: 105 shards,
+  10.5B tokens, stream hash `ff66050c…e163a`, equal to the Spark's.
+- **Kit fixes found on the VM:** the training template lacked `python3-dev`/`build-essential` (Triton compiles its
+  launcher at runtime), `/scratch`, and ownership of the filesystem root; `prep.sh` offered to delete VMs it had
+  not created.
+- **FP32 test cases use `tf32x3` dots in the cloud preflight.** With IEEE fp32 `tl.dot` (the tests' default),
+  `ptxas` ran > 19 min on a single fla autotune config for sm_90a. `tf32x3` gives the same accuracy (H100 T1 FP32
+  rel. err 2.2–2.5e-5; GB10 IEEE: 2.2e-5). Training is BF16 and unaffected.
+- **Preflight (1× H100 80GB HBM3, driver 580.196.07):** T1–T4 + T7 pass (11 tests); checkpoint-size write to the
+  shared filesystem 11.5 s; **102.5k tokens/s, MFU 0.34** (989 TFLOPS peak) at micro 8 × accum 32. Step-1 loss
+  11.0059 equals the Spark smoke run's (same init and data). Projections: 1B-token LR-sweep point ≈ 2.7 h on one
+  H100; 10B run ≈ 27 h on one H100, ≈ 3.6 h on 8 if scaling reaches ~93% (to be measured by an 8-GPU preflight).
+  Report: `reports/cloud/preflight_tcelm-a_h100/`.

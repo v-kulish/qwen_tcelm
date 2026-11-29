@@ -1,0 +1,9 @@
+[launch] tcelm-a NGPU=1 python=/mnt/tcelm/venv/bin/python config=configs/train/baseline.yaml args=run.name=preflight_tcelm-a run.out_dir=runs/_preflight/tcelm-a_20261129_170301 train.stop_after_steps=50 train.val_every=0 train.ckpt_every=0 train.ckpt_milestones=[] train.export_final=false train.export_every_tokens=0 train.diag_every=0 train.log_every=10 log=runs/_logs/baseline_20261129_170747.log
+{"world_size": 1, "micro_batch_seqs": 8, "grad_accum": 32, "start_step": 0, "end_step": 50, "decay_start": 7630}
+step      1 | loss 11.0059 ce 10.9938 | gn 4.928 | lr 4.00e-06 | 7,556 tok/s | mfu 0.025 | 50.5 GB
+step     10 | loss 9.0399 ce 9.0276 | gn 2.757 | lr 4.00e-05 | 102,752 tok/s | mfu 0.342 | 54.1 GB
+step     20 | loss 8.1182 ce 8.1062 | gn 1.238 | lr 8.00e-05 | 102,367 tok/s | mfu 0.341 | 54.1 GB
+step     30 | loss 7.2803 ce 7.2687 | gn 1.002 | lr 1.20e-04 | 102,832 tok/s | mfu 0.342 | 54.1 GB
+step     40 | loss 6.7108 ce 6.6994 | gn 0.871 | lr 1.60e-04 | 102,290 tok/s | mfu 0.341 | 54.1 GB
+step     50 | loss 6.3262 ce 6.3144 | gn 0.606 | lr 2.00e-04 | 103,560 tok/s | mfu 0.345 | 54.1 GB
+  saved runs/_preflight/tcelm-a_20261129_170301/preflight_tcelm-a/checkpoints/step_000050
