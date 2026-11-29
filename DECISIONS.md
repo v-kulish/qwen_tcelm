@@ -188,3 +188,24 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **Frequency deciles:** equal-mass deciles of `val_fwe` target tokens by training frequency (`unigram_counts`
   `all`), decile 0 = rarest. **ECE:** 15 equal-width bins of the top-1 next-token probability on `val_fwe_small`.
   **val_long:** non-overlapping 4096-token windows per book; mean NLL per position, in 64-token bins.
+
+## Cloud
+
+### D-021 Preemptible (spot) VMs on Nebius
+- **Chosen:** spot-safe training by construction instead of a provider-specific checkpoint service.
+  - **Trainer:** SIGTERM/SIGUSR1 → abandon the in-flight step (parameters only change at `optimizer.step()`,
+    so the post-update state is exact) → checkpoint it → exit 75. Validation is abandoned too, since the stop
+    checkpoint has priority. Ranks agree once per step under DDP, and per micro-batch on a single GPU.
+    Optional time-based rolling checkpoints (`train.ckpt_every_minutes`); a `DONE` marker at the final step.
+  - **Launcher:** `launch.sh` execs the trainer directly and logs through a `tee` that ignores SIGTERM. Before
+    this fix, systemd's SIGTERM to the whole job killed the logging pipeline, and the trainer's next print
+    raised BrokenPipeError (found by the local lifecycle simulation).
+  - **Nebius layout:** repo + venv + data + runs on one shared filesystem (virtiofs; survives preemption, can
+    be attached to many VMs). One systemd job per VM, idempotent across boots (fresh / resume / done). A
+    watchdog on the owner's machine restarts STOPPED VMs, since Nebius preemptible VMs only support
+    recovery policy FAIL.
+  - **Data:** rebuilt deterministically on a CPU VM and checked against the Spark's stream hash, rather than
+    uploading 22 GB over the home link (upload remains a fallback).
+- **Tested:** preemption + bitwise-exact resume (`tests/test_preempt.py`); the VM job lifecycle with a
+  process-group SIGTERM (exit 75 after 3.9 s, stop checkpoint 0.9 s, auto-resume, DONE no-op); cloud-init
+  rendering. **Not tested:** the `nebius` CLI calls (no account access); they follow the docs as of 2026-11-29.

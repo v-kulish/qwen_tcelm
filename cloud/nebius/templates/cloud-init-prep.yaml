@@ -1,0 +1,15 @@
+#cloud-config
+# CPU prep VM: mounts the shared filesystem; the repo, venv and data are installed by prep.sh over SSH.
+users:
+  - name: @SSH_USER@
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - @SSH_PUBKEY@
+package_update: true
+packages: [rsync, jq, python3-venv, python3-dev, git, build-essential]
+runcmd:
+  - mkdir -p /mnt/tcelm /scratch
+  - grep -q " /mnt/tcelm " /etc/fstab || echo "tcelm /mnt/tcelm virtiofs rw,nofail 0 0" >> /etc/fstab
+  - mount /mnt/tcelm
+  - chown @SSH_USER@ /mnt/tcelm /scratch

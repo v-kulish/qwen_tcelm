@@ -28,9 +28,12 @@ export TCELM_IMAGE_DIGEST=${TCELM_IMAGE_DIGEST:-$(cat /etc/tcelm_image_tag 2>/de
 mkdir -p runs/_logs
 LOG=runs/_logs/$(basename "$CONFIG" .yaml)_$(date +%Y%m%d_%H%M%S).log
 echo "[launch] $(hostname) NGPU=$NGPU python=$PYTHON config=$CONFIG args=${ARGS[*]:-} log=$LOG"
+# Log to the console and $LOG. tee ignores SIGTERM/SIGINT so that on preemption (systemd sends SIGTERM to every
+# process of the job) the logger survives until the trainer has written its stop checkpoint and exited (code 75).
+exec > >(trap '' TERM INT; exec tee -a "$LOG") 2>&1
 if [[ "$NGPU" -gt 1 ]]; then
-  "$PYTHON" -m torch.distributed.run --standalone --nproc_per_node="$NGPU" \
-       -m tcelm.train.trainer --config "$CONFIG" "${ARGS[@]}" 2>&1 | tee -a "$LOG"
+  exec "$PYTHON" -m torch.distributed.run --standalone --nproc_per_node="$NGPU" \
+       -m tcelm.train.trainer --config "$CONFIG" "${ARGS[@]}"
 else
-  "$PYTHON" -m tcelm.train.trainer --config "$CONFIG" "${ARGS[@]}" 2>&1 | tee -a "$LOG"
+  exec "$PYTHON" -m tcelm.train.trainer --config "$CONFIG" "${ARGS[@]}"
 fi

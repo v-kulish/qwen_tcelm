@@ -77,12 +77,20 @@ EXIT_PREEMPTED = 75  # EX_TEMPFAIL: "resume later"
 _STOP = {"flag": False, "sig": None}
 
 
+def _say(msg: str) -> None:
+    """print() that never raises (the log pipe may already be gone during a preemption shutdown)."""
+    try:
+        print(msg, flush=True)
+    except (BrokenPipeError, OSError, ValueError):
+        pass
+
+
 def _install_stop_handlers():
     _STOP.update(flag=False, sig=None)
 
     def _handler(signum, frame):
         _STOP.update(flag=True, sig=signum)
-        print(f"[trainer] signal {signum}: stopping at the next micro-batch boundary and checkpointing", flush=True)
+        _say(f"[trainer] signal {signum}: stopping at the next micro-batch boundary and checkpointing")
 
     for s in (signal.SIGTERM, signal.SIGUSR1):
         try:
@@ -349,10 +357,9 @@ def train(cfg: Config) -> dict:
                 t_s = time.time()
                 p = C.save_checkpoint(run_dir, step, model, optimizer, ckpt_state(step, lr_prev, preempted=True))
                 C.prune_checkpoints(run_dir, cfg.train.ckpt_keep)
-                print(f"[trainer] stop checkpoint {p} ({time.time() - t_s:.1f}s); resume with --resume auto",
-                      flush=True)
+                _say(f"[trainer] stop checkpoint {p} ({time.time() - t_s:.1f}s); resume with --resume auto")
             elif is_main:
-                print(f"[trainer] stop requested; checkpoint for step {step} already exists", flush=True)
+                _say(f"[trainer] stop requested; checkpoint for step {step} already exists")
             if world > 1:
                 dist.barrier()
             logger.log({"step": step, "event": "stopped", "signal": _STOP["sig"], "time": time.time()})

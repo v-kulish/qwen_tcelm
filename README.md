@@ -112,6 +112,10 @@ position is the global step; T8 shows resumes with a different micro-batch split
 
 ## 5. Cloud (prepared, not executed)
 
+**Nebius preemptible (spot) VMs:** see [`cloud/nebius/README.md`](cloud/nebius/README.md): shared-filesystem setup,
+hash-verified data rebuild, self-resuming jobs (SIGTERM → stop checkpoint → resume on next boot), a watchdog that
+restarts preempted VMs, and teardown. Generic object-storage flow for any provider:
+
 ```bash
 TCELM_REMOTE=s3:bucket/tcelm scripts/sync_data.sh up        # from the Spark
 # on the rented machine (inside the container):

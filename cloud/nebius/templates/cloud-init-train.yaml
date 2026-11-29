@@ -1,0 +1,51 @@
+#cloud-config
+# Preemptible GPU training VM. Runs once at first boot; the systemd unit it installs starts the job on
+# EVERY boot, so a VM restarted after preemption resumes training by itself (--resume auto).
+users:
+  - name: @SSH_USER@
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - @SSH_PUBKEY@
+package_update: false
+packages: [rsync, jq, python3-venv, git]
+write_files:
+  - path: /etc/tcelm/job.env
+    permissions: "0644"
+    content: |
+      JOB_KIND="@JOB_KIND@"
+      JOB_CONFIG="@JOB_CONFIG@"
+      JOB_RUN="@JOB_RUN@"
+      JOB_ARGS="@JOB_ARGS@"
+      JOB_RESUME_FROM="@JOB_RESUME_FROM@"
+  - path: /etc/systemd/system/tcelm-job.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=TCELM training job (/etc/tcelm/job.env)
+      Wants=network-online.target
+      After=network-online.target
+      RequiresMountsFor=/mnt/tcelm
+      StartLimitIntervalSec=3600
+      StartLimitBurst=4
+      [Service]
+      Type=simple
+      User=@SSH_USER@
+      EnvironmentFile=/etc/tcelm/job.env
+      ExecStart=/mnt/tcelm/repo/cloud/nebius/remote/run_job.sh
+      # Preemption: Compute sends SIGTERM ~60 s before stopping the VM. systemd forwards SIGTERM to every
+      # process of the job; the trainer checkpoints the last completed step and exits 75 within seconds.
+      KillMode=control-group
+      KillSignal=SIGTERM
+      TimeoutStopSec=55
+      SuccessExitStatus=75
+      Restart=on-failure
+      RestartSec=60
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - mkdir -p /mnt/tcelm
+  - grep -q " /mnt/tcelm " /etc/fstab || echo "tcelm /mnt/tcelm virtiofs rw,nofail 0 0" >> /etc/fstab
+  - mount /mnt/tcelm || true
+  - systemctl daemon-reload
+  - systemctl enable --now tcelm-job.service
