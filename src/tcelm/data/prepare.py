@@ -254,7 +254,7 @@ def write_val_set(out_dir: Path, name: str, table: DocTable, ids: np.ndarray, sm
     return meta
 
 
-def write_texts(out_dir: Path, name: str, table: DocTable, ids: np.ndarray, raw_root: Path) -> None:
+def write_texts(out_dir: Path, name: str, table: DocTable, ids: np.ndarray, local_of: dict) -> None:
     """Store the raw texts of validation docs (needed by E1 formatting/word-alignment tests)."""
     import pyarrow as pa
     import pyarrow.parquet as pq
@@ -265,7 +265,7 @@ def write_texts(out_dir: Path, name: str, table: DocTable, ids: np.ndarray, raw_
         by_file[f].append((r, j))
     texts = [None] * len(ids)
     for f, items in by_file.items():
-        local = next(raw_root.rglob(Path(f).name))
+        local = local_of[f]
         col = pq.read_table(local, columns=["text"]).column("text")
         for r, j in items:
             texts[j] = col[r].as_py()
@@ -339,6 +339,7 @@ def stage_build(cfg: dict, workers: int) -> None:
     train_dir, val_dir = Path(cfg["paths"]["train"]), Path(cfg["paths"]["val"])
     plan = json.loads((raw / "download_plan.json").read_text())
     dl = {d["path"]: d for d in json.loads((raw / "download_log.json").read_text())["files"]}
+    local_of = {p: d["local"] for p, d in dl.items()}
     vcfg = cfg["val"]
     manifest: dict = {"created": time.strftime("%Y-%m-%dT%H:%M:%S"), "data_seed": seed, "mix": cfg["mix"],
                       "tokenizer": cfg["tokenizer"], "sources": cfg["sources"], "eos_id": EOS_ID, "bos": None,
@@ -448,7 +449,7 @@ def stage_build(cfg: dict, workers: int) -> None:
         ids = kept[:k]
         dedup[name] = {"candidates": int(len(cand)), "removed_hash_match": int(dup.sum())}
         val_meta[name] = write_val_set(val_dir, name, tables[subset], ids, vcfg["small_tokens"])
-        write_texts(val_dir, name, tables[subset], ids, raw)
+        write_texts(val_dir, name, tables[subset], ids, local_of)
         print(f"{name}: {val_meta[name]['n_tokens'] / 1e6:.1f}M tokens, {dup.sum()} hash dups removed", flush=True)
 
     # val_web_raw
@@ -463,7 +464,7 @@ def stage_build(cfg: dict, workers: int) -> None:
                             "hash_matches_in_whole_file": int(dup.sum())}
     val_meta["val_web_raw"] = write_val_set(val_dir, "val_web_raw", fw, kept[:k], vcfg["small_tokens"],
                                             {"dump": cfg["sources"]["fineweb_raw"]["dump"]})
-    write_texts(val_dir, "val_web_raw", fw, kept[:k], raw)
+    write_texts(val_dir, "val_web_raw", fw, kept[:k], local_of)
 
     # val_long (PG-19): test + validation books first, then seeded books from one train file
     pg_files = [f["path"] for f in plan["subsets"]["pg19"]["files"]]
@@ -480,7 +481,7 @@ def stage_build(cfg: dict, workers: int) -> None:
     val_meta["val_long"] = write_val_set(val_dir, "val_long", pg, ids, None,
                                          {"n_from_test_validation": int(len(fixed)), "n_from_train": int(len(extra)),
                                           "min_doc_tokens": int(pg.len[ids].min())})
-    write_texts(val_dir, "val_long", pg, ids, raw)
+    write_texts(val_dir, "val_long", pg, ids, local_of)
 
     # probe_docs: 2,000 docs >= 512 tokens, 50/50 from val_fwe and val_cosmo
     probe_parts = []
