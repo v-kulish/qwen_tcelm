@@ -87,3 +87,4 @@
 {"test": "T5", "time": "2026-11-29T02:26:14", "device": "NVIDIA GB10", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
 {"test": "T6", "time": "2026-11-29T02:26:14", "device": "NVIDIA GB10", "n_windows": 105, "worst_abs_dev_pp": 0.19580599999999837, "min_fwe": 0.84993907, "max_fwe": 0.85195806}
 {"test": "preempt", "time": "2026-11-29T02:44:50", "device": "NVIDIA GB10", "stopped_at_step": 15, "stop_seconds": 4.35, "exit_code": 75, "bitwise_equal_after_resume": true}
+{"test": "T8-real", "model": "477M full", "data": "real (data/train)", "global_batch": "32x4096", "split": "A micro8/accum4; B micro8 -> resume micro4/accum8 at step 50", "attn": "varlen (FA, nondeterministic dq)", "max_diff_steps_1_50": 0.9751527557373052, "max_diff_steps_51_100": 0.2719772689819333, "loss_step1": 11.004057366943359, "loss_step100": 6.204355071258545, "pass_1e-3": false}
