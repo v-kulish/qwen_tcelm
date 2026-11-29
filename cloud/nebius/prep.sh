@@ -17,7 +17,9 @@ sync_code(){
 }
 if [[ ${1:-} == sync-code ]]; then wait_ssh "$VM"; sync_code; exit 0; fi
 
+CREATED=0
 if [[ -z $(vm_id "$VM") ]]; then
+  CREATED=1
   confirm "Create regular CPU VM $VM ($PREP_PLATFORM / $PREP_PRESET, ${PREP_BOOT_DISK_GIB} GiB boot disk)?" || exit 1
   USER_DATA=$(render_cloud_init "$NEB_DIR/templates/cloud-init-prep.yaml")
   run nebius compute instance create --parent-id "$PROJECT_ID" --name "$VM" --hostname "$VM" \
@@ -41,4 +43,8 @@ log "building venv + data on $VM (rebuild: ~30-60 min)"
 vm_ssh "$VM" "cd /mnt/tcelm/repo && DATA_MODE=$DATA_MODE nohup cloud/nebius/remote/prep_env.sh > /mnt/tcelm/prep.log 2>&1; tail -5 /mnt/tcelm/prep.log"
 vm_ssh "$VM" 'grep -q PREP_OK /mnt/tcelm/prep.log' || die "prep failed: see /mnt/tcelm/prep.log on the filesystem"
 log "filesystem ready."
-confirm "Delete prep VM $VM now (the filesystem is kept)?" && run nebius compute instance delete --id "$(vm_id "$VM")"
+if [[ $CREATED == 1 ]]; then
+  confirm "Delete prep VM $VM now (the filesystem is kept)?" && run nebius compute instance delete --id "$(vm_id "$VM")"
+else
+  log "keeping $VM (it existed before prep.sh ran; e.g. a GPU VM created in the console)"
+fi

@@ -7,8 +7,9 @@ users:
     shell: /bin/bash
     ssh_authorized_keys:
       - @SSH_PUBKEY@
-package_update: false
-packages: [rsync, jq, python3-venv, git]
+package_update: true
+# python3-dev + build-essential: Triton compiles its CUDA launcher stub with gcc against Python.h at runtime
+packages: [rsync, jq, python3-venv, python3-dev, git, build-essential]
 write_files:
   - path: /etc/tcelm/job.env
     permissions: "0644"
@@ -44,8 +45,11 @@ write_files:
       [Install]
       WantedBy=multi-user.target
 runcmd:
-  - mkdir -p /mnt/tcelm
+  - mkdir -p /mnt/tcelm /scratch
   - grep -q " /mnt/tcelm " /etc/fstab || echo "tcelm /mnt/tcelm virtiofs rw,nofail 0 0" >> /etc/fstab
   - mount /mnt/tcelm || true
+  # the job user owns the filesystem root (a fresh filesystem is root-owned) and /scratch (used when this VM
+  # also does the one-time data prep: raw parquet + token work files, ~60 GB on the boot disk)
+  - chown @SSH_USER@ /mnt/tcelm /scratch
   - systemctl daemon-reload
   - systemctl enable --now tcelm-job.service
