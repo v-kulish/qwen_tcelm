@@ -33,6 +33,20 @@ else
   dd if=data/.dd_test of=/dev/null bs=4M iflag=direct 2>&1 | tail -1 | tee -a "$OUT/summary.txt"; rm -f data/.dd_test
 fi
 
+# A full checkpoint (model 1.8 GiB + AdamW moments 3.6 GiB = 5.4 GiB) must be written within the preemption
+# notice: spot VMs get SIGTERM 60 s before the stop and systemd allows the job 55 s (TimeoutStopSec). On a
+# shared filesystem the write speed can depend on its size (Nebius: performance grows with each 4 TiB; the docs
+# do not say what a smaller one gets), so measure it where checkpoints go.
+MAX_CKPT_S=${MAX_CKPT_WRITE_S:-40}
+mkdir -p runs
+T0=$(date +%s.%N)
+dd if=/dev/zero of=runs/.ckpt_write_test bs=64M count=87 conv=fsync status=none
+T1=$(date +%s.%N); rm -f runs/.ckpt_write_test
+CK_S=$(awk -v a="$T0" -v b="$T1" 'BEGIN{printf "%.1f", b-a}')
+log "checkpoint-size write (5.4 GiB, fsync) to runs/: ${CK_S} s ($(awk -v s="$CK_S" 'BEGIN{printf "%.0f", 5568/s}') MiB/s; max ${MAX_CKPT_S} s)"
+awk -v s="$CK_S" -v m="$MAX_CKPT_S" 'BEGIN{exit !(s>m)}' && \
+  fail "a checkpoint takes ${CK_S} s to write (> ${MAX_CKPT_S} s): a preemption would lose up to train.ckpt_every_minutes of work; grow the shared filesystem (it can only be increased) and re-run"
+
 if [[ $NGPU -gt 1 ]]; then
   log "== all-reduce bandwidth"
   if command -v all_reduce_perf >/dev/null; then
