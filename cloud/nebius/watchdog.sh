@@ -30,7 +30,10 @@ while true; do
         run nebius compute instance start --id "$(vm_id "$vm")" --async >/dev/null 2>&1 \
           || note "$vm start failed (no spot capacity / price above cap?); will retry" ;;
       RUNNING)
+        cur=$run_name
         if [[ $kind == preflight ]]; then marker="/mnt/tcelm/repo/runs/_preflight_$vm.DONE"
+        elif [[ $kind == queue ]]; then marker="/mnt/tcelm/repo/runs/_queues/$run_name.DONE"
+          cur=$(vm_ssh "$vm" "cat /mnt/tcelm/repo/runs/_queues/$run_name.current 2>/dev/null" 2>/dev/null || true)
         else marker="/mnt/tcelm/repo/runs/$run_name/DONE"; fi
         if vm_ssh "$vm" "test -f $marker" 2>/dev/null; then
           note "$vm job $kind:$run_name DONE -> $([[ $DELETE == 1 ]] && echo delete || echo stop) VM"
@@ -39,10 +42,10 @@ while true; do
           date -Is > "$done_file"
           continue
         fi
-        prog=$(vm_ssh "$vm" "f=/mnt/tcelm/repo/runs/$run_name/metrics.jsonl; [ -f \$f ] || exit 0;
+        prog=$(vm_ssh "$vm" "f=/mnt/tcelm/repo/runs/$cur/metrics.jsonl; [ -f \$f ] || exit 0;
                age=\$(( \$(date +%s) - \$(stat -c %Y \$f) )); tail -1 \$f | jq -c --argjson age \$age \
                '{step, loss, tokens_per_s, mfu, stale_s: \$age}' 2>/dev/null" 2>/dev/null || echo "(ssh unavailable)")
-        note "$vm RUNNING $kind:$run_name $prog"
+        note "$vm RUNNING $kind:$run_name${cur:+ ($cur)} $prog"
         if [[ $prog == *stale_s* ]] && [[ $(jq -r .stale_s <<<"$prog" 2>/dev/null || echo 0) -gt 1800 ]]; then
           note "WARNING $vm: no new metrics for >30 min; check: cloud/nebius/gpu_vm.sh logs $vm"
         fi ;;

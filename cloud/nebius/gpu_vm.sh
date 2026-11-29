@@ -2,11 +2,13 @@
 # Preemptible GPU VMs, one job per VM (the job restarts itself after every preemption).
 #   cloud/nebius/gpu_vm.sh create <vm> <8|1> <config.yaml> <run_name> [--resume-from <ckpt>] [--preflight] [-- overrides...]
 #   cloud/nebius/gpu_vm.sh set-job <vm> <config.yaml> <run_name> [--resume-from <ckpt>] [-- overrides...]
+#   cloud/nebius/gpu_vm.sh set-queue <vm> <queue_file> [-- overrides...]   # jobs one after another (run_job.sh)
 #   cloud/nebius/gpu_vm.sh status <vm> | logs <vm> | ssh <vm> | stop <vm> | start <vm> | delete <vm>
 # Examples:
 #   cloud/nebius/gpu_vm.sh create tcelm-pf 8 configs/train/baseline_s1.yaml baseline_s1 --preflight
 #   cloud/nebius/gpu_vm.sh set-job tcelm-pf configs/train/baseline_s1.yaml baseline_s1
 #   cloud/nebius/gpu_vm.sh create tcelm-sw1 1 configs/train/sweep/lr_1e-3.yaml sweep_lr1e-3
+#   cloud/nebius/gpu_vm.sh set-queue tcelm-a configs/queues/lr_sweep.queue    # the queue file must be synced
 source "$(dirname "$0")/lib.sh"
 cmd=${1:?command}; VM=${2:?vm name}; shift 2
 STATE_FILE="${STATE_DIR:?}/${VM:?}.env"
@@ -56,6 +58,30 @@ sudo systemctl reset-failed tcelm-job.service; sudo systemctl restart tcelm-job.
     printf 'VM=%s\nJOB_RUN=%s\nJOB_KIND=%s\n' "$VM" "$JOB_RUN" "$JOB_KIND" > "$STATE_FILE"
     [[ -e $DONE_FILE ]] && mv -f "$DONE_FILE" "$DONE_FILE.prev"
     log "job set to $JOB_KIND:$JOB_RUN" ;;
+  set-queue)
+    JOB_QUEUE=${1:?queue file (repo-relative, e.g. configs/queues/lr_sweep.queue)}; shift
+    [[ -f $REPO_DIR/$JOB_QUEUE ]] || die "no such queue file $JOB_QUEUE"
+    extra=(); [[ ${1:-} == -- ]] && { shift; extra=("$@"); }
+    JOB_KIND=queue; JOB_RUN=$(basename "$JOB_QUEUE" .queue); JOB_ARGS="$JOB_DEFAULT_ARGS ${extra[*]:-}"
+    while read -r cfg run _; do
+      [[ -z $cfg || $cfg == \#* ]] && continue
+      [[ -f $REPO_DIR/$cfg ]] || die "queue entry $run: no such config $cfg"
+    done < "$REPO_DIR/$JOB_QUEUE"
+    wait_ssh "$VM"
+    vm_ssh "$VM" "cmp -s /mnt/tcelm/repo/$JOB_QUEUE -" < "$REPO_DIR/$JOB_QUEUE" \
+      || die "$JOB_QUEUE on the VM differs from this checkout: run cloud/nebius/prep.sh sync-code first (PREP_VM=$VM)"
+    vm_ssh "$VM" "sudo tee /etc/tcelm/job.env >/dev/null <<JOB
+JOB_KIND=\"queue\"
+JOB_CONFIG=\"\"
+JOB_RUN=\"$JOB_RUN\"
+JOB_QUEUE=\"$JOB_QUEUE\"
+JOB_ARGS=\"$JOB_ARGS\"
+JOB_RESUME_FROM=\"\"
+JOB
+sudo systemctl reset-failed tcelm-job.service; sudo systemctl restart tcelm-job.service"
+    printf 'VM=%s\nJOB_RUN=%s\nJOB_KIND=%s\nJOB_QUEUE=%s\n' "$VM" "$JOB_RUN" "$JOB_KIND" "$JOB_QUEUE" > "$STATE_FILE"
+    [[ -e $DONE_FILE ]] && mv -f "$DONE_FILE" "$DONE_FILE.prev"
+    log "job set to queue:$JOB_RUN ($(grep -cv '^\s*\(#\|$\)' "$REPO_DIR/$JOB_QUEUE") jobs)" ;;
   status) vm_json "$VM" | jq '{name: .metadata.name, id: .metadata.id, state: .status.state,
             ip: .status.network_interfaces[0].public_ip_address.address, preset: .spec.resources.preset}' ;;
   logs)   vm_ssh "$VM" 'journalctl -u tcelm-job.service -n 60 --no-pager' ;;

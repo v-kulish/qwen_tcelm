@@ -89,7 +89,21 @@ cloud/nebius/gpu_vm.sh create tcelm-b1 8 configs/train/branches/decay_2p5B.yaml 
 
 # 4) Keep them alive until done (run in tmux/screen on an always-on machine, e.g. the Spark):
 cloud/nebius/watchdog.sh tcelm-a tcelm-sw-1e-3 tcelm-sw-2e-3 tcelm-sw-4e-3          # add --delete-when-done to delete
+
+# 5) Or several jobs one after another on ONE VM (a queue file in the repo; sync it to the filesystem first):
+PREP_VM=tcelm-a cloud/nebius/prep.sh sync-code
+cloud/nebius/gpu_vm.sh set-queue tcelm-a configs/queues/lr_sweep.queue    # 3 sweep points back to back, ~8.4 h
+cloud/nebius/watchdog.sh tcelm-a                                          # stops the VM when the whole queue is done
+
+# 6) Progress in the terminal (read-only; a line every 120 steps ≈ 20 min on 1 H100, events immediately):
+cloud/nebius/progress.sh tcelm-a                  # --every STEPS, --poll SECONDS, --for MINUTES
 ```
+
+**Queues** (`JOB_KIND=queue`, `run_job.sh`): each line of the queue file is `<config> <run> [overrides...]`. Every
+boot skips finished runs (`runs/<run>/DONE`), resumes the first unfinished one from its latest checkpoint, and
+continues down the list. `runs/_queues/<queue>.current` names the run in progress; `runs/_queues/<queue>.DONE`
+marks the end. Tested locally with a process-group SIGTERM in the middle of the first job: stop checkpoint 0.5 s,
+exit 75, the next boot resumed it and ran the second job, a third boot was a no-op.
 
 Useful while running: `gpu_vm.sh status|logs|ssh <vm>`, and on the VM
 `tail -f /mnt/tcelm/repo/runs/<run>/metrics.jsonl`. `watchdog.sh` prints step, loss, tokens/s, MFU and the age of the
