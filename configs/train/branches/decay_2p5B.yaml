@@ -7,5 +7,5 @@ train:
   total_steps: 2384
   decay_start: 1907
   ckpt_milestones: []
-  ckpt_every: 0
+  ckpt_every: 250
   export_every_tokens: 0.0

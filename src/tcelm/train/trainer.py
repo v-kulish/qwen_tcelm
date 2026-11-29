@@ -172,6 +172,9 @@ def train(cfg: Config) -> dict:
         resume_path = C.latest_checkpoint(run_dir)
     elif cfg.run.resume:
         resume_path = Path(cfg.run.resume)
+    if cfg.run.branch_of and resume_path is None:
+        raise SystemExit(f"run {cfg.run.name} is a branch of {cfg.run.branch_of} but has no checkpoint to resume "
+                         "from; pass --resume <parent milestone checkpoint>")
     if is_main:
         run_dir.mkdir(parents=True, exist_ok=True)
         save_config(cfg, run_dir / "config.resolved.yaml")
