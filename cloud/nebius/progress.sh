@@ -19,7 +19,9 @@ END=$(( $(date +%s) + FOR_MIN * 60 ))
 echo "[$(date +%H:%M)] watching $VM ($KIND:$NAME): a line every $EVERY steps, polling every ${POLL}s$( \
   [[ $FOR_MIN -gt 0 ]] && echo ", for $FOR_MIN min")"
 while true; do
-  vs=$(vm_state "$VM" 2>/dev/null || echo UNKNOWN)
+  vs=""   # retry: single nebius API calls fail now and then for a few seconds
+  for _ in 1 2 3; do vs=$(vm_state "$VM" 2>/dev/null); [[ -n $vs && $vs != NOT_FOUND ]] && break; sleep 5; done
+  [[ -n $vs && $vs != NOT_FOUND ]] || vs=UNKNOWN
   probe=""
   if [[ $vs == RUNNING || $vs == UNKNOWN ]]; then   # UNKNOWN: CLI unavailable; try SSH to the cached IP
     probe=$(vm_ssh "$VM" python3 - "$KIND" "$NAME" "$QFILE" < "$NEB_DIR/remote/progress_probe.py" 2>/dev/null || true)
