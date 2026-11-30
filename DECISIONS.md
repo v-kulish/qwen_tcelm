@@ -269,7 +269,7 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **Where:** one preemptible H100 (`tcelm-a`, owner-authorized), the three points back to back from a job queue
   (`run_job.sh` queue mode, `configs/queues/lr_sweep.queue`); 2.84–2.85 h per point at 103.8–103.9k tokens/s,
   8.5 GPU-hours, no preemptions. Results: `reports/lr_sweep.md`. Final val_fwe 3.108 / 3.052 / 3.025 for
-  1e-3 / 2e-3 / 4e-3; 4e-3 is best and at the edge of the range, so the edge rule calls for 8e-3 (pending).
+  1e-3 / 2e-3 / 4e-3; 4e-3 was best and at the edge, so 8e-3 was added (3.021, see D-026).
 - **Watchdog incident (03:04):** one failed `nebius ... get-by-name` ended the watchdog (errexit in a command
   substitution). Fixed: no errexit in its loop, 3 retries, UNKNOWN means no action, NOT_FOUND only from a
   successful listing, 45 s timeouts. The check that the watchdog is alive now tests the process and the
@@ -280,3 +280,16 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   signed in again. Nebius treats a guest-OS shutdown as a failure and may keep billing (docs), so there is no
   guest-side fallback. **Owner action for long unattended runs:** a CLI auth that does not expire overnight
   (e.g. a service account with an authorized key), or an earlier sign-in.
+
+### D-026 Peak LR for P5: 4e-3 (deviation from the strict sweep rule)
+- **Sweep result:** final val_fwe 3.108 / 3.052 / 3.025 / 3.021 for 1e-3 / 2e-3 / 4e-3 / 8e-3 (`reports/lr_sweep.md`).
+  8e-3 is lowest by 0.004 and again at the edge; the improvement per doubling went 0.056 → 0.027 → 0.004.
+- **Chosen:** 4e-3 (`configs/train/baseline.yaml`; seeds 1–2 and the decay branches inherit it). The 0.004 margin
+  is within plausible run-to-run noise (seed spread not measured). The 10B horizon is 10× longer, and the best LR
+  at a fixed batch tends to fall with longer horizons while the instability risk rises with the LR. The owner
+  agreed to 4e-3 when 8e-3 was behind (step 500).
+- **Not done:** a 1.6e-2 point (the edge rule applied literally a second time) and a seed replicate at 4e-3/8e-3
+  to measure the noise. **Owner to confirm 4e-3 or switch:** switching means stopping `baseline_s0`, setting
+  the LR and restarting from step 0 (~1 h of H100 time lost per hour already run).
+- **Launch:** `configs/queues/s0_10B.queue` on `tcelm-a` (1× H100): `baseline_s0` (9,537 steps), then the
+  2.5B and 5.0B decay branches from the 1907 and 3815 milestones. Started 2026-11-30 12:12; ETA about 33 h.
