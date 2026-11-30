@@ -5,8 +5,8 @@ final `val_fwe` loss; if the best is at the edge of the range, add one more poin
 
 **Setup (D-019):** the production model and batch (476.7M parameters, 256 × 4096 tokens), 954 steps
 (1.0003B tokens), the main run's 500-step warmup, 1−sqrt decay over steps 763–954, seed 0, the same data
-stream (`ff66050c…`). One preemptible H100 VM (`tcelm-a`) ran the three points back to back from a job queue
-(`configs/queues/lr_sweep.queue`); micro 8 × accum 32. Validation every 250 steps on the `*_small` sets.
+stream (`ff66050c…`). One preemptible H100 VM (`tcelm-a`) ran the points back to back from job queues
+(`configs/queues/lr_sweep.queue`, then `lr_sweep_edge.queue` and the start of `s0_10B.queue` for 8e-3); micro 8 × accum 32. Validation every 250 steps on the `*_small` sets.
 Records: `reports/lr_sweep/runs/<run>/` (metrics, resolved config, environment); `summary.json`.
 Table: `python scripts/lr_sweep_summary.py`.
 
@@ -41,10 +41,11 @@ The strict rule ("lowest final val_fwe") picks 8e-3, but the seed-0 10B run uses
    counts. 8e-3 has no loss spikes over 1B tokens; that says nothing about 10B.
 3. The owner agreed to 4e-3 when 8e-3 was behind at step 500 (2026-11-30, ~10:50). The run started at 12:12
    at 4e-3. This deviation from the strict rule is stated here for the owner to confirm or overturn.
+
 ## Cost and operations
 
-- 11.4 GPU-hours (4 × 2.85 h of training plus compile and evaluations), at most ~$26 at the $3/GPU-hour spot cap
-  (pricing policy "Costsave"); the actual spot price was not recorded. Zero preemptions.
+- 11.4 GPU-hours (4 × 2.85 h of training plus compile and evaluations), at most ~$34 at the $3/GPU-hour spot cap
+  (pricing policy "Costsave"); the actual spot price was not recorded. Zero preemptions; the 8e-3 run was stopped and resumed once at step 695 when the queue was switched.
 - Overnight incidents (fixed, D-025): the watchdog exited on one failed `nebius` CLI call (03:04); from ~04:50
   the CLI's browser login had expired, so the watchdog could not stop the VM at the end. Monitoring continued
   over SSH via the cached IP.
