@@ -40,7 +40,7 @@ The strict rule ("lowest final val_fwe") picks 8e-3, but the seed-0 10B run uses
    training horizon grows, and the risk of late instability grows with the LR. 4e-3 leaves margin on both
    counts. 8e-3 has no loss spikes over 1B tokens; that says nothing about 10B.
 3. The owner agreed to 4e-3 when 8e-3 was behind at step 500 (2026-11-30, ~10:50). The run started at 12:12
-   at 4e-3. This deviation from the strict rule is stated here for the owner to confirm or overturn.
+   at 4e-3. **The owner confirmed 4e-3 on 2026-11-30 (~12:20)** after seeing the 8e-3 result.
 
 ## Cost and operations
 
