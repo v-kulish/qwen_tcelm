@@ -27,6 +27,11 @@ Table: `python scripts/lr_sweep_summary.py`.
   gradient norm stays ≤ 0.38 after warmup. Step-1 loss is 11.005869 in all four (same init and data).
 - **Noise:** all runs use the same validation tokens, so the comparison is paired. The seed-to-seed spread at 1B
   tokens was not measured. A 0.004 gap is likely within it; the 0.027 and 0.056 gaps are likely not.
+  One measured data point on run-to-run noise: `baseline_s0` (P5) has the same init, data and LR schedule as the
+  4e-3 point through step 500. Its train loss matches to ≤ 4e-4 through step 20, then drifts apart
+  (−0.14 at step 150, +0.08 at step 249), and its step-250 val_fwe is 4.052 vs 3.965. FlashAttention's
+  nondeterministic backward (D-013) is amplified while the loss falls fast in warmup. Mid-run values are
+  therefore not comparable between runs; only the final, decayed values are.
 - **Edge rule:** 4e-3 was at the top of the original range, so 8e-3 was added (TASK P4). 8e-3 is now the
   nominal best and again at the edge. The rule asks for one point beyond the edge; applied literally again, it
   would add 1.6e-2. With the flat 4e-3–8e-3 segment, the range already brackets the region where the loss
