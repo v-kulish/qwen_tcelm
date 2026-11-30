@@ -264,3 +264,19 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   so an overshoot raises `OutOfMemoryError` instead of freezing the machine. Training peaks at 34 GB (micro 4) /
   56 GB (micro 8). (3) `scripts/memguard.sh` kills a wrapped command when MemAvailable drops below 12 GB (covers
   non-PyTorch memory); smoke stage E uses it and skips evals whose output exists.
+
+### D-025 LR sweep run (P4), 2026-11-29/30
+- **Where:** one preemptible H100 (`tcelm-a`, owner-authorized), the three points back to back from a job queue
+  (`run_job.sh` queue mode, `configs/queues/lr_sweep.queue`); 2.84–2.85 h per point at 103.8–103.9k tokens/s,
+  8.5 GPU-hours, no preemptions. Results: `reports/lr_sweep.md`. Final val_fwe 3.108 / 3.052 / 3.025 for
+  1e-3 / 2e-3 / 4e-3; 4e-3 is best and at the edge of the range, so the edge rule calls for 8e-3 (pending).
+- **Watchdog incident (03:04):** one failed `nebius ... get-by-name` ended the watchdog (errexit in a command
+  substitution). Fixed: no errexit in its loop, 3 retries, UNKNOWN means no action, NOT_FOUND only from a
+  successful listing, 45 s timeouts. The check that the watchdog is alive now tests the process and the
+  log age; testing only the tmux session missed the exit.
+- **CLI login expiry (~04:50):** the `nebius` CLI's federated login expired and waits for a browser sign-in,
+  so no state reads, starts or stops were possible. Training was unaffected. `vm_ip` caches the last IP so
+  monitoring continues over SSH. The VM could not be stopped after the queue finished (07:27) until the owner
+  signed in again. Nebius treats a guest-OS shutdown as a failure and may keep billing (docs), so there is no
+  guest-side fallback. **Owner action for long unattended runs:** a CLI auth that does not expire overnight
+  (e.g. a service account with an authorized key), or an earlier sign-in.
