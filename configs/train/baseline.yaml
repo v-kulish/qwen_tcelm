@@ -15,7 +15,7 @@ train:
   warmup_steps: 500
   decay_frac: 0.2               # WSD: decay over the final 20% (steps 7631..9537), 1-sqrt to 0
   decay_shape: 1-sqrt
-  peak_lr: 2.0e-3               # PLACEHOLDER: set from reports/lr_sweep.md (P4) before P5
+  peak_lr: 4.0e-3               # P4 LR sweep (reports/lr_sweep.md, D-026): best of 1e-3/2e-3/4e-3/8e-3 at 1B tokens
   beta1: 0.9
   beta2: 0.95
   eps: 1.0e-8

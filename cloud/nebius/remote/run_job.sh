@@ -5,8 +5,10 @@
 #   JOB_RESUME_FROM set        -> start from that checkpoint (decay branches)
 #   otherwise                  -> fresh run
 # JOB_KIND=preflight runs scripts/cloud_preflight.sh instead (once).
-# JOB_KIND=queue runs the jobs listed in JOB_QUEUE (a file in the repo; one "<config> <run> [overrides...]" per
-# line, '#' comments) one after another, each with the rules above; JOB_RUN names the queue. Progress markers:
+# JOB_KIND=queue runs the jobs listed in JOB_QUEUE (a file in the repo; one "<config> <run> [--resume-from <ckpt>]
+# [overrides...]" per line, '#' comments) one after another, each with the rules above (--resume-from plays the
+# role of JOB_RESUME_FROM: used only while the run has no checkpoint of its own, e.g. a decay branch starting from
+# its parent's milestone); JOB_RUN names the queue. Progress markers:
 # runs/_queues/<JOB_RUN>.current (run in progress) and runs/_queues/<JOB_RUN>.DONE (all jobs finished).
 set -euo pipefail
 ROOT=${TCELM_ROOT:-/mnt/tcelm}                      # overridable for local testing
@@ -35,11 +37,15 @@ if [[ ${JOB_KIND:-train} == queue ]]; then
   # On SIGTERM (preemption) bash runs this trap only after the foreground job has exited; the trainer gets the
   # same SIGTERM from systemd (control group), writes its stop checkpoint and exits 75.
   STOP=0; trap 'STOP=1' TERM
-  JOB_RESUME_FROM=""   # queue entries start fresh or resume their own checkpoints
   while read -r cfg run extra; do
     [[ -z $cfg || $cfg == \#* ]] && continue
     [[ -f runs/$run/DONE ]] && { echo "[run_job] queue $JOB_RUN: $run already finished"; continue; }
     echo "$run" > "$Q.current"
+    JOB_RESUME_FROM=""
+    if [[ " $extra " =~ [[:space:]]--resume-from[[:space:]]+([^[:space:]]+) ]]; then
+      JOB_RESUME_FROM=${BASH_REMATCH[1]}
+      extra=$(sed -E 's/(^|[[:space:]])--resume-from[[:space:]]+[^[:space:]]+//' <<< "$extra")
+    fi
     resume_args "$run"
     echo "[run_job] $(date -Is) host=$(hostname) queue=$JOB_RUN job=$run config=$cfg resume=${RESUME[*]:-fresh}"
     nvidia-smi -L
