@@ -21,7 +21,7 @@ echo "[$(date +%H:%M)] watching $VM ($KIND:$NAME): a line every $EVERY steps, po
 while true; do
   vs=$(vm_state "$VM" 2>/dev/null || echo UNKNOWN)
   probe=""
-  if [[ $vs == RUNNING ]]; then
+  if [[ $vs == RUNNING || $vs == UNKNOWN ]]; then   # UNKNOWN: CLI unavailable; try SSH to the cached IP
     probe=$(vm_ssh "$VM" python3 - "$KIND" "$NAME" "$QFILE" < "$NEB_DIR/remote/progress_probe.py" 2>/dev/null || true)
   fi
   rc=0

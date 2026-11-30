@@ -22,11 +22,16 @@ subnet_id(){
   nebius vpc subnet list --parent-id "$PROJECT_ID" --format jsonpath='{.items[0].metadata.id}'
 }
 
-vm_json(){ timeout 120 nebius compute instance get-by-name --parent-id "$PROJECT_ID" --name "$1" --format json 2>/dev/null; }
+vm_json(){ timeout 45 nebius compute instance get-by-name --parent-id "$PROJECT_ID" --name "$1" --format json 2>/dev/null; }
 vm_id(){ vm_json "$1" | jq -r '.metadata.id // empty'; }
 # Lifecycle states per docs: Stopped, Starting, Running, Stopping, Deleting, Error (normalized to upper case)
 vm_state(){ vm_json "$1" | jq -r '.status.state // "NOT_FOUND"' | tr '[:lower:]' '[:upper:]' | sed 's/^STATE_//'; }
-vm_ip(){ vm_json "$1" | jq -r '.status.network_interfaces[0].public_ip_address.address // empty | split("/")[0]'; }
+# Public IP; cached per VM so SSH keeps working while the nebius CLI is unavailable (e.g. its login expired).
+vm_ip(){
+  local ip; ip=$(vm_json "$1" | jq -r '.status.network_interfaces[0].public_ip_address.address // empty | split("/")[0]' 2>/dev/null)
+  if [[ -n $ip ]]; then echo "$ip" > "$STATE_DIR/$1.ip"; echo "$ip"
+  elif [[ -f $STATE_DIR/$1.ip ]]; then cat "$STATE_DIR/$1.ip"; fi
+}
 
 SSH_OPTS=(-i "$SSH_KEY" -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$STATE_DIR/known_hosts"
           -o ConnectTimeout=15 -o ServerAliveInterval=30 -o BatchMode=yes)
