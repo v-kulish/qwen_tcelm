@@ -1,0 +1,2 @@
+# P4 edge rule: 4e-3 was best and at the top of {1e-3, 2e-3, 4e-3} (reports/lr_sweep.md), so one point beyond it.
+configs/train/sweep/lr_8e-3.yaml sweep_lr8e-3
