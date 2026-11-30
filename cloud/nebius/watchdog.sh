@@ -8,6 +8,26 @@
 #                                otherwise print progress and warn if metrics.jsonl is stale (> 30 min)
 #   ERROR                     -> report; needs a human (delete + re-create; checkpoints are on the filesystem)
 source "$(dirname "$0")/lib.sh"
+# A long-running loop must survive transient CLI/API/SSH failures: no errexit/pipefail here (lib.sh sets them).
+# 2026-11-30 a single failed `nebius ... get-by-name` made `st=$(vm_state ...)` fail and errexit ended the watchdog.
+set +e +o pipefail
+# VM state with retries. UNKNOWN when it cannot be read (do nothing this round); NOT_FOUND only when a successful
+# instance listing does not contain the VM (a failed lookup must never look like a deleted VM).
+state_of(){
+  local s i
+  for i in 1 2 3; do
+    s=$(vm_json "$1" | jq -r '.status.state // empty' 2>/dev/null | tr '[:lower:]' '[:upper:]' | sed 's/^STATE_//')
+    [[ -n $s ]] && { echo "$s"; return; }
+    sleep 10
+  done
+  local js
+  js=$(timeout 120 nebius compute instance list --parent-id "$PROJECT_ID" --format json 2>/dev/null)
+  if jq -e '.items | type == "array"' <<< "$js" >/dev/null 2>&1 \
+     && ! jq -e --arg n "$1" '.items | map(.metadata.name) | index($n)' <<< "$js" >/dev/null 2>&1; then
+    echo NOT_FOUND; return
+  fi
+  echo UNKNOWN
+}
 DELETE=0; VMS=()
 for a in "$@"; do [[ $a == --delete-when-done ]] && DELETE=1 || VMS+=("$a"); done
 [[ ${#VMS[@]} -gt 0 ]] || die "usage: $0 <vm> [<vm> ...] [--delete-when-done]"
@@ -22,7 +42,7 @@ while true; do
     done_file="${STATE_DIR:?}/${vm:?}.done"
     [[ -f $done_file ]] && continue
     active=$((active+1))
-    st=$(vm_state "$vm"); run_name=$(job_of "$vm"); kind=$(kind_of "$vm")
+    st=$(state_of "$vm"); run_name=$(job_of "$vm"); kind=$(kind_of "$vm")
     case $st in
       STOPPED)
         RESTARTS[$vm]=$(( ${RESTARTS[$vm]:-0} + 1 ))
@@ -51,7 +71,8 @@ while true; do
         fi ;;
       STARTING|STOPPING|CREATING) note "$vm $st" ;;
       ERROR) note "ALERT $vm in ERROR state: delete and re-create it (runs/checkpoints are on the filesystem)" ;;
-      NOT_FOUND) note "$vm not found (deleted?)"; date -Is > "$done_file" ;;
+      NOT_FOUND) note "$vm not found in the instance list (deleted?)"; date -Is > "$done_file" ;;
+      UNKNOWN) note "$vm state could not be read (CLI/API error after 3 tries); retrying next round" ;;
       *) note "$vm state=$st" ;;
     esac
   done

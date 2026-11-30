@@ -22,7 +22,7 @@ subnet_id(){
   nebius vpc subnet list --parent-id "$PROJECT_ID" --format jsonpath='{.items[0].metadata.id}'
 }
 
-vm_json(){ nebius compute instance get-by-name --parent-id "$PROJECT_ID" --name "$1" --format json 2>/dev/null; }
+vm_json(){ timeout 120 nebius compute instance get-by-name --parent-id "$PROJECT_ID" --name "$1" --format json 2>/dev/null; }
 vm_id(){ vm_json "$1" | jq -r '.metadata.id // empty'; }
 # Lifecycle states per docs: Stopped, Starting, Running, Stopping, Deleting, Error (normalized to upper case)
 vm_state(){ vm_json "$1" | jq -r '.status.state // "NOT_FOUND"' | tr '[:lower:]' '[:upper:]' | sed 's/^STATE_//'; }
