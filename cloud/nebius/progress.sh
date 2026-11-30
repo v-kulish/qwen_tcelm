@@ -6,6 +6,8 @@
 # a failed job service and new error lines in the job log. Polls every SECONDS (default 60). Exits when the
 # job/queue is finished, or after MINUTES if given. Run the watchdog separately (it restarts preempted VMs).
 source "$(dirname "$0")/lib.sh"
+# A polling loop must survive transient CLI/API/SSH failures: no errexit/pipefail here (lib.sh sets them).
+set +e +o pipefail
 VM=${1:?usage: $0 <vm> [--every STEPS] [--poll SECONDS] [--for MINUTES]}; shift
 EVERY=120; POLL=60; FOR_MIN=0
 while [[ $# -gt 0 ]]; do case $1 in
