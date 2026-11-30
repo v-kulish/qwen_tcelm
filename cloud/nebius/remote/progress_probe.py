@@ -52,11 +52,39 @@ def run_summary(run, total_steps):
         s["last"] = {k: last.get(k) for k in ("step", "loss", "grad_norm", "lr", "tokens_per_s", "mfu",
                                               "time", "gpu_temp_c")}
         s["mean_step_s"] = sum(r.get("step_time", 0) for r in tail) / len(tail)
+        # wall-clock per step over the last 100 steps: includes validation and checkpoint pauses (for ETAs)
+        w = train[-100:]
+        if len(w) >= 10 and w[-1]["step"] > w[0]["step"]:
+            s["mean_step_s"] = (w[-1]["time"] - w[0]["time"]) / (w[-1]["step"] - w[0]["step"])
         s["first_time"] = train[0].get("time")
     return s
 
 
 out = {"svc": svc_state(), "kind": kind, "name": name, "time": time.time()}
+def planned_steps(cfg_rel, depth=0):
+    """total_steps from a config file or its include chain (plain line scan; the VM has no PyYAML)."""
+    path = os.path.join(ROOT, cfg_rel)
+    try:
+        lines = open(path).read().splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        t = line.split("#")[0].strip()
+        if t.startswith("total_steps:"):
+            return int(t.split(":")[1])
+    for line in lines:
+        t = line.split("#")[0].strip()
+        if t.startswith("include:") and depth < 4:
+            for inc in t.split(":", 1)[1].strip(" []").split(","):
+                inc = inc.strip()
+                if inc:
+                    n = planned_steps(os.path.normpath(os.path.join(os.path.dirname(cfg_rel), inc)), depth + 1)
+                    if n:
+                        return n
+    return None
+
+
+planned = {}
 if kind == "queue":
     jobs = []
     try:
@@ -65,7 +93,12 @@ if kind == "queue":
                 parts = line.split()
                 if parts and not parts[0].startswith("#"):
                     jobs.append(parts[1])
-    except OSError as e:
+                    start = 0
+                    if "--resume-from" in parts:
+                        ck = parts[parts.index("--resume-from") + 1]
+                        start = int(ck.rstrip("/").rsplit("step_", 1)[-1]) if "step_" in ck else 0
+                    planned[parts[1]] = (planned_steps(parts[0]), start)
+    except (OSError, ValueError) as e:
         out["error"] = f"queue file: {e}"
     cur_p = os.path.join(ROOT, "runs", "_queues", name + ".current")
     out["current"] = open(cur_p).read().strip() if os.path.exists(cur_p) else None
@@ -75,8 +108,10 @@ else:
     out["current"] = name
     out["queue_done"] = os.path.exists(os.path.join(ROOT, "runs", name, "DONE"))
     out["jobs"] = [run_summary(name, None)]
-# total steps from each run's resolved config (written at run start)
+# total steps: planned (queue file + config) first, then each run's resolved config once it has started
 for j in out["jobs"]:
+    tot, start = planned.get(j["run"], (None, 0))
+    j["total_steps"], j["start_step"] = tot, start
     p = os.path.join(ROOT, "runs", j["run"], "config.resolved.yaml")
     try:
         for line in open(p):

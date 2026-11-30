@@ -98,7 +98,7 @@ if cj and cj.get("last"):
         idx = [j["run"] for j in jobs].index(cur) + 1
         sps = cj.get("mean_step_s") or 0
         eta_run = (T - step) * sps if T else 0
-        rest = sum((j.get("total_steps") or T) for j in jobs[idx:] if not j.get("done"))
+        rest = sum((j.get("total_steps") or T) - (j.get("start_step") or 0) for j in jobs[idx:] if not j.get("done"))
         eta_q = eta_run + rest * sps
         cost = total_gpu_s / 3600 * a.price_cap
         tps = L.get("tokens_per_s") or 0
