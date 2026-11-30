@@ -52,8 +52,8 @@ def run_summary(run, total_steps):
         s["last"] = {k: last.get(k) for k in ("step", "loss", "grad_norm", "lr", "tokens_per_s", "mfu",
                                               "time", "gpu_temp_c")}
         s["mean_step_s"] = sum(r.get("step_time", 0) for r in tail) / len(tail)
-        # wall-clock per step over the last 100 steps: includes validation and checkpoint pauses (for ETAs)
-        w = train[-100:]
+        # wall-clock per step over the last 300 steps: includes validation (every 250) and checkpoint pauses
+        w = train[-300:]
         if len(w) >= 10 and w[-1]["step"] > w[0]["step"]:
             s["mean_step_s"] = (w[-1]["time"] - w[0]["time"]) / (w[-1]["step"] - w[0]["step"])
         s["first_time"] = train[0].get("time")
