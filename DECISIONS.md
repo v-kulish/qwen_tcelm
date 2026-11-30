@@ -292,3 +292,11 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   to measure the noise. **The owner confirmed 4e-3 on 2026-11-30 (~12:20)** after seeing the 8e-3 result.
 - **Launch:** `configs/queues/s0_10B.queue` on `tcelm-a` (1× H100): `baseline_s0` (9,537 steps), then the
   2.5B and 5.0B decay branches from the 1907 and 3815 milestones. Started 2026-11-30 12:12; ETA about 33 h.
+
+### D-027 First real preemption, handled end to end (2026-11-30 23:31)
+- `tcelm-a` was preempted during `baseline_s0` at step 3736. The trainer caught SIGTERM and wrote a stop
+  checkpoint (`step_003736`, 13.2 s, within the 60 s notice), and run_job reported exit 75. The VM went to STOPPED.
+  The watchdog (CLI signed in) started it at 23:32:49 on the first attempt; RUNNING by 23:34. On boot, the queue
+  skipped the finished `sweep_lr8e-3` and resumed `baseline_s0` from `step_003736` (`--resume auto`).
+- No completed steps were lost; downtime was ~5 min plus recompilation. This is the first live test of the D-021
+  path on Nebius (preemption notice, stop checkpoint, `nebius compute instance start`, self-resuming job).
