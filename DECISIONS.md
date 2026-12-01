@@ -310,3 +310,20 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   every 1B tokens; `10B_decayed_step009537` copied to the Spark for evaluation. Records:
   `reports/baseline_s0/run/`.
 - The 2.5B branch started from `step_001907`; its step-1908 loss equals the main run's exactly (2.8035526).
+
+### D-029 Seed 0 complete with both decay branches (2026-12-01 21:37); VM stopped
+- `baseline_s0_d5B` finished at step 4769 (5.0007B tokens; started from `step_003815`, first step identical to the
+  main run). Final validation (in-training, packed protocol), loss and val_fwe bits per byte:
+
+  | Model | val_fwe | val_cosmo | val_web_raw | val_fwe bpb |
+  |---|---|---|---|---|
+  | 2.5B (decayed branch) | 2.7921 | 1.8746 | 2.9854 | 0.8792 |
+  | 5.0B (decayed branch) | 2.6713 | 1.7161 | 2.8680 | 0.8412 |
+  | 10B (main run) | 2.5793 | 1.5932 | 2.7789 | 0.8122 |
+
+  The loss decreases monotonically from 2.5B to 5B to 10B on every set (G0 criterion b, seed 0).
+- The watchdog's `--before-stop` hook downloaded the 5.0B branch (records and HF export) and stopped `tcelm-a` at
+  21:37. The Spark has all three decayed exports (`runs/baseline_s0*/exports/`). Checkpoints, intermediate exports
+  and the sweep runs remain on the shared filesystem (`tcelm-fs`, billed while it exists).
+- Seed 0 trained on one preemptible H100 for ~33 h of queue time. Per-document evals, benchmarks and the SmolLM2
+  135M/360M reference are not run yet; they are needed for the E0 report (P7).
