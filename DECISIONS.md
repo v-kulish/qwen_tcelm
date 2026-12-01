@@ -300,3 +300,13 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   skipped the finished `sweep_lr8e-3` and resumed `baseline_s0` from `step_003736` (`--resume auto`).
 - No completed steps were lost; downtime was ~5 min plus recompilation. This is the first live test of the D-021
   path on Nebius (preemption notice, stop checkpoint, `nebius compute instance start`, self-resuming job).
+
+### D-028 Seed-0 10B main run complete (2026-12-01 17:08)
+- `baseline_s0`: 9,537 steps, 10.0003B tokens, peak LR 4e-3, 28h51m on one preemptible H100 (one preemption,
+  D-027), ~104k tokens/s. No unresolved instability: no loss spike with an elevated gradient norm or
+  persistent excess. One clipped gradient-norm event (step 592, 1.99, recovered within 8 steps) and a few
+  single-step hard batches with normal gradient norm.
+- Final validation (in-training, packed protocol): val_fwe 2.579, val_cosmo 1.593, val_web_raw 2.779. Exports
+  every 1B tokens; `10B_decayed_step009537` copied to the Spark for evaluation. Records:
+  `reports/baseline_s0/run/`.
+- The 2.5B branch started from `step_001907`; its step-1908 loss equals the main run's exactly (2.8035526).
