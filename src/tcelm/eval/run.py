@@ -1,6 +1,7 @@
 """Evaluation suite (TASK 8.1).
 
   python -m tcelm.eval.run internal --ckpt runs/<run>/checkpoints/step_XXXXXX --out reports/eval/<name>.json
+      (--ckpt may also be an HF export dir, runs/<run>/exports/<name>; --config if the run dir has no config)
       [--sets val_fwe val_cosmo val_web_raw] [--max-tokens N] [--no-long] [--no-freq] [--no-ece]
   python -m tcelm.eval.run hfval   --model <hf dir or hub id> --out ... [--sets ...] [--max-docs N]
   python -m tcelm.eval.run bench   --model <hf dir or hub id> --out ... [--limit N] [--batch-size 16]
@@ -40,11 +41,25 @@ BENCH_TASKS = ["hellaswag", "arc_easy", "arc_challenge", "piqa", "winogrande", "
                "sciq"]
 
 
-def load_model(ckpt: str | Path, device="cuda") -> tuple[TCELM, object]:
+def load_model(ckpt: str | Path, device="cuda", config: str | Path | None = None) -> tuple[TCELM, object]:
+    """A training checkpoint dir (model.pt) or an HF export dir (model.safetensors). Config: --config, else the
+    run's config.resolved.yaml (runs/<run>/ above checkpoints/ or exports/)."""
     ckpt = Path(ckpt)
-    cfg = load_config(str(ckpt.parent.parent / "config.resolved.yaml"))
+    cfg = load_config(str(config or ckpt.parent.parent / "config.resolved.yaml"))
     model = TCELM(cfg.model, init_seed=None)
-    model.load_state_dict(torch.load(ckpt / "model.pt", map_location="cpu", weights_only=True))
+    if (ckpt / "model.safetensors").exists():
+        # HF export: our names are the HF names without "model."; lm_head is tied (not stored). Weights are the
+        # export's BF16 values (FP32 master weights rounded once), which moves the loss by ~1e-4 (P3 stage E).
+        from safetensors.torch import load_file
+
+        sd = {k[len("model."):]: v for k, v in load_file(ckpt / "model.safetensors").items()
+              if k.startswith("model.")}
+        missing, unexpected = model.load_state_dict(sd, strict=False)
+        allowed = {"log_p0", "logit_prior_beta", "logit_prior_beta_buf"}  # not exported; only with logit_prior
+        if unexpected or set(missing) - allowed or (cfg.model.logit_prior.enabled and missing):
+            raise RuntimeError(f"export does not match the model: missing {missing}, unexpected {unexpected}")
+    else:
+        model.load_state_dict(torch.load(ckpt / "model.pt", map_location="cpu", weights_only=True))
     return model.to(device).eval(), cfg
 
 
@@ -130,8 +145,8 @@ def long_position_curve(model, vs: ValStream, T=4096, micro=4, max_windows=0) ->
 
 
 def run_internal(args) -> dict:
-    model, cfg = load_model(args.ckpt)
-    set_compile(False)
+    model, cfg = load_model(args.ckpt, config=args.config)
+    set_compile(bool(getattr(args, "compile", False)))
     vdir = cfg.data.val_dir
     res = {"ckpt": str(args.ckpt), "protocol": "packed", "sets": {}}
     t0 = time.time()
@@ -172,12 +187,12 @@ def run_hfval(args) -> dict:
     """Per-document protocol on a HF causal LM (our export or a SmolLM2 reference)."""
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16).cuda().eval()
-    tok = AutoTokenizer.from_pretrained(args.model)
+    model = AutoModelForCausalLM.from_pretrained(args.model, revision=args.revision, dtype=torch.bfloat16).cuda().eval()
+    tok = AutoTokenizer.from_pretrained(args.model, revision=args.revision)
     tok_bytes = np.array([len(tok.convert_tokens_to_string([t]).encode("utf-8")) if t is not None else 0
                           for t in tok.convert_ids_to_tokens(list(range(len(tok))))], dtype=np.int64)
     tok_bytes[tok.eos_token_id] = 0
-    res = {"model": args.model, "protocol": "doc", "sets": {}}
+    res = {"model": args.model, "revision": args.revision, "protocol": "doc", "sets": {}}
     for name in args.sets:
         vs = ValStream(args.val_dir, name)
         tot, n, nbytes = 0.0, 0, 0
@@ -219,8 +234,8 @@ def run_hfval(args) -> dict:
 @torch.no_grad()
 def run_docval_internal(args) -> dict:
     """Same per-document protocol for our checkpoints (no HF export needed)."""
-    model, cfg = load_model(args.ckpt)
-    set_compile(False)
+    model, cfg = load_model(args.ckpt, config=args.config)
+    set_compile(bool(getattr(args, "compile", False)))
     from transformers import AutoTokenizer
     from tcelm.eval.export_hf import TOKENIZER
 
@@ -265,10 +280,11 @@ def run_bench(args) -> dict:
     import lm_eval
 
     t0 = time.time()
-    out = lm_eval.simple_evaluate(model="hf", model_args=f"pretrained={args.model},dtype=bfloat16",
+    model_args = f"pretrained={args.model},dtype=bfloat16" + (f",revision={args.revision}" if args.revision else "")
+    out = lm_eval.simple_evaluate(model="hf", model_args=model_args,
                                   tasks=args.tasks, num_fewshot=0, batch_size=args.batch_size,
                                   limit=args.limit or None, log_samples=False)
-    res = {"model": args.model, "limit": args.limit, "tasks": {}, "seconds": 0}
+    res = {"model": args.model, "revision": args.revision, "limit": args.limit, "tasks": {}, "seconds": 0}
     for t, r in out["results"].items():
         metric = "acc_norm,none" if "acc_norm,none" in r else ("acc,none" if "acc,none" in r else None)
         res["tasks"][t] = {"metric": metric.split(",")[0] if metric else None,
@@ -285,6 +301,8 @@ def main():
     ap.add_argument("mode", choices=["internal", "docval", "hfval", "bench"])
     ap.add_argument("--ckpt")
     ap.add_argument("--model")
+    ap.add_argument("--revision", help="hub revision for --model (hfval, bench)")
+    ap.add_argument("--config", help="config for --ckpt (default: the run's config.resolved.yaml)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--sets", nargs="+", default=["val_fwe", "val_cosmo", "val_web_raw"])
     ap.add_argument("--val-dir", default="data/val")
@@ -294,6 +312,7 @@ def main():
     ap.add_argument("--max-long-windows", type=int, default=0)
     ap.add_argument("--micro", type=int, default=4)
     ap.add_argument("--batch-tokens", type=int, default=16384)
+    ap.add_argument("--compile", action="store_true", help="torch.compile the model blocks (internal, docval)")
     ap.add_argument("--no-long", action="store_true")
     ap.add_argument("--no-freq", action="store_true")
     ap.add_argument("--no-ece", action="store_true")

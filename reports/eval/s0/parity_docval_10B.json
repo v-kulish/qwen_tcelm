@@ -1,0 +1,25 @@
+{
+  "ckpt": "runs/baseline_s0/exports/10B_decayed_step009537",
+  "protocol": "doc",
+  "sets": {
+    "val_fwe_small": {
+      "loss": 2.6027022281220873,
+      "bpb": 0.8192872451487027,
+      "tokens": 509479,
+      "bytes": 2335012
+    },
+    "val_cosmo_small": {
+      "loss": 1.579981297524044,
+      "bpb": 0.4356279279690788,
+      "tokens": 354746,
+      "bytes": 1856215
+    },
+    "val_web_raw_small": {
+      "loss": 2.698372569791005,
+      "bpb": 0.8353919007269479,
+      "tokens": 392724,
+      "bytes": 1830095
+    }
+  },
+  "peak_gpu_mem_gb": 5.3
+}

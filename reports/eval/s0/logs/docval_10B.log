@@ -1,0 +1,4 @@
+val_fwe {'loss': 2.544153317866494, 'bpb': 0.8005768214423175, 'tokens': 24974647, 'bytes': 114502288}
+val_cosmo {'loss': 1.5656719297475485, 'bpb': 0.4347655828069144, 'tokens': 24965974, 'bytes': 129708567}
+val_web_raw {'loss': 2.745914044248456, 'bpb': 0.8541894308770496, 'tokens': 24968032, 'bytes': 115795477}
+wrote reports/eval/s0/docval_10B.json

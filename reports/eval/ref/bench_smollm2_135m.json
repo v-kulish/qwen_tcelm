@@ -1,0 +1,106 @@
+{
+  "model": "HuggingFaceTB/SmolLM2-135M",
+  "revision": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+  "limit": 0,
+  "tasks": {
+    "hellaswag": {
+      "metric": "acc_norm",
+      "value": 0.4305915156343358,
+      "stderr": 0.004941470620074654,
+      "all": {
+        "sample_len": 10042,
+        "acc,none": 0.35540728938458477,
+        "acc_stderr,none": 0.004776583530909397,
+        "acc_norm,none": 0.4305915156343358,
+        "acc_norm_stderr,none": 0.004941470620074654
+      }
+    },
+    "arc_easy": {
+      "metric": "acc_norm",
+      "value": 0.5820707070707071,
+      "stderr": 0.010120628211017736,
+      "all": {
+        "sample_len": 2376,
+        "acc,none": 0.6456228956228957,
+        "acc_stderr,none": 0.009815004030251541,
+        "acc_norm,none": 0.5820707070707071,
+        "acc_norm_stderr,none": 0.010120628211017736
+      }
+    },
+    "arc_challenge": {
+      "metric": "acc_norm",
+      "value": 0.2986348122866894,
+      "stderr": 0.013374078615068598,
+      "all": {
+        "sample_len": 1172,
+        "acc,none": 0.2832764505119454,
+        "acc_stderr,none": 0.013167478735134564,
+        "acc_norm,none": 0.2986348122866894,
+        "acc_norm_stderr,none": 0.013374078615068598
+      }
+    },
+    "piqa": {
+      "metric": "acc_norm",
+      "value": 0.6828073993471164,
+      "stderr": 0.010858155454380783,
+      "all": {
+        "sample_len": 1838,
+        "acc,none": 0.6833514689880305,
+        "acc_stderr,none": 0.01085316053197854,
+        "acc_norm,none": 0.6828073993471164,
+        "acc_norm_stderr,none": 0.010858155454380783
+      }
+    },
+    "winogrande": {
+      "metric": "acc",
+      "value": 0.5343330702446725,
+      "stderr": 0.014019317531542567,
+      "all": {
+        "sample_len": 1267,
+        "acc,none": 0.5343330702446725,
+        "acc_stderr,none": 0.014019317531542567
+      }
+    },
+    "openbookqa": {
+      "metric": "acc_norm",
+      "value": 0.328,
+      "stderr": 0.021017027165175464,
+      "all": {
+        "sample_len": 500,
+        "acc,none": 0.22,
+        "acc_stderr,none": 0.01854421137582028,
+        "acc_norm,none": 0.328,
+        "acc_norm_stderr,none": 0.021017027165175464
+      }
+    },
+    "lambada_openai": {
+      "metric": "acc",
+      "value": 0.428682320978071,
+      "stderr": 0.006894752661142511,
+      "all": {
+        "sample_len": 5153,
+        "perplexity,none": 19.052675580054398,
+        "perplexity_stderr,none": 0.6293912477836531,
+        "acc,none": 0.428682320978071,
+        "acc_stderr,none": 0.006894752661142511
+      }
+    },
+    "sciq": {
+      "metric": "acc_norm",
+      "value": 0.785,
+      "stderr": 0.01299784381903183,
+      "all": {
+        "sample_len": 1000,
+        "acc,none": 0.838,
+        "acc_stderr,none": 0.011657267771304384,
+        "acc_norm,none": 0.785,
+        "acc_norm_stderr,none": 0.01299784381903183
+      }
+    }
+  },
+  "seconds": 110.8,
+  "versions": {
+    "lm_eval": "0.4.13"
+  },
+  "peak_gpu_mem_gb": 2.89
+}

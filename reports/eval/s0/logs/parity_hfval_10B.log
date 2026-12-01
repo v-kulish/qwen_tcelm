@@ -1,0 +1,6 @@
+Loading weights:   0%|          | 0/373 [00:00<?, ?it/s]Loading weights: 100%|██████████| 373/373 [00:00<00:00, 11602.20it/s]
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+val_fwe_small {'loss': 2.602699364657254, 'bpb': 0.8192863437777392, 'tokens': 509479, 'bytes': 2335012}
+val_cosmo_small {'loss': 1.5799696907269691, 'bpb': 0.4356247277761601, 'tokens': 354746, 'bytes': 1856215}
+val_web_raw_small {'loss': 2.6983669488818016, 'bpb': 0.8353901605439666, 'tokens': 392724, 'bytes': 1830095}
+wrote reports/eval/s0/parity_hfval_10B.json
