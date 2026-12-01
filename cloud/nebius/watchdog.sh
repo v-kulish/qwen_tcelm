@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keeps preemptible training VMs alive and stops them when their job is done. Run it on any always-on
 # machine with the nebius CLI (e.g. the DGX Spark) inside tmux/screen or as a user systemd service:
-#   cloud/nebius/watchdog.sh tcelm-s1 tcelm-s2 [--delete-when-done]
+#   cloud/nebius/watchdog.sh tcelm-s1 tcelm-s2 [--delete-when-done] [--before-stop "cloud/nebius/fetch.sh tcelm-s1 run"]
 # Per VM, every WATCH_INTERVAL_S seconds:
 #   STOPPED  and job not done -> preempted (or stopped): `nebius compute instance start` (retries until capacity)
 #   RUNNING                   -> SSH: DONE marker? -> stop the VM (or delete with --delete-when-done);
@@ -28,11 +28,15 @@ state_of(){
   fi
   echo UNKNOWN
 }
-DELETE=0; VMS=()
-for a in "$@"; do [[ $a == --delete-when-done ]] && DELETE=1 || VMS+=("$a"); done
-[[ ${#VMS[@]} -gt 0 ]] || die "usage: $0 <vm> [<vm> ...] [--delete-when-done]"
+DELETE=0; VMS=(); BEFORE_STOP=""
+while [[ $# -gt 0 ]]; do case $1 in
+  --delete-when-done) DELETE=1; shift ;;
+  --before-stop) BEFORE_STOP=${2:?--before-stop needs a command}; shift 2 ;;
+  *) VMS+=("$1"); shift ;;
+esac; done
+[[ ${#VMS[@]} -gt 0 ]] || die "usage: $0 <vm> [<vm> ...] [--delete-when-done] [--before-stop CMD]"
 LOG="$STATE_DIR/watchdog.log"
-declare -A RESTARTS
+declare -A RESTARTS HOOK_FAILS
 note(){ echo "[$(date -Is)] $*" | tee -a "$LOG" >&2; }
 job_of(){ local f="${STATE_DIR:?}/${1:?}.env"; [[ -f $f ]] && grep '^JOB_RUN=' "$f" | cut -d= -f2; }
 kind_of(){ local f="${STATE_DIR:?}/${1:?}.env"; [[ -f $f ]] && grep '^JOB_KIND=' "$f" | cut -d= -f2; }
@@ -56,6 +60,22 @@ while true; do
           cur=$(vm_ssh "$vm" "cat /mnt/tcelm/repo/runs/_queues/$run_name.current 2>/dev/null" 2>/dev/null || true)
         else marker="/mnt/tcelm/repo/runs/$run_name/DONE"; fi
         if vm_ssh "$vm" "test -f $marker" 2>/dev/null; then
+          # --before-stop CMD runs on this machine while the VM (and the shared filesystem) is still up, e.g.
+          # `cloud/nebius/fetch.sh <vm> <run>` to download the final exports. On failure the VM keeps running and
+          # the hook is retried next round; after 3 failures the VM is stopped anyway (cost) with a warning.
+          if [[ -n $BEFORE_STOP ]]; then
+            note "$vm job $kind:$run_name DONE -> before-stop: $BEFORE_STOP (output: $STATE_DIR/before_stop.log)"
+            if bash -c "$BEFORE_STOP" >>"$STATE_DIR/before_stop.log" 2>&1; then
+              note "$vm before-stop OK"
+            else
+              HOOK_FAILS[$vm]=$(( ${HOOK_FAILS[$vm]:-0} + 1 ))
+              if (( HOOK_FAILS[$vm] < 3 )); then
+                note "WARNING $vm before-stop failed (attempt ${HOOK_FAILS[$vm]}/3); VM kept running, retry next round"
+                continue
+              fi
+              note "WARNING $vm before-stop failed 3 times; stopping the VM anyway (results stay on the filesystem)"
+            fi
+          fi
           note "$vm job $kind:$run_name DONE -> $([[ $DELETE == 1 ]] && echo delete || echo stop) VM"
           if [[ $DELETE == 1 ]]; then run nebius compute instance delete --id "$(vm_id "$vm")"
           else run nebius compute instance stop --id "$(vm_id "$vm")"; fi
