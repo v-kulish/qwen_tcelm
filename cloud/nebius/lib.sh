@@ -8,6 +8,15 @@ STATE_DIR="$NEB_DIR/state"; mkdir -p "$STATE_DIR"
 source "$NEB_DIR/config.env"
 DRY_RUN=${DRY_RUN:-0}
 
+# Never let the CLI open a browser. With an expired federated login every call opens a new sign-in tab, and the
+# watchdog calls it every round (2026-12-01). Calls fail after NEB_AUTH_TIMEOUT instead; the owner signs in by hand
+# (`nebius iam whoami`). `nebius` below is this wrapper; `neb_t <secs> ...` is the same with a hard timeout
+# (timeout(1) runs the binary, not shell functions).
+NEB_BIN=$(command -v nebius || true)
+NEB_FLAGS=(--no-browser --auth-timeout "${NEB_AUTH_TIMEOUT:-20s}")
+nebius(){ "${NEB_BIN:?nebius CLI not found}" "${NEB_FLAGS[@]}" "$@"; }
+neb_t(){ local t=$1; shift; timeout "$t" "${NEB_BIN:?nebius CLI not found}" "${NEB_FLAGS[@]}" "$@"; }
+
 log(){ echo "[$(date +%H:%M:%S)] $*" >&2; }
 die(){ echo "ERROR: $*" >&2; exit 1; }
 need(){ command -v "$1" >/dev/null || die "'$1' not found (install it first)"; }
@@ -22,7 +31,7 @@ subnet_id(){
   nebius vpc subnet list --parent-id "$PROJECT_ID" --format jsonpath='{.items[0].metadata.id}'
 }
 
-vm_json(){ timeout 45 nebius compute instance get-by-name --parent-id "$PROJECT_ID" --name "$1" --format json 2>/dev/null; }
+vm_json(){ neb_t 45 compute instance get-by-name --parent-id "$PROJECT_ID" --name "$1" --format json 2>/dev/null; }
 vm_id(){ vm_json "$1" | jq -r '.metadata.id // empty'; }
 # Lifecycle states per docs: Stopped, Starting, Running, Stopping, Deleting, Error (normalized to upper case)
 vm_state(){ vm_json "$1" | jq -r '.status.state // "NOT_FOUND"' | tr '[:lower:]' '[:upper:]' | sed 's/^STATE_//'; }
@@ -59,4 +68,4 @@ render_cloud_init(){
 fs_json(){ printf '[{"attach_mode":"READ_WRITE","existing_filesystem":{"id":"%s"},"mount_tag":"tcelm"}]' "$FS_ID"; }
 nic_json(){ printf '[{"name":"eth0","subnet_id":"%s","ip_address":{},"public_ip_address":{}}]' "$(subnet_id)"; }
 
-[[ $DRY_RUN == 1 ]] || { need nebius; need jq; }
+[[ $DRY_RUN == 1 ]] || { [[ -n $NEB_BIN ]] || die "'nebius' not found (install it first)"; need jq; }

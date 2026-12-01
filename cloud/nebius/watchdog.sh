@@ -21,7 +21,7 @@ state_of(){
     sleep 10
   done
   local js
-  js=$(timeout 120 nebius compute instance list --parent-id "$PROJECT_ID" --format json 2>/dev/null)
+  js=$(neb_t 120 compute instance list --parent-id "$PROJECT_ID" --format json 2>/dev/null)
   if jq -e '.items | type == "array"' <<< "$js" >/dev/null 2>&1 \
      && ! jq -e --arg n "$1" '.items | map(.metadata.name) | index($n)' <<< "$js" >/dev/null 2>&1; then
     echo NOT_FOUND; return
