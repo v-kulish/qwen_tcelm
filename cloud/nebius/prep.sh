@@ -6,12 +6,13 @@
 source "$(dirname "$0")/lib.sh"
 VM=${PREP_VM:-tcelm-prep}
 [[ -n ${FS_ID:-} ]] || die "FS_ID empty: run setup.sh first"
-sync_code(){
+sync_code(){  # the repo minus data, runs, venv, local state and large untracked analysis caches (E1)
   log "rsync repo -> $VM:/mnt/tcelm/repo (commit $(git -C "$REPO_DIR" rev-parse --short HEAD), excluding data/runs/.venv)"
   [[ -z $(git -C "$REPO_DIR" status --porcelain) ]] || log "WARNING: working tree has uncommitted changes; runs will record a dirty commit"
   local ip; ip=$(vm_ip "$VM")
   rsync -az --delete -e "ssh ${SSH_OPTS[*]}" --exclude '/data/*' --include '/data/manifest.json' --exclude '/runs/' \
     --exclude '/.venv/' --exclude '/cloud/nebius/config.env' --exclude '/cloud/nebius/state/' --exclude '__pycache__' \
+    --exclude '/analysis_cache/' --exclude '/exports/' --exclude '/reports/E1_figs/' --exclude '*.pt' --exclude '*.npy' \
     "$REPO_DIR/" "$SSH_USER@$ip:/mnt/tcelm/repo/"
   rsync -az -e "ssh ${SSH_OPTS[*]}" "$REPO_DIR/data/manifest.json" "$SSH_USER@$ip:/mnt/tcelm/repo/data/"
 }
