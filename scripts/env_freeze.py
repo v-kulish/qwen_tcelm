@@ -41,8 +41,13 @@ def main():
             pins.append(f"{name} @ {du['vcs_info'].get('vcs', 'git')}+{du['url']}@{du['vcs_info'].get('commit_id')}")
         else:
             pins.append(f"{name}=={d.version}")
+    exe = Path(sys.executable)
+    try:  # repo-relative (no home directory in the published record)
+        exe = exe.relative_to(Path(__file__).resolve().parents[1])
+    except ValueError:
+        pass
     env = {"arch": arch, "written_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "python": sys.version,
-           "executable": sys.executable, "platform": platform.platform()}
+           "executable": str(exe), "platform": platform.platform()}
     try:
         import torch
         env["torch"] = {"version": torch.__version__, "git_version": torch.version.git_version,
@@ -64,7 +69,7 @@ def main():
         env["driver"] = None
     env["distributions"] = dists
     (out / f"requirements.lock.{arch}").write_text(
-        f"# pip freeze of {sys.executable} ({arch}), {env['written_at']}; see env.{arch}.json for file fingerprints\n"
+        f"# pip freeze of {exe} ({arch}), {env['written_at']}; see env.{arch}.json for file fingerprints\n"
         + "\n".join(pins) + "\n")
     (out / f"env.{arch}.json").write_text(json.dumps(env, indent=1))
     print(f"wrote {out}/requirements.lock.{arch} ({len(pins)} distributions) and {out}/env.{arch}.json")

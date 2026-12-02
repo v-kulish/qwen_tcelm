@@ -1,4 +1,4 @@
-# pip freeze of /home/dianegative/qwen_tcelm/.venv/bin/python (aarch64), 2026-12-02T01:12:35; see env.aarch64.json for file fingerprints
+# pip freeze of .venv/bin/python (aarch64), 2026-12-02T01:28:29; see env.aarch64.json for file fingerprints
 absl-py==2.5.1
 accelerate==1.16.0
 aiohappyeyeballs==2.7.1
