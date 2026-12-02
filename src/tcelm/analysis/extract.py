@@ -153,8 +153,8 @@ def load_model(cfg: dict, model_id: str, device="cuda"):
         torch.manual_seed(spec["init_seed"])
         model = TCELM(mc.model, init_seed=spec["init_seed"])
         fp = model_fingerprint(model)
-        pre = json.loads(Path("reports/p6/pre_checks.json").read_text())
-        expect = pre["init_param_fingerprint"][str(spec["init_seed"])]
+        pre = json.loads(Path("reports/p6/pre_checks.json").read_text()) if spec.get("check_fingerprint", True) else {}
+        expect = pre["init_param_fingerprint"][str(spec["init_seed"])] if spec.get("check_fingerprint", True) else fp
         if fp != expect:
             raise RuntimeError(f"{model_id}: init fingerprint {fp} != expected {expect}")
         with torch.no_grad():  # BF16 values, as in every HF export

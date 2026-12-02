@@ -142,3 +142,17 @@ def eta_squared(type_sums: torch.Tensor, type_counts: torch.Tensor, mom: "Moment
     ss_tot = N * float(torch.trace(cov))
     ss_between = float(((S ** 2).sum(1) / n).sum() - N * (mu ** 2).sum())
     return ss_between / ss_tot if ss_tot > 0 else float("nan")
+
+
+def half_sample_ci(items: list, stat, n_rep: int = 200, seed: int = 0, alpha: float = 0.05) -> dict:
+    """CI over documents for statistics that are not per-position means (e.g. mAP, a mean over labels of ranking
+    metrics): resampling with replacement duplicates positions and biases them. Half-sampling without replacement
+    (Efron) gives the right spread for such statistics: CI = est + percentiles of (stat(half) - stat(half-mean))."""
+    rng = np.random.default_rng(seed)
+    nd = len(items)
+    est = stat(items)
+    hs = np.array([stat([items[j] for j in rng.choice(nd, size=nd // 2, replace=False)]) for _ in range(n_rep)])
+    dev = hs - hs.mean()
+    lo, hi = np.percentile(dev, [100 * alpha / 2, 100 * (1 - alpha / 2)])
+    return {"est": float(est), "lo": float(est + lo), "hi": float(est + hi), "n_docs": int(nd), "n_rep": int(n_rep),
+            "method": "half-sampling without replacement"}

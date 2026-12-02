@@ -39,6 +39,13 @@ def model_dir(cfg, model_id) -> Path:
     return Path(cfg["cache_dir"]) / model_id
 
 
+def velocities(S_full: torch.Tensor) -> torch.Tensor:
+    """S_full [n_docs, L, ...] (each row one document from position 0) -> v [n_docs, L-1, ...] with v[:, i] =
+    s_{i+1} - s_i, i.e. v_t for t = 1..L-1. Rows are documents, so no velocity spans a document start, and t = 0
+    has no velocity (TASK_P6_E1 test A7)."""
+    return S_full[:, 1:].float() - S_full[:, :-1].float()
+
+
 def position_samples(cfg: dict, ps: dict, eval_idx: np.ndarray, L: int):
     """Fixed samples over eval-half positions t >= 1 (same for every model): anchors, self-similarity occurrences."""
     seed = cfg["e1_seed"]
@@ -152,7 +159,7 @@ def run(cfg: dict, model_id: str, max_docs: int = 0, out: Path | None = None, ke
             norm_cnt[k] += b * (e - a)
         S = S_full[:, 1:]
         mean_norm_sum += nrm[:, 1:].sum((0, 1)).double()
-        V = (S.float() - S_full[:, :-1].float())  # [b, L-1, NL, d], v_t for t = 1..L-1 (within each document)
+        V = velocities(S_full)  # [b, L-1, NL, d], v_t for t = 1..L-1 (within each document)
         tok_t = tok[:, 1:].reshape(-1).cuda()
         tok_p = tok[:, :-1].reshape(-1).cuda()
         ti = type_map_g[tok_t]
