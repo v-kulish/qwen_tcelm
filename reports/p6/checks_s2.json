@@ -1,0 +1,14 @@
+{
+  "seed": 2,
+  "checks": {
+    "same_data": true,
+    "init_matches_expected": true,
+    "init_differs_from_seed0": true,
+    "branch_d2p5B_first_step_equals_probe": {
+      "branch": 2.8033764251708986,
+      "probe": 2.8033764251708986,
+      "equal": true
+    }
+  },
+  "ok": true
+}
