@@ -17,6 +17,15 @@ for size in ("2p5B", "5B", "10B"):
         m["docval"] = {k: {"spark": s[k]["loss"], "h100": h[k]["loss"], "diff": h[k]["loss"] - s[k]["loss"],
                            "bpb_diff": h[k]["bpb"] - s[k]["bpb"]} for k in s if k in h}
         worst["docval"] = max([worst["docval"]] + [abs(v["diff"]) for v in m["docval"].values()])
+    sp, hp = E / f"packed_{size}.json", E / "h100" / f"packed_{size}.json"
+    if sp.exists() and hp.exists():  # packed protocol (not in the TASK tolerance; recorded for completeness)
+        s, h = json.loads(sp.read_text()), json.loads(hp.read_text())
+        m["packed"] = {k: {"spark": s["sets"][k]["loss"], "h100": h["sets"][k]["loss"],
+                           "diff": h["sets"][k]["loss"] - s["sets"][k]["loss"]} for k in s["sets"] if k in h["sets"]}
+        m["packed"]["ece"] = {"spark": s["ece_val_fwe_small"]["ece"], "h100": h["ece_val_fwe_small"]["ece"],
+                              "diff": h["ece_val_fwe_small"]["ece"] - s["ece_val_fwe_small"]["ece"]}
+        m["packed"]["val_long_mean"] = {"spark": s["val_long_4k"]["mean_loss"], "h100": h["val_long_4k"]["mean_loss"],
+                                        "diff": h["val_long_4k"]["mean_loss"] - s["val_long_4k"]["mean_loss"]}
     sp, hp = E / f"bench_{size}.json", E / "h100" / f"bench_{size}.json"
     if sp.exists() and hp.exists():
         s, h = json.loads(sp.read_text())["tasks"], json.loads(hp.read_text())["tasks"]

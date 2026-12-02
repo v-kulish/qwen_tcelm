@@ -1,0 +1,6 @@
+val_fwe: {'loss': 2.781264345592638, 'bpb': 0.8759257056309823, 'tokens': 25000283, 'bytes': 114523460.0}
+val_cosmo: {'loss': 1.8738804957963568, 'bpb': 0.5203419769274684, 'tokens': 25000715, 'bytes': 129891280.0}
+val_web_raw: {'loss': 2.9799592565812354, 'bpb': 0.9278866913908218, 'tokens': 25001105, 'bytes': 115837486.0}
+ECE 0.0086
+val_long mean 3.3326
+wrote reports/eval/s0/packed_2p5B.json

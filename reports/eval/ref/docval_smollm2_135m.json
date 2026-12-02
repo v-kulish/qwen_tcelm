@@ -1,0 +1,72 @@
+{
+  "model": "HuggingFaceTB/SmolLM2-135M",
+  "revision": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+  "protocol": "doc",
+  "sets": {
+    "val_fwe": {
+      "loss": 2.711970257792684,
+      "bpb": 0.8533843120156257,
+      "tokens": 24974647,
+      "bytes": 114502288
+    },
+    "val_cosmo": {
+      "loss": 1.7851280246000485,
+      "bpb": 0.4957055250555188,
+      "tokens": 24965974,
+      "bytes": 129708567
+    },
+    "val_web_raw": {
+      "loss": 2.845057530852253,
+      "bpb": 0.8850306433231013,
+      "tokens": 24968032,
+      "bytes": 115795477
+    }
+  },
+  "peak_gpu_mem_gb": 3.52,
+  "provenance": {
+    "git": {
+      "commit": "37f3568c1a3fb8902e9c1829868e6b3de8eca8ae",
+      "dirty": true
+    },
+    "container_digest": null,
+    "libraries": {
+      "python": "3.12.3",
+      "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+      "machine": "aarch64",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0",
+      "fla": "0.6.0",
+      "transformers": "5.23.0",
+      "flash_attn": null,
+      "lm_eval": "0.4.13",
+      "numpy": "2.5.5",
+      "tokenizers": "0.23.3",
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device_name": "NVIDIA GB10",
+      "device_capability": [
+        12,
+        1
+      ],
+      "device_count": 1
+    },
+    "hostname": "spark-e63b",
+    "driver": "580.173.02",
+    "torch_build": {
+      "version": "2.14.0+cu130",
+      "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+      "cuda": "13.0"
+    },
+    "argv": [
+      "/home/dianegative/qwen_tcelm/src/tcelm/eval/run.py",
+      "hfval",
+      "--model",
+      "HuggingFaceTB/SmolLM2-135M",
+      "--revision",
+      "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+      "--out",
+      "reports/eval/ref/docval_smollm2_135m.json"
+    ],
+    "finished_at": "2026-12-02T03:02:44"
+  }
+}

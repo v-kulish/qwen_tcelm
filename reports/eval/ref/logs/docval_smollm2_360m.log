@@ -1,0 +1,5 @@
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 69094.99it/s]
+val_fwe {'loss': 2.483421078478299, 'bpb': 0.7814660143903084, 'tokens': 24974647, 'bytes': 114502288}
+val_cosmo {'loss': 1.4396130548938095, 'bpb': 0.399760765288977, 'tokens': 24965974, 'bytes': 129708567}
+val_web_raw {'loss': 2.593356886662942, 'bpb': 0.8067324786511991, 'tokens': 24968032, 'bytes': 115795477}
+wrote reports/eval/ref/docval_smollm2_360m.json
