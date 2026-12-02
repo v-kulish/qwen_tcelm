@@ -117,7 +117,8 @@ if kind == "queue":
                     continue
                 if parts[0] == "@cmd":  # "@cmd <name> <command>": exports / evaluations, no metrics
                     m = os.path.join(qdir, f"{name}.{parts[1]}.DONE")
-                    est = CMD_EST_S["job0"] if parts[1].startswith("job0") else CMD_EST_S["eval"]
+                    est = CMD_EST_S["job0"] if parts[1].startswith("job0") else \
+                        CMD_EST_S["eval"] if parts[1].startswith("eval") else 60
                     out["jobs"].append({"run": f"cmd:{parts[1]}", "kind": "cmd", "done": os.path.exists(m),
                                         "total_steps": 0, "start_step": 0, "est_s": est})
                     continue
