@@ -416,3 +416,20 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   - all HF exports, including each sweep point's final model;
   - all run records.
 - **After:** 178 GB free.
+
+### D-035 Initialization is bit-reproducible per CPU architecture only (correction to D-011)
+- **Found at the P6 launch:** seed 1's trunk logged an init fingerprint different from the one precomputed on the
+  Spark. The fingerprint itself is device-independent (CPU = GPU on the same host).
+- **Cause:** PyTorch's CPU normal sampling gives the same uniform draws on both machines, but its vectorized
+  transform rounds the last bit differently on x86_64 (AVX-512) and aarch64 (NEON/SLEEF). Example: the same weight
+  is −0.0321896970 on the Spark and −0.0321896933 on the VM. D-011's "identical on any device" holds across devices
+  of one CPU architecture, not across architectures.
+- **Consequences:**
+  - The P6 runs are unaffected: every seed is initialized on the x86_64 VM, where it is deterministic. Recomputing
+    seed 1 there reproduces its logged fingerprint `3747876f…` exactly.
+  - The expected fingerprints in `reports/p6/pre_checks.json` are now the x86_64 ones (`scripts/init_x86.py`); the
+    aarch64 values are kept for reference.
+  - E1's `s0_init` must be bit-identical to seed 0's real step-0 parameters (seed 0 trained on x86_64), so it is
+    built on the VM and exported to BF16 like every other model (`runs/_e1/s0_init_export`). Its FP32 fingerprint
+    `cb0f6b3e…` equals the x86_64 expectation, which the E1 loader checks.
+- The same-data check (step-0 batch hash) and the LR checks are architecture-independent and pass for seed 1.

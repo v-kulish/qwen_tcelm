@@ -51,8 +51,9 @@ models:
   s0_7.0B_s: {export: runs/baseline_s0/exports/7B_stable_step006676, config: reports/baseline_s0/run/config.resolved.yaml, step: 6676}
   s0_8.0B_s: {export: runs/baseline_s0/exports/8B_stable_step007629, config: reports/baseline_s0/run/config.resolved.yaml, step: 7629}
   s0_9.0B_m: {export: runs/baseline_s0/exports/9B_decay_step008583, config: reports/baseline_s0/run/config.resolved.yaml, step: 8583}
-  # control: seed 0's step-0 parameters (built from the config; fingerprint checked against reports/p6/pre_checks.json)
-  s0_init: {init_seed: 0, config: reports/baseline_s0/run/config.resolved.yaml, step: 0}
+  # control: seed 0's step-0 parameters, built on the training architecture (x86_64 VM, scripts/init_x86.py; the
+  # fingerprint in its tcelm_export.json equals reports/p6/pre_checks.json) and exported to BF16 like every model (D-035)
+  s0_init: {export: runs/_e1/s0_init_export, config: reports/baseline_s0/run/config.resolved.yaml, step: 0, init_seed_check: 0}
   # P6 seeds (available as the queue delivers them; fetched by scripts/p6_fetch.sh)
   s1_2.5B_d: {export_glob: runs/baseline_s1_d2p5B/exports/*_decayed_step*, config: reports/baseline_s0/branch_d2p5B/config.resolved.yaml, step: 2384}
   s2_2.5B_d: {export_glob: runs/baseline_s2_d2p5B/exports/*_decayed_step*, config: reports/baseline_s0/branch_d2p5B/config.resolved.yaml, step: 2384}

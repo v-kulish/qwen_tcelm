@@ -164,7 +164,13 @@ def load_model(cfg: dict, model_id: str, device="cuda"):
     else:
         from tcelm.eval.run import load_model as load_export
 
-        model, _ = load_export(resolve_export(spec), device=device, config=spec["config"])
+        exp = resolve_export(spec)
+        if "init_seed_check" in spec:  # an exported step-0 model: its FP32 fingerprint must be the run's init (D-035)
+            meta = json.loads((Path(exp) / "tcelm_export.json").read_text())
+            pre = json.loads(Path("reports/p6/pre_checks.json").read_text())
+            if meta.get("init_param_fingerprint_fp32") != pre["init_param_fingerprint"][str(spec["init_seed_check"])]:
+                raise RuntimeError(f"{model_id}: export fingerprint does not match the training init")
+        model, _ = load_export(exp, device=device, config=spec["config"])
     from tcelm.model.model import set_compile
 
     set_compile(False)

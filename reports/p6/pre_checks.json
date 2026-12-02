@@ -217,13 +217,6 @@
   },
   "ok": true,
   "seed0_step0_batch_sha256": "5fd6c716fb4716261771381a55eda50e5d214852473007107dcc6628c7013bfb",
-  "init_param_fingerprint": {
-    "0": "931d07c74f1153b5adc4cb76c0f529ef2296233391d0f2a3ded5c73926211392",
-    "1": "7403e06a7e5dbdeef4df19d06b85c35aaaa6846b169d5728bab39955f37666ed",
-    "2": "edceede52bc9619f2c4ebf85e0da195d2376edcf81d768b77f0058318db5814f",
-    "3": "2361e66a6d16158bb4cde1adc0d0dc01c0970337657bb6d2798949008f2bc345",
-    "4": "13277305abde800383391e686e203b567388c0c9bf7b61f415f5bf5c2986a887"
-  },
   "init_fingerprints_distinct": true,
   "provenance": {
     "git": {
@@ -259,5 +252,20 @@
       "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
       "cuda": "13.0"
     }
-  }
+  },
+  "init_param_fingerprint_aarch64": {
+    "0": "931d07c74f1153b5adc4cb76c0f529ef2296233391d0f2a3ded5c73926211392",
+    "1": "7403e06a7e5dbdeef4df19d06b85c35aaaa6846b169d5728bab39955f37666ed",
+    "2": "edceede52bc9619f2c4ebf85e0da195d2376edcf81d768b77f0058318db5814f",
+    "3": "2361e66a6d16158bb4cde1adc0d0dc01c0970337657bb6d2798949008f2bc345",
+    "4": "13277305abde800383391e686e203b567388c0c9bf7b61f415f5bf5c2986a887"
+  },
+  "init_param_fingerprint": {
+    "0": "cb0f6b3e6bfe76680326b724edc5bd39a187821c4fa07892aa55b18c07629f3f",
+    "1": "3747876f138a924c1d7d114c4bf630d3298603386ef4583e07a46910da81f723",
+    "2": "6d85d67d3804178090514db5d8f08afddb3da9aa9a0477c41545c1216a94bf39",
+    "3": "fe994097adff0b8ba4561d574264725ddab4fa208a69027025a6d2e12f4788be",
+    "4": "e23b855346b84d04011ee324943dfdb739be820e0482593c22fa17d7abad47ef"
+  },
+  "init_param_fingerprint_note": "Computed on x86_64 (the training VM, scripts/init_x86.py). CPU normal sampling differs at the ulp level between x86_64 (AVX-512) and aarch64 (Spark), so the aarch64 values (kept for reference) do not match the runs; each architecture is deterministic on its own (D-035)."
 }
