@@ -433,3 +433,40 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
     built on the VM and exported to BF16 like every other model (`runs/_e1/s0_init_export`). Its FP32 fingerprint
     `cb0f6b3e…` equals the x86_64 expectation, which the E1 loader checks.
 - The same-data check (step-0 batch hash) and the LR checks are architecture-independent and pass for seed 1.
+
+### D-036 F2 context gain recomputed in FP32 (a precision bug, caught before any report)
+- **Bug:** the F2 probe's test scores were kept in FP16 for the context-gain computation (mAP of layer l minus mAP of
+  layer 0, with a CI over documents). At the logit magnitudes involved, FP16 creates many ties within a label's
+  50k scores, and average precision with arbitrary tie order is unstable. For `s0_10B_d` the gain at layers 8, 14
+  and 24 came out negative, although those layers' own FP32 test mAP was about twice layer 0's.
+- **Fix:** the gain is computed inside the layer loop, from FP32 scores on the GPU against layer 0's FP32 scores. The
+  F2 weights are saved (`probes_f2_weights.pt`), so it can be recomputed without retraining. The stage
+  `run_stage probes_f2 <model>` recomputes F2 only, keeps F1/F3, and marks `f2_recomputed`. It ran for
+  `s0_2.5B_d` and `s0_10B_d`, the two models probed before the fix. The test mAPs, F1 and F3 were not affected.
+
+### D-037 E1 implementation choices (TASK_P6_E1 §7-8 leaves these open)
+- **Streaming, not stored states** (§8.2): per model, the fit half gives means, covariances and transforms. The eval
+  half accumulates second moments of states, velocities, displacements, per-type and per-pair sums (for η²) and
+  per-position scalars. Cached: the 50k anchor sample, 20k OOD anchors, the self-similarity sample, R6 (decayed
+  models and `s0_init`) and per-document sums. Every representation is affine, so spectra in R1–R5 come from T^T C T.
+- **Second moments** use a split-BF16 tensor-core product (hi/lo parts, FP32 accumulation, FP64 across batches):
+  relative error ~1e-4 against an FP64 reference on BF16 data, versus 4e-3 for a plain BF16 product.
+- **R0's spectrum** uses the uncentered second moment (raw states); R1–R5 use centered covariances. **erank**
+  follows the TASK (singular values of the centered matrix, p_i = σ_i / Σσ_j). It is generous (0.6–0.95 of the
+  dimensions even where the participation ratio is 1–20%), and whitened representations (R3, R4) have erank ≈ dim
+  by construction, so G1(a) cannot discriminate them. The report shows PR next to erank.
+- **Formatting:** a document's words before its first edit are identical by causality, so they are excluded (measured
+  from the first edit on). Documents a variant does not change are skipped. probe_fmt comes from the probe_id eval
+  half.
+- **Velocity features:** log1p of the distances to sentence boundaries. Sentence boundary = a token with '.', '?' or
+  '!' followed by whitespace, inside the token or at its end before a whitespace-initial token. GBT
+  (HistGradientBoosting) on 60k/60k positions of the held-out document split (speed); OLS on all positions.
+- **Probes:** standardized features (probe-train statistics). F1/F2 by full-batch L-BFGS (100 iterations, warm start
+  from strong to weak L2), TF32 matmuls. L2 = λ‖W‖² added to the mean loss; ridge λ_abs = λ · mean eigenvalue of
+  XᵀX (= nλ). CIs: percentile bootstrap over documents for per-position means (F3 gain, anisotropy, similarities);
+  half-sampling without replacement for mAP-based statistics, where resampling with replacement duplicates
+  positions and biases the statistic.
+- **Spectral metrics** (erank, PR) are reported without CIs; the gate uses them as point thresholds.
+- **G1(b) alternative:** read as cross-seed Procrustes ≤ 0.5 plus checkpoint-to-checkpoint residuals
+  `s0_4.0B_s`→`s0_8.0B_s` and `s0_8.0B_s`→`s0_10B_d` ≤ 0.1 (only seed 0 has stable checkpoints). Measured
+  4B→8B residuals are 0.29–0.36, so (b) rests on cross-seed CKA.

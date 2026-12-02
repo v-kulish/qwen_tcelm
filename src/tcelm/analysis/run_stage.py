@@ -4,6 +4,7 @@
   python -m tcelm.analysis.run_stage post <model>        per-model metrics from the caches (post.json)
   python -m tcelm.analysis.run_stage fmt <model>         formatting robustness (formatting.json)
   python -m tcelm.analysis.run_stage probes <model>      probe features, F1-F3, then delete the feature cache
+  python -m tcelm.analysis.run_stage probes_f2 <model>   recompute F2 and its context gain only (D-036)
   python -m tcelm.analysis.run_stage controls <model>    stability controls (rotation of itself; vs s0_init)
   python -m tcelm.analysis.run_stage pair <a> <b>        cross-model stability (pairs/<a>__<b>.json)
   python -m tcelm.analysis.run_stage heatmap <a> <b>     layer x layer CKA (pairs/heatmap_<a>__<b>.json)
@@ -111,6 +112,23 @@ def main(argv=None):
             torch.cuda.empty_cache()
         probes.run(cfg, m)
         shutil.rmtree(fdir)  # ~23 GB per model; TASK §8.2: delete after the probes are done
+    elif stage == "probes_f2":  # recompute F2 + its context gain only (FP32 fix, D-036), keeping F1/F3
+        m = args[0]
+        pj = root / m / "probes.json"
+        if pj.exists() and "f2_recomputed" in json.loads(pj.read_text()):
+            return print(f"skip probes_f2 {m}")
+        from tcelm.analysis import probes
+
+        fdir = probes.feature_dir(cfg, m)
+        if not (fdir / "meta.json").exists():
+            check_cache(cfg, need_gb=25)
+            model = X.load_model(cfg, m)
+            tfs = torch.load(root / m / "transforms.pt", weights_only=False)
+            probes.extract(cfg, m, model, tfs, X.probe_sets(cfg))
+            del model
+            torch.cuda.empty_cache()
+        probes.run(cfg, m, only_f2=True)
+        shutil.rmtree(fdir)
     elif stage == "controls":
         m = args[0]
         out = root / m / "controls.json"

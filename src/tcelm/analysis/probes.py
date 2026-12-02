@@ -148,7 +148,7 @@ def micro_auroc(scores: torch.Tensor, labels: torch.Tensor) -> float:
     return float(((r * y.double()).sum() - npos * (npos + 1) / 2) / (npos * nneg))
 
 
-def run(cfg: dict, model_id: str, layers=None, shuffled_layer: int = 14) -> dict:
+def run(cfg: dict, model_id: str, layers=None, shuffled_layer: int = 14, only_f2: bool = False) -> dict:
     """Train and evaluate F1, F2, F3 from the cached features of one model; writes <cache>/<model>/probes.json."""
     t0 = time.time()
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -193,12 +193,21 @@ def run(cfg: dict, model_id: str, layers=None, shuffled_layer: int = 14) -> dict
         ap = average_precision(sc, y).cpu().numpy()
         return {"map": float(np.nanmean(ap)), "micro_auroc": micro_auroc(sc, y)}, sc
 
-    f2_scores_test = {}
+    dt_test = doc["test"]
+    ud_test = np.unique(dt_test)
+    rows_test = [np.flatnonzero(dt_test == u) for u in ud_test]
+    Yt_gpu = Y2["test"]
+
+    def map_of(sc, idx):  # FP32 scores on the GPU (FP16 storage made ranking ties and biased AP)
+        it = torch.from_numpy(idx).cuda()
+        return float(np.nanmean(average_precision(sc[it], Yt_gpu[it]).cpu().numpy()))
+
+    sc0, f2_weights = None, {}
     for l in layers:
         xtr, xva, xte, xood = _standardize(*[_feats(out, s, l) for s in SPLITS])
         # ---- F1
         res["f1"][l] = {}
-        for k in pc["f1_horizons"]:
+        for k in ([] if only_f2 else pc["f1_horizons"]):
             ytr, yva, yte, yood = (f1_targets(s, k) for s in SPLITS)
             best, init = None, None
             for lam in sorted(pc["l2"], reverse=True):  # warm start from strong to weak regularization
@@ -225,9 +234,16 @@ def run(cfg: dict, model_id: str, layers=None, shuffled_layer: int = 14) -> dict
         mt, sc = f2_eval(W, b, xte, Y2["test"])
         mo, _ = f2_eval(W, b, xood, Y2["ood"])
         res["f2"][l] = {"lam": lam, "val_map": best[0], "test": mt, "ood": mo}
-        f2_scores_test[l] = sc.half().cpu()
+        f2_weights[l] = (W.cpu(), b.cpu())
+        if l == 0:
+            sc0 = sc
+        elif sc0 is not None:  # context gain over the embedding-only probe, CI over test documents (half-sampling)
+            res["f2"][l]["context_gain_map"] = half_sample_ci(
+                rows_test, lambda its, sc=sc: map_of(sc, np.concatenate(its)) - map_of(sc0, np.concatenate(its)),
+                n_rep=200, seed=cfg["e1_seed"])
+        del sc
         # ---- shuffled-label sanity at one layer
-        if l == shuffled_layer:
+        if l == shuffled_layer and not only_f2:
             g = torch.Generator(device="cuda").manual_seed(cfg["e1_seed"])
             perm = torch.randperm(len(xtr), device="cuda", generator=g)
             k = pc["f1_horizons"][0]
@@ -240,29 +256,11 @@ def run(cfg: dict, model_id: str, layers=None, shuffled_layer: int = 14) -> dict
                                               "unigram_map": res["baselines"]["f2_unigram_map"]}
         del xtr, xva, xte, xood
         print(f"[{model_id}] probes F1/F2 layer {l} ({time.time() - t0:.0f}s)", flush=True)
-    # ---- F2 context gain over the embedding-only probe (layer 0), CI over test documents
-    if 0 in f2_scores_test:
-        dt = doc["test"]
-        ud = np.unique(dt)
-        rows = {u: np.flatnonzero(dt == u) for u in ud}
-        Yt = Y2["test"].cpu()
-
-        def map_of(sc, idx):
-            ap = average_precision(sc[idx].float().cuda(), Yt[idx].cuda()).cpu().numpy()
-            return float(np.nanmean(ap))
-
-        for l in layers:
-            if l == 0:
-                continue
-            items = [rows[u] for u in ud]
-            res["f2"][l]["context_gain_map"] = half_sample_ci(
-                items, lambda its, l=l: map_of(f2_scores_test[l], np.concatenate(its))
-                - map_of(f2_scores_test[0], np.concatenate(its)), n_rep=200, seed=cfg["e1_seed"])
     # ---- F3 (closed-form ridge)
     TL, KS = pc["f3_target_layers"], pc["f3_horizons"]
     T3 = {s: np.load(out / f"f3_{s}.npy", mmap_mode="r") for s in SPLITS}
     inputs = sorted(set(TL) | {28})
-    for src in inputs:
+    for src in ([] if only_f2 else inputs):
         if src not in layers:
             continue
         xs = _standardize(*[_feats(out, s, src) for s in SPLITS])
@@ -305,6 +303,13 @@ def run(cfg: dict, model_id: str, layers=None, shuffled_layer: int = 14) -> dict
     res["seconds"] = round(time.time() - t0, 1)
     from tcelm.utils import atomic_write_json, env_fingerprint
 
+    torch.save(f2_weights, Path(cfg["cache_dir"]) / model_id / "probes_f2_weights.pt")
     res["provenance"] = env_fingerprint()
-    atomic_write_json(Path(cfg["cache_dir"]) / model_id / "probes.json", res)
+    out_json = Path(cfg["cache_dir"]) / model_id / "probes.json"
+    if only_f2 and out_json.exists():  # replace only the F2 results (context-gain fix, D-036)
+        old_res = json.loads(out_json.read_text())
+        old_res["f2"], old_res["baselines"]["f2_unigram_map"] = res["f2"], res["baselines"]["f2_unigram_map"]
+        old_res["f2_recomputed"] = {"seconds": res["seconds"], "provenance": res["provenance"]}
+        res = old_res
+    atomic_write_json(out_json, res)
     return res

@@ -29,8 +29,9 @@ case ${1:?phase} in
     for i in $(seq 0 $(( ${#chain[@]} - 2 ))); do st pair "${chain[$i]}" "${chain[$((i + 1))]}"; done
     for m in "${chain[@]:0:${#chain[@]}-2}"; do st pair "$m" s0_10B_d; done
     st pair s0_2.0B_s s0_2.5B_d; st pair s0_4.0B_s s0_5B_d; st pair s0_8.0B_s s0_10B_d   # decay effect
-    st pair s0_2.5B_d s0_5B_d; st pair s0_5B_d s0_10B_d
+    st pair s0_2.5B_d s0_5B_d; st pair s0_5B_d s0_10B_d; st pair s0_4.0B_s s0_8.0B_s   # G1 (b) alternative
     for m in s0_2.5B_d s0_10B_d s0_init s0_5B_d; do st probes $m; done
+    for m in s0_2.5B_d s0_10B_d; do st probes_f2 $m; done   # F2 context-gain fix (D-036)
     ;;
   seeds25)
     S=(s0_2.5B_d s1_2.5B_d s2_2.5B_d s3_2.5B_d s4_2.5B_d)
