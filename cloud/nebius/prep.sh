@@ -12,7 +12,7 @@ sync_code(){  # the repo minus data, runs, venv, local state and large untracked
   local ip; ip=$(vm_ip "$VM")
   rsync -az --delete -e "ssh ${SSH_OPTS[*]}" --exclude '/data/*' --include '/data/manifest.json' --exclude '/runs/' \
     --exclude '/.venv/' --exclude '/cloud/nebius/config.env' --exclude '/cloud/nebius/state/' --exclude '__pycache__' \
-    --exclude '/analysis_cache/' --exclude '/exports/' --exclude '/reports/E1_figs/' --exclude '*.pt' --exclude '*.npy' \
+    --exclude '/analysis_cache/' --exclude '/exports/' --exclude '*.pt' --exclude '*.npy' \
     "$REPO_DIR/" "$SSH_USER@$ip:/mnt/tcelm/repo/"
   rsync -az -e "ssh ${SSH_OPTS[*]}" "$REPO_DIR/data/manifest.json" "$SSH_USER@$ip:/mnt/tcelm/repo/data/"
 }
