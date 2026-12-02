@@ -14,6 +14,9 @@ DRY_RUN=${DRY_RUN:-0}
 # (timeout(1) runs the binary, not shell functions).
 NEB_BIN=$(command -v nebius || true)
 NEB_FLAGS=(--no-browser --auth-timeout "${NEB_AUTH_TIMEOUT:-20s}")
+# NEB_PROFILE: a CLI profile to use instead of the default one, e.g. a service-account profile whose
+# authorized key does not expire (TASK_P6_E1 §2.1); set it in config.env or the environment.
+[[ -n ${NEB_PROFILE:-} ]] && NEB_FLAGS+=(--profile "$NEB_PROFILE")
 nebius(){ "${NEB_BIN:?nebius CLI not found}" "${NEB_FLAGS[@]}" "$@"; }
 neb_t(){ local t=$1; shift; timeout "$t" "${NEB_BIN:?nebius CLI not found}" "${NEB_FLAGS[@]}" "$@"; }
 
