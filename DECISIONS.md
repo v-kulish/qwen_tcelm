@@ -400,3 +400,19 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - `scripts/git_backup.sh` writes a verified `git bundle --all` to `~/tcelm_backup/` (plus a dated copy) and, with
   `--vm`, to `/mnt/tcelm/backup/` on the shared filesystem. The Spark has a single NVMe disk, so the local copy
   does not protect against a disk failure. The filesystem copy and a remote do.
+
+### D-034 Shared-filesystem cleanup before P6 (owner-confirmed, 2026-12-02 ~01:45)
+- **Before:** `tcelm-fs` had 45 GB free of 256 GiB. P6 needs ~95 GB at its peak, even with each finished run's
+  rolling checkpoints pruned inside the queue (`scripts/p6_prune.sh`).
+- **Checked first:** every sweep run's `metrics.jsonl`, `config.resolved.yaml` and `DONE` on the filesystem is
+  byte-identical (sha256) to `reports/lr_sweep/runs/`.
+- **Deleted** (25 full checkpoints, ~133 GB):
+  - all 16 LR-sweep checkpoints;
+  - the rolling copies of `baseline_s0` (steps 9,369, 9,488, 9,500), `baseline_s0_d2p5B` (2,238, 2,250, 2,369) and
+    `baseline_s0_d5B` (4,619, 4,738, 4,750).
+- **Kept:**
+  - seed 0's permanent checkpoints at steps 1,907, 3,815, 7,629 and 9,537;
+  - the branch finals at 2,384 and 4,769;
+  - all HF exports, including each sweep point's final model;
+  - all run records.
+- **After:** 178 GB free.
