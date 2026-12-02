@@ -470,3 +470,20 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **G1(b) alternative:** read as cross-seed Procrustes ≤ 0.5 plus checkpoint-to-checkpoint residuals
   `s0_4.0B_s`→`s0_8.0B_s` and `s0_8.0B_s`→`s0_10B_d` ≤ 0.1 (only seed 0 has stable checkpoints). Measured
   4B→8B residuals are 0.29–0.36, so (b) rests on cross-seed CKA.
+
+### D-038 P6 queue reordered by the owner: seeds 1–2 to 5B before seeds 3–4 at 2.5B (2026-12-02 19:17)
+- **Why:** the owner may need to tighten the budget. The 5B models of seeds 1–2 are needed for G0(c) and the 5B
+  noise floor; seeds 3–4 (2.5B only) are the ones that could be cancelled. Nothing is cancelled.
+- **How:**
+  1. The queue file was reordered by blocks. Finished entries are skipped through their markers.
+  2. The code was synced (training code unchanged since `e8eb317`; the VM tree is clean at `a5524c0`).
+  3. `gpu_vm.sh set-queue` restarted the job service. Seed 3's trunk received SIGTERM at step 343 and wrote its stop
+     checkpoint (`step_000343`); it resumes from there when its turn comes.
+- **Checks:** seed 1's trunk resumed from `step_001907` with a passing resume check (LR, data position, optimizer
+  fingerprint). Its step-1,908 loss (2.8028522228240966) equals the stop probe and the 2.5B branch's first step
+  exactly.
+- **New schedule (estimates):** seed 1 at 5B ~Thu 04:10, seed 2 at 5B ~Thu 12:40 (the 3-seed 5B milestone), seed 3
+  at 2.5B ~Thu 19:30, seed 4 at 2.5B ~Fri 03:00. VM time ≈ 35 h at the 5B milestone and ≈ 50 h for the whole queue.
+- **Near-miss during the sync:** `prep.sh sync-code` did not exclude the local `analysis_cache/` (E1 caches,
+  ~120 GB, created after the kit was written). It started uploading them; stopped after ~4 MB, and the partial copy
+  was removed. `sync-code` now excludes `analysis_cache/`, `exports/`, `*.pt` and `*.npy`.
