@@ -1,0 +1,64 @@
+# E1 geometry audit (docs/TASK_P6_E1.md §5-11). Paths are repo-relative. Model ids: s{seed}_{tokens}_{phase},
+# phase d = decayed, s = stable phase (LR at peak), m = mid-decay; s0_init = seed 0's step-0 parameters.
+e1_seed: 20261202
+cache_dir: analysis_cache/e1          # not in git; manifest of file hashes inside (TASK §8.2)
+cache_limit_gb: 300
+out_metrics: reports/E1_metrics.json
+out_figs: reports/E1_figs
+data:
+  val_dir: data/val
+  overlap: data/val/overlap_full.npz   # per-document 13-gram overlap with training (D-031)
+  overlap_max: 0.5
+  unigram: data/unigram_counts.npz
+probe_sets:
+  probe_id: {sources: [val_fwe, val_cosmo], n_docs: 2000, tokens: 512, base: data/val/probe_docs.npz}
+  probe_ood: {sources: [val_web_raw], n_docs: 1000, tokens: 512}
+  probe_fmt: {from: probe_id, n_docs: 200}
+  splits:
+    fit_eval: [0.5, 0.5]                 # PCA / whitening / means
+    probe: [0.6, 0.15, 0.25]             # probe-train / probe-val / probe-test
+samples:
+  anchors: 50000                         # positions from the probe_id eval half (cross-model comparisons)
+  anchors_ood: 20000
+  anisotropy_pairs: 100000
+  selfsim: {types_per_decile: 50, occurrences: 20, min_occurrences: 20}
+  eta_min_count: 5
+  knn_queries: 2000
+  probe_positions: {train: 120000, val: 30000, test: 50000, ood: 50000}
+  bootstrap: 1000
+layers: 29                               # 0 = embedding output, 1..28 = decoder layer outputs (pre final norm)
+attention_layers: [4, 8, 12, 16, 20, 24, 28]
+representations: [R0, R1, R2-128, R2-256, R2-512, R3, R4, R5]
+probes:
+  f1_horizons: [1, 2, 4, 8, 16]
+  f3_horizons: [1, 2, 4, 8, 16]
+  f3_target_layers: [4, 8, 12, 14, 16, 18, 20, 22, 24, 26, 28]
+  vocab_top: 2000
+  l2: [1.0e-4, 1.0e-3, 1.0e-2, 1.0e-1]
+  models: [s0_2.5B_d, s0_5B_d, s0_10B_d, s0_init, s1_2.5B_d]
+models:
+  # decayed
+  s0_2.5B_d: {export: runs/baseline_s0_d2p5B/exports/final_2.49981B_decayed_step002384, config: reports/baseline_s0/branch_d2p5B/config.resolved.yaml, step: 2384}
+  s0_5B_d: {export: runs/baseline_s0_d5B/exports/final_5.00066B_decayed_step004769, config: reports/baseline_s0/branch_d5B/config.resolved.yaml, step: 4769}
+  s0_10B_d: {export: runs/baseline_s0/exports/10B_decayed_step009537, config: reports/baseline_s0/run/config.resolved.yaml, step: 9537}
+  # stable phase and mid-decay, seed 0 (exports every ~1B tokens; 1,907 / 3,815 / 7,629 are the branch points)
+  s0_1.0B_s: {export: runs/baseline_s0/exports/1B_stable_step000954, config: reports/baseline_s0/run/config.resolved.yaml, step: 954}
+  s0_2.0B_s: {export: runs/baseline_s0/exports/2B_stable_step001907, config: reports/baseline_s0/run/config.resolved.yaml, step: 1907}
+  s0_3.0B_s: {export: runs/baseline_s0/exports/3B_stable_step002861, config: reports/baseline_s0/run/config.resolved.yaml, step: 2861}
+  s0_4.0B_s: {export: runs/baseline_s0/exports/4B_stable_step003815, config: reports/baseline_s0/run/config.resolved.yaml, step: 3815}
+  s0_5.0B_s: {export: runs/baseline_s0/exports/5B_stable_step004768, config: reports/baseline_s0/run/config.resolved.yaml, step: 4768}
+  s0_6.0B_s: {export: runs/baseline_s0/exports/6B_stable_step005722, config: reports/baseline_s0/run/config.resolved.yaml, step: 5722}
+  s0_7.0B_s: {export: runs/baseline_s0/exports/7B_stable_step006676, config: reports/baseline_s0/run/config.resolved.yaml, step: 6676}
+  s0_8.0B_s: {export: runs/baseline_s0/exports/8B_stable_step007629, config: reports/baseline_s0/run/config.resolved.yaml, step: 7629}
+  s0_9.0B_m: {export: runs/baseline_s0/exports/9B_decay_step008583, config: reports/baseline_s0/run/config.resolved.yaml, step: 8583}
+  # control: seed 0's step-0 parameters (built from the config; fingerprint checked against reports/p6/pre_checks.json)
+  s0_init: {init_seed: 0, config: reports/baseline_s0/run/config.resolved.yaml, step: 0}
+  # P6 seeds (available as the queue delivers them; fetched by scripts/p6_fetch.sh)
+  s1_2.5B_d: {export_glob: runs/baseline_s1_d2p5B/exports/*_decayed_step*, config: reports/baseline_s0/branch_d2p5B/config.resolved.yaml, step: 2384}
+  s2_2.5B_d: {export_glob: runs/baseline_s2_d2p5B/exports/*_decayed_step*, config: reports/baseline_s0/branch_d2p5B/config.resolved.yaml, step: 2384}
+  s3_2.5B_d: {export_glob: runs/baseline_s3_d2p5B/exports/*_decayed_step*, config: reports/baseline_s0/branch_d2p5B/config.resolved.yaml, step: 2384}
+  s4_2.5B_d: {export_glob: runs/baseline_s4_d2p5B/exports/*_decayed_step*, config: reports/baseline_s0/branch_d2p5B/config.resolved.yaml, step: 2384}
+  s1_5B_d: {export_glob: runs/baseline_s1_d5B/exports/*_decayed_step*, config: reports/baseline_s0/branch_d5B/config.resolved.yaml, step: 4769}
+  s2_5B_d: {export_glob: runs/baseline_s2_d5B/exports/*_decayed_step*, config: reports/baseline_s0/branch_d5B/config.resolved.yaml, step: 4769}
+decay_pairs: [[s0_2.0B_s, s0_2.5B_d], [s0_4.0B_s, s0_5B_d], [s0_8.0B_s, s0_10B_d]]
+checkpoint_chain: [s0_init, s0_1.0B_s, s0_2.0B_s, s0_3.0B_s, s0_4.0B_s, s0_5.0B_s, s0_6.0B_s, s0_7.0B_s, s0_8.0B_s, s0_9.0B_m, s0_10B_d]

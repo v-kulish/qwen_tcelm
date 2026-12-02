@@ -16,3 +16,4 @@ exports/
 *.pt
 *.safetensors
 wandb/
+analysis_cache/
