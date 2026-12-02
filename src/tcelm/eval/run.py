@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 import time
 from pathlib import Path
 
@@ -327,6 +328,9 @@ def main():
     res = fn(a)
     if torch.cuda.is_available():
         res["peak_gpu_mem_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 2)
+    from tcelm.utils import env_fingerprint
+
+    res["provenance"] = {**env_fingerprint(), "argv": sys.argv, "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     atomic_write_json(a.out, res)
     print(f"wrote {a.out}")
 

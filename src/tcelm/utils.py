@@ -87,6 +87,53 @@ def library_versions() -> dict:
     return out
 
 
+def tensor_fingerprint(named) -> str:
+    """Exact fingerprint of named tensors (any device): for each tensor, its raw bits viewed as integers, summed
+    plainly and with position weights (int64 arithmetic, wrapping), plus shape and dtype; sha256 of all of that.
+    Any changed bit changes the result; integer arithmetic makes it identical on CPU and GPU."""
+    import torch
+
+    ints = {1: torch.int8, 2: torch.int16, 4: torch.int32, 8: torch.int64}
+    h = hashlib.sha256()
+    for name, t in named:
+        t = t.detach().contiguous().reshape(-1)
+        b = t.view(ints[t.element_size()]).to(torch.int64)
+        w = torch.arange(b.numel(), device=b.device, dtype=torch.int64) % 65521 + 1
+        s = torch.stack([b.sum(), (b * w).sum()]).cpu().tolist()
+        h.update(f"{name}|{tuple(t.shape)}|{t.dtype}|{s[0]}|{s[1]};".encode())
+    return h.hexdigest()
+
+
+def model_fingerprint(model) -> str:
+    raw = model.module if hasattr(model, "module") else model
+    return tensor_fingerprint(sorted(raw.state_dict().items()))
+
+
+def optimizer_fingerprint(optimizer) -> str:
+    sd = optimizer.state_dict()["state"]
+    return tensor_fingerprint((f"{k}.{n}", v) for k in sorted(sd) for n, v in sorted(sd[k].items())
+                              if hasattr(v, "view"))
+
+
+def env_fingerprint() -> dict:
+    """Git commit and software/hardware environment, recorded in every eval and analysis output (TASK_P6_E1 §2.2-2.3)."""
+    out = {"git": git_info(Path(__file__).resolve().parents[2]), "container_digest": container_digest(),
+           "libraries": library_versions(), "hostname": platform.node()}
+    try:
+        out["driver"] = subprocess.check_output(["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
+                                                stderr=subprocess.DEVNULL, timeout=20).decode().split()[0]
+    except Exception:
+        out["driver"] = None
+    try:
+        import torch
+
+        out["torch_build"] = {"version": torch.__version__, "git_version": torch.version.git_version,
+                              "cuda": torch.version.cuda}
+    except Exception:
+        pass
+    return out
+
+
 def nvidia_smi_q() -> str:
     try:
         return subprocess.check_output(["nvidia-smi", "-q"], stderr=subprocess.STDOUT, timeout=30).decode()

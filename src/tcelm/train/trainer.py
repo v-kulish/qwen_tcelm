@@ -28,7 +28,8 @@ from tcelm.hooks.flops import accounting_report, peak_flops
 from tcelm.model.model import TCELM, mtp_labels_from
 from tcelm.train import checkpoint as C
 from tcelm.train.optim import build_optimizer, param_groups, wsd_lr
-from tcelm.utils import atomic_write_json, container_digest, git_info, library_versions, nvidia_smi_q
+from tcelm.utils import atomic_write_json, container_digest, git_info, library_versions, model_fingerprint, \
+    nvidia_smi_q, optimizer_fingerprint
 
 
 # ======================================================================================= system stats
@@ -198,6 +199,19 @@ def evaluate(model, cfg: Config, device, sets: list[str], max_tokens: int = 0, m
 
 
 # ======================================================================================= main loop
+def batch_sha256(source: SequenceSource, plan: BatchPlan, step: int) -> str:
+    """sha256 of the global batch of 0-based step `step`: every sequence's tokens and document boundaries in
+    logical order (independent of world size and micro-batch split). TASK_P6_E1 §3.3: same data for every seed."""
+    import hashlib
+
+    h = hashlib.sha256()
+    for i in plan.step_sequences(step):
+        toks, cu = source.sequence(i)
+        h.update(np.ascontiguousarray(toks).tobytes())
+        h.update(np.ascontiguousarray(cu).tobytes())
+    return h.hexdigest()
+
+
 def train(cfg: Config) -> dict:
     rank, world, local = setup_dist()
     device = torch.device("cuda", local)
@@ -244,14 +258,33 @@ def train(cfg: Config) -> dict:
     aux = AuxLossRegistry(cfg.aux, cfg.model).to(device)
     optimizer = build_optimizer(_ParamsOf(model, aux), cfg.train)
     start_step, lineage = 0, []
+    init_fp = model_fingerprint(model) if resume_path is None else None  # step-0 parameters (TASK_P6_E1 §3.3)
+    resume_check = None
     if resume_path is not None:
         st = C.load_checkpoint(resume_path, model, optimizer, map_location=device)
         start_step = st["step"]
         lineage = st.get("lineage", []) + [str(resume_path)]
         if st.get("stream_hash") not in (None, mhash):
             raise SystemExit(f"STOP: checkpoint stream hash {st.get('stream_hash')} != data {mhash}")
+        # resume state check (TASK_P6_E1 §3.3): step, LR, data position and optimizer state vs the checkpoint
+        ofp = optimizer_fingerprint(optimizer)
+        lr_sched = wsd_lr(start_step, cfg.train.peak_lr, cfg.train.warmup_steps, cfg.decay_start_step(),
+                          cfg.train.total_steps, cfg.train.min_lr, cfg.train.decay_shape) if start_step > 0 else 0.0
+        resume_check = {
+            "checkpoint": str(resume_path), "step": start_step, "ckpt_step": st.get("step"),
+            "ckpt_lr": st.get("lr"), "schedule_lr_at_step": lr_sched,
+            "lr_match": st.get("lr") is not None and st.get("lr") == lr_sched,
+            "ckpt_next_logical_seq": st.get("next_logical_seq"),
+            "data_position_match": st.get("next_logical_seq") == start_step * cfg.data.global_batch_seqs,
+            "ckpt_optim_fingerprint": st.get("optim_fingerprint"), "loaded_optim_fingerprint": ofp,
+            "optim_match": None if st.get("optim_fingerprint") is None else st.get("optim_fingerprint") == ofp,
+            "model_fingerprint": model_fingerprint(model)}
+        if resume_check["optim_match"] is False:
+            raise SystemExit(f"STOP: optimizer state after loading {resume_path} does not match its checkpoint")
         if is_main:
             print(f"resumed from {resume_path} at step {start_step} (micro={micro}, accum={accum}, world={world})")
+            print("resume check: " + json.dumps({k: resume_check[k] for k in ("lr_match", "data_position_match",
+                                                                              "optim_match")}))
     from tcelm.model.model import set_compile
     set_compile(cfg.train.compile)
     ddp_model = model
@@ -264,6 +297,14 @@ def train(cfg: Config) -> dict:
     decay_start = cfg.decay_start_step()
     total = cfg.train.total_steps
     end_step = total if cfg.train.stop_after_steps <= 0 else min(total, start_step + cfg.train.stop_after_steps)
+    stop_at = cfg.train.stop_at_step
+    if stop_at > 0:
+        if stop_at >= total:
+            raise SystemExit(f"stop_at_step {stop_at} must be < total_steps {total}")
+        if start_step > stop_at:
+            raise SystemExit(f"run {cfg.run.name} is at step {start_step}, past stop_at_step {stop_at}")
+        end_step = min(end_step, stop_at)
+    probe = stop_at > 0 and end_step == stop_at and world == 1  # stop probe: loss of update stop_at+1, no update
     dev_name = torch.cuda.get_device_name()
     acct = accounting_report(model, cfg.data.seq_len, aux)
     peak = peak_flops(dev_name) * world
@@ -272,29 +313,40 @@ def train(cfg: Config) -> dict:
                "world_size": world, "micro_batch_seqs": micro, "grad_accum": accum, "data_manifest_hash": mhash,
                "accounting": acct, "peak_bf16_flops_total": peak, "argv": sys.argv, "resume_from": str(resume_path),
                "hostname": os.uname().nodename, "start_step": start_step, "end_step": end_step,
-               "decay_start": decay_start, "lineage": lineage, "branch_of": cfg.run.branch_of}
+               "decay_start": decay_start, "lineage": lineage, "branch_of": cfg.run.branch_of,
+               "stop_at_step": stop_at, "init_seed": cfg.train.init_seed, "init_param_fingerprint": init_fp,
+               "resume_check": resume_check,
+               "data_check": {
+                   "step0_batch_sha256": batch_sha256(source, plan, 0),
+                   "start_step_batch_sha256": batch_sha256(source, plan, start_step) if start_step < total else None}}
         atomic_write_json(run_dir / f"env_step{start_step:06d}.json", env)
         (run_dir / f"nvidia-smi_step{start_step:06d}.txt").write_text(nvidia_smi_q())
         print(json.dumps({k: env[k] for k in ("world_size", "micro_batch_seqs", "grad_accum", "start_step",
                                               "end_step", "decay_start")}))
     logger = JsonlLogger(run_dir / "metrics.jsonl", is_main)
+    if resume_check is not None:
+        logger.log({"step": start_step, "event": "resume_check", "time": time.time(),
+                    **{k: resume_check[k] for k in ("lr_match", "data_position_match", "optim_match", "ckpt_lr",
+                                                    "schedule_lr_at_step", "loaded_optim_fingerprint")}})
     gpu = GpuSampler() if is_main else None
     exports = export_steps(cfg)
     if world > 1:
         dist.barrier()
 
-    loader = TrainLoader(source, plan, rank, world, micro, start_step, end_step)
+    loader = TrainLoader(source, plan, rank, world, micro, start_step, end_step + 1 if probe else end_step)
     tps = cfg.tokens_per_step()
     model.train()
     t_last = time.time()
     last_ckpt_time = time.time()
     result = {"steps": [], "preempted": False}
+    reached_stop, probe_rec = stop_at > 0 and start_step == stop_at, None
     _install_stop_handlers()
 
     def ckpt_state(upd: int, lr_now: float, **extra) -> dict:
         return {"tokens": upd * tps, "next_logical_seq": upd * cfg.data.global_batch_seqs, "stream_hash": mhash,
                 "lr": lr_now, "decay_start": decay_start, "total_steps": total, "lineage": lineage,
-                "config_name": cfg.run.name, "world_size": world, "micro": micro, **extra}
+                "config_name": cfg.run.name, "world_size": world, "micro": micro,
+                "optim_fingerprint": optimizer_fingerprint(optimizer), **extra}
 
     for step, mbs in loader:
         # ---------------- graceful stop (between steps on DDP; also between micro-batches on a single GPU)
@@ -303,6 +355,40 @@ def train(cfg: Config) -> dict:
         else:
             aborted = False
         update = step + 1  # the update-th optimizer update
+        if probe and update == stop_at + 1:
+            # ---------------- stop probe (TASK_P6_E1 §3.3): this update's loss with the stopped weights, computed
+            # exactly as in training (same forward, micro-batches and reduction) but without a backward pass or an
+            # optimizer step. Parameters, optimizer state and the stop checkpoint are untouched.
+            diag_p = cfg.train.diag_every > 0 and (update % cfg.train.diag_every == 0 or update == 1)
+            ce_p = torch.zeros((), device=device)
+            z_p = torch.zeros((), device=device)
+            if not aborted:
+                model.prepare_weights(torch.bfloat16)
+                for i, mb in enumerate(mbs):
+                    if _STOP["flag"]:
+                        aborted = True
+                        break
+                    mb = mb.to(device)
+                    with torch.autocast("cuda", dtype=torch.bfloat16):
+                        out = ddp_model(mb.input_ids, mb.cu_seqlens, labels=mb.labels, max_seqlen=mb.max_seqlen,
+                                        z_coef=cfg.train.z_loss, ce_chunk=cfg.train.ce_chunk_tokens,
+                                        collect_diag=diag_p and i == 0,
+                                        return_hidden_layers=aux.hidden_layers or None,
+                                        mtp_labels=mtp_labels_from(mb.labels, mb.cu_seqlens) if model.mtp else None)
+                    ce_p += out.ce.detach() / len(mbs)
+                    z_p += out.z.detach() / len(mbs)
+                    del out
+                model.release_weights()
+            if aborted:  # the stop checkpoint exists; the probe reruns on the next boot
+                logger.log({"step": step, "event": "stopped", "signal": _STOP["sig"], "time": time.time()})
+                result["preempted"] = True
+                break
+            probe_rec = {"step": update, "event": "stop_probe", "loss": ce_p.item() + cfg.train.z_loss * z_p.item(),
+                         "ce": ce_p.item(), "z_loss": z_p.item(), "time": time.time()}
+            logger.log(probe_rec)
+            if is_main:
+                print(f"stop probe: step {update} loss {probe_rec['loss']:.7f} (no update)", flush=True)
+            break
         lr = wsd_lr(update, cfg.train.peak_lr, cfg.train.warmup_steps, decay_start, total, cfg.train.min_lr,
                     cfg.train.decay_shape)
         for g in optimizer.param_groups:
@@ -418,7 +504,7 @@ def train(cfg: Config) -> dict:
                      if 'val_time' in rec else ""), flush=True)
 
         # ---------------- checkpoints / exports
-        milestone = update in set(cfg.train.ckpt_milestones) or update == total
+        milestone = update in set(cfg.train.ckpt_milestones) or update == total or update == stop_at
         periodic = cfg.train.ckpt_every > 0 and update % cfg.train.ckpt_every == 0
         if cfg.train.ckpt_every_minutes > 0:
             periodic = _agree(periodic or time.time() - last_ckpt_time >= 60 * cfg.train.ckpt_every_minutes,
@@ -444,11 +530,18 @@ def train(cfg: Config) -> dict:
                                                  "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
         if world > 1 and (milestone or periodic or is_end):
             dist.barrier()
+        if update == stop_at:
+            reached_stop = True
         if not math.isfinite(ce_v):
             if is_main:
                 print("STOP: non-finite loss", flush=True)
             break
     loader.close()
+    if is_main and reached_stop and not result["preempted"] and (probe_rec is not None or not probe):
+        atomic_write_json(run_dir / f"STOPPED_AT_{stop_at:06d}.json",
+                          {"step": stop_at, "tokens": stop_at * tps, "stop_probe": probe_rec,
+                           "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+        print(f"stopped at step {stop_at} (stop_at_step); marker STOPPED_AT_{stop_at:06d}.json", flush=True)
     if gpu:
         gpu.stop()
     if world > 1:

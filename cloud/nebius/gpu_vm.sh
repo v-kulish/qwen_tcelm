@@ -63,8 +63,11 @@ sudo systemctl reset-failed tcelm-job.service; sudo systemctl restart tcelm-job.
     [[ -f $REPO_DIR/$JOB_QUEUE ]] || die "no such queue file $JOB_QUEUE"
     extra=(); [[ ${1:-} == -- ]] && { shift; extra=("$@"); }
     JOB_KIND=queue; JOB_RUN=$(basename "$JOB_QUEUE" .queue); JOB_ARGS="$JOB_DEFAULT_ARGS ${extra[*]:-}"
-    while read -r cfg run _; do
+    while read -r cfg run rest; do
       [[ -z $cfg || $cfg == \#* ]] && continue
+      if [[ $cfg == @cmd ]]; then  # "@cmd <name> <script> [args]": the script must exist in the repo
+        [[ -f $REPO_DIR/${rest%% *} ]] || die "queue entry cmd:$run: no such script ${rest%% *}"; continue
+      fi
       [[ -f $REPO_DIR/$cfg ]] || die "queue entry $run: no such config $cfg"
     done < "$REPO_DIR/$JOB_QUEUE"
     wait_ssh "$VM"

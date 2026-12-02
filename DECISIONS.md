@@ -327,3 +327,76 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   and the sweep runs remain on the shared filesystem (`tcelm-fs`, billed while it exists).
 - Seed 0 trained on one preemptible H100 for ~33 h of queue time. Per-document evals, benchmarks and the SmolLM2
   135M/360M reference are not run yet; they are needed for the E0 report (P7).
+
+## Phase 2: P6 seeds 1–4, final E0, E1 (`docs/TASK_P6_E1.md`)
+
+### D-030 P6 mechanics: `stop_at_step`, stop probe, resume and data checks, queue entries
+- **`train.stop_at_step=N`** stops a trunk cleanly after update N: a permanent (milestone) checkpoint and a
+  `STOPPED_AT_<N>.json` marker. The LR schedule still comes from `total_steps` / `decay_start`, so the trunk runs
+  exactly the 10B recipe up to N. Pre-launch check: the LR of every P6 trunk and branch at the checked steps equals
+  seed 0's logged values exactly (`reports/p6/pre_checks.json`).
+- **Stop probe:** after the stop checkpoint, the trunk computes the loss of update N+1 with the stopped weights,
+  using the same forward, micro-batches and reduction as training, but no backward pass and no optimizer step. The
+  branch-resume exactness check (TASK §3.3) then has a reference for every branch. For seeds 3–4 and the d5B
+  branches the trunk never trains step N+1, so seed 0's check (against the main run's step) would not be
+  available otherwise. `tests/test_stop_at_step.py` (tiny model, deterministic attention): probe == uninterrupted
+  run == branch's first step == trunk resume's first step, exactly. With the production kernels the forward pass is
+  deterministic (D-013), so the same exact equality is expected on the H100.
+- **Resume check:** every checkpoint's `state.json` stores an optimizer-state fingerprint. It is an exact integer
+  checksum of the bits of every state tensor (plain and position-weighted int64 sums, then sha256), which is fast
+  on the GPU and device-independent. After loading, it is recomputed, and a mismatch stops the run. The step, LR
+  (checkpoint vs schedule) and data position are logged as a `resume_check` event.
+- **Data and init checks:** each run's env record holds the sha256 of the step-0 global batch (tokens and document
+  boundaries in logical order) and the fingerprint of the step-0 parameters. Seed 0's batch hash and the expected
+  init fingerprints of seeds 0–4 were computed on the Spark. Init draws come from a CPU generator (D-011), so each
+  seed's trunk must log exactly its precomputed value.
+- **Queue:** `@cmd <name> <command>` entries run exports and evaluations, with per-entry markers. A trunk entry
+  with `train.stop_at_step` finishes on its marker, so the same run can appear twice (stop at 1,907; later resume to
+  3,815). The whole layout was simulated end to end locally with `run_job.sh` (tiny model, synthetic data).
+- **H100 evaluation** (`scripts/eval_h100.sh`): outputs go to `runs/_eval_h100/s<k>/` on the VM, because
+  `prep.sh sync-code` rsyncs the repo with `--delete` and would remove anything under `reports/`. They are copied
+  to `reports/eval/s<k>/h100/` on the Spark. Benchmarks use batch size 16, as on the Spark, for the cross-platform
+  check.
+- **Job 0(a)** is a verification only: the 1B-interval exports land on round(k·10⁹/2²⁰), which is exactly 1,907 (2B),
+  3,815 (4B) and 7,629 (8B).
+
+### D-031 `val_fwe_clean` from a full 13-gram scan
+- The manifest audit and `reports/ngram_overlap.json` covered a seeded 1% sample (245 val_fwe documents), which is
+  not enough to filter documents. `tcelm.data.overlap_full` uses the same definition (token 13-grams without EOS,
+  polynomial 64-bit hash, hit = occurs anywhere in the 10.5B-token training stream). It scanned every document of
+  val_fwe, val_cosmo and val_web_raw (73.3M distinct 13-grams, 821 s on the Spark's CPU). It reproduces the 1%
+  sample's numbers exactly.
+- **Full-set overlap:**
+
+  | Set | 13-gram hit rate | Documents > 50% overlap |
+  |---|---|---|
+  | val_fwe | 9.5% | 5.6% (1,384 docs) |
+  | val_cosmo | 4.3% | 0.9% |
+  | val_web_raw | 1.4% | 0.4% |
+
+  The sample had estimated 6.9% and 4.1% for val_fwe. `data/val/overlap_full.npz` holds the per-document
+  fractions, which E1 uses for its probe-set filter.
+- **`val_fwe_clean`:** val_fwe minus the 1,384 documents above 50%. That leaves 23,148 documents and 23.6M tokens,
+  sha256 `7ec8e894…`. It is stored as `data/val/val_fwe_clean.{bin,idx.npz}`, the same layout as the other sets,
+  so `ValStream` reads it unchanged. The TASK named a directory; this is the reason for the difference. The
+  manifest entry `val.val_fwe_clean` lists the removed document ids and the threshold. It is evaluation-only: the
+  in-training validation sets are unchanged, and the training stream hash is untouched.
+
+### D-032 Environment freeze and provenance
+- `scripts/env_freeze.py` writes `env/requirements.lock.<arch>` and `env/env.<arch>.json`:
+  - the lock file is a pip freeze, or the VCS URL and commit for direct installs;
+  - the JSON holds the Python, CUDA, cuDNN and driver versions, the PyTorch build with its git hash, Triton, the fla
+    source, and a sha256 of every installed distribution's RECORD file.
+
+  pip has no archive hashes for packages that are already installed. RECORD lists the hash of every installed file,
+  so its digest fingerprints the installed content. aarch64 (Spark) is written. x86_64 comes from the VM's venv.
+- Frozen from now until E2 is finished. Pure-Python analysis packages for E1 may be added to the Spark venv only,
+  and get their own entry here.
+- Every `tcelm.eval.run` output now carries `provenance`: git commit and dirty flag, library versions, driver,
+  hostname, argv. The seed-0 Spark outputs written before this change (parity, benchmarks, docval 10B and 5B) were
+  produced by the code at tag `e0-seed0-complete` (`21b4567`).
+
+### D-033 Git backups until a private remote exists
+- `scripts/git_backup.sh` writes a verified `git bundle --all` to `~/tcelm_backup/` (plus a dated copy) and, with
+  `--vm`, to `/mnt/tcelm/backup/` on the shared filesystem. The Spark has a single NVMe disk, so the local copy
+  does not protect against a disk failure. The filesystem copy and a remote do.

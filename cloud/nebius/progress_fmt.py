@@ -73,6 +73,10 @@ for i, j in enumerate(jobs):
                 say(f"{r} val @{v['step']}: {short_val(v)}")
     if j.get("done") and not rs["done"]:
         rs["done"] = True
+        if j.get("kind") == "cmd":
+            if st.get("initialized"):
+                say(f"{r} ({i + 1}/{n_jobs}) finished")
+            continue
         if not st.get("initialized"):
             fin = j["vals"][-1] if j.get("vals") else {}
             say(f"{r} ({i + 1}/{n_jobs}) finished earlier: final {short_val(fin) or '(no val)'}")
@@ -85,7 +89,14 @@ for i, j in enumerate(jobs):
         if key not in rs.setdefault("events", []):
             rs["events"].append(key)
             if st.get("initialized"):
-                say(f"{r} event: {e.get('event')} at step {e.get('step')} (signal {e.get('signal')})")
+                ev = e.get("event")
+                if ev == "stop_probe":
+                    say(f"{r} stop probe: step {e.get('step')} loss {e.get('loss'):.7f} (no update)")
+                elif ev == "resume_check":
+                    say(f"{r} resume check at step {e.get('step')}: lr {e.get('lr_match')}, data position "
+                        f"{e.get('data_position_match')}, optimizer state {e.get('optim_match')}")
+                else:
+                    say(f"{r} event: {ev} at step {e.get('step')} (signal {e.get('signal')})")
 
 # ---- progress line: on the first poll, a new run, every --every steps
 cur = d.get("current")
@@ -98,8 +109,9 @@ if cj and cj.get("last"):
         idx = [j["run"] for j in jobs].index(cur) + 1
         sps = cj.get("mean_step_s") or 0
         eta_run = (T - step) * sps if T else 0
-        rest = sum((j.get("total_steps") or T) - (j.get("start_step") or 0) for j in jobs[idx:] if not j.get("done"))
-        eta_q = eta_run + rest * sps
+        rest = sum((j.get("total_steps") or T) - (j.get("start_step") or 0) for j in jobs[idx:]
+                   if not j.get("done") and j.get("kind") != "cmd")
+        eta_q = eta_run + rest * sps + sum(j.get("est_s", 0) for j in jobs[idx:] if not j.get("done"))
         cost = total_gpu_s / 3600 * a.price_cap
         tps = L.get("tokens_per_s") or 0
         line = (f"{cur} ({idx}/{n_jobs}) step {step}/{T or '?'}" + (f" {100 * step / T:.0f}%" if T else "") +
@@ -117,7 +129,11 @@ if cj and cj.get("last"):
             st["stale_warned"] = step
 elif a.vm_state == "RUNNING" and d and not d.get("queue_done"):
     if st.get("cur") != cur:
-        say(f"{cur or '(no run yet)'} starting (service {d.get('svc')}; compiling/autotuning takes ~2-5 min)")
+        if cj is not None and cj.get("kind") == "cmd":
+            idx = [j["run"] for j in jobs].index(cur) + 1
+            say(f"{cur} ({idx}/{n_jobs}) running: exports/evaluations (~{cj.get('est_s', 0) // 60} min)")
+        else:
+            say(f"{cur or '(no run yet)'} starting (service {d.get('svc')}; compiling/autotuning takes ~2-5 min)")
         st["cur"] = cur
 
 # ---- service / log problems

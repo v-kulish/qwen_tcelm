@@ -9,7 +9,11 @@
 # [overrides...]" per line, '#' comments) one after another, each with the rules above (--resume-from plays the
 # role of JOB_RESUME_FROM: used only while the run has no checkpoint of its own, e.g. a decay branch starting from
 # its parent's milestone); JOB_RUN names the queue. Progress markers:
-# runs/_queues/<JOB_RUN>.current (run in progress) and runs/_queues/<JOB_RUN>.DONE (all jobs finished).
+# runs/_queues/<JOB_RUN>.current (entry in progress) and runs/_queues/<JOB_RUN>.DONE (all jobs finished).
+# An entry is finished when runs/<run>/DONE exists or, for an entry with train.stop_at_step=N (a P6 trunk that
+# stops early and may appear again later with a larger N), runs/<run>/STOPPED_AT_<N, 6 digits>.json.
+# "@cmd <name> <command...>" entries run a repo command (exports, evaluations) with bash; finished when
+# runs/_queues/<JOB_RUN>.<name>.DONE exists; the command must be resumable (it is rerun after a preemption).
 set -euo pipefail
 ROOT=${TCELM_ROOT:-/mnt/tcelm}                      # overridable for local testing
 source "${TCELM_JOB_ENV:-/etc/tcelm/job.env}"
@@ -39,8 +43,24 @@ if [[ ${JOB_KIND:-train} == queue ]]; then
   STOP=0; trap 'STOP=1' TERM
   while read -r cfg run extra; do
     [[ -z $cfg || $cfg == \#* ]] && continue
-    [[ -f runs/$run/DONE ]] && { echo "[run_job] queue $JOB_RUN: $run already finished"; continue; }
-    echo "$run" > "$Q.current"
+    if [[ $cfg == @cmd ]]; then
+      M=$Q.$run.DONE
+      [[ -f $M ]] && { echo "[run_job] queue $JOB_RUN: cmd:$run already finished"; continue; }
+      echo "cmd:$run" > "$Q.current"
+      echo "[run_job] $(date -Is) host=$(hostname) queue=$JOB_RUN cmd:$run: $extra"
+      rc=0
+      bash -c "$extra" < /dev/null || rc=$?
+      if [[ $rc -eq 75 || $STOP -eq 1 ]]; then echo "[run_job] cmd:$run stopped (preemption); reruns on next boot"; exit 75; fi
+      [[ $rc -eq 0 ]] || { echo "[run_job] cmd:$run failed (exit $rc)" >&2; exit "$rc"; }
+      date -Is > "$M"
+      continue
+    fi
+    MARK=runs/$run/DONE; ID=$run
+    if [[ " $extra " =~ [[:space:]]train\.stop_at_step=([0-9]+) ]]; then
+      MARK=runs/$run/STOPPED_AT_$(printf %06d "${BASH_REMATCH[1]}").json; ID=$run@${BASH_REMATCH[1]}
+    fi
+    [[ -f runs/$run/DONE || -f $MARK ]] && { echo "[run_job] queue $JOB_RUN: $ID already finished"; continue; }
+    echo "$ID" > "$Q.current"
     JOB_RESUME_FROM=""
     if [[ " $extra " =~ [[:space:]]--resume-from[[:space:]]+([^[:space:]]+) ]]; then
       JOB_RESUME_FROM=${BASH_REMATCH[1]}
@@ -53,7 +73,7 @@ if [[ ${JOB_KIND:-train} == queue ]]; then
     # shellcheck disable=SC2086
     scripts/launch.sh "$cfg" "${RESUME[@]}" run.name="$run" $JOB_ARGS $extra < /dev/null || rc=$?
     if [[ $rc -eq 75 || $STOP -eq 1 ]]; then echo "[run_job] $run stopped (preemption); resumes on next boot"; exit 75; fi
-    [[ $rc -eq 0 && -f runs/$run/DONE ]] || { echo "[run_job] $run failed (exit $rc)" >&2; exit $(( rc == 0 ? 1 : rc )); }
+    [[ $rc -eq 0 && -f $MARK ]] || { echo "[run_job] $ID failed (exit $rc)" >&2; exit $(( rc == 0 ? 1 : rc )); }
   done < "$JOB_QUEUE"
   rm -f "$Q.current"; date -Is > "$Q.DONE"
   echo "[run_job] $(date -Is) queue $JOB_RUN finished"

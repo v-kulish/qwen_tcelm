@@ -128,6 +128,11 @@ class TrainConfig:
     wandb: bool = False
     wandb_project: str = "tcelm"
     stop_after_steps: int = 0             # 0 = run to total_steps (used by tests / smoke resume)
+    # >0: stop cleanly after this update with a full (milestone) checkpoint and a STOPPED_AT_<step>.json marker.
+    # The LR schedule is unchanged (total_steps / decay_start still define it); the next update's loss is then
+    # computed without a backward pass or optimizer step ("stop probe"), so a branch resumed from the stop
+    # checkpoint can be checked for an exact first-step match (TASK_P6_E1 §3.1, §3.3). P6 trunks.
+    stop_at_step: int = 0
 
 
 @dataclass

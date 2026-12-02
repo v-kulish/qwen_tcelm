@@ -1,0 +1,6 @@
+# E0 baseline, seed 4: identical recipe and data order as seed 0, only init_seed differs.
+include: [baseline.yaml]
+run: {name: baseline_s4}
+train:
+  init_seed: 4
+  export_every_tokens: 0.0      # stable-phase exports only for seed 0 (E1)

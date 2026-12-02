@@ -110,7 +110,7 @@ position is the global step; T8 shows resumes with a different micro-batch split
 .venv/bin/python -m tcelm.eval.run bench    --model exports/s0_10B --out ...                   # lm-eval (8 tasks, 0-shot)
 ```
 
-## 5. Cloud (prepared, not executed)
+## 5. Cloud (Nebius, used for P4–P6)
 
 **Nebius preemptible (spot) VMs:** see [`cloud/nebius/README.md`](cloud/nebius/README.md): shared-filesystem setup,
 hash-verified data rebuild, self-resuming jobs (SIGTERM → stop checkpoint → resume on next boot), a watchdog that
@@ -125,10 +125,20 @@ scripts/launch.sh configs/train/baseline_s1.yaml
 TCELM_REMOTE=s3:bucket/tcelm scripts/sync_ckpt.sh up-run runs/baseline_s1
 ```
 
-## Status
+## Status (2026-12-02)
 
-P0–P3 done (2026-11-29): the P3 smoke run (`reports/smoke.md`) passed every stage, and T8 passes on real data.
-Kernels and throughput: `reports/systems.md`; decisions: `DECISIONS.md`. On the DGX Spark the smoke run averaged
-9.7k tokens/s on real data (11.0–11.6k with an idle desktop), i.e. ~10.5–12 days per 10B-token run. One H100
-(Nebius) does 102.5k tokens/s (≈ 27 h per 10B run). On the Spark, run GPU jobs that are not the trainer or
-`tcelm.eval.run` under `scripts/memguard.sh` (D-024).
+- **P0–P5 done.** Stack and tests (T1–T11, hooks, DDP, preemption, `stop_at_step`) pass; data built (10.5B tokens,
+  stream hash `ff66050c…`); LR sweep done, peak LR 4e-3 (`reports/lr_sweep.md`, D-026). Seed 0 is complete: the
+  10B main run and the 2.5B / 5B decay branches, on one preemptible Nebius H100 (~104k tok/s, MFU 0.35). Final
+  in-training val_fwe 2.792 / 2.671 / 2.579 (D-028, D-029). Records: `reports/baseline_s0/`.
+- **Seed-0 evaluation (Spark):** benchmarks for 2.5B / 5B / 10B and the SmolLM2-135M/360M references; per-document
+  and packed full-size validation (`reports/eval/`, `scripts/eval_e0.sh`). Status report:
+  `reports/status_2026-12-02.md`.
+- **Phase 2** (`docs/TASK_P6_E1.md`):
+  - P6 option C: seeds 1–4 to 2.5B, seeds 1–2 also to 5B, as one queue on `tcelm-a` (`configs/queues/p6.queue`),
+    with H100 evaluation inside the queue (`scripts/eval_h100.sh`).
+  - Then the final E0 report with the noise floor, and the E1 geometry audit on the Spark.
+- **New evaluation set:** `val_fwe_clean` (D-031). Environment frozen in `env/` (D-032).
+
+On the DGX Spark the smoke run averaged 9.7k tokens/s (11.0–11.6k with an idle desktop), i.e. ~10.5–12 days per
+10B-token run. Run GPU jobs that are not the trainer or `tcelm.eval.run` under `scripts/memguard.sh` (D-024).

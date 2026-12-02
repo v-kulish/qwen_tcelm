@@ -1,0 +1,24 @@
+# P6, option C, on tcelm-a (1x H100), one job after another (TASK_P6_E1 §3.2; owner budget 65 GPU-hours).
+# Job 0: seed-0 exports at the branch points (if missing) + H100 evaluation of seed 0's decayed models.
+# Then all five 2.5B seeds first: trunk (unchanged 10B config, hard stop at 1,907), d2.5B decay branch from the
+# stop checkpoint, H100 evaluation. Then seeds 1-2: trunk resume 1,907 -> 3,815, d5B branch, evaluation.
+# Entries: "<config> <run> [--resume-from <ckpt>] [overrides]" or "@cmd <name> <command>" (run_job.sh).
+@cmd job0_s0 scripts/p6_job0.sh
+configs/train/baseline_s1.yaml baseline_s1 train.stop_at_step=1907
+configs/train/branches/decay_2p5B.yaml baseline_s1_d2p5B --resume-from runs/baseline_s1/checkpoints/step_001907 train.init_seed=1 run.branch_of=baseline_s1@1907
+@cmd eval_s1_2p5B scripts/eval_h100.sh baseline_s1_d2p5B 1 2p5B
+configs/train/baseline_s2.yaml baseline_s2 train.stop_at_step=1907
+configs/train/branches/decay_2p5B.yaml baseline_s2_d2p5B --resume-from runs/baseline_s2/checkpoints/step_001907 train.init_seed=2 run.branch_of=baseline_s2@1907
+@cmd eval_s2_2p5B scripts/eval_h100.sh baseline_s2_d2p5B 2 2p5B
+configs/train/baseline_s3.yaml baseline_s3 train.stop_at_step=1907
+configs/train/branches/decay_2p5B.yaml baseline_s3_d2p5B --resume-from runs/baseline_s3/checkpoints/step_001907 train.init_seed=3 run.branch_of=baseline_s3@1907
+@cmd eval_s3_2p5B scripts/eval_h100.sh baseline_s3_d2p5B 3 2p5B
+configs/train/baseline_s4.yaml baseline_s4 train.stop_at_step=1907
+configs/train/branches/decay_2p5B.yaml baseline_s4_d2p5B --resume-from runs/baseline_s4/checkpoints/step_001907 train.init_seed=4 run.branch_of=baseline_s4@1907
+@cmd eval_s4_2p5B scripts/eval_h100.sh baseline_s4_d2p5B 4 2p5B
+configs/train/baseline_s1.yaml baseline_s1 train.stop_at_step=3815
+configs/train/branches/decay_5B.yaml baseline_s1_d5B --resume-from runs/baseline_s1/checkpoints/step_003815 train.init_seed=1 run.branch_of=baseline_s1@3815
+@cmd eval_s1_5B scripts/eval_h100.sh baseline_s1_d5B 1 5B
+configs/train/baseline_s2.yaml baseline_s2 train.stop_at_step=3815
+configs/train/branches/decay_5B.yaml baseline_s2_d5B --resume-from runs/baseline_s2/checkpoints/step_003815 train.init_seed=2 run.branch_of=baseline_s2@3815
+@cmd eval_s2_5B scripts/eval_h100.sh baseline_s2_d5B 2 5B

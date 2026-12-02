@@ -1,0 +1,100 @@
+{
+  "definition": "token 13-grams per document (EOS excluded), hit = hash occurs in the full training stream; document overlap = hits / 13-grams",
+  "n": 13,
+  "sets": {
+    "val_fwe": {
+      "n_docs": 24532,
+      "ngram_hit_rate": 0.09533685491014923,
+      "doc_frac_quantiles": {
+        "0.5": 0.011453505078647192,
+        "0.9": 0.33041456016177984,
+        "0.99": 0.9140474545971639
+      },
+      "docs_over_10pct": 0.24714658405348117,
+      "docs_over_50pct": 0.056416109571172345,
+      "docs_over_90pct": 0.01104679602152291,
+      "n_docs_over_threshold": 1384
+    },
+    "val_cosmo": {
+      "n_docs": 34742,
+      "ngram_hit_rate": 0.04268287615922915,
+      "doc_frac_quantiles": {
+        "0.5": 0.02097902097902098,
+        "0.9": 0.08064266066516633,
+        "0.99": 0.46049759036144283
+      },
+      "docs_over_10pct": 0.0709515859766277,
+      "docs_over_50pct": 0.00875021587703644,
+      "docs_over_90pct": 0.000978642565194865,
+      "n_docs_over_threshold": 304
+    },
+    "val_web_raw": {
+      "n_docs": 32412,
+      "ngram_hit_rate": 0.013594849418728832,
+      "doc_frac_quantiles": {
+        "0.5": 0.0,
+        "0.9": 0.017920077034183933,
+        "0.99": 0.2950999428353657
+      },
+      "docs_over_10pct": 0.031747500925583115,
+      "docs_over_50pct": 0.004072565716401333,
+      "docs_over_90pct": 0.0013883746760459089,
+      "n_docs_over_threshold": 132
+    }
+  },
+  "check_1pct_sample": {
+    "val_fwe": {
+      "recomputed": {
+        "n_docs": 245,
+        "ngram_hit_rate": 0.06905072358783663,
+        "docs_over_50pct": 0.04081632653061224
+      },
+      "reports/ngram_overlap.json": {
+        "n_docs": 245,
+        "ngram_hit_rate": 0.06905072358783663,
+        "docs_over_50pct": 0.04081632653061224
+      },
+      "match": true
+    },
+    "val_cosmo": {
+      "recomputed": {
+        "n_docs": 347,
+        "ngram_hit_rate": 0.04370852994400072,
+        "docs_over_50pct": 0.008645533141210375
+      },
+      "reports/ngram_overlap.json": {
+        "n_docs": 347,
+        "ngram_hit_rate": 0.04370852994400072,
+        "docs_over_50pct": 0.008645533141210375
+      },
+      "match": true
+    },
+    "val_web_raw": {
+      "recomputed": {
+        "n_docs": 324,
+        "ngram_hit_rate": 0.012981963323573055,
+        "docs_over_50pct": 0.006172839506172839
+      },
+      "reports/ngram_overlap.json": {
+        "n_docs": 324,
+        "ngram_hit_rate": 0.012981963323573055,
+        "docs_over_50pct": 0.006172839506172839
+      },
+      "match": true
+    }
+  },
+  "val_fwe_clean": {
+    "name": "val_fwe_clean",
+    "source": "val_fwe",
+    "n_docs": 23148,
+    "n_tokens": 23605553,
+    "n_bytes": 108133008,
+    "sha256": "7ec8e89498a1397efcf26802e84673dc64dc156c72dcab1b8897de0c32ec2e27",
+    "threshold": 0.5,
+    "rule": "remove documents with 13-gram overlap > 0.5",
+    "n_removed": 1384,
+    "built_by": "tcelm.data.overlap_full",
+    "built_at": "2026-12-02T01:14:07"
+  },
+  "seconds": 882.9
+}
