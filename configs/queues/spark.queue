@@ -22,3 +22,13 @@ s2_ret_s0_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage retention s0_2.5B_
 s2_ret_s0_10B_d .venv/bin/python -m tcelm.analysis.run_stage retention s0_10B_d
 s2_ret_s0_init .venv/bin/python -m tcelm.analysis.run_stage retention s0_init
 s2_ret_s1_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage retention s1_2.5B_d
+# S3: E1 add-on X5, influence-vs-distance curves (7 checkpoints) and depth Jacobians (FP32; IEEE dots for fla)
+s3_infl_s0_2.5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_2.5B_d
+s3_infl_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_10B_d
+s3_infl_s0_init TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_init
+s3_infl_s0_2.0B_s TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_2.0B_s
+s3_infl_s0_4.0B_s TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_4.0B_s
+s3_infl_s0_5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_5B_d
+s3_infl_s0_8.0B_s TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_8.0B_s
+s3_depth_s0_2.5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage depthjac s0_2.5B_d
+s3_depth_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage depthjac s0_10B_d

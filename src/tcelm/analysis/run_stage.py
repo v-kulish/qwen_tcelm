@@ -150,6 +150,16 @@ def main(argv=None):
         res = retention.run(cfg, m)
         res["provenance"] = env_fingerprint()
         atomic_write_json(out, res)
+    elif stage in ("influence", "depthjac"):  # E1 add-on X5
+        m = args[0]
+        out = root / m / f"{stage}.json"
+        if out.exists():
+            return print(f"skip {stage} {m}")
+        from tcelm.analysis import jacobians
+
+        res = jacobians.influence(cfg, m) if stage == "influence" else jacobians.depth_jacobian(cfg, m)
+        res["provenance"] = env_fingerprint()
+        atomic_write_json(out, res)
     elif stage == "probes_f2":  # recompute F2 + its context gain only (FP32 fix, D-036), keeping F1/F3
         m = args[0]
         pj = root / m / "probes.json"
