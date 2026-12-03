@@ -27,6 +27,7 @@ FIGS = OUT / "E1_figs"
 GATE_REPS = ["R1", "R2-128", "R2-256", "R2-512", "R3", "R4"]
 DIMS = {"R1": 1024, "R2-128": 128, "R2-256": 256, "R2-512": 512, "R3": 1024, "R4": 256, "R0": 1024, "R5": 256}
 ATTN = {4, 8, 12, 16, 20, 24, 28}
+N25_PLANNED = 10  # 5 seeds at 2.5B; set to 3 if the owner cuts s3/s4 (TASK add-ons §1.3)
 
 
 def load(p):
@@ -59,12 +60,13 @@ def pair(pairs, a, b):
 
 
 def mean_cross_seed(pairs, seeds, l, rep, metric):
+    """Mean over the seed pairs computed so far (n returned; the verdict marks rows with fewer pairs than planned as
+    provisional, TASK add-ons §1.3: 10 pairs at 2.5B with 5 seeds, 3 if s3/s4 are cut; 3 pairs at 5B)."""
     vals = []
     for a, b in itertools.combinations(seeds, 2):
         r = pair(pairs, a, b)
-        if r is None or str(l) not in r:
-            return None, 0
-        vals.append(r[str(l)][rep][metric])
+        if r is not None and str(l) in r:
+            vals.append(r[str(l)][rep][metric])
     return (float(np.mean(vals)) if vals else None), len(vals)
 
 
@@ -107,15 +109,19 @@ def g1(models, pairs, tl):
                 pro25 <= 0.5 and pro5 <= 0.5 and all(x <= 0.1 for x in ck))
             row["b"] = {"mean_cka_2.5B": cka25, "n_pairs_2.5B": n25, "mean_cka_5B": cka5, "n_pairs_5B": n5,
                         "procrustes_2.5B": pro25, "procrustes_5B": pro5, "procrustes_checkpoints": ck,
-                        "pass": None if b_cka is None and b_pro is None else bool(b_cka or b_pro)}
+                        "pass": None if b_cka is None and b_pro is None else bool(b_cka or b_pro),
+                        "complete": n25 >= N25_PLANNED and n5 >= 3}
             ok = [row["b"]["pass"]] + [row[m][k] if k == "a" else (row[m][k] or {}).get("pass") if row[m][k] else None
                                         for m in ("s0_2.5B_d", "s0_10B_d") for k in ("a", "c", "d")]
             row["all_pass"] = None if any(x is None for x in ok) else all(ok)
             grid[f"{l}/{rep}"] = row
     passing = [k for k, v in grid.items() if v["all_pass"]]
     undecided = [k for k, v in grid.items() if v["all_pass"] is None]
-    return {"grid": grid, "passing": passing, "undecided": undecided,
-            "verdict": "PASS" if passing else ("INCOMPLETE" if undecided else "FAIL")}
+    provisional = any(not v["b"]["complete"] for v in grid.values())
+    return {"grid": grid, "passing": passing, "undecided": undecided, "provisional": provisional,
+            "pairs_planned": {"2.5B": N25_PLANNED, "5B": 3},
+            "verdict": ("PASS" if passing else ("INCOMPLETE" if undecided else "FAIL"))
+                       + (" (provisional: fewer seed pairs than planned)" if provisional and not undecided else "")}
 
 
 def figures(models, pairs):
