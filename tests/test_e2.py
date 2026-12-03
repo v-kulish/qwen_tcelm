@@ -251,3 +251,37 @@ def test_shuffled_targets_never_from_same_sequence():
     pos = torch.arange(rows * T) % T
     t2 = pos[:, None].float().expand(rows * T, k).contiguous()
     assert torch.equal(roll_rows(t2, rows), t2)  # offsets preserved
+
+
+@pytest.mark.gpu
+@pytest.mark.slow
+def test_realized_dose_logging(tmp_path):
+    """N1: on monitor steps the realized ratio lambda*|grad aux| / |grad CE| (global-batch mean gradients, backbone and
+    per group) is logged for an aux-loss run and an MTP run; the update is unchanged up to floating-point order."""
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+    args = TINY + ["model.attn_backend=sdpa_math", "data.seq_len=512", "data.global_batch_seqs=16",
+                   "data.micro_batch_seqs=4", "data.synthetic=true", "train.total_steps=6", "train.warmup_steps=2",
+                   "train.peak_lr=1e-3", "train.compile=false", "train.deterministic=true", "train.val_every=0",
+                   "train.ckpt_every=0", "train.ckpt_milestones=[]", "train.diag_every=0", "train.export_final=false"]
+    aux = ('aux=[{"name": "future_state", "module": "tcelm.e2.future_state:FutureStateLoss", "weight": 0.5, '
+           '"warmup_steps": 0, "kwargs": {"source_layer": 2, "proj_dim": 32, "horizons": [1, 2], "predictor_width": 64, '
+           '"source_norm": true, "center": true, "proj_init": "orthonormal", "proj_trainable": false, '
+           '"weight_sum_norm": false}}]')
+
+    def run(name, extra):
+        subprocess.run([sys.executable, "-m", "tcelm.train.trainer", "--config", str(ROOT / "configs/train/baseline.yaml"),
+                        *args, f"run.out_dir={tmp_path}", f"run.name={name}", *extra], check=True, env=env, cwd=ROOT,
+                       timeout=1800)
+        return [json.loads(x) for x in (tmp_path / name / "metrics.jsonl").read_text().splitlines()]
+
+    a = run("aux_dose", [aux, "train.e2_monitor_every=2"])
+    b = run("aux_nodose", [aux, "train.e2_monitor_every=0"])
+    la = {r["step"]: r["loss"] for r in a if "loss" in r and "event" not in r}
+    lb = {r["step"]: r["loss"] for r in b if "loss" in r and "event" not in r}
+    assert all(abs(la[s] - lb[s]) < 1e-4 for s in lb), (la, lb)
+    dose = [r for r in a if "dose/ratio_backbone" in r]
+    assert [r["step"] for r in dose] == [2, 4, 6] and all(0 < r["dose/ratio_backbone"] < 100 for r in dose)
+    assert all(k in dose[0] for k in ("dose/ratio_layers", "dose/ratio_embedding"))
+    m = run("mtp_dose", ["model.mtp.enabled=true", "model.mtp.loss_weight=0.1", "train.e2_monitor_every=3"])
+    md = [r for r in m if "dose/ratio_backbone" in r]
+    assert [r["step"] for r in md] == [3, 6] and "dose/ratio_mtp_head" in md[0]

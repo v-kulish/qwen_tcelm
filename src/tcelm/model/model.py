@@ -359,6 +359,7 @@ class ModelOutput:
     ce: torch.Tensor | None = None
     z: torch.Tensor | None = None
     mtp_ce: torch.Tensor | None = None
+    mtp_loss: torch.Tensor | None = None     # differentiable, weighted MTP term inside `loss` (E2 dose logging, N1)
     hidden: torch.Tensor | None = None       # final normed hidden [N, d]
     hidden_layers: dict = field(default_factory=dict)  # {layer: pre-norm residual [N, d]}
     diag: dict = field(default_factory=dict)
@@ -576,6 +577,7 @@ class TCELM(nn.Module):
                 mloss, mce, _ = chunked_linear_ce(hm, self.output_weight, mtp_labels, z_coef=0.0, chunk=ce_chunk,
                                                   bias=self.logit_bias(), w_lp=self._out_w_lp)
                 out.mtp_ce = mce
+                out.mtp_loss = self.cfg.mtp.loss_weight * mloss
                 out.loss = out.loss + self.cfg.mtp.loss_weight * mloss
         return out
 

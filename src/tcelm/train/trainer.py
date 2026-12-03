@@ -303,7 +303,7 @@ def train(cfg: Config) -> dict:
                                                                               "optim_match")}))
     from tcelm.model.model import set_compile
     set_compile(cfg.train.compile)
-    if cfg.train.compile and len(aux) and cfg.train.diag_every > 0:
+    if cfg.train.compile and (len(aux) or cfg.model.mtp.enabled) and (cfg.train.diag_every > 0 or cfg.train.e2_monitor_every > 0):
         # The aux gradient dashboard (diagnostic steps) calls autograd.grad(retain_graph=True) through the compiled
         # backward, which compiled backward functions with donated buffers refuse. Donated buffers only reuse
         # memory (no numerical effect); baseline runs (no aux losses) keep them.
@@ -314,6 +314,8 @@ def train(cfg: Config) -> dict:
         ddp_model = torch.nn.parallel.DistributedDataParallel(model, device_ids=[local], broadcast_buffers=False,
                                                               gradient_as_bucket_view=True)
     shared_params = [p for p in model.parameters() if p.requires_grad]
+    dose_group_of = ["mtp_head" if n.startswith("mtp.") else "embedding" if n.startswith("embed_tokens") else
+                     "layers" if n.startswith("layers.") else "other" for n, p in model.named_parameters() if p.requires_grad]
 
     # ------------------------------------------------------------------ run metadata
     decay_start = cfg.decay_start_step()
@@ -438,7 +440,15 @@ def train(cfg: Config) -> dict:
         diag, dash = {}, {}
         t0 = time.time()
         model.prepare_weights(torch.bfloat16)  # bf16 weight copies for this step's micro-batches
+        # E2 realized-dose logging (TASK_roadmap_2026-12-04 N1): on monitor steps the auxiliary gradient (lambda * aux,
+        # or the weighted MTP term) is accumulated separately over the micro-batches, so the ratio is taken on the
+        # global-batch mean gradients the optimizer uses; it is added back before clipping (same update up to fp order)
+        dose_step = (cfg.train.e2_monitor_every > 0 and world == 1 and (len(aux) > 0 or model.mtp is not None)
+                     and update % cfg.train.e2_monitor_every == 0)
+        dose_acc = [torch.zeros_like(p, dtype=torch.float32) for p in shared_params] if dose_step else None
+        dose_rec: dict = {}
         for i, mb in enumerate(mbs):
+            aux_total = None
             if aborted or (world == 1 and _STOP["flag"]):
                 aborted = True
                 break
@@ -464,7 +474,20 @@ def train(cfg: Config) -> dict:
                                 aux_items[f"{_n}/{_k}"] = aux_items.get(f"{_n}/{_k}", 0.0) + _v / len(mbs)
                         if diag_step and i == 0:
                             dash = AuxLossRegistry.grad_dashboard(out.loss, parts, shared_params)
-                (loss / len(mbs)).backward()
+                aux_part = None
+                if dose_step:
+                    aux_part = aux_total
+                    if out.mtp_loss is not None:
+                        aux_part = out.mtp_loss if aux_part is None else aux_part + out.mtp_loss
+                if aux_part is not None and aux_part.requires_grad:
+                    ga = torch.autograd.grad(aux_part / len(mbs), shared_params, retain_graph=True, allow_unused=True)
+                    for acc, gg in zip(dose_acc, ga):
+                        if gg is not None:
+                            acc += gg.float()
+                    del ga
+                    ((loss - aux_part) / len(mbs)).backward()
+                else:
+                    (loss / len(mbs)).backward()
             ce_acc += out.ce.detach() / len(mbs)
             z_acc += out.z.detach() / len(mbs)
             if out.mtp_ce is not None:
@@ -493,6 +516,20 @@ def train(cfg: Config) -> dict:
         if world > 1:
             for t in (ce_acc, z_acc, mtp_acc):
                 dist.all_reduce(t, op=dist.ReduceOp.AVG)
+        if dose_step:
+            sq = {g: [0.0, 0.0] for g in ("embedding", "layers", "other", "backbone", "mtp_head")}
+            for p, acc, gname in zip(shared_params, dose_acc, dose_group_of):
+                c2 = float(p.grad.float().pow(2).sum()) if p.grad is not None else 0.0
+                a2 = float(acc.pow(2).sum())
+                for k in ((gname,) if gname == "mtp_head" else (gname, "backbone")):
+                    sq[k][0] += c2
+                    sq[k][1] += a2
+                if p.grad is not None:
+                    p.grad.add_(acc.to(p.grad.dtype))
+                elif a2 > 0:
+                    p.grad = acc.to(p.dtype)
+            dose_rec = {f"dose/ratio_{g}": (v[1] ** 0.5) / max(v[0] ** 0.5, 1e-30) for g, v in sq.items() if v[0] > 0}
+            dose_acc = None
         model.release_weights()
         grad_norm = torch.nn.utils.clip_grad_norm_(shared_params, cfg.train.grad_clip)
         optimizer.step()
@@ -530,6 +567,8 @@ def train(cfg: Config) -> dict:
         if diag_step:
             rec.update(_diag_record(diag, model, w_before))
             rec.update({f"dash/{k}": v for k, v in dash.items()})
+        if dose_rec:
+            rec.update(dose_rec)
         if not math.isfinite(ce_v) or not math.isfinite(gn_v):
             rec["nonfinite"] = True
         torch.cuda.reset_peak_memory_stats()
