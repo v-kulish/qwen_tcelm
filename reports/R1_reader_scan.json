@@ -1,0 +1,64 @@
+{
+ "files": {
+  "forward_tool.py": {
+   "size": 2108,
+   "sha256": "439c0104dd9a59bfcb3286adec0227d8dd4376320fccad44a81f9763ee9d37e8"
+  },
+  "toolkit.py": {
+   "size": 7255,
+   "sha256": "8bbe43b0284ea3adb5575e0d0cd8e971dbde3acf1f3a52602825dfd723d59f9c"
+  },
+  "README.md": {
+   "size": 76,
+   "sha256": "91402b4da11ea71617a29c0990b5e604e25cc88ed84fb907772d3052fb467ad2"
+  },
+  "TASK.md": {
+   "size": 1530,
+   "sha256": "fda432e8c5ba6f576de217d91facef42bae5b66adf9a312dc92dae72fd5202a3"
+  },
+  "subjects/subject_B/tokenizer.json": {
+   "size": 3522871,
+   "sha256": "bf346d64f6f0fbcefb4c1b6928a98241467dff36c6fbae5fe1785c4ff90667f4"
+  },
+  "subjects/subject_B/tokenizer_config.json": {
+   "size": 764,
+   "sha256": "9edcbacd88ef3655bdd9d878bbe2a484bf4632272aead4a0f80688ef652c9bab"
+  },
+  "subjects/subject_B/generation_config.json": {
+   "size": 195,
+   "sha256": "c9f3e9894f38bb6b68838eeacc31094a43a94eb07da881d0a83ebaba9a2c00eb"
+  },
+  "subjects/subject_B/model.safetensors": {
+   "size": 953483592,
+   "sha256": "7979625fb56a4e3df8700c6bbbbf149ddcdfe7447f349e448e60c77fa065bdfc"
+  },
+  "subjects/subject_B/config.json": {
+   "size": 1563,
+   "sha256": "77476e5cc35b59f771b0ce338a6fe1f4304f9f3b0979160d4aff3ce049cc9455"
+  },
+  "subjects/subject_A/tokenizer.json": {
+   "size": 3522871,
+   "sha256": "bf346d64f6f0fbcefb4c1b6928a98241467dff36c6fbae5fe1785c4ff90667f4"
+  },
+  "subjects/subject_A/tokenizer_config.json": {
+   "size": 764,
+   "sha256": "9edcbacd88ef3655bdd9d878bbe2a484bf4632272aead4a0f80688ef652c9bab"
+  },
+  "subjects/subject_A/generation_config.json": {
+   "size": 195,
+   "sha256": "c9f3e9894f38bb6b68838eeacc31094a43a94eb07da881d0a83ebaba9a2c00eb"
+  },
+  "subjects/subject_A/model.safetensors": {
+   "size": 953483592,
+   "sha256": "82b6fb47fc299f5f97b7930f0455064eb2f0cadce1fb6d02fe6b37bf36027f3d"
+  },
+  "subjects/subject_A/config.json": {
+   "size": 1563,
+   "sha256": "77476e5cc35b59f771b0ce338a6fe1f4304f9f3b0979160d4aff3ce049cc9455"
+  }
+ },
+ "forbidden_name_hits": [],
+ "forbidden_content_hits": [],
+ "n_forbidden_hashes_checked": 414,
+ "pass": true
+}
