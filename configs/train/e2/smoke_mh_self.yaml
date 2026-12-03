@@ -1,0 +1,41 @@
+# E2 Spark smoke test (TASK add-ons §4.5): engineering check, NOT for comparison. source_layer 22 is a
+# smoke-test stand-in, not the E2 choice. 150 steps, global batch 64 x 4096, init from the x86 s0_init export.
+include:
+- ../baseline.yaml
+run:
+  name: e2_smoke_mh_self
+  out_dir: runs/e2_smoke
+data:
+  global_batch_seqs: 64
+train:
+  stop_after_steps: 150
+  init_from: runs/_e1/s0_init_export
+  val_every: 0
+  ckpt_every: 0
+  ckpt_every_minutes: 0.0
+  ckpt_milestones: []
+  export_every_tokens: 0.0
+  export_final: false
+  e2_monitor_every: 50
+  diag_every: 50
+aux:
+- name: future_state
+  module: tcelm.e2.future_state:FutureStateLoss
+  weight: 0.1
+  warmup_steps: 50
+  kwargs:
+    source_layer: 22
+    proj_dim: 256
+    l2norm: true
+    horizons:
+    - 1
+    - 2
+    - 4
+    - 8
+    - 16
+    predictor_width: 1024
+    predictor_input: final
+    target: self
+    ema_decay: 0.999
+    vicreg_var: 0.04
+    vicreg_cov: 0.04

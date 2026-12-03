@@ -144,6 +144,7 @@ class FutureStateLoss(AuxLoss):
             idx = m.nonzero().squeeze(1)
             if idx.numel() == 0:
                 continue
+            items[f"mask_frac_h{h}"] = torch.tensor(idx.numel() / n)  # share of positions with t+h in the same document
             pred = self.heads[str(h)](inp[idx]).float()
             lh = (1 - F.cosine_similarity(pred, tgt[idx + h], dim=-1)).mean()
             items[f"h{h}"] = lh.detach()

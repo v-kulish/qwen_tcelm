@@ -1,0 +1,25 @@
+# E2 screen on tcelm-a (TASK add-ons §4.4). PREPARED, NOT LAUNCHED: needs the G1 verdict, the accepted E2
+# recommendation (fills the placeholders) and the owner's go. d2.5B protocol per run, seed 0.
+# Estimate: ~7.75 GPU-h per run (baseline cost: trunk 5.75 h + branch 1.5 h + eval 0.5 h); the EMA run adds the
+# teacher forward (measured in reports/e2_prep.md). Runs 1-5: ~40 GPU-h; with run 6: ~48 GPU-h.
+@cmd e2_check_placeholders "$PYTHON" -c "import sys,yaml,glob; sys.exit(any((yaml.safe_load(open(f)).get('aux') or [{}])[0].get('kwargs',{}).get('source_layer',0)<0 for f in glob.glob('configs/train/e2/run*.yaml')))"
+configs/train/e2/run1.yaml e2_r1_ce_param_matched_mlp train.stop_at_step=1907
+configs/train/e2/run1_d2p5B.yaml e2_r1_ce_param_matched_mlp_d2p5B --resume-from runs/e2_r1_ce_param_matched_mlp/checkpoints/step_001907
+@cmd eval_e2_r1_ce_param_matched_mlp scripts/eval_h100.sh e2_r1_ce_param_matched_mlp_d2p5B 0 e2r1
+@cmd prune_e2_r1_ce_param_matched_mlp scripts/p6_prune.sh e2_r1_ce_param_matched_mlp e2_r1_ce_param_matched_mlp_d2p5B
+configs/train/e2/run2.yaml e2_r2_ce_mtp train.stop_at_step=1907
+configs/train/e2/run2_d2p5B.yaml e2_r2_ce_mtp_d2p5B --resume-from runs/e2_r2_ce_mtp/checkpoints/step_001907
+@cmd eval_e2_r2_ce_mtp scripts/eval_h100.sh e2_r2_ce_mtp_d2p5B 0 e2r2
+@cmd prune_e2_r2_ce_mtp scripts/p6_prune.sh e2_r2_ce_mtp e2_r2_ce_mtp_d2p5B
+configs/train/e2/run3.yaml e2_r3_ce_next_state_self train.stop_at_step=1907
+configs/train/e2/run3_d2p5B.yaml e2_r3_ce_next_state_self_d2p5B --resume-from runs/e2_r3_ce_next_state_self/checkpoints/step_001907
+@cmd eval_e2_r3_ce_next_state_self scripts/eval_h100.sh e2_r3_ce_next_state_self_d2p5B 0 e2r3
+@cmd prune_e2_r3_ce_next_state_self scripts/p6_prune.sh e2_r3_ce_next_state_self e2_r3_ce_next_state_self_d2p5B
+configs/train/e2/run4.yaml e2_r4_ce_multi_horizon_self train.stop_at_step=1907
+configs/train/e2/run4_d2p5B.yaml e2_r4_ce_multi_horizon_self_d2p5B --resume-from runs/e2_r4_ce_multi_horizon_self/checkpoints/step_001907
+@cmd eval_e2_r4_ce_multi_horizon_self scripts/eval_h100.sh e2_r4_ce_multi_horizon_self_d2p5B 0 e2r4
+@cmd prune_e2_r4_ce_multi_horizon_self scripts/p6_prune.sh e2_r4_ce_multi_horizon_self e2_r4_ce_multi_horizon_self_d2p5B
+configs/train/e2/run5.yaml e2_r5_ce_multi_horizon_ema train.stop_at_step=1907
+configs/train/e2/run5_d2p5B.yaml e2_r5_ce_multi_horizon_ema_d2p5B --resume-from runs/e2_r5_ce_multi_horizon_ema/checkpoints/step_001907
+@cmd eval_e2_r5_ce_multi_horizon_ema scripts/eval_h100.sh e2_r5_ce_multi_horizon_ema_d2p5B 0 e2r5
+@cmd prune_e2_r5_ce_multi_horizon_ema scripts/p6_prune.sh e2_r5_ce_multi_horizon_ema e2_r5_ce_multi_horizon_ema_d2p5B

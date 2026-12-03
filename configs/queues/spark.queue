@@ -36,3 +36,9 @@ s3_depth_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run
 # processed before the fix; caches are kept, so only the fits rerun
 s1_x3redo_s0_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_2.5B_d x2 x3 keep redo_x3
 s1_x3redo_s0_10B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_10B_d x2 x3 keep redo_x3
+# S5: E2 smoke tests (TASK add-ons §4.5): production model, init from the x86 s0_init export, real data, 150 steps at
+# global batch 64 x 4096; baseline / multi-horizon self-target / multi-horizon EMA. Engineering check only (tokens/s
+# overhead, peak memory, monitor output), NOT for comparison; reported in reports/e2_prep.md.
+s5_smoke_baseline .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_baseline.yaml
+s5_smoke_mh_self .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_self.yaml
+s5_smoke_mh_ema .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_ema.yaml

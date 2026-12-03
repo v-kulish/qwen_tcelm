@@ -63,7 +63,8 @@ def test_masks_no_pair_crosses_a_document():
     seg = segment_ids(cu, 64)
     assert (seg[idx4] == seg[idx4 + 4]).all() and len(idx4) == (10 - 4) + 0 + (27 - 4) + (24 - 4)
     loss(Out(), Batch(), 1)
-    assert set(loss.log_items) == {"h1", "h4"}
+    assert {k for k in loss.log_items if k.startswith("h")} == {"h1", "h4"}
+    assert abs(float(loss.log_items["mask_frac_h4"]) - len(idx4) / 64) < 1e-6
 
 
 @pytest.mark.gpu

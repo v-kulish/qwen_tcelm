@@ -516,7 +516,9 @@ def train(cfg: Config) -> dict:
         if monitor is not None and update % cfg.train.e2_monitor_every == 0:
             for _m in aux.losses.values():
                 if hasattr(_m, "heads"):
+                    _tm = time.time()
                     rec.update({f"e2_monitor/{k}": v for k, v in monitor(model, _m, update).items()})
+                    rec["e2_monitor/seconds"] = time.time() - _tm
         if gpu is not None:
             rec.update(gpu.latest)
         if diag_step:
