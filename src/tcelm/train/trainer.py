@@ -303,6 +303,12 @@ def train(cfg: Config) -> dict:
                                                                               "optim_match")}))
     from tcelm.model.model import set_compile
     set_compile(cfg.train.compile)
+    if cfg.train.compile and len(aux) and cfg.train.diag_every > 0:
+        # The aux gradient dashboard (diagnostic steps) calls autograd.grad(retain_graph=True) through the compiled
+        # backward, which compiled backward functions with donated buffers refuse. Donated buffers only reuse
+        # memory (no numerical effect); baseline runs (no aux losses) keep them.
+        import torch._functorch.config as _fc
+        _fc.donated_buffer = False
     ddp_model = model
     if world > 1:
         ddp_model = torch.nn.parallel.DistributedDataParallel(model, device_ids=[local], broadcast_buffers=False,

@@ -595,3 +595,15 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **Gap and lesson:** about 1 min without the watchdog (05:51–05:52). Killing the only tmux session stops the tmux
   server, and the `new-session` sent right after it failed ("server exited unexpectedly"). Restart it under a new
   session name first, then kill the old one.
+
+### D-043 Compiled aux runs: donated buffers off (2026-12-03 10:45)
+- **Failure:** the S5 smoke runs `mh_self` and `mh_ema` failed at step 1.
+  - The aux gradient dashboard (diagnostic steps) calls `autograd.grad(..., retain_graph=True)` through the
+    `torch.compile`d backward. PyTorch refuses that for backward functions compiled with donated buffers.
+  - The 4-step pre-check ran with `train.compile=false`, so it missed this.
+  - The H100 E2 screen (compile on, diagnostics every 50 steps) would have failed the same way.
+- **Fix:** with compile on, at least one aux loss, and `diag_every > 0`, the trainer sets
+  `torch._functorch.config.donated_buffer = False`. Donated buffers only reuse memory and have no numerical effect.
+  Runs without aux losses (the baseline, the MLP control and MTP) are unchanged.
+- **Check:** a compiled 3-step EMA run passed: dashboard at step 1, monitor at step 2, peak 35.9 GB. The two smoke
+  runs were then retried. Their failed logs are kept as `runs/_spark_queue/s5_smoke_mh_*.failed1.log`.

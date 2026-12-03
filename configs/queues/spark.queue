@@ -46,5 +46,8 @@ s3_depth_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run
 # global batch 64 x 4096; baseline / multi-horizon self-target / multi-horizon EMA. Engineering check only (tokens/s
 # overhead, peak memory, monitor output), NOT for comparison; reported in reports/e2_prep.md.
 s5_smoke_baseline .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_baseline.yaml
+# S5 pre-check 2 (2026-12-03 10:50): compiled, 3 steps (diagnostic step 1 = aux gradient dashboard, monitor at step 2),
+# after the donated-buffer fix; the S5 runs are retried after it passes
+s5_precheck2_compiled .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_ema.yaml run.name=e2_smoke_precheck2 train.stop_after_steps=3 train.e2_monitor_every=2
 s5_smoke_mh_self .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_self.yaml
 s5_smoke_mh_ema .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_ema.yaml
