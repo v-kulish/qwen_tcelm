@@ -487,3 +487,15 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **Near-miss during the sync:** `prep.sh sync-code` did not exclude the local `analysis_cache/` (E1 caches,
   ~120 GB, created after the kit was written). It started uploading them; stopped after ~4 MB, and the partial copy
   was removed. `sync-code` now excludes `analysis_cache/`, `exports/`, `*.pt` and `*.npy`.
+
+### D-039 Non-expiring CLI auth for the watchdog: service account `cl-tcelm-a` (2026-12-03 01:15)
+- The owner created the service account `cl-tcelm-a` (`serviceaccount-e00wz3sy7yvekbjb4p`, tenant group
+  **editors**). That is the smallest default group that can start and stop VMs; it is tenant-wide, which is acceptable
+  for a key that stays on the Spark.
+- **Key and profile:** an authorized key generated on the Spark (`~/.nebius/tcelm-sa-key.json`, mode 600; the private
+  key never left the machine) and a CLI profile `tcelm-sa`. The owner's federated profile `vadimk` stays the default.
+- The P6 watchdog (with its final-fetch hook) and the progress view run with `NEB_PROFILE=tcelm-sa` (`lib.sh` adds
+  `--profile`). The ~12 h browser-login expiry no longer affects preemption restarts. Verified: the profile reads
+  `tcelm-a` as RUNNING. Start/stop rights come from the editors group and are not exercised until a preemption.
+- **Learned on the way:** a fresh `nebius iam whoami` while the browser still has a Nebius web session reuses that
+  session, so the new token expires with the old session, not 12 h later.
