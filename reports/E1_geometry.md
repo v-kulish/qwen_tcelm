@@ -3,8 +3,8 @@
 > **Status: draft before the 5B milestone.**
 > - The G1 verdict is **incomplete**. Criterion (b) needs cross-seed CKA at 5B, and seeds 1–2 at 5B arrive on Thu
 >   Dec 3. At 2.5B, 3 of the 10 planned seed pairs are in.
-> - The X3 numbers below for `s0_2.5B_d` and `s0_10B_d` predate the CI fix (D-040). The redo is queued.
-> - X4 and X5 are still running on the Spark.
+> - The X3 redo (D-040) is in for all models.
+> - X4 is in. X5 influence is in for `s0_2.5B_d` and `s0_10B_d`; the other X5 jobs are queued on the Spark.
 > - Everything marked *provisional* may change. Numbers come from `reports/E1_tables.md` (generated) and
 >   `reports/E1_metrics.json`. Figures are in `reports/E1_figs/`.
 
@@ -43,12 +43,16 @@
      state does: F3 − running mean = −0.03 to −0.05 at k = 8 and 16.
    - Added to the running mean, the current state contributes +0.006 to +0.009 at k = 8 and ≈ 0 at k = 16 (CIs touch
      0 at 2.5B).
-7. **The linear dynamics looks dissipative and gradient-like in whitened coordinates (X3, pre-fix numbers).**
-   - ρ of J = A₁ − I is 0.10–0.29. The shuffled null is 0.03 and a random Gaussian matrix gives 0.70.
-   - Persistent modes are rare: 1–2% of the 256.
-   - The dynamics is far from first-order Markov: ‖A₈ − A₁⁸‖/‖A₈‖ ≈ 0.72–0.77 at layers 22–26.
-   - The caveat of `docs/prereg/EJ_conservative_dynamics.md` §5 applies: a small A₁ pulls ρ(J) toward 0. The
-     supplementary ρ(A₁) comes with the redo.
+7. **The linear dynamics is dissipative and gradient-like in whitened coordinates (X3).**
+   - ρ of J = A₁ − I is 0.10 at layer 4 and 0.24–0.29 at layers 16–28. The shuffled null is 0.03 and a random
+     Gaussian matrix gives 0.70.
+   - The predictable part is also mostly symmetric at the late layers: ρ(A₁) = 0.23–0.30 at layers 20–28, so the
+     "small A₁" caveat of `docs/prereg/EJ_conservative_dynamics.md` §5 does not overturn the call there.
+   - Early layers are closer to the mixed band: ρ(A₁) = 0.49–0.56 at layers 4–8.
+   - Persistent modes are rare: 0–4 of the 256.
+   - The dynamics is far from first-order Markov: ‖A₈ − A₁⁸‖/‖A₈‖ ≈ 0.72–0.79.
+   - All of this is the same at 2.5B, 5B and 10B and in seed 1, to ±0.01.
+   - The untrained model shows why ρ(A₁) is needed: ρ(J) ≈ 0.04, yet ρ(A₁) ≈ 0.68, which is random-like.
 8. **G1 (provisional):** on the predefined grid, 25 of the 66 (layer, representation) rows pass (a), (c) and (d) on
    both models with cross-seed CKA ≥ 0.7 at 2.5B:
    - layer 8 in R2-k
@@ -203,17 +207,27 @@ All are fitted on the fit half.
   running average carries.
 - Limitation: X2 is linear and works in R4's 256 dimensions (D-040).
 
-**X3, linear dynamics in whitened coordinates.** These are pre-fix numbers for `s0_2.5B_d` and `s0_10B_d`; the redo
-with half-sampling CIs and ρ(A₁) is queued.
-- ρ = 0.10 (L4) rising to 0.26–0.29 (L16–26). Every layer is in the gradient-like band, and the CI excludes the
-  shuffled null (0.03).
-- Persistent modes (|λ| > 0.9): 0–1.6%.
-- Rotational modes (|Im λ| > 0.05): ~45% at layer 22. Complex eigenvalues are common, but they are mostly small in
-  modulus.
-- Markov inconsistency: 0.22–0.25 at k = 2 and 0.72–0.77 at k = 8 (layers 22–26).
-- Raw-coordinate ρ is 0.03–0.06 higher than whitened ρ.
-- The slow-context share is pending the redo. Pre-fix values with fewer than three persistent modes are not
-  meaningful (D-040).
+**X3, linear dynamics in whitened coordinates.** All models use the half-sampling CIs of D-040, and `s0_2.5B_d`
+and `s0_10B_d` were re-fitted.
+- ρ = 0.10 (L4) rising to 0.29 (L20), then 0.24 (L28).
+  - Every layer is in the gradient-like band, and every CI (width ≈ 0.003) excludes the shuffled null (0.03).
+  - The numbers are identical within ±0.01 across `s0_2.5B_d`, `s0_5B_d`, `s0_10B_d` and `s1_2.5B_d`.
+- **ρ(A₁)**, the supplement: 0.54–0.56 at L4, 0.39–0.42 at L14–18, and 0.23–0.32 at L20–28.
+  - Under the pre-registered interpretation rule (EJ §5), no layer reads "rotational in the predictable part".
+    That reading needs ρ(A₁) ≥ 0.6.
+  - The untrained model has ρ(J) ≈ 0.04–0.06 and ρ(A₁) ≈ 0.67–0.68. It would pass the primary rule as
+    "gradient-like" only because its A₁ is near zero; the supplement exposes that.
+- Persistent modes (|λ| > 0.9): 0 to 4 of the 256 at every layer.
+- Rotational modes (|Im λ| > 0.05): 30–55%. Complex eigenvalues are common, but they are small in modulus.
+- Markov inconsistency: 0.22–0.26 at k = 2 and 0.72–0.79 at k = 8 (layers 20–28).
+- Raw-coordinate ρ is 0.03–0.19 higher than whitened ρ. The gap is largest at layer 28, where the raw spectrum is
+  most concentrated.
+- **Slow-context share (X3 sense):** restricted to the 2–4 persistent directions, the k = 8 operator does worse than
+  copying, with a gain of −0.03 to −0.14 against a full gain of 0.12–0.14. The persistent linear modes carry none of
+  the F3 gain.
+  - So the "slow context" X2 finds (the running mean) is not a few slowly decaying linear modes of A₁. It is spread
+    over many directions with moderate eigenvalues, consistent with the large Markov inconsistency: the future
+    depends on a longer history than z_t.
 
 **X4 (DeltaNet retention) and X5 (influence curves, depth Jacobians):** queued on the Spark (S2, S3). Section to be
 filled in.
@@ -270,11 +284,16 @@ These choices assume G1 passes at 5B. A change in 5B CKA at the chosen layer wou
      before launch.
    - *Confidence: moderate.* The evidence is linear and in 256 dimensions; a nonlinear predictor might use more.
 10. **Dynamics character (X3):**
-    - At layers 22–26, ρ ≈ 0.26–0.29 (gradient-like band), with 1–2% persistent modes.
-    - The Markov inconsistency at k = 8 is ≈ 0.75, so A₈ ≠ A₁⁸.
+    - At layers 22–26:
+      - ρ ≈ 0.26–0.29 (gradient-like band), and ρ(A₁) ≈ 0.24–0.30, so the predictable part is symmetric too
+      - 0–4 persistent modes of 256
+      - identical across scales and seeds
+    - The Markov inconsistency at k = 8 is ≈ 0.72–0.77, so A₈ ≠ A₁⁸.
     - A single-step predictor rolled forward would not reproduce the multi-step operators. **Keep separate horizon
       heads.**
-    - *Confidence: moderate*, pending the redo.
+    - The X3 slow-subspace analysis adds to item 9: the long-horizon signal is not a few persistent linear modes. A
+      fixed low-rank "slow" target would not capture it.
+    - *Confidence: moderate to high.* The results are consistent across 4 models; they rest on linear operators.
 
 ## 10. Limitations
 
