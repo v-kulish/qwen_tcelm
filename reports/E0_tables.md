@@ -69,3 +69,26 @@ Sweep (1B tokens): 8e-3 beat 4e-3 by 0.004 in final val_fwe (packed, val_fwe_sma
  }
 }
 ```
+
+## Packed protocol (H100)
+
+| Seed | Model | val_fwe packed bpb | ECE | loss, rarest decile | loss, most frequent decile | val_long mean | val_long pos 0–64 | pos 1,024–1,088 | pos 4,032–4,096 |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 2.5B | 0.8759 | 0.0086 | 4.5904 | 1.1375 | 3.3326 | 4.1471 | 3.3309 | 3.2762 |
+| 1 | 2.5B | 0.8751 | 0.0084 | 4.5841 | 1.1380 | 3.3409 | 4.1486 | 3.3381 | 3.2831 |
+| 2 | 2.5B | 0.8760 | 0.0087 | 4.5876 | 1.1385 | 3.3313 | 4.1484 | 3.3329 | 3.2712 |
+| 0 | 5B | 0.8374 | 0.0076 | 4.3431 | 1.1040 | 3.1868 | 4.0333 | 3.1843 | 3.1290 |
+| 0 | 10B | 0.8082 | 0.0066 | 4.1685 | 1.0707 | 3.0885 | 3.9547 | 3.0855 | 3.0282 |
+
+## Training stability and throughput (H100 run records)
+
+| Run | Steps | Max grad norm after warmup (step) | Max grad norm after step 1,000 | Loss spikes > 0.3 | Median tok/s | Median MFU |
+|---|---|---|---|---|---|---|
+| baseline_s0/branch_d2p5B | 1908–2384 | 0.29 (2045) | 0.29 | 0 | 103,872 | 0.346 |
+| baseline_s0/branch_d5B | 3816–4769 | 0.11 (3923) | 0.11 | 0 | 103,862 | 0.346 |
+| baseline_s0/run | 1–9537 | 2.00 (592) | 0.27 | 0 | 103,936 | 0.346 |
+| baseline_s1/branch_d2p5B | 1908–2384 | 0.24 (2045) | 0.24 | 0 | 103,711 | 0.345 |
+| baseline_s1/trunk | 1–1907 | 0.27 (528) | 0.17 | 0 | 104,215 | 0.347 |
+| baseline_s2/branch_d2p5B | 1908–2384 | 0.31 (2045) | 0.31 | 0 | 102,469 | 0.341 |
+| baseline_s2/trunk | 1–1907 | 0.39 (536) | 0.20 | 0 | 103,711 | 0.345 |
+| baseline_s3/trunk | 1–128 | — | — | 0 | 102,434 | 0.341 |

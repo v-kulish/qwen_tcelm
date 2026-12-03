@@ -148,9 +148,74 @@ def main():
                         and sd5 < 0.25 * g510) if sd5 is not None else None}
     stats["g0"] = g0
     lines += ["", "## G0 (amended) inputs", "", "```", json.dumps(g0, indent=1), "```"]
+    lines += packed_tables(stats) + stability_tables(stats)
     Path("reports/E0_tables.md").write_text("\n".join(lines) + "\n")
     Path("reports/E0_stats.json").write_text(json.dumps(stats, indent=1))
     print("\n".join(lines))
+
+
+def packed_tables(stats):
+    """Packed protocol per decayed model: packed bpb, ECE (val_fwe_small), loss of the rarest / most frequent token
+    deciles (val_fwe), and val_long (4k windows of books) loss by position."""
+    out = ["", "## Packed protocol (H100)", "",
+           "| Seed | Model | val_fwe packed bpb | ECE | loss, rarest decile | loss, most frequent decile | val_long mean | "
+           "val_long pos 0–64 | pos 1,024–1,088 | pos 4,032–4,096 |", "|---" * 10 + "|"]
+    stats["packed"] = {}
+    for s, lab, seeds in SIZES:
+        for k in seeds:
+            d = load(E / f"s{k}" / "h100" / f"packed_{s}.json")
+            if not d:
+                continue
+            dec = d["freq_deciles_val_fwe"]["buckets"]
+            bins = {b["pos_start"]: b["loss"] for b in d["val_long_4k"]["bins64"]}
+            row = {"bpb": d["sets"]["val_fwe"]["bpb"], "ece": d["ece_val_fwe_small"]["ece"], "dec0": dec[0]["loss"],
+                   "dec9": dec[-1]["loss"], "long": d["val_long_4k"]["mean_loss"], "p0": bins.get(0),
+                   "p1024": bins.get(1024), "plast": bins.get(max(bins))}
+            stats["packed"][f"s{k}_{s}"] = row
+            out.append(f"| {k} | {lab} | " + " | ".join(fmt(row[x]) for x in ("bpb", "ece", "dec0", "dec9", "long", "p0",
+                                                                                "p1024", "plast")) + " |")
+    return out
+
+
+def stability_tables(stats):
+    """Training stability per run record (reports/baseline_s<k>/): max gradient norm after warmup and after step 1,000,
+    loss spikes (a step whose loss exceeds the median of the previous 50 by more than 0.3), throughput."""
+    out = ["", "## Training stability and throughput (H100 run records)", "",
+           "| Run | Steps | Max grad norm after warmup (step) | Max grad norm after step 1,000 | Loss spikes > 0.3 | "
+           "Median tok/s | Median MFU |", "|---|---|---|---|---|---|---|"]
+    stats["stability"] = {}
+    for d in sorted(Path("reports").glob("baseline_s*/*")):
+        f = d / "metrics.jsonl"
+        if not f.exists():
+            continue
+        recs = []
+        for line in f.read_text().splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if "loss" in r and "event" not in r and "grad_norm" in r:
+                recs.append(r)
+        if not recs:
+            continue
+        recs = sorted({r["step"]: r for r in recs}.values(), key=lambda r: r["step"])
+        post = [r for r in recs if r["step"] > 500]
+        late = [r for r in recs if r["step"] > 1000]
+        mx = max(post, key=lambda r: r["grad_norm"]) if post else None
+        losses = [r["loss"] for r in recs]
+        spikes = [recs[i]["step"] for i in range(50, len(recs))
+                  if losses[i] > float(np.median(losses[i - 50:i])) + 0.3]
+        tps = float(np.median([r["tokens_per_s"] for r in recs if "tokens_per_s" in r]))
+        mfu = float(np.median([r["mfu"] for r in recs if "mfu" in r]))
+        name = f"{d.parent.name}/{d.name}"
+        row = {"steps": [recs[0]["step"], recs[-1]["step"]], "max_gn_post_warmup": mx and [mx["grad_norm"], mx["step"]],
+               "max_gn_after_1000": max((r["grad_norm"] for r in late), default=None), "spikes": spikes,
+               "tok_s": tps, "mfu": mfu}
+        stats["stability"][name] = row
+        out.append(f"| {name} | {recs[0]['step']}–{recs[-1]['step']} | "
+                   + (f"{mx['grad_norm']:.2f} ({mx['step']})" if mx else "—") + f" | {fmt(row['max_gn_after_1000'], 2)} | "
+                   + (f"{len(spikes)} ({', '.join(map(str, spikes[:5]))})" if spikes else "0") + f" | {tps:,.0f} | {mfu:.3f} |")
+    return out
 
 
 if __name__ == "__main__":
