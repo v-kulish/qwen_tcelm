@@ -153,4 +153,13 @@ Intermediate outcomes are reported as named:
 
 ## 10. Amendments
 
-(none yet)
+### 2026-12-03 (before any E2 run): measured cost and iso-FLOP multiplier
+- The Spark smoke tests and benchmark (`reports/e2_prep.md`) measured the EMA teacher's overhead:
+  - +21.6% train FLOPs per token (accounting)
+  - +24.8% time per token
+- Consequences for this document:
+  - Rule 5's multiplier is M = max(1.33, 1.22) = **1.33**, unchanged.
+  - The budget estimate in §9 becomes ≈ 9.6 GPU-h for run 5. Runs 1–5 come to ≈ 41 GPU-h, ≈ 50 with run 6.
+- No rule changes.
+- For the owner (`reports/e2_prep.md` §4): at λ = 0.1 the aux / CE gradient ratio at the shared parameters was
+  0.1–0.5% in the smoke tests. Any change to λ must be made as an amendment here before launch.

@@ -60,8 +60,8 @@ def main():
         runs[6] = ("multi_horizon_alt_dim", {"aux": fs(a.horizons, "self", a.alt_dim)})  # target set after 4/5
     q = ["# E2 screen on tcelm-a (TASK add-ons §4.4). PREPARED, NOT LAUNCHED: needs the G1 verdict, the accepted E2",
          "# recommendation (fills the placeholders) and the owner's go. d2.5B protocol per run, seed 0.",
-         f"# Estimate: ~7.75 GPU-h per run (baseline cost: trunk 5.75 h + branch 1.5 h + eval 0.5 h); the EMA run adds the",
-         "# teacher forward (measured in reports/e2_prep.md). Runs 1-5: ~40 GPU-h; with run 6: ~48 GPU-h.",
+         f"# Estimate: ~7.75 GPU-h per run (baseline cost: trunk 5.75 h + branch 1.5 h + eval 0.5 h); the EMA run ~9.6 GPU-h",
+         "# (teacher forward: +25% time, reports/e2_prep.md). Runs 1-5: ~41 GPU-h; with run 6: ~50 GPU-h.",
          "@cmd e2_check_placeholders \"$PYTHON\" -c \"import sys,yaml,glob; sys.exit(any((yaml.safe_load(open(f)).get('aux') or "
          "[{}])[0].get('kwargs',{}).get('source_layer',0)<0 for f in glob.glob('configs/train/e2/run*.yaml')))\""]
     for n, (tag, body) in runs.items():
