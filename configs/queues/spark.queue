@@ -103,3 +103,6 @@ e2cal3_groups_fs_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --mod
 e2cal3_groups_mtp_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp --suffix _groups
 # E7 phase A (P1): fresh pool (tokenize, 13-gram filter vs the training stream, splits; CPU), then GPU stages
 e7_pool .venv/bin/python -m tcelm.e7.pool --workers 8
+e7_states .venv/bin/python -m tcelm.e7.candidates states
+e7_sample_val_00 .venv/bin/python -m tcelm.e7.candidates sample val 0
+r1_forward_test scripts/r1_forward_test.sh

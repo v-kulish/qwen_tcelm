@@ -192,10 +192,11 @@ def forward(subject: str, inp):
     from transformers import AutoModelForCausalLM, AutoTokenizer
     d = ROOT / "subjects" / subject
     if subject not in _M:
-        _M[subject] = (AutoModelForCausalLM.from_pretrained(d, dtype=torch.float32, attn_implementation="eager").eval(),
+        dev = "cuda" if torch.cuda.is_available() else "cpu"  # the GatedDeltaNet layers need CUDA (Triton kernels)
+        _M[subject] = (AutoModelForCausalLM.from_pretrained(d, dtype=torch.float32, attn_implementation="eager").to(dev).eval(),
                        AutoTokenizer.from_pretrained(d))
     m, tok = _M[subject]
-    ids = torch.tensor([tok(inp)["input_ids"] if isinstance(inp, str) else list(inp)])
+    ids = torch.tensor([tok(inp)["input_ids"] if isinstance(inp, str) else list(inp)], device=next(m.parameters()).device)
     with torch.no_grad():
         o = m(ids, output_attentions=True, output_hidden_states=True)
     types = m.config.layer_types
@@ -204,11 +205,11 @@ def forward(subject: str, inp):
     for l, t in enumerate(types):
         if t == "full_attention":
             a = o.attentions[l] if len(o.attentions) == len(types) else o.attentions[j]
-            att[l] = a[0].numpy()
+            att[l] = a[0].float().cpu().numpy()
             j += 1
     with open(ROOT / "forward_log.jsonl", "a") as f:
         f.write(json.dumps({"call": n + 1, "subject": subject, "n_tokens": int(ids.shape[1])}) + "\n")
-    return {"tokens": ids[0].tolist(), "attentions": att,
+    return {"tokens": ids[0].cpu().tolist(), "attentions": att,
             "hidden_norms": [float(h[0].norm(dim=-1).mean()) for h in o.hidden_states]}
 '''
 
