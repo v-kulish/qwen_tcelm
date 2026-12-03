@@ -106,3 +106,28 @@ e7_pool .venv/bin/python -m tcelm.e7.pool --workers 8
 e7_states .venv/bin/python -m tcelm.e7.candidates states
 e7_sample_val_00 .venv/bin/python -m tcelm.e7.candidates sample val 0
 r1_forward_test scripts/r1_forward_test.sh
+# E4 (P1; docs/prereg/E4.md): features per model, then probes per (model, family) — each stage < 1 h
+e4_feats_s0_10B_d .venv/bin/python -m tcelm.e4.features s0_10B_d
+e4_probes_s0_10B_d_wic .venv/bin/python -m tcelm.e4.probes s0_10B_d wic
+e4_probes_s0_10B_d_syntax .venv/bin/python -m tcelm.e4.probes s0_10B_d syntax
+e4_probes_s0_10B_d_coref .venv/bin/python -m tcelm.e4.probes s0_10B_d coref
+e4_probes_s0_10B_d_discourse .venv/bin/python -m tcelm.e4.probes s0_10B_d discourse
+e4_probes_s0_10B_d_ooc .venv/bin/python -m tcelm.e4.probes s0_10B_d ooc
+e4_feats_s0_2.5B_d .venv/bin/python -m tcelm.e4.features s0_2.5B_d
+e4_probes_s0_2.5B_d_wic .venv/bin/python -m tcelm.e4.probes s0_2.5B_d wic
+e4_probes_s0_2.5B_d_syntax .venv/bin/python -m tcelm.e4.probes s0_2.5B_d syntax
+e4_probes_s0_2.5B_d_coref .venv/bin/python -m tcelm.e4.probes s0_2.5B_d coref
+e4_probes_s0_2.5B_d_discourse .venv/bin/python -m tcelm.e4.probes s0_2.5B_d discourse
+e4_probes_s0_2.5B_d_ooc .venv/bin/python -m tcelm.e4.probes s0_2.5B_d ooc
+e4_feats_s1_2.5B_d .venv/bin/python -m tcelm.e4.features s1_2.5B_d
+e4_probes_s1_2.5B_d_wic .venv/bin/python -m tcelm.e4.probes s1_2.5B_d wic
+e4_probes_s1_2.5B_d_syntax .venv/bin/python -m tcelm.e4.probes s1_2.5B_d syntax
+e4_probes_s1_2.5B_d_coref .venv/bin/python -m tcelm.e4.probes s1_2.5B_d coref
+e4_probes_s1_2.5B_d_discourse .venv/bin/python -m tcelm.e4.probes s1_2.5B_d discourse
+e4_probes_s1_2.5B_d_ooc .venv/bin/python -m tcelm.e4.probes s1_2.5B_d ooc
+e4_feats_s0_init .venv/bin/python -m tcelm.e4.features s0_init
+e4_probes_s0_init_wic .venv/bin/python -m tcelm.e4.probes s0_init wic
+e4_probes_s0_init_syntax .venv/bin/python -m tcelm.e4.probes s0_init syntax
+e4_probes_s0_init_coref .venv/bin/python -m tcelm.e4.probes s0_init coref
+e4_probes_s0_init_discourse .venv/bin/python -m tcelm.e4.probes s0_init discourse
+e4_probes_s0_init_ooc .venv/bin/python -m tcelm.e4.probes s0_init ooc
