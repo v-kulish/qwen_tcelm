@@ -72,6 +72,9 @@ class ModelConfig:
     gated_norm_backend: str = "fla"  # "fla" fused | "torch"
     mtp: MTPConfig = field(default_factory=MTPConfig)
     logit_prior: LogitPriorConfig = field(default_factory=LogitPriorConfig)
+    # E2 control (TASK add-ons §4.1): a residual MLP on the final hidden state (before the LM head) with exactly this
+    # many parameters, to match an E2 variant's added parameters. 0 = off (the baseline builds no module).
+    extra_mlp_params: int = 0
 
     def layer_types(self) -> list[str]:
         p = self.layer_pattern
@@ -133,6 +136,10 @@ class TrainConfig:
     # computed without a backward pass or optimizer step ("stop probe"), so a branch resumed from the stop
     # checkpoint can be checked for an exact first-step match (TASK_P6_E1 §3.1, §3.3). P6 trunks.
     stop_at_step: int = 0
+    # E2 (TASK add-ons §4): dynamics monitor every N updates (0 = off); weights from an HF export at step 0
+    # (e.g. the x86 s0_init export for Spark smoke tests; empty = init from init_seed as usual)
+    e2_monitor_every: int = 0
+    init_from: str = ""
 
 
 @dataclass

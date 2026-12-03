@@ -1,0 +1,133 @@
+"""E2 component tests (docs/TASK_E1_addons_E2_prep.md §4.3): VICReg gradients, EMA teacher outside the optimizer,
+document masks, exact parameter matching of the MLP control, monitor recovery of a known linear field, and baseline
+bit-identity with the E2 code attached but inactive (lambda = 0, extra MLP off)."""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import torch
+
+from tcelm.e2.future_state import FutureStateLoss, vicreg_terms
+from tcelm.e2.monitor import field_dynamics
+from tcelm.model.kernels import segment_ids
+from tcelm.model.model import ExtraMLP
+
+ROOT = Path(__file__).resolve().parents[1]
+TINY = ["model.d_model=256", "model.ffn_dim=512", "model.n_layers=4", "model.n_heads=4", "model.n_kv_heads=2",
+        "model.head_dim=64", "model.dn_num_k_heads=2", "model.dn_num_v_heads=2", "model.dn_head_k_dim=64",
+        "model.dn_head_v_dim=64"]
+
+
+def _tiny_cfg(extra=()):
+    from tcelm.config import load_config
+
+    return load_config(str(ROOT / "configs/train/baseline.yaml"), TINY + list(extra))
+
+
+def test_vicreg_gradients():
+    z = (0.5 * torch.randn(32, 6, dtype=torch.float64)).requires_grad_(True)  # std < 1: smooth side of the hinge
+    assert torch.autograd.gradcheck(lambda x: vicreg_terms(x)[0] + vicreg_terms(x)[1], (z,))
+
+
+def test_extra_mlp_exact_param_match_and_identity_at_init():
+    for n in (1_000_000, 3_211_264, 6_553_601):
+        m = ExtraMLP(256, n)
+        assert sum(p.numel() for p in m.parameters()) == n
+    m = ExtraMLP(256, 1_000_000)
+    m.init(torch.Generator().manual_seed(0))
+    h = torch.randn(10, 256)
+    assert torch.equal(m(h), h)  # starts as the identity (W2 = 0)
+
+
+@pytest.mark.gpu
+def test_masks_no_pair_crosses_a_document():
+    cfg = _tiny_cfg()
+    loss = FutureStateLoss(cfg.model, source_layer=2, proj_dim=16, horizons=[1, 4], predictor_width=32).cuda()
+    seen = []
+    orig = loss.heads["4"].forward
+    cu = torch.tensor([0, 10, 13, 40, 64], dtype=torch.int32, device="cuda")
+
+    class Out:
+        hidden_layers = {2: torch.randn(64, 256, device="cuda")}
+        hidden = torch.randn(64, 256, device="cuda")
+
+    class Batch:
+        cu_seqlens = cu
+
+    from tcelm.model import kernels as K
+
+    idx4 = K.same_doc(cu, 64, 4).nonzero().squeeze(1)
+    seg = segment_ids(cu, 64)
+    assert (seg[idx4] == seg[idx4 + 4]).all() and len(idx4) == (10 - 4) + 0 + (27 - 4) + (24 - 4)
+    loss(Out(), Batch(), 1)
+    assert set(loss.log_items) == {"h1", "h4"}
+
+
+@pytest.mark.gpu
+def test_ema_teacher_outside_optimizer():
+    from tcelm.model.model import TCELM
+    from tcelm.train.optim import build_optimizer
+
+    cfg = _tiny_cfg()
+    model = TCELM(cfg.model, init_seed=0).cuda()
+    loss = FutureStateLoss(cfg.model, source_layer=2, proj_dim=16, horizons=[1], predictor_width=32, target="ema",
+                           ema_decay=0.5).cuda()
+    loss.bind(model)
+    params = {id(p) for p in list(model.parameters()) + list(loss.parameters())}
+    teacher = list(loss._teacher[0].parameters()) + list(loss._teacher[1].parameters())
+    assert not any(id(p) in params for p in teacher) and not any(p.requires_grad for p in teacher)
+    opt = build_optimizer(torch.nn.ModuleList([model, loss]), cfg.train)
+    assert not any(id(p) == id(q) for g in opt.param_groups for p in g["params"] for q in teacher)
+    w0 = loss._teacher[0].layers[0].mlp.down_proj.weight.clone()
+    with torch.no_grad():
+        model.layers[0].mlp.down_proj.weight.add_(1.0)
+    loss.after_optimizer_step(model, 1)
+    w1 = loss._teacher[0].layers[0].mlp.down_proj.weight
+    assert torch.allclose(w1, w0 + 0.5, atol=1e-5)  # ema = 0.5 * old + 0.5 * (old + 1)
+    sd = loss.extra_state()
+    assert "backbone" in sd and len(loss._teacher[0].layers) == 2
+
+
+def test_monitor_recovers_known_field():
+    g = torch.Generator().manual_seed(0)
+    k = 64
+    q, _ = torch.linalg.qr(torch.randn(k, k, generator=g, dtype=torch.float64))
+    A = q @ torch.diag(torch.linspace(0.2, 0.9, k, dtype=torch.float64)) @ q.T
+    R = torch.randn(k, k, generator=g, dtype=torch.float64)
+    A = A + 0.2 * (R - R.T) / k ** 0.5
+    s = torch.randn(20000, k, generator=g, dtype=torch.float64)
+    res = field_dynamics(s, s @ A.T, torch.eye(k, dtype=torch.float64))
+    from tcelm.analysis.dynamics import rotational_share
+
+    assert abs(res["rho"] - rotational_share(A - torch.eye(k, dtype=torch.float64))) < 0.02
+
+
+@pytest.mark.gpu
+@pytest.mark.slow
+def test_baseline_bit_identical_with_e2_inactive(tmp_path):
+    """The same tiny deterministic run with and without an E2 aux loss at weight 0 (and with the extra MLP off):
+    identical per-step losses and model parameter count."""
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+    args = TINY + ["model.attn_backend=sdpa_math", "data.seq_len=512", "data.global_batch_seqs=32",
+                   "data.micro_batch_seqs=4", "data.synthetic=true", "train.total_steps=12", "train.warmup_steps=3",
+                   "train.peak_lr=1e-3", "train.compile=false", "train.deterministic=true", "train.val_every=0",
+                   "train.ckpt_every=0", "train.ckpt_milestones=[]", "train.diag_every=0", "train.export_final=false"]
+    aux = ('aux=[{"name": "future_state", "module": "tcelm.e2.future_state:FutureStateLoss", "weight": 0.0, '
+           '"kwargs": {"source_layer": 2, "proj_dim": 32, "horizons": [1, 2], "predictor_width": 64}}]')
+
+    def run(name, extra):
+        subprocess.run([sys.executable, "-m", "tcelm.train.trainer", "--config", str(ROOT / "configs/train/baseline.yaml"),
+                        *args, f"run.out_dir={tmp_path}", f"run.name={name}", *extra], check=True, env=env, cwd=ROOT,
+                       timeout=1800)
+        recs = [json.loads(x) for x in (tmp_path / name / "metrics.jsonl").read_text().splitlines()]
+        env_rec = json.loads((tmp_path / name / "env_step000000.json").read_text())
+        return {r["step"]: r["loss"] for r in recs if "loss" in r and "event" not in r}, env_rec
+
+    base, eb = run("base", [])
+    e2, ee = run("e2off", [aux])
+    assert base == e2, {s: (base[s], e2[s]) for s in base if base[s] != e2[s]}
+    assert eb["accounting"]["total_params"] + ee["accounting"]["aux_params"] == ee["accounting"]["total_params"]
+    assert eb["init_param_fingerprint"] == ee["init_param_fingerprint"]

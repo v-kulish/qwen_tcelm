@@ -256,12 +256,28 @@ def train(cfg: Config) -> dict:
         model.load_unigram_prior(torch.from_numpy(counts))
     model.activation_checkpointing = cfg.train.activation_checkpointing
     aux = AuxLossRegistry(cfg.aux, cfg.model).to(device)
+    if cfg.train.init_from and resume_path is None:  # step-0 weights from an HF export (E2 smoke tests)
+        from tcelm.eval.run import export_state_dict
+
+        _missing, _unexpected = model.load_state_dict(export_state_dict(cfg.train.init_from), strict=False)
+        if _unexpected or any(not k.startswith(("mtp.", "extra_mlp.", "log_p0", "logit_prior")) for k in _missing):
+            raise SystemExit(f"init_from {cfg.train.init_from}: missing {_missing}, unexpected {_unexpected}")
+    for _m in aux.losses.values():  # E2 modules that need the model (EMA teacher, FLOP accounting)
+        if hasattr(_m, "bind_accounting"):
+            _m.bind_accounting(model)
+        if hasattr(_m, "bind"):
+            _m.bind(model)
     optimizer = build_optimizer(_ParamsOf(model, aux), cfg.train)
     start_step, lineage = 0, []
     init_fp = model_fingerprint(model) if resume_path is None else None  # step-0 parameters (TASK_P6_E1 §3.3)
     resume_check = None
     if resume_path is not None:
         st = C.load_checkpoint(resume_path, model, optimizer, map_location=device)
+        if len(aux) and "_extra" in st and "aux" in st["_extra"]:  # E2 heads and EMA teacher (absent for the baseline)
+            aux.load_state_dict(st["_extra"]["aux"])
+            for _n, _m in aux.losses.items():
+                if hasattr(_m, "load_extra_state"):
+                    _m.load_extra_state(st["_extra"].get("aux_extra", {}).get(_n, {}))
         start_step = st["step"]
         lineage = st.get("lineage", []) + [str(resume_path)]
         if st.get("stream_hash") not in (None, mhash):
@@ -342,6 +358,18 @@ def train(cfg: Config) -> dict:
     reached_stop, probe_rec = stop_at > 0 and start_step == stop_at, None
     _install_stop_handlers()
 
+    def aux_extra():
+        if not len(aux):
+            return None  # baseline: nothing extra in the checkpoint
+        return {"aux": aux.state_dict(),
+                "aux_extra": {n: m.extra_state() for n, m in aux.losses.items() if hasattr(m, "extra_state")}}
+
+    monitor = None
+    if cfg.train.e2_monitor_every > 0 and len(aux) and is_main:
+        from tcelm.e2.monitor import E2Monitor
+
+        monitor = E2Monitor(cfg, device)
+
     def ckpt_state(upd: int, lr_now: float, **extra) -> dict:
         return {"tokens": upd * tps, "next_logical_seq": upd * cfg.data.global_batch_seqs, "stream_hash": mhash,
                 "lr": lr_now, "decay_start": decay_start, "total_steps": total, "lineage": lineage,
@@ -400,6 +428,7 @@ def train(cfg: Config) -> dict:
         z_acc = torch.zeros((), device=device)
         mtp_acc = torch.zeros((), device=device)
         aux_acc: dict = {}
+        aux_items: dict = {}
         diag, dash = {}, {}
         t0 = time.time()
         model.prepare_weights(torch.bfloat16)  # bf16 weight copies for this step's micro-batches
@@ -424,6 +453,9 @@ def train(cfg: Config) -> dict:
                             loss = loss + aux_total
                         for k, (li, lam) in parts.items():
                             aux_acc[k] = aux_acc.get(k, 0.0) + li.detach() / len(mbs)
+                        for _n, _m in aux.losses.items():
+                            for _k, _v in getattr(_m, "log_items", {}).items():
+                                aux_items[f"{_n}/{_k}"] = aux_items.get(f"{_n}/{_k}", 0.0) + _v / len(mbs)
                         if diag_step and i == 0:
                             dash = AuxLossRegistry.grad_dashboard(out.loss, parts, shared_params)
                 (loss / len(mbs)).backward()
@@ -441,7 +473,8 @@ def train(cfg: Config) -> dict:
                 lr_prev = wsd_lr(step, cfg.train.peak_lr, cfg.train.warmup_steps, decay_start, total,
                                  cfg.train.min_lr, cfg.train.decay_shape)
                 t_s = time.time()
-                p = C.save_checkpoint(run_dir, step, model, optimizer, ckpt_state(step, lr_prev, preempted=True))
+                p = C.save_checkpoint(run_dir, step, model, optimizer, ckpt_state(step, lr_prev, preempted=True),
+                                      extra=aux_extra())
                 C.prune_checkpoints(run_dir, cfg.train.ckpt_keep)
                 _say(f"[trainer] stop checkpoint {p} ({time.time() - t_s:.1f}s); resume with --resume auto")
             elif is_main:
@@ -458,6 +491,10 @@ def train(cfg: Config) -> dict:
         grad_norm = torch.nn.utils.clip_grad_norm_(shared_params, cfg.train.grad_clip)
         optimizer.step()
         optimizer.zero_grad(set_to_none=True)
+        if len(aux):
+            for _m in aux.losses.values():
+                if hasattr(_m, "after_optimizer_step"):
+                    _m.after_optimizer_step(model, update)
         torch.cuda.synchronize()
         step_time = time.time() - t0
         wall = time.time() - t_last
@@ -474,6 +511,12 @@ def train(cfg: Config) -> dict:
         for k, v in aux_acc.items():
             rec[f"aux/{k}"] = float(v)
             rec[f"aux/{k}_coef"] = aux.schedules[k](update)
+        for k, v in aux_items.items():
+            rec[f"aux/{k}"] = float(v)
+        if monitor is not None and update % cfg.train.e2_monitor_every == 0:
+            for _m in aux.losses.values():
+                if hasattr(_m, "heads"):
+                    rec.update({f"e2_monitor/{k}": v for k, v in monitor(model, _m, update).items()})
         if gpu is not None:
             rec.update(gpu.latest)
         if diag_step:
@@ -511,7 +554,8 @@ def train(cfg: Config) -> dict:
                               world, device)
         is_end = update == end_step
         if is_main and (milestone or periodic or is_end):
-            p = C.save_checkpoint(run_dir, update, model, optimizer, ckpt_state(update, lr), milestone=milestone)
+            p = C.save_checkpoint(run_dir, update, model, optimizer, ckpt_state(update, lr), extra=aux_extra(),
+                                  milestone=milestone)
             C.prune_checkpoints(run_dir, cfg.train.ckpt_keep)
             print(f"  saved {p}", flush=True)
         if milestone or periodic or is_end:

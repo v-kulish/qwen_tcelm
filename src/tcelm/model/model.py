@@ -387,6 +387,32 @@ class MTPHead(nn.Module):
         return out
 
 
+class ExtraMLP(nn.Module):
+    """E2 parameter-matched control: y = h + W2 silu(W1 h + b1 + e) + b2 with exactly `n_params` parameters (e covers
+    the remainder on the first hidden units). W2 starts at zero, so the module starts as the identity."""
+
+    def __init__(self, d: int, n_params: int):
+        super().__init__()
+        w = (n_params - d) // (2 * d + 1)
+        r = n_params - (2 * d * w + w + d)
+        assert w > 0 and 0 <= r <= w, (n_params, w, r)
+        self.fc1 = nn.Linear(d, w, bias=True)
+        self.fc2 = nn.Linear(w, d, bias=True)
+        self.rem = nn.Parameter(torch.zeros(r)) if r else None
+        self.r = r
+
+    def init(self, gen: torch.Generator):
+        with torch.no_grad():
+            self.fc1.weight.copy_(torch.randn(self.fc1.weight.shape, generator=gen) * 0.02)
+            self.fc1.bias.zero_(), self.fc2.weight.zero_(), self.fc2.bias.zero_()
+
+    def forward(self, h):
+        z = self.fc1(h)
+        if self.rem is not None:
+            z = torch.cat([z[..., :self.r] + self.rem.to(z.dtype), z[..., self.r:]], -1)
+        return h + self.fc2(F.silu(z))
+
+
 class TCELM(nn.Module):
     def __init__(self, cfg: ModelConfig, init_seed: int | None = 0):
         super().__init__()
@@ -406,6 +432,11 @@ class TCELM(nn.Module):
             self.mtp = MTPHead(cfg)
             if init_seed is not None:
                 self._init_module(self.mtp, torch.Generator().manual_seed(init_seed + 1_000_003))
+        self.extra_mlp = None
+        if cfg.extra_mlp_params > 0:  # E2 parameter-matched control; off for the baseline
+            self.extra_mlp = ExtraMLP(cfg.d_model, cfg.extra_mlp_params)
+            if init_seed is not None:
+                self.extra_mlp.init(torch.Generator().manual_seed(init_seed + 2_000_003))
         self.logit_prior_beta = None
         if cfg.logit_prior.enabled:
             self.register_buffer("log_p0", torch.zeros(cfg.vocab_size), persistent=True)
@@ -532,6 +563,8 @@ class TCELM(nn.Module):
         h_last, h = add_rmsnorm_f(x, pending, self.norm.weight, self.cfg.norm_eps)
         if len(self.layers) in want:
             out.hidden_layers[len(self.layers)] = h_last
+        if self.extra_mlp is not None:
+            h = self.extra_mlp(h)
         out.hidden = h
         if labels is not None:
             loss, ce, z = chunked_linear_ce(h, self.output_weight, labels, z_coef=z_coef, chunk=ce_chunk,

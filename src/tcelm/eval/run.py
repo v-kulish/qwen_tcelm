@@ -42,6 +42,14 @@ BENCH_TASKS = ["hellaswag", "arc_easy", "arc_challenge", "piqa", "winogrande", "
                "sciq"]
 
 
+def export_state_dict(export_dir: str | Path) -> dict:
+    """Our parameter names -> tensors from an HF export (names without the "model." prefix; lm_head is tied)."""
+    from safetensors.torch import load_file
+
+    return {k[len("model."):]: v for k, v in load_file(Path(export_dir) / "model.safetensors").items()
+            if k.startswith("model.")}
+
+
 def load_model(ckpt: str | Path, device="cuda", config: str | Path | None = None) -> tuple[TCELM, object]:
     """A training checkpoint dir (model.pt) or an HF export dir (model.safetensors). Config: --config, else the
     run's config.resolved.yaml (runs/<run>/ above checkpoints/ or exports/)."""
