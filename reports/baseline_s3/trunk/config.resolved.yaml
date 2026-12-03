@@ -96,5 +96,5 @@ aux: []
 run:
   name: baseline_s3
   out_dir: runs
-  resume: ''
+  resume: auto
   branch_of: ''

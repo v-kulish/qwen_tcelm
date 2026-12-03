@@ -1,10 +1,10 @@
-# E0: baseline and noise floor (first pass, 2026-12-03)
+# E0: baseline and noise floor (second pass, after the 5B milestone, 2026-12-03)
 
-> **Status: first pass (after the 2.5B results of seeds 0–2).**
-> - The H100 queue order changed (D-038): seeds 1–2 go to 5B before seeds 3–4 run at 2.5B.
-> - So this pass has **n = 3 at 2.5B** and **n = 1 at 5B**. Seed 1's 5B branch finishes on Thu Dec 3 (~04:00) and
->   seed 2's later that day.
-> - The second pass follows the 5B milestone. A final update follows seeds 3–4 if they run.
+> **Status: second pass (5B milestone: seeds 0–2 at 2.5B and 5B, seed 0 at 10B).**
+> - The H100 queue order changed (D-038): seeds 1–2 went to 5B before seeds 3–4 run at 2.5B.
+> - So this pass has **n = 3 at 2.5B** and **n = 3 at 5B**. Seeds 3–4 (2.5B only) are running; a final update follows
+>   them (seed 3 ≈ Thu 20:45, seed 4 ≈ Fri 04:30).
+> - **G0 passes** (§9).
 > - All numbers are H100 evaluations. Generated tables: `reports/E0_tables.md` and `reports/E0_stats.json`
 >   (`scripts/e0_report.py`).
 
@@ -25,10 +25,10 @@
 | Seed | 2.5B | 5B | 10B |
 |---|---|---|---|
 | 0 | done | done | done |
-| 1 | done | branch running (Thu ~04:00) | — |
-| 2 | done | queued (Thu ~13:00) | — |
-| 3 | queued (Thu ~19:00) | — | — |
-| 4 | queued (Fri ~03:00) | — | — |
+| 1 | done | done | — |
+| 2 | done | done | — |
+| 3 | trunk running (resumed from step 343) | — | — |
+| 4 | queued (≈ Fri 04:30) | — | — |
 
 **Exactness checks (P6, `reports/p6/checks_s*.json`):**
 - the step-0 batch hash
@@ -36,7 +36,8 @@
 - the init fingerprint against the x86 precomputation (D-035)
 - trunk resume: LR, data position and optimizer fingerprint
 - branch resume: the stop probe (the step N+1 loss computed without an update) equals the branch's first step and
-  the trunk's resumed step, **bit for bit**. This held for s1 at steps 1,908 and 3,816 and for s2 at step 1,908.
+  the trunk's resumed step, **bit for bit**. This held for s1 and s2 at steps 1,908 and 3,816 (e.g. s2 at 3,816:
+  2.6811858501434327 in both).
 
 ## 2. Main table (per-document protocol)
 
@@ -46,6 +47,8 @@
 | 1 | 2.5B | 0.8676 | 0.8767 | 0.5136 | 0.9177 | 0.464 |
 | 2 | 2.5B | 0.8685 | 0.8776 | 0.5145 | 0.9189 | 0.464 |
 | 0 | 5B | 0.8298 | 0.8407 | 0.4692 | 0.8820 | 0.484 |
+| 1 | 5B | 0.8293 | 0.8403 | 0.4691 | 0.8813 | 0.494 |
+| 2 | 5B | 0.8301 | 0.8409 | 0.4699 | 0.8823 | 0.491 |
 | 0 | 10B | 0.8006 | 0.8129 | 0.4348 | 0.8542 | 0.506 |
 
 - The validation columns are bits per byte. Nats and all 8 benchmarks (HellaSwag, ARC-E, ARC-C, PIQA, WinoGrande,
@@ -57,23 +60,24 @@
 
 ## 3. Noise floor
 
-At 2.5B, n = 3. The SD is the sample SD (ddof 1); its 95% CI comes from the chi-square distribution.
+n = 3 at both scales. The SD is the sample SD (ddof 1); its 95% CI comes from the chi-square distribution.
 
-| Metric | Mean | SD [95% CI] | Range |
-|---|---|---|---|
-| val_fwe bpb | 0.8682 | 0.0005 [0.0003, 0.0033] | 0.8676–0.8685 |
-| val_fwe_clean bpb | 0.8773 | 0.0005 [0.0003, 0.0031] | 0.8767–0.8776 |
-| val_cosmo bpb | 0.5139 | 0.0006 [0.0003, 0.0035] | 0.5135–0.5145 |
-| val_web_raw bpb | 0.9184 | 0.0007 [0.0004, 0.0043] | 0.9177–0.9189 |
-| benchmark mean | 0.4613 | 0.0045 [0.0023, 0.0284] | 0.4560–0.4639 |
+| Metric | 2.5B mean | 2.5B SD [95% CI] | 2.5B range | 5B mean | 5B SD [95% CI] | 5B range |
+|---|---|---|---|---|---|---|
+| val_fwe bpb | 0.8682 | 0.0005 [0.0003, 0.0033] | 0.8676–0.8685 | 0.8298 | 0.0004 [0.0002, 0.0024] | 0.8293–0.8301 |
+| val_fwe_clean bpb | 0.8773 | 0.0005 [0.0003, 0.0031] | 0.8767–0.8776 | 0.8407 | 0.0003 [0.0002, 0.0019] | 0.8403–0.8409 |
+| val_cosmo bpb | 0.5139 | 0.0006 [0.0003, 0.0035] | 0.5135–0.5145 | 0.4694 | 0.0004 [0.0002, 0.0028] | 0.4691–0.4699 |
+| val_web_raw bpb | 0.9184 | 0.0007 [0.0004, 0.0043] | 0.9177–0.9189 | 0.8819 | 0.0005 [0.0003, 0.0031] | 0.8813–0.8823 |
+| benchmark mean | 0.4613 | 0.0045 [0.0023, 0.0284] | 0.4560–0.4639 | 0.4895 | 0.0048 [0.0025, 0.0304] | 0.4841–0.4936 |
 
-- With 3 seeds the CI of the SD is wide: the upper end is ~6× the point estimate. Seeds 3–4 would narrow it to ~2.1×.
-- At 5B, only seed 0 is in so far. **At 10B only seed 0 exists**, and the 5B spread will be the working estimate for
-  10B.
+- With 3 seeds the CI of the SD is wide: the upper end is ~6.3× the point estimate. Five seeds (2.5B, if s3/s4
+  finish) narrow it to ~2.9×.
+- The bpb spread is slightly smaller at 5B than at 2.5B (SD 0.0003–0.0005 vs 0.0005–0.0007).
+- **At 10B only seed 0 exists.** The 5B spread is the working estimate for 10B: SD ≈ 0.0003–0.0005 bpb.
 
 **Seed spread relative to model differences:**
 - The per-document bpb SD is 0.06–0.08% of the value.
-- The 2.5B → 5B gain of seed 0 is 0.037 bpb on `val_fwe_clean`, about 75 SDs.
+- The mean 2.5B → 5B gain on `val_fwe_clean` is 0.0366 bpb (seeds 0–2: 0.0368, 0.0364, 0.0367), about 75 SDs.
 - The decay alone is worth ≈ 0.17 nats (packed `val_fwe_small`) at 10B.
 
 ## 4. Precision of each metric
@@ -140,16 +144,18 @@ At 2.5B, n = 3. The SD is the sample SD (ddof 1); its 95% CI comes from the chi-
 | Run | Max grad norm after warmup (step) | After step 1,000 | Loss spikes > 0.3 |
 |---|---|---|---|
 | s0 10B run | 2.00 (592, clipped; recovered in 8 steps) | 0.27 | 0 |
-| s1 trunk to 1,907 | 0.27 (528) | 0.17 | 0 |
-| s2 trunk to 1,907 | 0.39 (536) | 0.20 | 0 |
+| s1 trunk to 3,815 | 0.27 (528) | 0.22 | 0 |
+| s2 trunk to 3,815 | 0.39 (536) | 0.26 | 0 |
 | d2.5B branches s0 / s1 / s2 | 0.29 / 0.24 / 0.31, all at step 2,045 | — | 0 |
-| s0 d5B branch | 0.11 | — | 0 |
+| d5B branches s0 / s1 / s2 | 0.11 / 0.11 / 0.11, all at step 3,923 | — | 0 |
 
-- The largest gradient norm of every 2.5B decay branch falls on **the same step (2,045)** in all three seeds. With a
-  shared data order, that points to a hard batch, not to an optimization instability.
+- The largest gradient norm of each decay branch falls on **the same step** in all three seeds: 2,045 for the 2.5B
+  branches and 3,923 for the 5B branches. With a shared data order, that points to hard batches, not to an
+  optimization instability.
 - There were no rollbacks, no skipped batches and no recipe changes.
 - Preemptions: seed 0 had one, at step 3,736 (D-027). It resumed exactly, with no steps lost.
-- Seed 3's trunk was stopped at step 343 by the queue reorder. It resumes from its stop checkpoint.
+- Seed 3's trunk was stopped at step 343 by the queue reorder (D-038). It resumed from its stop checkpoint on Thu
+  13:55.
 
 ## 8. Compute and cost
 
@@ -157,21 +163,23 @@ At 2.5B, n = 3. The SD is the sample SD (ddof 1); its 95% CI comes from the chi-
 |---|---|---|
 | LR sweep (4 points, incl. compile and evals) | 11.4 | $34 |
 | Seed 0: 10B run + 2.5B/5B branches | ≈ 33.5 | ≈ $100 |
-| P6 through Thu Dec 3, 02:30 (job 0 + s1/s2 at 2.5B + s1 trunk to 4.0B + part of the s1 5B branch) | 25.0 | $75 |
-| P6 projected total (s1, s2 to 5B; s3, s4 at 2.5B) | ≈ 50 (cap 65) | ≈ $150 |
+| P6 to the 5B milestone (job 0; s1, s2 to 2.5B and 5B with evals), Thu 13:55 | 36.4 | $109 |
+| P6 projected total (+ s3, s4 at 2.5B) | ≈ 51 (cap 65) | ≈ $153 |
 
-- Throughput: ≈ 103.9k tokens/s and MFU 0.346 on the H100. The Spark runs ≈ 9.7k tokens/s.
+- Throughput: ≈ 103k tokens/s and MFU ≈ 0.343 on the H100. The Spark runs ≈ 9.7k tokens/s.
 - The actual spot price is not in the run records. The CLI does not expose billing, so the owner reads it from the
   billing console (TASK_P6_E1 §2.4).
+- Budget checkpoint: `reports/p6/budget_checkpoint.md` (posted Thu 04:50; the owner did not stop s3/s4).
 
-## 9. G0 (amended, TASK_P6_E1 §4.2): status
+## 9. G0 (amended, TASK_P6_E1 §4.2): **PASS**
 
-| Criterion | Status |
+| Criterion | Result |
 |---|---|
-| (a) all runs completed without unresolved instability | **pass so far** (no spikes, no rollbacks; §7) |
-| (b) decayed loss decreases 2.5B → 5B (seeds 0–2) and 5B → 10B (seed 0) on all four sets | seed 0: **pass** for both steps; seeds 1–2: pending (5B today) |
-| (c) 5B seed SD of `val_fwe_clean` bpb < 25% of the mean 2.5B → 5B gain and of seed 0's 5B → 10B gain | **pending** (needs ≥ 2 seeds at 5B) |
+| (a) all runs completed without unresolved instability | **pass** (no spikes, no rollbacks; §7) |
+| (b) decayed loss decreases 2.5B → 5B (seeds 0–2) and 5B → 10B (seed 0) on all four sets | **pass** (all 4 checks; e.g. `val_fwe_clean` 0.8775 → 0.8407 → 0.8129 for s0) |
+| (c) 5B seed SD of `val_fwe_clean` bpb < 25% of the mean 2.5B → 5B gain and of seed 0's 5B → 10B gain | **pass**: SD 0.00031 vs 25% × 0.0366 = 0.0092 and 25% × 0.0278 = 0.0070 (22× below the tighter limit) |
 | (d) | **passed** (decision 2 of TASK_P6_E1) |
 
-- **Expected for (c):** seed 0's gains are 0.0368 (2.5B → 5B) and 0.0278 (5B → 10B) bpb. So the 5B SD must stay
-  below ≈ 0.0070. The 2.5B SD is 0.0005, 14× smaller.
+- Even the upper end of the SD's 95% CI (0.0019) is below 0.0070.
+- Seeds 3–4 do not enter G0. They refine the 2.5B noise floor and the E2 promotion threshold
+  (`docs/prereg/E2_screen.md` §5).
