@@ -204,6 +204,16 @@ def main():
     models, pairs = collect()
     verdict = g1(models, pairs, cfg["probes"]["f3_target_layers"])
     metrics = {"models": models, "pairs": pairs, "g1": verdict}
+    # full eigenvalue spectra go to a compressed side file (they were ~95% of the JSON); the JSON keeps the top 32
+    spectra = {}
+    for m, parts in models.items():
+        for l, reps in ((parts.get("core") or {}).get("layers") or {}).items():
+            for rep, v in reps.items():
+                if isinstance(v, dict) and isinstance(v.get("eigvals_probe_id"), list):
+                    ev = v["eigvals_probe_id"]
+                    spectra[f"{m}/{l}/{rep}"] = np.asarray(ev, dtype=np.float32)
+                    v["eigvals_probe_id"] = {"top32": ev[:32], "n": len(ev), "full": f"E1_spectra.npz:{m}/{l}/{rep}"}
+    np.savez_compressed(OUT / "E1_spectra.npz", **spectra)
     (OUT / "E1_metrics.json").write_text(json.dumps(metrics))
     try:
         figures(models, pairs)

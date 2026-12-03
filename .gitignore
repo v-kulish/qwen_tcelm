@@ -17,3 +17,6 @@ exports/
 *.safetensors
 wandb/
 analysis_cache/
+
+# derived E1 eigenvalue spectra (report data, no training data)
+!reports/E1_spectra.npz
