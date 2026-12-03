@@ -582,3 +582,16 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
     improvement over the baseline. The lenient reading (point estimate) is reported alongside.
   - Iso-FLOP baseline for an EMA winner: M × tokens, M = max(1.33, the measured FLOP ratio). It resumes the seed-0
     trunk from `step_001907` to 0.8 · M · 2,384 steps, followed by the decay branch.
+
+### D-042 Watchdog progress line for hard-stop trunk entries (2026-12-03 05:52)
+- **Problem:** for P6 queue entries of the form `<run>@<stop_step>` (trunks to a hard stop), the watchdog read
+  `runs/<run>@<stop>/metrics.jsonl`, which does not exist. It logged no progress for those entries, and its
+  "no new metrics for > 30 min" warning could not fire. Training itself was unaffected: s2's trunk was at step 2,302,
+  102k tokens/s.
+- **Fix:** strip the `@<stop>` suffix (`${cur%@*}`).
+  - The new file was swapped in with `mv` (new inode), so the running copy was never edited in place.
+  - The `tcelm-watchdog` tmux session was then restarted.
+  - The first poll after the restart shows the step and `stale_s` again.
+- **Gap and lesson:** about 1 min without the watchdog (05:51–05:52). Killing the only tmux session stops the tmux
+  server, and the `new-session` sent right after it failed ("server exited unexpectedly"). Restart it under a new
+  session name first, then kill the old one.

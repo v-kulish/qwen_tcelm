@@ -82,7 +82,8 @@ while true; do
           date -Is > "$done_file"
           continue
         fi
-        prog=$(vm_ssh "$vm" "f=/mnt/tcelm/repo/runs/$cur/metrics.jsonl; [ -f \$f ] || exit 0;
+        # queue entries "<run>@<stop_step>" (trunk to a hard stop) write to runs/<run>/
+        prog=$(vm_ssh "$vm" "f=/mnt/tcelm/repo/runs/${cur%@*}/metrics.jsonl; [ -f \$f ] || exit 0;
                age=\$(( \$(date +%s) - \$(stat -c %Y \$f) )); tail -1 \$f | jq -c --argjson age \$age \
                '{step, loss, tokens_per_s, mfu, stale_s: \$age}' 2>/dev/null" 2>/dev/null || echo "(ssh unavailable)")
         note "$vm RUNNING $kind:$run_name${cur:+ ($cur)} $prog"
