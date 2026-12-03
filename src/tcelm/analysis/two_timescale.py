@@ -1,0 +1,165 @@
+"""N7 (TASK_roadmap_2026-12-04 §2.4): direct test of the two-timescale picture, in the X3 coordinates (whitened
+PCA-256, R4, of E1's transforms), on all 512 positions of the probe_id documents (doc splits = the E1 probe split).
+
+  python -m tcelm.analysis.two_timescale <model>    -> analysis_cache/e1/<model>/two_timescale.json
+
+Per layer in {4, 8, 12, 16, 20, 24, 28}:
+  oracle context  mu_doc = mean of z over the document's 512 positions (non-causal; analysis only); e_t = z_t - mu_doc
+  (a) variance share: between-document sum |mu_doc - mu_all|^2 vs within-document sum |e_t|^2 (share of the total)
+  (b) autocorrelation of e at lags 1, 2, 4, 8, 16, 32, 64: mean over positions of <e_t, e_{t+lag}> / mean |e_t|^2
+  (c) X3 on e (pairs within documents, train docs, lambda by val R^2 as X3): rho(A1 - I), rho(A1), Markov
+      |A_k - A1^k| / |A_k| for k = 2, 4, 8, 16; the same fit on z for comparison
+  (d) eigenvalue populations of A1 (for z and e): real slow (|Im| <= 0.05) and complex (|Im| > 0.05): counts and
+      |lambda| ranges (min / median / max)
+  (e) lookahead on residual targets: ridge R^2 on test docs for target e_{t+k} (k = 1, 4, 8, 16) from z_t, from the
+      causal running mean m_t of z (gamma chosen on val from X2's grid), and from [z_t ; m_t]; positions t >= 32
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from tcelm.analysis import extract as X
+from tcelm.analysis.dynamics import rotational_share
+from tcelm.analysis.representations import affine
+
+LAYERS = [4, 8, 12, 16, 20, 24, 28]
+LAGS = [1, 2, 4, 8, 16, 32, 64]
+HZ = [1, 2, 4, 8, 16]
+GAMMAS = [0.5, 0.8, 0.9, 0.95, 0.98, 0.99]
+LAMS = [1e-4, 1e-3, 1e-2, 1e-1]
+
+
+def ridge(x, y, xv, yv):
+    """Closed-form ridge (lambda_abs = lam * mean eig(X^T X)), lambda by val R^2 (as X3). Returns (B, val R^2)."""
+    G = (x.T @ x).double()
+    ev, U = torch.linalg.eigh(G)
+    UtXtY = U.T @ (x.T @ y).double()
+    best = None
+    for lam in LAMS:
+        B = (U @ (UtXtY / (ev[:, None] + lam * float(ev.mean())))).float()
+        p = xv @ B
+        r2 = float(1 - ((yv - p) ** 2).sum() / ((yv - yv.mean(0)) ** 2).sum())
+        if best is None or r2 > best[1]:
+            best = (B, r2)
+    return best
+
+
+def r2(B, x, y):
+    p = x @ B
+    return float(1 - ((y - p) ** 2).sum() / ((y - y.mean(0)) ** 2).sum())
+
+
+def eig_pops(A):
+    ev = torch.linalg.eigvals(A.double().cpu()).numpy()
+    real = ev[np.abs(ev.imag) <= 0.05]
+    cplx = ev[np.abs(ev.imag) > 0.05]
+    stat = lambda v: [float(np.abs(v).min()), float(np.median(np.abs(v))), float(np.abs(v).max())] if len(v) else None
+    return {"n_real_slow": int(len(real)), "n_complex": int(len(cplx)), "abs_real": stat(real), "abs_complex": stat(cplx)}
+
+
+def running_mean(z, g):
+    """z [D, L, k] -> causal m [D, L, k] (m_0 = z_0)."""
+    m = torch.empty_like(z)
+    m[:, 0] = z[:, 0]
+    for t in range(1, z.shape[1]):
+        m[:, t] = g * m[:, t - 1] + (1 - g) * z[:, t]
+    return m
+
+
+def pairs(a, b, k, t0=0):
+    """Flatten (a_t, b_{t+k}) over documents and positions t0 <= t < L - k."""
+    L = a.shape[1]
+    return a[:, t0:L - k].reshape(-1, a.shape[-1]), b[:, t0 + k:].reshape(-1, b.shape[-1])
+
+
+@torch.no_grad()
+def run(cfg: dict, model_id: str) -> dict:
+    t0 = time.time()
+    root = Path(cfg["cache_dir"]) / model_id
+    tfs = torch.load(root / "transforms.pt", weights_only=False)
+    model = X.load_model(cfg, model_id)
+    ps = X.probe_sets(cfg)
+    toks = ps["pid_tokens"]
+    split = np.asarray(ps["pid_probe_split"]).astype(str)
+    Z = {l: [] for l in LAYERS}
+    r4 = {l: [t.to("cuda", torch.float32) for t in affine(tfs[l], "R4", "cuda")] for l in LAYERS}
+    for s in range(0, len(toks), 32):
+        h = X.forward_states(model, torch.from_numpy(toks[s:s + 32].astype(np.int64)), layers=LAYERS).float()
+        for i, l in enumerate(LAYERS):
+            shift, T = r4[l]
+            Z[l].append(((h[:, :, i] - shift) @ T).half())
+    del model
+    torch.cuda.empty_cache()
+    res = {"model": model_id, "layers": {}, "n_docs": {s: int((split == s).sum()) for s in ("train", "val", "test")}}
+    idx = {s: torch.as_tensor(np.flatnonzero(split == s), device="cuda") for s in ("train", "val", "test")}
+    for l in LAYERS:
+        z = torch.cat(Z[l]).float()  # [D, 512, 256]
+        mu = z.mean(1, keepdim=True)
+        e = z - mu
+        between = float(((mu - z.mean((0, 1), keepdim=True)) ** 2).sum() * z.shape[1])
+        within = float((e ** 2).sum())
+        ent = {"variance_share_context": between / (between + within)}
+        var_e = float((e ** 2).sum(-1).mean())
+        ent["residual_autocorr"] = {str(k): float((e[:, :-k] * e[:, k:]).sum(-1).mean() / var_e) for k in LAGS}
+        for name, w in (("z", z), ("e", e)):
+            tr, va = w[idx["train"]], w[idx["val"]]
+            A = {}
+            for k in HZ:
+                x, y = pairs(tr, tr, k)
+                xv, yv = pairs(va, va, k)
+                B, _ = ridge(x, y, xv, yv)
+                A[k] = B.T
+            J = A[1] - torch.eye(A[1].shape[0], device="cuda")
+            ent[f"x3_{name}"] = {"rho_J": rotational_share(J), "rho_A1": rotational_share(A[1]),
+                                 "markov": {str(k): float((A[k] - torch.linalg.matrix_power(A[1], k)).norm() / A[k].norm())
+                                            for k in HZ[1:]},
+                                 "eigen": eig_pops(A[1])}
+        # (e) lookahead on residual targets from z_t, from m_t, from [z_t ; m_t] (positions t >= 32)
+        look = {}
+        best_g = {}
+        for k in (1, 4, 8, 16):
+            out_k = {}
+            ytr, yva, yte = (pairs(e[idx[s]], e[idx[s]], k, 32)[1] for s in ("train", "val", "test"))
+            xs = {s: pairs(z[idx[s]], z[idx[s]], k, 32)[0] for s in ("train", "val", "test")}
+            Bz, _ = ridge(xs["train"], ytr, xs["val"], yva)
+            out_k["from_state"] = r2(Bz, xs["test"], yte)
+            best = None
+            for g in GAMMAS:
+                m = {s: pairs(running_mean(z[idx[s]], g), z[idx[s]], k, 32)[0] for s in ("train", "val", "test")}
+                Bm, sc = ridge(m["train"], ytr, m["val"], yva)
+                if best is None or sc > best[1]:
+                    best = (g, sc, Bm, m)
+            g, _, Bm, m = best
+            best_g[str(k)] = g
+            out_k["from_running_mean"] = r2(Bm, m["test"], yte)
+            xc = {s: torch.cat([xs[s], m[s]], 1) for s in ("train", "val", "test")}
+            Bc, _ = ridge(xc["train"], ytr, xc["val"], yva)
+            out_k["from_state_and_mean"] = r2(Bc, xc["test"], yte)
+            out_k["increment_state_beyond_mean"] = out_k["from_state_and_mean"] - out_k["from_running_mean"]
+            look[str(k)] = out_k
+        ent["lookahead_residual_R2"] = look
+        ent["gamma"] = best_g
+        res["layers"][str(l)] = ent
+        print(model_id, l, {k: (round(v, 3) if isinstance(v, float) else None) for k, v in ent.items()}, flush=True)
+    res["seconds"] = round(time.time() - t0, 1)
+    return res
+
+
+if __name__ == "__main__":
+    cfg = X.load_cfg()
+    m = sys.argv[1]
+    out = Path(cfg["cache_dir"]) / m / "two_timescale.json"
+    if out.exists():
+        print(f"skip {m}")
+    else:
+        from tcelm.utils import env_fingerprint
+
+        r = run(cfg, m)
+        r["provenance"] = env_fingerprint()
+        out.write_text(json.dumps(r, indent=1))

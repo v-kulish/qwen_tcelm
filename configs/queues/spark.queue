@@ -134,3 +134,12 @@ e4_probes_s0_init_syntax .venv/bin/python -m tcelm.e4.probes s0_init syntax
 e4_probes_s0_init_coref .venv/bin/python -m tcelm.e4.probes s0_init coref
 e4_probes_s0_init_discourse .venv/bin/python -m tcelm.e4.probes s0_init discourse
 e4_probes_s0_init_ooc .venv/bin/python -m tcelm.e4.probes s0_init ooc
+# A1 track (TASK_roadmap_2026-12-04): N7 two-timescale test per model (< 1 h each)
+n7_s0_10B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_10B_d
+n7_s0_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_2.5B_d
+n7_s0_5B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_5B_d
+n7_s0_init .venv/bin/python -m tcelm.analysis.two_timescale s0_init
+n7_s1_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s1_2.5B_d
+n7_s2_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s2_2.5B_d
+n7_s3_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s3_2.5B_d
+n9_influence_pt_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt s0_10B_d
