@@ -274,3 +274,18 @@ The parameter-matched MLP control is removed.
 - X2 and X3 on the decayed E2 models, against the 5 baseline seeds
 - per-horizon loss curves
 - the monitor's ρ for the learned field (input to EJ)
+
+### 2026-12-03 23:40 (before any E2 run): owner confirmation of λ_ref; loss convention
+- **Owner:** keeps **λ_ref = 0.0952** for the pilot and the screen. The calibrated quantity is the **dose**,
+  λ · r = 0.07 at `s0_2.0B_s`. That raised stop-condition 6.2 of `docs/TASK_spark_queue_E4_E7_R1.md` (r outside
+  0.01–0.2) before λ_ref was confirmed; it is resolved by this confirmation.
+- **Loss convention:** the future-state loss is the **weighted sum** over horizons, Σ_k w_k · mean(1 − cos), with
+  w = {1, 1, 1, 1, 0.5} for k = {1, 2, 4, 8, 16}. It is not the weighted mean.
+  - Under the mean convention (dividing by Σw = 4.5) the same measurement is **r = 0.736 / 4.5 = 0.16**, with the
+    mean-convention λ_ref = 0.07 / 0.16 = 0.43.
+  - Both give the same dose and the same training run; the configs use the sum convention.
+- **Drift** (final design, sum convention, median per-micro-batch ratio): r = 0.534 at `s0_1.0B_s`, 0.736 at
+  `s0_2.0B_s`, 1.271 at `s0_2.5B_d`. In mean-convention units: 0.119, 0.164, 0.282.
+- **MTP weight 0.0239:** a breakdown of both ratios by parameter group (tied embedding/LM-head, layers 1–28, rest) is
+  running. If MTP's ratio is dominated by the embedding matrix, the MTP weight is re-matched on the layers' ratio
+  before run 1, recorded in a further dated note. This does not block the pilot.

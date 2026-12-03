@@ -96,3 +96,8 @@ e2cal2_mtp_s0_2.5B_d .venv/bin/python scripts/e2_lambda_calibration.py --model s
 # DeltaNet half-life ranks), sealed in r1_truth/ (manifest hash only in git until scoring)
 r1_truth_s0_10B_d .venv/bin/python -m tcelm.analysis.run_stage r1truth s0_10B_d
 r1_truth_s0_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage r1truth s0_2.5B_d
+r1_test_attention .venv/bin/python -m pytest tests/analysis/test_r1_truth.py -q
+r1_truth_s0_init .venv/bin/python -m tcelm.analysis.run_stage r1truth s0_init
+# owner's request (2026-12-03 23:30): gradient ratio by parameter group (embedding / layers / other) for FS and MTP
+e2cal3_groups_fs_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --design final --suffix _groups
+e2cal3_groups_mtp_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp --suffix _groups

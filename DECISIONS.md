@@ -661,3 +661,25 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   logs each decision with its numbers, and marks skipped runs for `run_job`. Tests: `tests/test_e2_gate.py`.
 - Configs and queues regenerated (`scripts/e2_screen_configs.py --lambda-ref 0.0952 --mtp-weight 0.0239`).
   Order: 3, 1, 5, 2, gate, 4, 6, gate, 7. Plus a pilot config and queue.
+
+### D-047 E4 and E7 datasets: downloads, licenses, split choices (owner-approved 2026-12-03 23:30)
+- **Downloads** (`scripts/download_e4_e7.sh`, pinned revisions; URL, revision, size and sha256 per file in
+  `data/external/download_log.jsonl`):
+
+  | Use | Files | Source | License |
+  |---|---|---|---|
+  | E4 word sense | WiC | `aps/super_glue` @3de24cf8 | CC BY-NC 4.0 (non-commercial; research use) |
+  | E4 syntax | UD English-EWT conllu + LICENSE | GitHub @491be069 | CC BY-SA 4.0 |
+  | E4 coreference | GAP | GitHub @83135f26 | Apache-2.0 |
+  | E4 discourse | Discovery validation + test parquet | `sileod/discovery` @a2812b4a | Apache-2.0 |
+  | E7 fresh pool | `fineweb-edu-dedup/train-00000-of-00234.parquet`, `cosmopedia-v2/train-00000-of-00104.parquet` | smollm-corpus @3ba9d605 | ODC-By |
+
+  - The E7 pool files were checked absent from `data/manifest.json` (downloaded and validation source files) before
+    download. All 19 on-disk smollm files feed the training stream.
+- **Split choices (owner):**
+  - **WiC:** SuperGLUE test labels are hidden, so WiC train → probe train/val, WiC validation → test.
+  - **Discovery:** validation → probe train/val, test → test. The 244 MB train split is not downloaded.
+  - **UD EWT:** train / dev / test as published.
+  - **GAP:** development → train, validation → val, test → test.
+- **E7 pool:** contexts are sampled in the training mix (85% FineWeb-Edu, 15% Cosmopedia), then the 13-gram filter
+  against the training stream drops documents with > 10% overlap (TASK §4.2).

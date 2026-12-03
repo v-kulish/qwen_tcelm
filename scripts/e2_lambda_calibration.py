@@ -57,6 +57,7 @@ def main():
     ap.add_argument("--micro", type=int, default=4)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--start-step", type=int, default=2400, help="data position (global step of 256 sequences)")
+    ap.add_argument("--suffix", default="", help="output file name suffix")
     a = ap.parse_args()
     t0 = time.time()
     e1 = X.load_cfg()
@@ -146,7 +147,12 @@ def main():
             print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in rec.items()}), flush=True)
 
     # ------------------------------------------------------------------ 2. gradient measurement
-    params = [p for n, p in model.named_parameters() if not n.startswith("mtp.")]
+    named = [(n, p) for n, p in model.named_parameters() if not n.startswith("mtp.")]
+    params = [p for _, p in named]
+    # parameter groups (owner's request 2026-12-03): tied embedding / LM-head matrix, transformer layers 1-28, the rest
+    group_of = ["embedding" if n.startswith("embed_tokens") else "layers" if n.startswith("layers.") else "other"
+                for n, _ in named]
+    gsum = {g: {"ce": 0.0, "aux": 0.0} for g in ("embedding", "layers", "other")}
     for p in params:
         p.requires_grad_(True)
     flat = lambda gs: torch.cat([(g if g is not None else torch.zeros_like(p)).float().reshape(-1)
@@ -158,11 +164,20 @@ def main():
         with torch.autocast("cuda", dtype=torch.bfloat16):
             out = fwd(mb, labels=True)
             l_aux = aux_loss(out, mb, a.steps + k)
-        g_ce = flat(torch.autograd.grad(out.loss, params, retain_graph=True, allow_unused=True))
-        g_aux = flat(torch.autograd.grad(l_aux, params, retain_graph=False, allow_unused=True))
+        gl_ce = torch.autograd.grad(out.loss, params, retain_graph=True, allow_unused=True)
+        gl_aux = torch.autograd.grad(l_aux, params, retain_graph=False, allow_unused=True)
+        grp = {g: {"ce": 0.0, "aux": 0.0} for g in gsum}
+        for gname, gc, ga in zip(group_of, gl_ce, gl_aux):
+            grp[gname]["ce"] += float(gc.float().pow(2).sum()) if gc is not None else 0.0
+            grp[gname]["aux"] += float(ga.float().pow(2).sum()) if ga is not None else 0.0
+        g_ce, g_aux = flat(gl_ce), flat(gl_aux)
+        del gl_ce, gl_aux
         n_ce, n_aux = g_ce.norm().item(), g_aux.norm().item()
         per.append({"ce_loss": float(out.loss), "aux_loss": float(l_aux), "g_ce": n_ce, "g_aux": n_aux,
-                    "ratio": n_aux / n_ce, "cos_aux_ce": float(F.cosine_similarity(g_aux, g_ce, dim=0))})
+                    "ratio": n_aux / n_ce, "cos_aux_ce": float(F.cosine_similarity(g_aux, g_ce, dim=0)),
+                    **{f"ratio_{g}": (v["aux"] ** 0.5) / max(v["ce"] ** 0.5, 1e-30) for g, v in grp.items()},
+                    **{f"share_ce_{g}": v["ce"] / max(n_ce ** 2, 1e-30) for g, v in grp.items()},
+                    **{f"share_aux_{g}": v["aux"] / max(n_aux ** 2, 1e-30) for g, v in grp.items()}})
         sum_ce = g_ce if sum_ce is None else sum_ce + g_ce
         sum_aux = g_aux if sum_aux is None else sum_aux + g_aux
         del g_ce, g_aux, out
@@ -176,6 +191,10 @@ def main():
         "ratio_median_per_micro_batch": r,
         "ratio_of_mean_gradients": (sum_aux.norm() / sum_ce.norm()).item(),
         "cos_mean_gradients": float(F.cosine_similarity(sum_aux, sum_ce, dim=0)),
+        "by_group_median": {g: {"ratio": float(np.median([x[f"ratio_{g}"] for x in per])),
+                                "share_of_ce_grad_sq": float(np.median([x[f"share_ce_{g}"] for x in per])),
+                                "share_of_aux_grad_sq": float(np.median([x[f"share_aux_{g}"] for x in per]))}
+                            for g in ("embedding", "layers", "other")},
         "weight_for_dose": {str(t): t / r for t in (0.0175, 0.05, 0.07, 0.1, 0.28)},
         "seconds": round(time.time() - t0, 1), "provenance": env_fingerprint(),
         "note": "ratio = |grad aux| / |grad CE| at all backbone parameters (MTP head excluded) with the aux loss at "
@@ -183,10 +202,10 @@ def main():
     }
     out_dir = Path("reports/e2_lambda_calibration")
     out_dir.mkdir(parents=True, exist_ok=True)
-    p = out_dir / f"{a.model}_{tag}_L{a.layer}.json"
+    p = out_dir / f"{a.model}_{tag}_L{a.layer}{a.suffix}.json"
     p.write_text(json.dumps(res, indent=1))
     print(json.dumps({k: res[k] for k in ("ratio_median_per_micro_batch", "ratio_of_mean_gradients",
-                                           "cos_mean_gradients", "weight_for_dose")}, indent=1))
+                                           "cos_mean_gradients", "weight_for_dose", "by_group_median")}, indent=1))
     print("wrote", p, "in", res["seconds"], "s")
 
 

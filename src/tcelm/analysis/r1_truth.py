@@ -30,7 +30,7 @@ THRESH = {"inactive_gate": 0.05, "induction": 0.3, "previous_token": 0.4, "sink"
 
 
 @contextmanager
-def capture_attention(model):
+def capture_attention(model, keep_vo: bool = False):
     """Per forward pass: {layer: (q [n, H, D], k [n, KV, D], gate_sigmoid_mean [H])} for every GatedAttention layer."""
     import tcelm.model.model as M
 
@@ -45,7 +45,10 @@ def capture_attention(model):
         def wrapped(q, k, v, cu, mx, scale, _i=i, _f=mixer.attn_fn, _m=mixer):
             current["layer"] = _i + 1  # E1 numbering: layer l = output of the l-th block
             store[_i + 1] = {"q": q.detach().float(), "k": k.detach().float(), "H": _m.H, "KV": _m.KV}
-            return _f(q, k, v, cu, mx, scale)
+            o = _f(q, k, v, cu, mx, scale)
+            if keep_vo:  # tests: check the reconstructed probabilities against the kernel's own output
+                store[_i + 1].update(v=v.detach().float(), o=o.detach().float())
+            return o
 
         mixer.attn_fn = wrapped
 
