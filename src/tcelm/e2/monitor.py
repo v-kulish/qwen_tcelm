@@ -45,17 +45,20 @@ def field_dynamics(s: torch.Tensor, s_next_pred: torch.Tensor, cov: torch.Tensor
 
 def spectral_norms(head, x: torch.Tensor, iters: int = 10, seed: int = 0) -> torch.Tensor:
     """Per-row spectral norm of the Jacobian of a row-wise head (power iteration on J^T J with jvp / vjp)."""
-    from torch.func import jvp, vjp
+    from torch.func import functional_call, jvp, vjp
 
+    params = {k: p.detach() for k, p in head.named_parameters()}  # differentiate w.r.t. x only (no graph to params)
+    fn = lambda inp: functional_call(head, params, (inp,))
+    x = x.detach()
     g = torch.Generator(device=x.device).manual_seed(seed)
-    v = F.normalize(torch.randn(x.shape, generator=g, device=x.device), dim=-1)
-    _, pullback = vjp(head, x)
+    v = F.normalize(torch.randn(x.shape, generator=g, device=x.device, dtype=x.dtype), dim=-1)
+    _, pullback = vjp(fn, x)
     for _ in range(iters):
-        _, jv = jvp(head, (x,), (v,))
+        _, jv = jvp(fn, (x,), (v,))
         (jtjv,) = pullback(jv)
         v = F.normalize(jtjv, dim=-1)
-    _, jv = jvp(head, (x,), (v,))
-    return jv.norm(dim=-1)
+    _, jv = jvp(fn, (x,), (v,))
+    return jv.detach().norm(dim=-1)
 
 
 class E2Monitor:
@@ -97,8 +100,7 @@ class E2Monitor:
         sel = torch.randperm(inp.shape[0], generator=torch.Generator().manual_seed(step))[: self.n_positions].to(inp.device)
         x = inp[sel].float()
         for h, head in aux_module.heads.items():
-            head32 = head.float()
-            sn = spectral_norms(head32, x, seed=step)
+            sn = spectral_norms(head, x, seed=step)  # heads hold FP32 parameters (no in-place .float() on the live module)
             res[f"smooth_h{h}_mean"], res[f"smooth_h{h}_max"] = float(sn.mean()), float(sn.max())
         if was_training:
             model.train()

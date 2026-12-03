@@ -7,6 +7,9 @@ s1_dyn_s0_10B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_10B_d x2 x3 
 s1_dyn_s0_5B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_5B_d x2 x3 keep
 s1_dyn_s0_init .venv/bin/python -m tcelm.analysis.run_stage dyn s0_init x2 x3 keep
 s1_dyn_s0_1.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_1.0B_s
+# S5 pre-check (inserted 2026-12-03 02:35): 4 steps of the EMA smoke config without compile, monitor every 2 steps, to
+# catch production-model problems (init_from, EMA teacher memory, monitor) now instead of when S5 starts
+s5_precheck_mh_ema .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_ema.yaml run.name=e2_smoke_precheck train.stop_after_steps=4 train.e2_monitor_every=2 train.diag_every=2 train.compile=false
 s1_dyn_s0_2.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_2.0B_s
 s1_dyn_s0_3.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_3.0B_s
 s1_dyn_s0_4.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_4.0B_s

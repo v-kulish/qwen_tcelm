@@ -132,3 +132,17 @@ def test_baseline_bit_identical_with_e2_inactive(tmp_path):
     assert base == e2, {s: (base[s], e2[s]) for s in base if base[s] != e2[s]}
     assert eb["accounting"]["total_params"] + ee["accounting"]["aux_params"] == ee["accounting"]["total_params"]
     assert eb["init_param_fingerprint"] == ee["init_param_fingerprint"]
+
+
+def test_monitor_spectral_norm_exact_for_linear_head():
+    """The smoothness probe (power iteration with JVP/VJP) recovers the exact spectral norm of a linear head and
+    builds no autograd graph to the head's parameters."""
+    from tcelm.e2.monitor import spectral_norms
+
+    g = torch.Generator().manual_seed(0)
+    W = torch.randn(8, 16, generator=g, dtype=torch.float64)
+    head = torch.nn.Linear(16, 8, bias=False).double()
+    head.weight.data.copy_(W)
+    sn = spectral_norms(head, torch.randn(5, 16, generator=g, dtype=torch.float64), iters=50)
+    assert torch.allclose(sn, torch.full_like(sn, float(torch.linalg.matrix_norm(W, 2))), rtol=1e-8)
+    assert not sn.requires_grad
