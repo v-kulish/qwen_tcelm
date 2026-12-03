@@ -92,7 +92,7 @@ class E2Monitor:
                         return_hidden_layers=list(aux_module.hidden_layers))
             hs = out.hidden_layers[aux_module.source_layer]
             inp = out.hidden if aux_module.predictor_input == "final" else out.hidden_layers[int(aux_module.predictor_input)]
-            s = aux_module.proj(hs).float()
+            s = aux_module.proj(aux_module._src(hs) if hasattr(aux_module, "_src") else hs).float()
         # collapse alarms on the projected states
         res, c = collapse_metrics(s, b.cu_seqlens, step)
         self.cov = c if self.cov is None else self.ema * self.cov + (1 - self.ema) * c

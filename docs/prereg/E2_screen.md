@@ -163,3 +163,13 @@ Intermediate outcomes are reported as named:
 - No rule changes.
 - For the owner (`reports/e2_prep.md` §4): at λ = 0.1 the aux / CE gradient ratio at the shared parameters was
   0.1–0.5% in the smoke tests. Any change to λ must be made as an amendment here before launch.
+
+### 2026-12-03 (before any E2 run): pending proposal, not adopted
+- The pre-launch calibration (`reports/e2_prep.md` §6) found three problems with the design as specified:
+  - VICReg on the raw residual stream dominates the aux gradient by 3–4 orders of magnitude.
+  - With the self-target, P is trained only by VICReg.
+  - At λ = 0.1 the prediction gradient is 0.03–0.4% of CE's.
+- Proposed: `source_norm: true`, `vicreg_backbone_grad: false`, λ cap 2.0, and the revised collapse-alarm thresholds.
+- **This is not adopted.** It needs the owner's decision. The rules above stay as written until a dated amendment
+  adopts or rejects the proposal.
+

@@ -128,3 +128,90 @@ which is why the benchmark interleaves its runs. The two baseline runs differ by
 **Disk:** each run directory holds the final checkpoint the trainer always writes, 5.4–6.9 GB per run and ≈ 62 GB
 for all 10 under `runs/e2_smoke/` (smoke runs, pre-checks, benchmark). They are not needed for anything else.
 Deleting them needs the owner's approval (robustness rule 10).
+
+## 6. Pre-launch calibrations (owner's go, 2026-12-03 afternoon)
+
+Two measurements on the **baseline** checkpoints, Spark, not E2 runs:
+- `scripts/e2_alarm_calibration.py` → `reports/e2_alarm_calibration.json`
+- `scripts/e2_lambda_calibration.py` → `reports/e2_lambda_calibration/*.json`
+
+### 6.1 Collapse-alarm references (the monitor's own code and monitor batch, k = 256)
+
+Projected states s = P(h^l) with three projections:
+- P at its E2 initialization (random, std 0.02)
+- a random orthonormal P
+- PCA-256
+
+Values are erank / participation ratio / anisotropy (uncentered, as the monitor computes it):
+
+| Model | Layer 24, random init | random orthonormal | PCA-256 |
+|---|---|---|---|
+| `s0_init` | 244 / 179 / 0.005 | 253 / 227 / 0.004 | 250 / 168 / 0.006 |
+| `s0_2.0B_s` | 232 / 75 / 0.61 | 244 / 98 / 0.60 | 238 / 47 / 0.73 |
+| `s0_2.5B_d`, `s1`, `s2` | 232–234 / 60–68 / 0.63–0.72 | 243 / 74–88 / 0.62–0.69 | 236–237 / 38–41 / 0.75–0.79 |
+| `s0_5B_d` | 230 / 47 / 0.75 | 242 / 60 / 0.73 | 233 / 24 / 0.84 |
+| `s0_10B_d` | 232 / 45 / 0.75 | 243 / 59 / 0.74 | 235 / 22 / 0.84 |
+
+Layers 22 and 26 are similar (see the JSON).
+- **Anisotropy:** uncentered, trained states are *naturally* anisotropic, at 0.6–0.84, rising with training. So the
+  alarm in E1 recommendation item 7 ("> 0.9") is too close to normal.
+- **Revised alarm thresholds,** proposed for the E2 recommendation:
+  - erank(s)/k < 0.5: baselines sit at ≥ 0.89
+  - participation ratio < 10: baselines ≥ 22 with PCA, ≥ 45 at E2 initialization
+  - anisotropy > 0.95
+- All three are reported, not stopping (prereg §7).
+
+### 6.2 λ calibration: how big is the future-state gradient at the backbone?
+
+**Method:**
+- Baseline checkpoint frozen; the E2 projection and horizon heads trained for 400 steps on unseen training data,
+  with the screen's architecture (layer 24, k = 256, 5 horizons, width 1,024, self-target, VICReg 0.04 / 0.04).
+- Then gradient norms at all backbone parameters on 16 fresh micro-batches.
+- r = |∇ aux| / |∇ CE| at λ = 1. The trainer's dashboard logs λ · r.
+
+| Checkpoint | Design | r (total) | r (cosine part only) | VICReg cov term after head training | cos(∇aux, ∇CE) |
+|---|---|---|---|---|---|
+| `s0_1.0B_s` | as specified | 16,800 | 0.019 | 127,000 | ≈ 0 |
+| `s0_2.0B_s` | as specified | 8,400 | 0.0098 | 34,000 | ≈ 0.07 |
+| `s0_2.5B_d` | as specified | 6,900 | 0.0029 | 21,600 | ≈ 0 |
+| `s0_1.0B_s` | `source_norm` | 0.039 | 0.038 | 0.13 | 0.02 |
+| `s0_2.0B_s` | `source_norm` | 0.032 | 0.033 | 0.15 | 0.08 |
+
+**Findings:**
+1. **VICReg on the raw residual stream dominates everything.**
+   - h^src at layer 24 of a trained model has norms in the thousands and a dominant mean direction. The VICReg
+     covariance penalty on P(h^src) is quartic in that scale: 5–9 million at the start, still 20,000–130,000 after
+     400 steps of training P.
+   - Its gradient into layers 1–24 is 7,000–17,000× the CE gradient at λ = 1, so 700–1,700× at λ = 0.1.
+   - In a from-scratch run, P co-adapts while the stream grows. The smoke runs show the term rising from 0.00005 to
+     0.35–0.47 within 150 steps, and nothing bounds it later.
+   - As specified, the screen would mostly test VICReg pressure on the backbone, not future-state prediction.
+2. **With the self-target, P is trained only by VICReg.** The targets are stop-gradient, so the cosine loss never
+   reaches P. VICReg drives P toward a decorrelated, whitening-like projection, which E1 found seed-unstable (R3/R4
+   CKA 0.4–0.64).
+3. **The prediction signal itself is small at λ = 0.1.** The cosine part gives r = 0.003–0.04, so λ · r =
+   0.03–0.4% of the CE gradient. The screen's λ would hardly move the backbone: a null result would be about λ, not
+   about the idea.
+4. **With `source_norm`, VICReg is tame.**
+   - `source_norm` is a parameter-free RMS normalization of h^src before P, in the teacher too. The covariance term
+     falls to 0.13–0.15.
+   - r becomes almost purely the prediction signal: 0.032–0.039 at λ = 1, with a mean-gradient ratio of 0.023–0.064.
+   - The aux gradient is nearly orthogonal to CE's (cosine 0.02–0.08). It adds a direction; it does not oppose CE.
+
+### 6.3 Proposed amendment to `docs/prereg/E2_screen.md` (NOT adopted; for the owner and the planning agent)
+
+| Item | Now | Proposed | Why |
+|---|---|---|---|
+| source normalization | off | `source_norm: true` (and the same normalization in the monitor, already wired) | removes the scale blow-up (finding 1, 4) |
+| VICReg backbone gradient | on | `vicreg_backbone_grad: false` (VICReg shapes P only) | the backbone then receives only the prediction signal: a single-variable test of future-state prediction |
+| λ cap | 0.1 | **2.0** (warmup 500 unchanged) | r ≈ 0.03–0.04 → λ · r ≈ 6–8% of CE's gradient in the stable phase; λ = 1.3–1.6 would give 5%, 2.5–3.1 would give 10% |
+| collapse alarms | E1 item 7 | §6.1 thresholds | baselines' uncentered anisotropy is 0.6–0.84 |
+
+- The options are implemented, off by default, and tested:
+  - `source_norm`, `vicreg_backbone_grad` and `proj_trainable` in `FutureStateLoss`
+  - with them off, the baseline bit-identity test still passes
+- Adopting the proposal means regenerating the screen configs with these values and a dated amendment in the
+  prereg, both before launch.
+- An alternative to a fixed λ is a fixed **target gradient ratio** (λ adapted at diagnostic steps). It is more robust
+  to the ratio's drift over training (r falls from 1.0B to 2.5B_d), but it is a new mechanism and is not
+  implemented.

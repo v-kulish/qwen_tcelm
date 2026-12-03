@@ -607,3 +607,22 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   Runs without aux losses (the baseline, the MLP control and MTP) are unchanged.
 - **Check:** a compiled 3-step EMA run passed: dashboard at step 1, monitor at step 2, peak 35.9 GB. The two smoke
   runs were then retried. Their failed logs are kept as `runs/_spark_queue/s5_smoke_mh_*.failed1.log`.
+
+### D-044 E2 pre-launch calibrations: alarms, λ, VICReg scale (2026-12-03 afternoon, owner's go)
+- **Alarm references:** collapse-alarm references on the baselines, measured with the monitor's own code
+  (`collapse_metrics`, factored out of `E2Monitor`). The uncentered anisotropy of trained states is 0.6–0.84, so E1
+  recommendation item 7 now reads: erank/k < 0.5, PR < 10, anisotropy > 0.95.
+- **λ calibration:** P and the heads trained on frozen baselines; gradients at the backbone.
+  - As specified, VICReg on the raw h^src dominates by 3–4 orders of magnitude.
+  - The prediction gradient is 0.03–0.4% of CE's at λ = 0.1.
+  - With source normalization, VICReg is tame, and the prediction gradient is r ≈ 0.03–0.04 · λ.
+- **Options added** to `FutureStateLoss`, all off by default (baseline bit-identity holds), with tests:
+  - `source_norm`
+  - `vicreg_backbone_grad`
+  - `proj_trainable`
+
+  The monitor applies the same source normalization.
+- **Proposed prereg amendment, not adopted** (`reports/e2_prep.md` §6.3): `source_norm` on, VICReg off the
+  backbone, λ cap 2.0. It needs the owner's decision.
+- **Process slip:** the 20-s bit-identity test ran while a Spark calibration job was on the GPU. That breaks the
+  one-GPU-job rule; the test model is tiny, so memory was never at risk. Tests now go through the queue.

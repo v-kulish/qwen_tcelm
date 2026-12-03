@@ -271,13 +271,22 @@ G1 passes (5B final; 2.5B provisional on 3 of 10 seed pairs).
    - An EMA with decay 0.999 averages over ~1,000 steps (≈ 1B tokens), so its targets lag about half that.
    - *Confidence: moderate.* No direct evidence that self-targets destabilize.
 7. **Collapse alarms** for the projected states s = P(h²⁴), k = 256:
-   - Baseline references: PCA-256 erank/dim 0.93, PR/dim 0.13–0.23; centered anisotropy ≈ 0.
-   - Alarm if erank(s)/k < 0.5, PR(s)/k < 0.05, or the mean cross-document cosine of the monitor's uncentered
-     projected states exceeds 0.9.
+   - Baseline references, measured with the monitor's own code on its monitor batch (`reports/e2_prep.md` §6.1):
+     - erank/k ≥ 0.89 for every projection and trained model
+     - PR 22–98, the lowest for PCA-256 at 5B/10B
+     - uncentered anisotropy 0.6–0.84, rising with training. An earlier draft used centered PCA numbers, which put
+       anisotropy at ≈ 0.
+   - Alarm if erank(s)/k < 0.5, PR(s) < 10, or the uncentered anisotropy exceeds 0.95.
    - Alarms are reported, not stopping (`docs/prereg/E2_screen.md` §7).
 8. **Confidence overall:** moderate.
    - The evidence is consistent across seeds 0/1 and across 2.5B/5B/10B.
-   - Open items: 5B cross-seed CKA, the X3 redo, X4/X5.
+   - Open item: the 2.5B cross-seed pairs with seeds 3–4 (final G1(b) at 2.5B).
+11. **Design issues found by the pre-launch calibration** (`reports/e2_prep.md` §6). They come from the E2 prep, not
+    from E1, and the proposal there is not adopted:
+    - VICReg on the raw residual stream dominates the aux gradient.
+    - With the self-target, P is trained only by VICReg.
+    - At λ = 0.1 the prediction gradient is 0.03–0.4% of CE's.
+    - Proposed: normalize h^src before P, keep VICReg off the backbone, and set the λ cap to 2.0.
 9. **Slow-context share (X2, X3):** at the candidate layers, the k = 8 and k = 16 targets are predicted at least as
    well by a running mean of past states as by the current state (§8). Their extra state information is ≈ 0.007 and
    ≈ 0.001 respectively.
