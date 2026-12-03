@@ -121,6 +121,9 @@ def influence(cfg: dict, model_id: str, n_id: int = 64, n_ood: int = 32, R: int 
                 acc[l].append(cur[l])
         raw[name] = acc
         res["sets"][name] = {l: summarize_curves(np.concatenate(acc[l]), DISTANCES) for l in layers}
+        # per target position (256 / 384 / 511): does the far uptick track the distance to the document start? (N9)
+        res.setdefault("sets_by_target", {})[name] = {
+            l: {str(t): summarize_curves(np.stack(acc[l])[:, j], DISTANCES) for j, t in enumerate(TARGETS)} for l in layers}
     # BF16 vs FP32 check on a few documents (normalized curves within 5%)
     ref = to_fp32_reference(X.load_model(cfg, model_id))
     diffs = []
