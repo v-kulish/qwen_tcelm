@@ -173,3 +173,104 @@ Intermediate outcomes are reported as named:
 - **This is not adopted.** It needs the owner's decision. The rules above stay as written until a dated amendment
   adopts or rejects the proposal.
 
+
+### 2026-12-03 (late evening, before any E2 run): screen redesign, ADOPTED
+- **Source:** the planning agent's decisions, final for the screen (`docs/E2_design_decisions_2026-12-03.md`). They
+  answer `reports/E2_design_questions_2026-12-03.md`.
+- **Owner:** approved the run order, the conditional rules, the 55 GPU-h cap and the ~1 GPU-h pilot.
+- **Supersedes:** the "pending proposal" above (option B, VICReg on P only, is dropped), §3's variant list and fixed
+  hyperparameters, and §5's promotion rule where stated below.
+
+**Target space** (identical for targets, the EMA teacher and the monitor):
+1. u_t = RMSNorm_noparam(h^src_t), with h^src the layer-24 output (layer 26 is the alternate).
+2. c_t = u_t − μ.
+   - μ is a running mean of u, updated once per optimizer step from the global-batch mean (accumulated over
+     micro-batches, all-reduced), with EMA decay 0.99.
+   - It is bias-corrected, μ / (1 − 0.99ⁿ). Within a step it is fixed at its value from the previous step, with no
+     centering before the first update.
+   - It is stored in checkpoints and has no gradient.
+3. z_t = normalize_L2(P c_t). P is a fixed random matrix with orthonormal rows (1024 → 256), seed 20261203, never
+   trained, saved in checkpoints.
+4. Targets: stopgrad(z_{t+k}). Predictions: normalize_L2(g_k(h^final_t)), with g_k a 2-layer MLP (1024 → 1024 → 256,
+   SiLU).
+5. Loss: Σ_k w_k · mean over valid pairs (1 − cos), with `same_doc(k)` masks.
+   - Horizons k ∈ {1, 2, 4, 8, 16} with weights {1, 1, 1, 1, 0.5}.
+   - **No VICReg.**
+
+Code: `FutureStateLoss(source_norm, center, proj_init="orthonormal", proj_trainable=False, weight_sum_norm=False,
+shuffle_targets)`. Tests: running-mean invariance to the micro-batch split; P fixed, saved and outside the optimizer;
+shuffled targets never from the same sequence; baseline bit-identity with all flags off.
+
+**Dose (calibrated 2026-12-03, Spark, frozen-baseline method).**
+- r = |∇aux| / |∇CE| at all backbone parameters, at weight 1, after 400 head steps. The median per micro-batch is the
+  dashboard's definition. Data: `reports/e2_lambda_calibration/*_fs-final_L24.json` and `*_mtp_L24.json`.
+
+| Checkpoint | r, future-state (final design) | r, MTP (t+2) | ratio FS / MTP |
+|---|---|---|---|
+| `s0_1.0B_s` | 0.534 | 2.195 | 0.243 |
+| `s0_2.0B_s` (defines the dose) | **0.736** | **2.935** | 0.251 |
+| `s0_2.5B_d` | 1.271 | 4.397 | 0.289 |
+
+- **λ_ref = 0.07 / 0.736 = 0.0952.** The doses are λ_ref/4 = 0.0238, λ_ref = 0.0952, 4·λ_ref = 0.381 (≈ 1.75%, 7%, 28%
+  of CE's gradient at 2.0B).
+- **MTP weight = 0.07 / 2.935 = 0.0239.** The D-014 weight of 0.3 would be a dose of ≈ 0.88.
+- **Drift, documented as asked:**
+  - r rises over training, ×1.4 from 1.0B to 2.0B and ×1.7 from 2.0B to the decayed 2.5B: CE's gradient shrinks in
+    the decay. So the fixed λ_ref gives ≈ 5% early, 7% in the late stable phase and ≈ 12% at the end of the decay.
+  - The ratio of mean gradients is noisier: 0.95 / 0.55 / 3.51.
+  - Future-state and MTP drift together (FS/MTP ratio 0.24–0.29), so the matched doses stay matched over the run.
+  - Fixed λ, as decided. The adaptive alternative (D) is rejected.
+- Warmup: 500 steps from 0 to λ.
+
+**Runs** (d2.5B protocol, seed 0, LR 4e-3, monitor every 250 steps; `configs/train/e2/run{n}.yaml`):
+
+| Run | Variant | Weight |
+|---|---|---|
+| 1 | MTP control (t+2) | 0.0239 |
+| 2 | shuffled-target control: targets from the next sequence of the micro-batch, same offset and masks | λ_ref |
+| 3 | main, multi-horizon, self-target | λ_ref |
+| 4 | main, low dose | λ_ref/4 |
+| 5 | main, high dose | 4·λ_ref |
+| 6 | EMA teacher (EMA of layers ≤ 24, decay 0.999) | λ_ref |
+| 7 | next-state only (k = 1) | λ_ref |
+
+The parameter-matched MLP control is removed.
+
+**Order and conditions (owner-approved, fixed before any run):** pilot → 3 → 1 → 5 → 2 → 4 → 6 → 7.
+- **Run 4** runs only if run 5 is worse than run 3 by > 2 × SD (baseline seeds) on either primary metric.
+- **Run 7** runs only if the main variant meets promotion rule 3(a)–(b) at some dose, and only within the cap. If run 4
+  also ran, the owner decides.
+- **Gates:** `scripts/e2_gate.py`, as queue commands. Each decision is logged with its numbers in
+  `reports/e2_screen/decisions.jsonl` before the next job, mirrored into DECISIONS.md, and tested in
+  `tests/test_e2_gate.py`.
+- **Cap: 55 GPU-h.** The unconditional path is ≈ 41.5 GPU-h including the pilot.
+- **Iso-FLOP:** if run 6 beats run 3, it also needs a baseline at 1.25× tokens before promotion. That is not covered
+  by the cap; the owner decides.
+
+**Pilot (owner-approved, ~1 GPU-h):**
+- 300 steps of run 3 from scratch at full batch, with the monitor and diagnostics every 50 steps
+  (`configs/train/e2/pilot.yaml`).
+- Checks: no NaN/Inf; the λ warmup; the monitor budget; tokens/s and peak memory; μ moving fast early and then
+  settling (logged as `aux/future_state/mu_norm`).
+- Reported before the screen. The pilot is not a result.
+
+**Promotion rule (amends §5):**
+1. Primary metrics: unchanged.
+2. Threshold: T = 2 × SD with n = 5; max(2 × SD, range) if n = 3.
+3. Promotable if:
+   - (a) at least one dose passes T on both primary metrics;
+   - (b) it beats both controls (MTP-matched and shuffled-target) by more than T;
+   - (c) no other validation set regresses by more than 2 × SD;
+   - (d) LAMBADA and HellaSwag are within 2 SE (unchanged).
+4. Dose family: a winner needs the adjacent dose (run 5, or run 4 if it ran) to show an effect in the same direction
+   on both primary metrics. No claim is made before 10B confirmation with 2 seeds.
+5. Effect sizes are also reported as a percentage of the baseline's 2.5B → 5B gain (≈ 0.037 bpb on `val_fwe_clean`).
+6. Kill criterion: no variant, at any dose, beats both controls → latent future-state prediction is dropped from the
+   core architecture at this scale. Report it with the dose-response curve.
+
+**Collapse alarms:** erank/k < 0.5, PR < 10, anisotropy > 0.95. Reported, not stopping.
+
+**After the screen (diagnostics, not part of the promotion rule):**
+- X2 and X3 on the decayed E2 models, against the 5 baseline seeds
+- per-horizon loss curves
+- the monitor's ρ for the learned field (input to EJ)

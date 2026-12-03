@@ -2,8 +2,8 @@
 include:
 - run2.yaml
 run:
-  name: e2_r2_ce_mtp_d2p5B
-  branch_of: e2_r2_ce_mtp@1907
+  name: e2_r2_shuffled_target_d2p5B
+  branch_of: e2_r2_shuffled_target@1907
 train:
   total_steps: 2384
   decay_start: 1907

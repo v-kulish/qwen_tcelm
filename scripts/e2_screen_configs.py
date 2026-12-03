@@ -1,72 +1,78 @@
-"""Generate the E2 screen configs and queue (docs/TASK_E1_addons_E2_prep.md §4.4; E1 TASK §4). Not launched.
+"""Generate the E2 screen configs and queue (docs/prereg/E2_screen.md with the amendment of 2026-12-03; planning-agent
+decisions 2026-12-03, `reports/E2_design_decisions_2026-12-03.md`). Not launched.
 
-  python scripts/e2_screen_configs.py [--layer L --dim K --horizons 1 2 4 8 16 --alt-dim K2 --width W]
+  python scripts/e2_screen_configs.py --lambda-ref L --mtp-weight W
 
-Without arguments the E1-dependent values stay placeholders (source_layer -1: FutureStateLoss refuses to run). Runs, each
-on the d2.5B protocol (trunk to step 1,907 with a hard stop, 477-step decay branch, full H100 eval suite), seed 0:
-  1 CE + parameter-matched MLP (extra_mlp_params = the added parameters of the largest E2 variant)
-  2 CE + MTP (token t+2, D-014)
-  3 CE + next-state (h = 1), self-target
-  4 CE + multi-horizon, self-target
-  5 CE + multi-horizon, EMA teacher
-  6 (optional) the better of 4/5 with E1's alternate projection dimension (filled in after 4/5)
-Writes configs/train/e2/run{n}.yaml, run{n}_d2p5B.yaml and configs/queues/e2_screen.queue.
+Every run uses the d2.5B protocol (trunk to step 1,907 with a hard stop, 477-step decay branch, full H100 eval suite),
+seed 0, LR 4e-3, the dynamics monitor every 250 steps. Target space (decision §2): RMSNorm of the layer-24 state,
+running-mean centering, fixed random orthonormal P (k = 256, recorded seed), L2 normalization, no VICReg; heads
+d -> d -> 256 (SiLU) from the final hidden state; horizons {1, 2, 4, 8, 16} with weights {1, 1, 1, 1, 0.5};
+loss = sum_k w_k mean(1 - cos).
+
+  run 1  MTP control (token t+2), weight matched to the dose 0.07 (w * r_MTP = 0.07 at s0_2.0B_s)
+  run 2  shuffled-target control (targets from another sequence), lambda_ref
+  run 3  main: multi-horizon, self-target, lambda_ref (dose 0.07 at s0_2.0B_s)
+  run 4  main, low dose: lambda_ref / 4
+  run 5  main, high dose: 4 * lambda_ref
+  run 6  multi-horizon, EMA teacher (EMA of layers <= 24), lambda_ref
+  run 7  (conditional) next-state only (k = 1), self-target, lambda_ref
+Queue order (owner-approved, planning-agent decisions §5): 3, 1, 5, 2, [gate] 4, 6, [gate] 7. Run 4 runs only if run 5
+is worse than run 3 by > 2 SD on either primary metric; run 7 only if the main variant meets promotion rule 3(a)-(b)
+within the 55 GPU-h cap (scripts/e2_gate.py; skipped runs get queue markers).
+Also writes the pilot config (run 3's config, 300 steps from scratch, full batch).
+Writes configs/train/e2/run{n}.yaml, run{n}_d2p5B.yaml, pilot.yaml, configs/queues/e2_screen.queue, e2_pilot.queue.
 """
 import argparse
 from pathlib import Path
 
 import yaml
 
-D_MODEL = 1024
+LAYER, K, WIDTH, PROJ_SEED = 24, 256, 1024, 20261203
+HORIZONS, WEIGHTS = [1, 2, 4, 8, 16], [1.0, 1.0, 1.0, 1.0, 0.5]
+EST = {"self": 7.6, "ema": 9.3, "mtp": 8.4}  # GPU-h per run (d2.5B protocol + eval), reports/e2_prep.md §3
 
 
-def added_params(dim: int, width: int, horizons) -> int:
-    proj = D_MODEL * dim
-    head = D_MODEL * width + width + width * dim + dim
-    return proj + len(horizons) * head
+def fs_aux(lam: float, warmup: int, target="self", horizons=HORIZONS, weights=WEIGHTS, shuffle=False):
+    kw = {"source_layer": LAYER, "proj_dim": K, "l2norm": True, "horizons": horizons, "horizon_weights": weights,
+          "predictor_width": WIDTH, "predictor_input": "final", "target": target, "ema_decay": 0.999,
+          "source_norm": True, "center": True, "center_decay": 0.99, "proj_init": "orthonormal",
+          "proj_seed": PROJ_SEED, "proj_trainable": False, "weight_sum_norm": False,
+          "vicreg_var": 0.0, "vicreg_cov": 0.0, "shuffle_targets": shuffle}
+    return [{"name": "future_state", "module": "tcelm.e2.future_state:FutureStateLoss", "weight": lam,
+             "warmup_steps": warmup, "kwargs": kw}]
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--layer", type=int, default=-1)
-    ap.add_argument("--dim", type=int, default=256)
-    ap.add_argument("--alt-dim", type=int, default=-1)
-    ap.add_argument("--horizons", type=int, nargs="+", default=[1, 2, 4, 8, 16])
-    ap.add_argument("--width", type=int, default=1024)
-    ap.add_argument("--weight", type=float, default=0.1)
+    ap.add_argument("--lambda-ref", type=float, required=True, help="dose 0.07 at s0_2.0B_s (calibrated)")
+    ap.add_argument("--mtp-weight", type=float, required=True, help="MTP weight for dose 0.07 at s0_2.0B_s")
     ap.add_argument("--warmup", type=int, default=500)
-    ap.add_argument("--ema-decay", type=float, default=0.999)
-    ap.add_argument("--vicreg", type=float, default=0.04)
     a = ap.parse_args()
     out = Path("configs/train/e2")
     out.mkdir(parents=True, exist_ok=True)
-
-    def fs(horizons, target, dim):
-        return [{"name": "future_state", "module": "tcelm.e2.future_state:FutureStateLoss", "weight": a.weight,
-                 "warmup_steps": a.warmup,
-                 "kwargs": {"source_layer": a.layer, "proj_dim": dim, "l2norm": True, "horizons": horizons,
-                            "predictor_width": a.width, "predictor_input": "final", "target": target,
-                            "ema_decay": a.ema_decay, "vicreg_var": a.vicreg, "vicreg_cov": a.vicreg}}]
-
-    biggest = added_params(a.dim, a.width, a.horizons)
-    runs = {
-        1: ("ce_param_matched_mlp", {"model": {"extra_mlp_params": biggest}}),
-        2: ("ce_mtp", {"model": {"mtp": {"enabled": True}}}),
-        3: ("ce_next_state_self", {"aux": fs([1], "self", a.dim)}),
-        4: ("ce_multi_horizon_self", {"aux": fs(a.horizons, "self", a.dim)}),
-        5: ("ce_multi_horizon_ema", {"aux": fs(a.horizons, "ema", a.dim)}),
+    for f in out.glob("run*.yaml"):
+        f.unlink()  # regenerated from scratch (the earlier placeholder screen had a different run list)
+    L = a.lambda_ref
+    runs = {  # queue order (owner-approved): 3, 1, 5, 2, [gate] 4, 6, [gate] 7
+        3: ("main_lref", {"aux": fs_aux(L, a.warmup)}, "self"),
+        1: ("mtp_matched", {"model": {"mtp": {"enabled": True, "loss_weight": a.mtp_weight}}}, "mtp"),
+        5: ("main_high", {"aux": fs_aux(4 * L, a.warmup)}, "self"),
+        2: ("shuffled_target", {"aux": fs_aux(L, a.warmup, shuffle=True)}, "self"),
+        4: ("main_low", {"aux": fs_aux(L / 4, a.warmup)}, "self"),
+        6: ("ema_teacher", {"aux": fs_aux(L, a.warmup, target="ema")}, "ema"),
+        7: ("next_state_k1", {"aux": fs_aux(L, a.warmup, horizons=[1], weights=[1.0])}, "self"),
     }
-    if a.alt_dim > 0:
-        runs[6] = ("multi_horizon_alt_dim", {"aux": fs(a.horizons, "self", a.alt_dim)})  # target set after 4/5
-    q = ["# E2 screen on tcelm-a (TASK add-ons §4.4). PREPARED, NOT LAUNCHED: needs the G1 verdict, the accepted E2",
-         "# recommendation (fills the placeholders) and the owner's go. d2.5B protocol per run, seed 0.",
-         f"# Estimate: ~7.75 GPU-h per run (baseline cost: trunk 5.75 h + branch 1.5 h + eval 0.5 h); the EMA run ~9.6 GPU-h",
-         "# (teacher forward: +25% time, reports/e2_prep.md). Runs 1-5: ~41 GPU-h; with run 6: ~50 GPU-h.",
-         "@cmd e2_check_placeholders \"$PYTHON\" -c \"import sys,yaml,glob; sys.exit(any((yaml.safe_load(open(f)).get('aux') or "
-         "[{}])[0].get('kwargs',{}).get('source_layer',0)<0 for f in glob.glob('configs/train/e2/run*.yaml')))\""]
-    for n, (tag, body) in runs.items():
+    uncond = sum(EST[k] for n, (_, _, k) in runs.items() if n not in (4, 7))
+    q = ["# E2 screen on tcelm-a (docs/prereg/E2_screen.md + amendment 2026-12-03). PREPARED, NOT LAUNCHED: needs the",
+         "# owner's go after the pilot report. Order 3, 1, 5, 2, [gate] 4, 6, [gate] 7. d2.5B protocol per run, seed 0.",
+         f"# lambda_ref = {L:.4g} (dose 0.07 at s0_2.0B_s), MTP weight = {a.mtp_weight:.4g}. Estimate: ~{uncond:.1f} GPU-h"
+         f" unconditional, +{EST['self']} per conditional run; cap 55 GPU-h (owner)."]
+    for n, (tag, body, _) in runs.items():
+        if n in (4, 7):
+            q.append(f"@cmd gate_run{n} \"$PYTHON\" scripts/e2_gate.py run{n}")
         name = f"e2_r{n}_{tag}"
-        trunk = {"include": ["../baseline.yaml"], "run": {"name": name}, "train": {"export_every_tokens": 0.0, "e2_monitor_every": 250}, **body}
+        trunk = {"include": ["../baseline.yaml"], "run": {"name": name},
+                 "train": {"export_every_tokens": 0.0, "e2_monitor_every": 250}, **body}
         (out / f"run{n}.yaml").write_text(f"# E2 screen run {n}: {tag} (generated by scripts/e2_screen_configs.py)\n"
                                           + yaml.safe_dump(trunk, sort_keys=False))
         branch = {"include": [f"run{n}.yaml"], "run": {"name": f"{name}_d2p5B", "branch_of": f"{name}@1907"},
@@ -79,8 +85,16 @@ def main():
               f"@cmd eval_{name} scripts/eval_h100.sh {name}_d2p5B 0 e2r{n}",
               f"@cmd prune_{name} scripts/p6_prune.sh {name} {name}_d2p5B"]
     Path("configs/queues/e2_screen.queue").write_text("\n".join(q) + "\n")
-    print(f"wrote {len(runs)} runs; parameter-matched MLP = {biggest:,} params; placeholders: "
-          f"{'yes (source_layer -1)' if a.layer < 0 else 'filled'}")
+    pilot = {"include": ["run3.yaml"], "run": {"name": "e2_pilot"},
+             "train": {"stop_after_steps": 300, "e2_monitor_every": 50, "diag_every": 50, "ckpt_milestones": [],
+                       "ckpt_every": 0, "ckpt_every_minutes": 0.0, "export_final": False}}
+    (out / "pilot.yaml").write_text("# E2 pilot (planning-agent decisions §5.1): run 3's config, 300 steps from scratch,\n"
+                                    "# full batch, monitor and diagnostics every 50 steps. Engineering check, not a result.\n"
+                                    + yaml.safe_dump(pilot, sort_keys=False))
+    Path("configs/queues/e2_pilot.queue").write_text(
+        "# E2 pilot on tcelm-a (owner-approved, ~1 GPU-h): 300 steps of run 3 from scratch at full batch\n"
+        "configs/train/e2/pilot.yaml e2_pilot\n")
+    print(f"wrote {len(runs)} runs + pilot; lambda_ref {L:.4g}, MTP weight {a.mtp_weight:.4g}; ~{uncond:.1f} GPU-h unconditional")
 
 
 if __name__ == "__main__":

@@ -638,3 +638,26 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **Owner's decision:** raise the limit to 400 GB (`configs/e1.yaml: cache_limit_gb`).
 - The 50%-of-free-disk cap in §8.2 still applies (~1 TB now). Nothing was deleted.
 - The two jobs were re-queued; their stopped logs are kept as `*.cachestop.log`.
+
+### D-046 E2 screen redesign adopted; dose calibration; gates (2026-12-03 late evening)
+- **Decisions:** the planning agent's (`docs/E2_design_decisions_2026-12-03.md`), owner-approved (run order,
+  conditions, 55 GPU-h cap, ~1 GPU-h pilot). Recorded as a dated amendment in `docs/prereg/E2_screen.md`.
+- **Target space:** RMSNorm of the layer-24 output, then running-mean centering (once per step, global-batch mean,
+  EMA 0.99, bias-corrected, in checkpoints), then a fixed orthonormal P (seed 20261203). Plus L2 normalization, no
+  VICReg, horizon weights {1, 1, 1, 1, 0.5}, unnormalized weighted sum.
+- **Controls:** a shuffled-target control (next sequence of the micro-batch) replaces the parameter-matched MLP; MTP
+  is dose-matched.
+- **Dose calibration** (frozen baselines, 400 head steps, median per-micro-batch gradient ratio):
+  - r_FS = 0.534 / 0.736 / 1.271 and r_MTP = 2.195 / 2.935 / 4.397 at 1.0B / 2.0B / 2.5B_d.
+  - So **λ_ref = 0.0952** and the **MTP weight = 0.0239**, both for a dose of 0.07 at `s0_2.0B_s`.
+- **Notes on the calibration:**
+  - With centering, r is ~20× larger than with source normalization alone: the targets lose the trivial mean
+    direction, and the loss is the unnormalized sum.
+  - r drifts upward over training, ×2.4 from 1.0B to 2.5B_d, because CE's gradient shrinks in the decay. The planner's
+    premise ("r much more stable with normalization") held for the srcnorm-only design but not for the final one.
+    Fixed λ is kept as decided; the drift is documented.
+  - Future-state and MTP drift together, so the matching holds.
+- **Gates:** `scripts/e2_gate.py` evaluates the pre-registered conditions for runs 4 and 7 from the H100 evals,
+  logs each decision with its numbers, and marks skipped runs for `run_job`. Tests: `tests/test_e2_gate.py`.
+- Configs and queues regenerated (`scripts/e2_screen_configs.py --lambda-ref 0.0952 --mtp-weight 0.0239`).
+  Order: 3, 1, 5, 2, gate, 4, 6, gate, 7. Plus a pilot config and queue.

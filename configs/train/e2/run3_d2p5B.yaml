@@ -2,8 +2,8 @@
 include:
 - run3.yaml
 run:
-  name: e2_r3_ce_next_state_self_d2p5B
-  branch_of: e2_r3_ce_next_state_self@1907
+  name: e2_r3_main_lref_d2p5B
+  branch_of: e2_r3_main_lref@1907
 train:
   total_steps: 2384
   decay_start: 1907

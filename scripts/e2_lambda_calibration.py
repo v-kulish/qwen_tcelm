@@ -80,7 +80,7 @@ def main():
         ref = TCELM(mcfg, init_seed=0)  # MTP head initialised exactly as in an E2 MTP run (seed 0)
         model.mtp = ref.mtp.cuda().float()
         del ref
-        model.cfg.mtp.loss_weight = 0.0  # out.loss = CE + z only; the MTP loss is read from out.mtp_ce
+        model.cfg.mtp.loss_weight = 0.0  # not used: the MTP loss is computed in aux_loss (forward gets no mtp_labels)
         for p in model.mtp.parameters():
             p.requires_grad_(True)
         head_params = list(model.mtp.parameters())
@@ -102,11 +102,23 @@ def main():
         if aux is not None:
             return model(mb.input_ids, mb.cu_seqlens, labels=mb.labels if labels else None,
                          return_hidden_layers=list(aux.hidden_layers), **kw)
-        return model(mb.input_ids, mb.cu_seqlens, labels=mb.labels, mtp_labels=mtp_labels_from(mb.labels, mb.cu_seqlens),
-                     **kw)
+        return model(mb.input_ids, mb.cu_seqlens, labels=mb.labels, return_hidden_layers=[len(model.layers)], **kw)
 
     def aux_loss(out, mb, step):
-        return aux(out, mb, step) if aux is not None else out.mtp_ce
+        if aux is not None:
+            return aux(out, mb, step)
+        # the MTP loss exactly as TCELM.forward computes it (there `ce` is returned detached, only the weighted sum
+        # carries a gradient), from the final pre-norm state h_last
+        from tcelm.model.loss import chunked_linear_ce
+
+        h_last = out.hidden_layers[len(model.layers)]
+        n = mb.input_ids.reshape(-1).shape[0]
+        ctx = model.make_context(mb.cu_seqlens, n, None, mb.max_seqlen)
+        next_emb = model.embed_tokens(mb.labels.clamp(min=0)).to(h_last.dtype)
+        hm = model.mtp(h_last, next_emb, ctx)
+        mloss, _, _ = chunked_linear_ce(hm, model.output_weight, mtp_labels_from(mb.labels, mb.cu_seqlens), z_coef=0.0,
+                                        chunk=tc.train.ce_chunk_tokens, bias=model.logit_bias(), w_lp=model._out_w_lp)
+        return mloss
 
     # ------------------------------------------------------------------ 1. head phase (backbone frozen)
     log = []

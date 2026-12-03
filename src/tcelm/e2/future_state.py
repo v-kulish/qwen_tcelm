@@ -247,6 +247,8 @@ class FutureStateLoss(AuxLoss):
             v, c = vicreg_terms(z if self.vicreg_backbone_grad else self.proj(hs.detach()))
             items["vicreg_var"], items["vicreg_cov"] = v.detach(), c.detach()
             total = total + self.vicreg_var * v + self.vicreg_cov * c
+        if self.center and int(self.mu_updates) > 0:  # pilot check: the running mean moves fast early, then settles
+            items["mu_norm"] = (self.mu / (1.0 - self.center_decay ** int(self.mu_updates))).norm().detach()
         self.log_items = items
         return total
 

@@ -1,0 +1,2 @@
+# E2 pilot on tcelm-a (owner-approved, ~1 GPU-h): 300 steps of run 3 from scratch at full batch
+configs/train/e2/pilot.yaml e2_pilot

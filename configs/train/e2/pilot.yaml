@@ -1,0 +1,14 @@
+# E2 pilot (planning-agent decisions §5.1): run 3's config, 300 steps from scratch,
+# full batch, monitor and diagnostics every 50 steps. Engineering check, not a result.
+include:
+- run3.yaml
+run:
+  name: e2_pilot
+train:
+  stop_after_steps: 300
+  e2_monitor_every: 50
+  diag_every: 50
+  ckpt_milestones: []
+  ckpt_every: 0
+  ckpt_every_minutes: 0.0
+  export_final: false

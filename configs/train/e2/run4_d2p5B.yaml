@@ -2,8 +2,8 @@
 include:
 - run4.yaml
 run:
-  name: e2_r4_ce_multi_horizon_self_d2p5B
-  branch_of: e2_r4_ce_multi_horizon_self@1907
+  name: e2_r4_main_low_d2p5B
+  branch_of: e2_r4_main_low@1907
 train:
   total_steps: 2384
   decay_start: 1907
