@@ -143,3 +143,6 @@ n7_s1_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s1_2.5B_d
 n7_s2_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s2_2.5B_d
 n7_s3_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s3_2.5B_d
 n9_influence_pt_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt s0_10B_d
+# A1 track N8: document-opening anchoring
+n8_s0_10B_d .venv/bin/python -m tcelm.analysis.anchoring s0_10B_d
+n8_s0_2.5B_d .venv/bin/python -m tcelm.analysis.anchoring s0_2.5B_d
