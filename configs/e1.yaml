@@ -2,7 +2,7 @@
 # phase d = decayed, s = stable phase (LR at peak), m = mid-decay; s0_init = seed 0's step-0 parameters.
 e1_seed: 20261202
 cache_dir: analysis_cache/e1          # not in git; manifest of file hashes inside (TASK §8.2)
-cache_limit_gb: 300
+cache_limit_gb: 400   # raised from 300 by the owner, 2026-12-03 (D-045); TASK_P6_E1 §8.2 also caps it at 50% of free disk
 out_metrics: reports/E1_metrics.json
 out_figs: reports/E1_figs
 data:

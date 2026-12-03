@@ -626,3 +626,15 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   backbone, λ cap 2.0. It needs the owner's decision.
 - **Process slip:** the 20-s bit-identity test ran while a Spark calibration job was on the GPU. That breaks the
   one-GPU-job rule; the test model is tiny, so memory was never at risk. Tests now go through the queue.
+
+### D-045 E1 cache limit raised to 400 GB (owner, 2026-12-03 21:50)
+- **Trigger:** the E1 cache guard (TASK_P6_E1 §8.2 / §12.5) stopped S6 F3 and X3 for `s3_2.5B_d`. The cache was at
+  288 GB, the jobs needed about 25 GB more, and the limit was 300 GB.
+- **What fills it:** about 140 GB is the X1–X3 feature caches (`dyn/`) of 8 models, kept as the add-ons TASK asks
+  until the E1 report is final. The rest is the E1 core caches. The disk had 2.1 TB free.
+- **Options put to the owner:**
+  - delete the 5B seed models' X3 feature caches (28 GB; re-extractable in ~10 min each)
+  - raise the limit
+- **Owner's decision:** raise the limit to 400 GB (`configs/e1.yaml: cache_limit_gb`).
+- The 50%-of-free-disk cap in §8.2 still applies (~1 TB now). Nothing was deleted.
+- The two jobs were re-queued; their stopped logs are kept as `*.cachestop.log`.
