@@ -289,3 +289,26 @@ The parameter-matched MLP control is removed.
 - **MTP weight 0.0239:** a breakdown of both ratios by parameter group (tied embedding/LM-head, layers 1–28, rest) is
   running. If MTP's ratio is dominated by the embedding matrix, the MTP weight is re-matched on the layers' ratio
   before run 1, recorded in a further dated note. This does not block the pilot.
+
+### 2026-12-04 00:40 (before any E2 run): realized dose, MTP group rule, paired analysis (TASK_roadmap_2026-12-04 N1–N3)
+- **N1, realized-dose logging** (pilot and every screen run).
+  - **When and how:** on every monitor step (every 250 steps), the trainer accumulates the auxiliary gradient
+    separately over the micro-batches. That is λ · ∇aux, or the weighted MTP term in run 1. It logs
+    `dose/ratio_{backbone, layers, embedding, other}` = |mean ∇aux| / |mean ∇CE| on the **global-batch mean
+    gradients**, then adds the auxiliary gradient back before clipping. The update is unchanged up to
+    floating-point summation order (test `test_realized_dose_logging`).
+  - **Reported per run:** the dose trajectory, and its mean over the stable phase (steps ≤ 1,907) and the decay
+    phase.
+  - **Dose flag** (reported, not stopping): a run whose realized backbone ratio exceeds 0.5 on more than 10% of
+    monitor steps.
+  - The dose-response analysis uses realized mean doses as well as the nominal multipliers.
+- **N2, MTP weight rule.** From the parameter-group calibration at `s0_2.0B_s`: if MTP's ratio on layers 1–28
+  differs by more than ×1.5 from what its total-ratio weight implies, the MTP weight is re-matched on the layers:
+  w = λ_ref · r_FS,layers / r_MTP,layers. Otherwise it stays 0.0239. The numbers and the outcome are recorded in the
+  next dated note, before run 1.
+- **N3, paired analysis** (pre-registered secondary; promotion uses the primary rule unchanged):
+  - **Per document:** each E2 run's per-document bpb difference against each baseline seed's d2.5B model on
+    identical documents (`val_fwe_clean`, `val_web_raw`). Mean paired difference with a document-bootstrap 95% CI
+    (1,000 resamples), per seed and pooled over the seeds.
+  - **Per step, descriptive:** the training-loss difference against the baseline seeds on the shared batches (the
+    data order is identical).

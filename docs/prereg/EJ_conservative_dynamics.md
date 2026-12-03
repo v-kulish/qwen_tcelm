@@ -116,3 +116,14 @@ dilution factor.
 ## 8. Amendments
 
 (none yet)
+
+## Amendment 2026-12-04 (before the E2 screen): mandatory accompanying measures (TASK_roadmap_2026-12-04 N5)
+The pre-registered verdict on ρ(A₁ − I) stays. Every EJ verdict also reports:
+- **ρ(A₁);**
+- **the eigenvalue split** into real slow eigenvalues (|Im λ| ≤ 0.05) and complex fast ones, with their counts and
+  magnitude ranges;
+- **the oracle-context decomposition** (N7): X3 on the residual e_t = z_t − μ_doc;
+- **the identity-term caveat:** weak predictability makes J ≈ −I, which is symmetric, so that contraction alone
+  lowers ρ(J).
+
+For the E2 half of EJ, the same measures are applied to the learned field.
