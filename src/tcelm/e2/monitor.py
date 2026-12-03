@@ -29,6 +29,22 @@ def monitor_batch(val_dir: str, set_name: str = "val_fwe_small", n_seqs: int = 6
     return src.collate(list(range(n_seqs)))
 
 
+def collapse_metrics(s: torch.Tensor, cu_seqlens: torch.Tensor, seed: int, n_pairs: int = 4096) -> tuple[dict, torch.Tensor]:
+    """Collapse alarms on projected states s [N, k]: effective rank and participation ratio of their (centered)
+    covariance, and anisotropy = mean cosine of random cross-document pairs of the (uncentered) states. Returns
+    (metrics, covariance). Used by E2Monitor and by scripts/e2_alarm_calibration.py (same definitions)."""
+    c = torch.cov(s.T.double())
+    lam = torch.linalg.eigvalsh(c).clamp(min=0)
+    res = {"erank": erank_from_eigs(lam), "pr": participation_ratio(lam)}
+    seg = segment_ids(cu_seqlens, s.shape[0])
+    g = torch.Generator(device=s.device).manual_seed(seed)
+    i = torch.randint(0, s.shape[0], (n_pairs,), generator=g, device=s.device)
+    j = torch.randint(0, s.shape[0], (n_pairs,), generator=g, device=s.device)
+    ok = seg[i] != seg[j]
+    res["anisotropy"] = float(F.cosine_similarity(s[i[ok]], s[j[ok]], dim=-1).mean())
+    return res, c
+
+
 def field_dynamics(s: torch.Tensor, s_next_pred: torch.Tensor, cov: torch.Tensor, lam_rel: float = 1e-3) -> dict:
     """Ridge A with  W s^_{t+1} ~ A W s_t  (W = cov^{-1/2}); rho of A - I, persistent fraction, top-5 |lambda|."""
     w, U = torch.linalg.eigh(cov.double())
@@ -77,18 +93,9 @@ class E2Monitor:
             hs = out.hidden_layers[aux_module.source_layer]
             inp = out.hidden if aux_module.predictor_input == "final" else out.hidden_layers[int(aux_module.predictor_input)]
             s = aux_module.proj(hs).float()
-        res = {}
         # collapse alarms on the projected states
-        c = torch.cov(s.T.double())
+        res, c = collapse_metrics(s, b.cu_seqlens, step)
         self.cov = c if self.cov is None else self.ema * self.cov + (1 - self.ema) * c
-        lam = torch.linalg.eigvalsh(c).clamp(min=0)
-        res["erank"], res["pr"] = erank_from_eigs(lam), participation_ratio(lam)
-        seg = segment_ids(b.cu_seqlens, s.shape[0])
-        g = torch.Generator(device=s.device).manual_seed(step)
-        i = torch.randint(0, s.shape[0], (4096,), generator=g, device=s.device)
-        j = torch.randint(0, s.shape[0], (4096,), generator=g, device=s.device)
-        ok = seg[i] != seg[j]
-        res["anisotropy"] = float(F.cosine_similarity(s[i[ok]], s[j[ok]], dim=-1).mean())
         # learned-field dynamics (horizon 1)
         if "1" in aux_module.heads:
             m = same_doc(b.cu_seqlens, s.shape[0], 1)

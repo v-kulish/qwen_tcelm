@@ -61,3 +61,17 @@ s5_bench_ema1 .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/
 s5_bench_self1 .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_self.yaml run.name=e2_bench_self1 train.stop_after_steps=30 train.diag_every=0 train.e2_monitor_every=0
 s5_bench_base2 .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_baseline.yaml run.name=e2_bench_base2 train.stop_after_steps=30 train.diag_every=0
 s5_bench_ema2 .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_ema.yaml run.name=e2_bench_ema2 train.stop_after_steps=30 train.diag_every=0 train.e2_monitor_every=0
+# S6 (TASK add-ons §2): later models as they arrive. s1/s2 at 5B: F3 and X3 (core and pairs done by e1_seeds5);
+# X3 for s2_2.5B_d completes the 3-seed X3 at 2.5B (2026-12-03 15:55)
+s6_f3_s1_5B .venv/bin/python -m tcelm.analysis.run_stage f3 s1_5B_d
+s6_f3_s2_5B .venv/bin/python -m tcelm.analysis.run_stage f3 s2_5B_d
+s6_dyn_s1_5B .venv/bin/python -m tcelm.analysis.run_stage dyn s1_5B_d x3 keep
+s6_dyn_s2_5B .venv/bin/python -m tcelm.analysis.run_stage dyn s2_5B_d x3 keep
+s6_dyn_s2_2.5B .venv/bin/python -m tcelm.analysis.run_stage dyn s2_2.5B_d x3 keep
+# E2 pre-launch calibrations (owner's go, 2026-12-03 16:00): collapse-alarm references with the monitor's own code;
+# lambda calibration (aux/CE gradient ratio with trained heads, backbone frozen; not an E2 run). Short test first.
+e2cal_alarms .venv/bin/python scripts/e2_alarm_calibration.py
+e2cal_lambda_test .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --steps 3 --measure 1
+e2cal_lambda_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s
+e2cal_lambda_s0_1.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_1.0B_s
+e2cal_lambda_s0_2.5B_d .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.5B_d
