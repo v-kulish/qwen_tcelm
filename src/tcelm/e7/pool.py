@@ -86,22 +86,39 @@ def main():
         print(f"{src}: {len(pools[src][0]):,} docs >= {WIN} tokens", flush=True)
     # 13-gram filter against the full training stream
     allh = np.unique(np.concatenate([ngram_hashes(t, N_GRAM) for p in pools.values() for t in p[0]]))
-    tmp = Path("data/e7/.pool_hashes.npy")
-    tmp.parent.mkdir(parents=True, exist_ok=True)
-    np.save(tmp, allh)
-    tdir = Path("data/train")
-    found = []
-    with get_context("spawn").Pool(a.workers, initializer=_init, initargs=(str(tmp),)) as pool:
-        for i, f in enumerate(pool.imap_unordered(_scan, [(str(tdir / m["file"]), N_GRAM) for m in man["train"]["shards"]])):
-            found.append(f)
-            if i % 20 == 0:
-                print(f"  scanned {i + 1}/{len(man['train']['shards'])} shards", flush=True)
-    found = np.unique(np.concatenate(found))
-    tmp.unlink()
+    cache = Path("data/e7/.found_hashes.npy")  # the scan's result, keyed by the pool's hash set
+    key = Path("data/e7/.found_key.txt")
+    import hashlib
+
+    hkey = hashlib.sha256(allh.tobytes()).hexdigest()
+    if cache.exists() and key.exists() and key.read_text() == hkey:
+        found = np.load(cache)
+        print(f"  reusing the 13-gram scan ({len(found):,} hits)", flush=True)
+    else:
+        tmp = Path("data/e7/.pool_hashes.npy")
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        np.save(tmp, allh)
+        tdir = Path("data/train")
+        found = []
+        with get_context("spawn").Pool(a.workers, initializer=_init, initargs=(str(tmp),)) as pool:
+            for i, f in enumerate(pool.imap_unordered(_scan, [(str(tdir / m["file"]), N_GRAM) for m in man["train"]["shards"]])):
+                found.append(f)
+                if i % 20 == 0:
+                    print(f"  scanned {i + 1}/{len(man['train']['shards'])} shards", flush=True)
+        found = np.unique(np.concatenate(found))
+        tmp.unlink()
+        np.save(cache, found)
+        key.write_text(hkey)
     stats = {"window_tokens": WIN, "ngram": N_GRAM, "overlap_drop_threshold": 0.10, "sources": {}}
     keep = {}
     for src, (toks, ids) in pools.items():
-        ov = np.array([np.isin(ngram_hashes(t, N_GRAM), found).mean() for t in toks])
+        def frac_hit(t):  # sorted-array membership (np.isin re-sorts the large array on every call)
+            h = ngram_hashes(t, N_GRAM)
+            i = np.searchsorted(found, h)
+            i[i >= len(found)] = 0
+            return float((found[i] == h).mean()) if len(found) else 0.0
+
+        ov = np.array([frac_hit(t) for t in toks])
         ok = ov <= 0.10
         keep[src] = (toks[ok], ids[ok], ov[ok])
         stats["sources"][src] = {"file": FILES[src], "candidates": int(len(toks)), "dropped_overlap_gt_10pct": int((~ok).sum()),
