@@ -155,33 +155,48 @@ def main():
     gsum = {g: {"ce": 0.0, "aux": 0.0} for g in ("embedding", "layers", "other")}
     for p in params:
         p.requires_grad_(True)
-    flat = lambda gs: torch.cat([(g if g is not None else torch.zeros_like(p)).float().reshape(-1)
-                                 for g, p in zip(gs, params)])
-    sum_ce = sum_aux = None
+    # memory-lean (D-048): per-parameter accumulation, no flattened copies of the ~1.9 GB gradient vectors
+    sum_ce = [torch.zeros_like(p, dtype=torch.float32) for p in params]
+    sum_aux = [torch.zeros_like(p, dtype=torch.float32) for p in params]
     per = []
     for k in range(a.measure):
         mb = next_mb()
         with torch.autocast("cuda", dtype=torch.bfloat16):
             out = fwd(mb, labels=True)
             l_aux = aux_loss(out, mb, a.steps + k)
+        ce_val, aux_val = float(out.loss), float(l_aux)
         gl_ce = torch.autograd.grad(out.loss, params, retain_graph=True, allow_unused=True)
+        del out
+        grp = {g: {"ce": 0.0, "aux": 0.0, "dot": 0.0} for g in gsum}
+        tot = {"ce": 0.0, "aux": 0.0, "dot": 0.0}
+        sq_ce = []
+        for j, gc in enumerate(gl_ce):
+            if gc is not None:
+                gcf = gc.float()
+                sum_ce[j] += gcf
+                sq_ce.append(float(gcf.pow(2).sum()))
+            else:
+                sq_ce.append(0.0)
         gl_aux = torch.autograd.grad(l_aux, params, retain_graph=False, allow_unused=True)
-        grp = {g: {"ce": 0.0, "aux": 0.0} for g in gsum}
-        for gname, gc, ga in zip(group_of, gl_ce, gl_aux):
-            grp[gname]["ce"] += float(gc.float().pow(2).sum()) if gc is not None else 0.0
-            grp[gname]["aux"] += float(ga.float().pow(2).sum()) if ga is not None else 0.0
-        g_ce, g_aux = flat(gl_ce), flat(gl_aux)
+        for j, (gname, gc, ga) in enumerate(zip(group_of, gl_ce, gl_aux)):
+            c2 = sq_ce[j]
+            a2 = float(ga.float().pow(2).sum()) if ga is not None else 0.0
+            d = float((gc.float() * ga.float()).sum()) if (gc is not None and ga is not None) else 0.0
+            if ga is not None:
+                sum_aux[j] += ga.float()
+            for bucket in (grp[gname], tot):
+                bucket["ce"] += c2; bucket["aux"] += a2; bucket["dot"] += d
         del gl_ce, gl_aux
-        n_ce, n_aux = g_ce.norm().item(), g_aux.norm().item()
-        per.append({"ce_loss": float(out.loss), "aux_loss": float(l_aux), "g_ce": n_ce, "g_aux": n_aux,
-                    "ratio": n_aux / n_ce, "cos_aux_ce": float(F.cosine_similarity(g_aux, g_ce, dim=0)),
+        n_ce, n_aux = tot["ce"] ** 0.5, tot["aux"] ** 0.5
+        per.append({"ce_loss": ce_val, "aux_loss": aux_val, "g_ce": n_ce, "g_aux": n_aux,
+                    "ratio": n_aux / n_ce, "cos_aux_ce": tot["dot"] / max(n_ce * n_aux, 1e-30),
                     **{f"ratio_{g}": (v["aux"] ** 0.5) / max(v["ce"] ** 0.5, 1e-30) for g, v in grp.items()},
                     **{f"share_ce_{g}": v["ce"] / max(n_ce ** 2, 1e-30) for g, v in grp.items()},
                     **{f"share_aux_{g}": v["aux"] / max(n_aux ** 2, 1e-30) for g, v in grp.items()}})
-        sum_ce = g_ce if sum_ce is None else sum_ce + g_ce
-        sum_aux = g_aux if sum_aux is None else sum_aux + g_aux
-        del g_ce, g_aux, out
         print(json.dumps({k2: round(v, 5) for k2, v in per[-1].items()}), flush=True)
+    sce = sum(float(t.pow(2).sum()) for t in sum_ce) ** 0.5
+    sau = sum(float(t.pow(2).sum()) for t in sum_aux) ** 0.5
+    sdot = sum(float((x * y).sum()) for x, y in zip(sum_ce, sum_aux))
     r = float(np.median([x["ratio"] for x in per]))
     res = {
         "model": a.model, "aux": a.aux, "design": a.design if aux is not None else None,
@@ -189,8 +204,8 @@ def main():
         "layer": a.layer, "head_steps": a.steps, "micro_seqs": a.micro, "lr": a.lr, "data_start_seq": first,
         "measure_micro_batches": a.measure, "head_log": log, "per_micro_batch": per,
         "ratio_median_per_micro_batch": r,
-        "ratio_of_mean_gradients": (sum_aux.norm() / sum_ce.norm()).item(),
-        "cos_mean_gradients": float(F.cosine_similarity(sum_aux, sum_ce, dim=0)),
+        "ratio_of_mean_gradients": sau / sce,
+        "cos_mean_gradients": sdot / max(sce * sau, 1e-30),
         "by_group_median": {g: {"ratio": float(np.median([x[f"ratio_{g}"] for x in per])),
                                 "share_of_ce_grad_sq": float(np.median([x[f"share_ce_{g}"] for x in per])),
                                 "share_of_aux_grad_sq": float(np.median([x[f"share_aux_{g}"] for x in per]))}
