@@ -1,8 +1,8 @@
 # E1: representation geometry of the E0 baseline (first version, 2026-12-03)
 
-> **Status: draft before the 5B milestone.**
-> - The G1 verdict is **incomplete**. Criterion (b) needs cross-seed CKA at 5B, and seeds 1–2 at 5B arrive on Thu
->   Dec 3. At 2.5B, 3 of the 10 planned seed pairs are in.
+> **Status: draft (2026-12-03 05:15), between the 2.5B and 5B milestones.**
+> - G1 is a **provisional PASS**: criterion (b) uses 3 of the 10 planned seed pairs at 2.5B and 1 of the 3 at 5B
+>   (seed 1's 5B model arrived at 04:37; seed 2's is due ~14:00).
 > - The X3 redo (D-040) is in for all models.
 > - X4 is in. X5 influence is in for `s0_2.5B_d` and `s0_10B_d`; the other X5 jobs are queued on the Spark.
 > - Everything marked *provisional* may change. Numbers come from `reports/E1_tables.md` (generated) and
@@ -53,13 +53,16 @@
    - The dynamics is far from first-order Markov: ‖A₈ − A₁⁸‖/‖A₈‖ ≈ 0.72–0.79.
    - All of this is the same at 2.5B, 5B and 10B and in seed 1, to ±0.01.
    - The untrained model shows why ρ(A₁) is needed: ρ(J) ≈ 0.04, yet ρ(A₁) ≈ 0.68, which is random-like.
-8. **G1 (provisional):** on the predefined grid, 25 of the 66 (layer, representation) rows pass (a), (c) and (d) on
+8. **G1: provisional PASS.** With the 5B pair (s0, s1), 23 rows pass all four criteria on both models. Before the
+   5B pair, 25 of the 66 (layer, representation) rows passed (a), (c) and (d) on
    both models with cross-seed CKA ≥ 0.7 at 2.5B:
    - layer 8 in R2-k
    - layer 20 in R2-128 and R2-256
    - layers 12, 22, 24, 26 and 28 in R1 and R2-k
 
-   No R3/R4 row passes. The verdict waits for the 5B pairs.
+   No R3/R4 row passes. The 5B pair removes layer 20 (R2 CKA at 5B just below 0.7) and keeps the rest:
+   layer 8 in R2-k, and layers 12, 22, 24, 26 and 28 in R1 and R2-k. The verdict becomes final with the remaining
+   seed pairs (s2 at 5B today; s3/s4 at 2.5B if they run).
 
 ## 1. Setup (as pre-registered in `docs/TASK_P6_E1.md` §5–§8)
 
@@ -148,6 +151,8 @@ All are fitted on the fit half.
 
 - **Across seeds (2.5B, 3 pairs, R1):**
   - CKA: 0.745 (L4), 0.717 (L12), 0.637 (L16), 0.693 (L20), 0.733 (L22), 0.787 (L24), 0.820 (L26), 0.889 (L28).
+  - At 5B (1 pair, s0–s1): 0.857 (L4), 0.808 (L12), 0.639 (L16), 0.689 (L20), 0.738 (L22),
+    0.802 (L24), 0.828 (L26), 0.872 (L28). Same U shape; slightly higher in the early layers.
   - Held-out Procrustes residual: 0.54–0.72.
   - The layer-by-layer CKA heatmap of s0 vs s1 is diagonal (`cka_layer_heatmap_s0_s1.png`), so layers correspond
     one to one across seeds.
@@ -234,13 +239,13 @@ filled in.
 
 ## 9. E2 recommendation (TASK_P6_E1 §11, add-ons §3.8): provisional
 
-These choices assume G1 passes at 5B. A change in 5B CKA at the chosen layer would change item 1.
+G1 passes provisionally (5B pair s0–s1 in). A change in 5B CKA at the chosen layer with seed 2 would change item 1.
 
 1. **Target layer.** Primary **24ᴬ** (attention); alternate **26** (GatedDeltaNet).
    - F3 gains are flat over layers 20–28 (k ≥ 4: 0.13–0.14), so the choice rests on stability and artifacts. Both
      improve monotonically toward the top.
    - At layer 24:
-     - cross-seed CKA 0.79 (2.5B)
+     - cross-seed CKA 0.79 (2.5B) and 0.80 (5B, 1 pair)
      - OLS artifact R² 0.12–0.16
      - R1 PR/dim 0.09–0.15
      - F2 context gain at its peak
