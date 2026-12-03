@@ -134,12 +134,13 @@ def main(argv=None):
         pj = root / m / "dynamics.json"
         have = json.loads(pj.read_text()) if pj.exists() else {}
         need = ["x1_f3"] + (["x2_running_mean"] if "x2" in flags else []) + (["x3_linear_dynamics"] if "x3" in flags else [])
-        if all(k in have for k in need):
+        if all(k in have for k in need) and not ("redo_x3" in flags and "x3_ci" not in have.get("x3_linear_dynamics", {})):
             return print(f"skip dyn {m}")
         check_cache(cfg, need_gb=25)
         from tcelm.analysis import dynamics
 
-        dynamics.run(cfg, m, x2="x2" in flags, x3="x3" in flags, keep="keep" in flags)
+        dynamics.run(cfg, m, x2="x2" in flags, x3="x3" in flags, keep="keep" in flags,
+                     redo_x3="redo_x3" in flags and "x3_ci" not in have.get("x3_linear_dynamics", {}))
     elif stage == "retention":  # E1 add-on X4 (DeltaNet exact memory retention)
         m = args[0]
         out = root / m / "retention.json"

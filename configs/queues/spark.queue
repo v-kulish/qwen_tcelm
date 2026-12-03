@@ -32,3 +32,7 @@ s3_infl_s0_5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_s
 s3_infl_s0_8.0B_s TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_8.0B_s
 s3_depth_s0_2.5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage depthjac s0_2.5B_d
 s3_depth_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage depthjac s0_10B_d
+# X3 recompute (half-sampling CI for rho, rho(A1), undefined slow share without persistent modes) for the two models
+# processed before the fix; caches are kept, so only the fits rerun
+s1_x3redo_s0_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_2.5B_d x2 x3 keep redo_x3
+s1_x3redo_s0_10B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_10B_d x2 x3 keep redo_x3

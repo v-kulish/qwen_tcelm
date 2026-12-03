@@ -252,26 +252,33 @@ def fit_x3(cfg: dict, model_id: str, tfs, n_boot: int = 200) -> dict:
             for k in HORIZONS:
                 A[k], lam = _fit_A(f(Z["train"][0]), f(Z["train"][k]), lams, f(Z["val"][0]), f(Z["val"][k]))
             J = A[1] - torch.eye(256, device="cuda")
-            e = {"rho": rotational_share(J), "eig_A1": _eig_summary(A[1]),
+            e = {"rho": rotational_share(J), "rho_A1": rotational_share(A[1]), "eig_A1": _eig_summary(A[1]),
                  "markov": {k: float((A[k] - torch.linalg.matrix_power(A[1], k)).norm() / A[k].norm())
                             for k in HORIZONS[1:]}}
             if coords == "whitened":
-                # bootstrap CI of rho over training documents
+                # CI of rho over training documents by half-sampling without replacement (a ridge operator is not a
+                # per-position mean: resampling with replacement duplicates positions and biases it, cf. D-036)
                 ud = np.unique(doc["train"])
                 rows = {u: np.flatnonzero(doc["train"] == u) for u in ud}
-                rhos = []
+                rhos, rhos_a = [], []
                 for _ in range(n_boot):
-                    idx = torch.from_numpy(np.concatenate([rows[u] for u in rng.choice(ud, size=len(ud))])).cuda()
+                    idx = torch.from_numpy(np.concatenate([rows[u] for u in rng.choice(ud, size=len(ud) // 2,
+                                                                                        replace=False)])).cuda()
                     B, _, _ = ridge_fit(Z["train"][0][idx], Z["train"][1][idx], [lam])
                     rhos.append(rotational_share(B.T - torch.eye(256, device="cuda")))
-                e["rho_ci95"] = [float(np.percentile(rhos, 2.5)), float(np.percentile(rhos, 97.5))]
+                    rhos_a.append(rotational_share(B.T))
+                dev, dev_a = np.array(rhos) - np.mean(rhos), np.array(rhos_a) - np.mean(rhos_a)
+                e["rho_ci95"] = [e["rho"] + float(np.percentile(dev, 2.5)), e["rho"] + float(np.percentile(dev, 97.5))]
+                e["rho_A1_ci95"] = [e["rho_A1"] + float(np.percentile(dev_a, 2.5)),
+                                    e["rho_A1"] + float(np.percentile(dev_a, 97.5))]
+                e["rho_ci_method"] = "half-sampling of training documents without replacement"
                 # control (a): shuffled pairs (z_t with z_{t+1} of another document)
                 perm = rng.permutation(len(doc["train"]))
                 same = doc["train"][perm] == doc["train"]
                 perm[same] = np.roll(perm[same], 1)
                 As, _ = _fit_A(Z["train"][0], Z["train"][1][torch.from_numpy(perm).cuda()], lams, Z["val"][0], Z["val"][1])
                 e["control_shuffled"] = {"rho": rotational_share(As - torch.eye(256, device="cuda")),
-                                         "eig_A1": _eig_summary(As)}
+                                         "rho_A1": rotational_share(As), "eig_A1": _eig_summary(As)}
                 e["band"] = ("gradient-like" if e["rho_ci95"][1] <= 0.35 else
                              "rotational" if e["rho_ci95"][0] >= 0.6 else "mixed")
                 e["band_ci_excludes_shuffled"] = not (e["rho_ci95"][0] <= e["control_shuffled"]["rho"] <= e["rho_ci95"][1])
@@ -293,18 +300,25 @@ def fit_x3(cfg: dict, model_id: str, tfs, n_boot: int = 200) -> dict:
                         p = (zin.real.float().cuda() @ A[k].T) * lam_sqrt
                         return float((Fn.cosine_similarity(p, yk, dim=-1) - cp).mean())
 
-                    g_all, g_slow, g_fast = gain(zt), gain(z_slow), gain(z_fast)
+                    g_all = gain(zt)
+                    if int(slow.sum()) == 0:  # no persistent modes: the split is undefined (not a zero gain)
+                        share[k] = {"gain_full": g_all, "gain_slow_subspace": None, "gain_complement": g_all,
+                                    "n_persistent_modes": 0, "slow_share": None}
+                        continue
+                    g_slow, g_fast = gain(z_slow), gain(z_fast)
                     share[k] = {"gain_full": g_all, "gain_slow_subspace": g_slow, "gain_complement": g_fast,
-                                "n_persistent_modes": int(slow.sum())}
+                                "n_persistent_modes": int(slow.sum()),
+                                "slow_share": g_slow / g_all if g_all > 0 else None}
                 e["slow_context_share"] = share
             ent[coords] = e
         res[tl] = ent
     g = torch.Generator().manual_seed(cfg["e1_seed"])
     rand = [rotational_share(torch.randn(256, 256, generator=g, dtype=torch.float64)) for _ in range(20)]
-    return {"layers": res, "control_random_gaussian_rho": {"mean": float(np.mean(rand)), "sd": float(np.std(rand))}}
+    return {"layers": res, "control_random_gaussian_rho": {"mean": float(np.mean(rand)), "sd": float(np.std(rand))},
+            "x3_ci": "half-sampling v2"}
 
 
-def run(cfg: dict, model_id: str, x2: bool, x3: bool, keep: bool) -> dict:
+def run(cfg: dict, model_id: str, x2: bool, x3: bool, keep: bool, redo_x3: bool = False) -> dict:
     """Extract (if needed) and fit X1 (always), X2 / X3 (as requested) for one model -> <cache>/<model>/dynamics.json."""
     t0 = time.time()
     root = Path(cfg["cache_dir"]) / model_id
@@ -323,6 +337,8 @@ def run(cfg: dict, model_id: str, x2: bool, x3: bool, keep: bool) -> dict:
         res["x1_f3"] = fit_x1(cfg, model_id, tfs)
     if x2 and "x2_running_mean" not in res:
         res["x2_running_mean"] = fit_x2(cfg, model_id, tfs)
+    if x3 and redo_x3:
+        res.pop("x3_linear_dynamics", None)
     if x3 and "x3_linear_dynamics" not in res:
         res["x3_linear_dynamics"] = fit_x3(cfg, model_id, tfs)
     from tcelm.utils import atomic_write_json, env_fingerprint
