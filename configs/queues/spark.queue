@@ -17,3 +17,8 @@ s1_dyn_s0_8.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_8.0B_s
 s1_dyn_s0_9.0B_m .venv/bin/python -m tcelm.analysis.run_stage dyn s0_9.0B_m
 # S4 (rest): X3 for s1_2.5B_d (cross-seed robustness of the dynamics), cache kept
 s4_dyn_s1_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s1_2.5B_d x3 keep
+# S2: E1 add-on X4, DeltaNet exact memory retention
+s2_ret_s0_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage retention s0_2.5B_d
+s2_ret_s0_10B_d .venv/bin/python -m tcelm.analysis.run_stage retention s0_10B_d
+s2_ret_s0_init .venv/bin/python -m tcelm.analysis.run_stage retention s0_init
+s2_ret_s1_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage retention s1_2.5B_d

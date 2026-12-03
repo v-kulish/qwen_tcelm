@@ -140,6 +140,16 @@ def main(argv=None):
         from tcelm.analysis import dynamics
 
         dynamics.run(cfg, m, x2="x2" in flags, x3="x3" in flags, keep="keep" in flags)
+    elif stage == "retention":  # E1 add-on X4 (DeltaNet exact memory retention)
+        m = args[0]
+        out = root / m / "retention.json"
+        if out.exists():
+            return print(f"skip retention {m}")
+        from tcelm.analysis import retention
+
+        res = retention.run(cfg, m)
+        res["provenance"] = env_fingerprint()
+        atomic_write_json(out, res)
     elif stage == "probes_f2":  # recompute F2 + its context gain only (FP32 fix, D-036), keeping F1/F3
         m = args[0]
         pj = root / m / "probes.json"
