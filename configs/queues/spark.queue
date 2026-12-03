@@ -51,3 +51,11 @@ s5_smoke_baseline .venv/bin/python -m tcelm.train.trainer --config configs/train
 s5_precheck2_compiled .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_ema.yaml run.name=e2_smoke_precheck2 train.stop_after_steps=3 train.e2_monitor_every=2
 s5_smoke_mh_self .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_self.yaml
 s5_smoke_mh_ema .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_ema.yaml
+# S5 throughput benchmark (2026-12-03 12:25): the smoke runs' tokens/s are confounded by desktop load (Firefox ~90% CPU
+# on the shared GB10 from ~11:30). Interleaved short runs (30 steps; monitor and diagnostics off) so slow load changes
+# cancel; overhead = median tokens/s over steps 6-30 relative to the neighbouring baseline runs.
+s5_bench_base1 .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_baseline.yaml run.name=e2_bench_base1 train.stop_after_steps=30 train.diag_every=0
+s5_bench_ema1 .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_ema.yaml run.name=e2_bench_ema1 train.stop_after_steps=30 train.diag_every=0 train.e2_monitor_every=0
+s5_bench_self1 .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_self.yaml run.name=e2_bench_self1 train.stop_after_steps=30 train.diag_every=0 train.e2_monitor_every=0
+s5_bench_base2 .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_baseline.yaml run.name=e2_bench_base2 train.stop_after_steps=30 train.diag_every=0
+s5_bench_ema2 .venv/bin/python -m tcelm.train.trainer --config configs/train/e2/smoke_mh_ema.yaml run.name=e2_bench_ema2 train.stop_after_steps=30 train.diag_every=0 train.e2_monitor_every=0
