@@ -46,6 +46,8 @@ def main():
     ap.add_argument("--micro", type=int, default=4)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--start-step", type=int, default=2400, help="data position (global step of 256 sequences)")
+    ap.add_argument("--source-norm", action="store_true", help="FutureStateLoss(source_norm=True)")
+    ap.add_argument("--vicreg-detach", action="store_true", help="FutureStateLoss(vicreg_backbone_grad=False)")
     a = ap.parse_args()
     t0 = time.time()
     e1 = X.load_cfg()
@@ -57,7 +59,8 @@ def main():
         p.requires_grad_(False)
     aux = FutureStateLoss(tc.model, source_layer=a.layer, proj_dim=256, l2norm=True, horizons=[1, 2, 4, 8, 16],
                           predictor_width=1024, predictor_input="final", target="self",
-                          vicreg_var=0.04, vicreg_cov=0.04).cuda()
+                          vicreg_var=0.04, vicreg_cov=0.04, source_norm=a.source_norm,
+                          vicreg_backbone_grad=not a.vicreg_detach).cuda()
     opt = torch.optim.AdamW(aux.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.0)
     source = SequenceSource(TokenStream(tc.data.train_dir), tc.data.seq_len)
     plan = BatchPlan(tc.data.global_batch_seqs, tc.data.skip_ranges)
@@ -125,7 +128,7 @@ def main():
     r = float(np.median([x["ratio"] for x in per]))
     r_mean = (sum_aux.norm() / sum_ce.norm()).item()
     res = {
-        "model": a.model, "layer": a.layer, "heads_steps": a.steps, "micro_seqs": a.micro, "lr": a.lr,
+        "model": a.model, "layer": a.layer, "source_norm": a.source_norm, "vicreg_detach": a.vicreg_detach, "heads_steps": a.steps, "micro_seqs": a.micro, "lr": a.lr,
         "data_start_seq": first, "measure_micro_batches": a.measure,
         "heads_log": log, "per_micro_batch": per,
         "ratio_median_per_micro_batch": r,
@@ -140,7 +143,7 @@ def main():
     }
     out_dir = Path("reports/e2_lambda_calibration")
     out_dir.mkdir(parents=True, exist_ok=True)
-    p = out_dir / f"{a.model}_L{a.layer}.json"
+    p = out_dir / f"{a.model}_L{a.layer}{'_srcnorm' if a.source_norm else ''}{'_vicdetach' if a.vicreg_detach else ''}.json"
     p.write_text(json.dumps(res, indent=1))
     print(json.dumps({k: res[k] for k in ("ratio_median_per_micro_batch", "ratio_of_mean_gradients",
                                            "ratio_cos_only_median", "cos_mean_gradients", "lambda_0.1_gives_ratio",

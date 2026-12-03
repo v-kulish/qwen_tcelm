@@ -75,3 +75,6 @@ e2cal_lambda_test .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2
 e2cal_lambda_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s
 e2cal_lambda_s0_1.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_1.0B_s
 e2cal_lambda_s0_2.5B_d .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.5B_d
+# lambda calibration with the source-normalization option (2026-12-03 17:00): VICReg scale and gradient ratios
+e2cal_lambda_s0_2.0B_srcnorm .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --source-norm
+e2cal_lambda_s0_1.0B_srcnorm .venv/bin/python scripts/e2_lambda_calibration.py --model s0_1.0B_s --source-norm

@@ -49,7 +49,8 @@ class FutureStateLoss(AuxLoss):
 
     def __init__(self, model_cfg=None, source_layer: int = -1, proj_dim: int = 256, l2norm: bool = True,
                  horizons=(1, 2, 4, 8, 16), predictor_width: int = 1024, predictor_input="final", target: str = "self",
-                 ema_decay: float = 0.999, vicreg_var: float = 0.0, vicreg_cov: float = 0.0, horizon_weights=None):
+                 ema_decay: float = 0.999, vicreg_var: float = 0.0, vicreg_cov: float = 0.0, horizon_weights=None,
+                 source_norm: bool = False, vicreg_backbone_grad: bool = True, proj_trainable: bool = True):
         super().__init__()
         if source_layer is None or int(source_layer) < 0:
             raise ValueError("future_state.source_layer is a placeholder: set it from the accepted E2 recommendation")
@@ -65,11 +66,22 @@ class FutureStateLoss(AuxLoss):
         self.target_kind = target
         self.ema_decay = ema_decay
         self.vicreg_var, self.vicreg_cov = vicreg_var, vicreg_cov
+        # options from the E2 pre-launch calibration (reports/e2_prep.md §6); defaults keep the original design:
+        #   source_norm          parameter-free RMS normalization of h^src before P (targets and VICReg then do not
+        #                        scale with the residual stream, whose norm grows to the thousands during training)
+        #   vicreg_backbone_grad False: VICReg shapes P only (h^src detached in the VICReg term)
+        #   proj_trainable       False: P stays at its random initialization (a fixed random projection)
+        self.source_norm, self.vicreg_backbone_grad = bool(source_norm), bool(vicreg_backbone_grad)
         self._teacher = None  # (ema backbone, ema projection): plain attributes, not registered (not optimized)
         self.log_items: dict = {}
         for m in [self.proj, *self.heads.values()]:
             for p in m.parameters():
                 nn.init.normal_(p, std=0.02) if p.dim() > 1 else nn.init.zeros_(p)
+        if not proj_trainable:
+            self.proj.weight.requires_grad_(False)
+
+    def _src(self, h: torch.Tensor) -> torch.Tensor:
+        return F.rms_norm(h.float(), (h.shape[-1],)).to(h.dtype) if self.source_norm else h
 
     # ------------------------------------------------------------------ teacher (EMA)
     def bind(self, model: nn.Module) -> None:
@@ -126,11 +138,11 @@ class FutureStateLoss(AuxLoss):
         for layer in backbone.layers:
             x, pending = layer(x, ctx, None, pending)
         h = x if pending is None else x + pending
-        return proj(h)
+        return proj(self._src(h))
 
     # ------------------------------------------------------------------ loss
     def forward(self, out, batch, step: int) -> torch.Tensor:
-        hs = out.hidden_layers[self.source_layer]
+        hs = self._src(out.hidden_layers[self.source_layer])
         z = self.proj(hs)
         inp = out.hidden if self.predictor_input == "final" else out.hidden_layers[int(self.predictor_input)]
         tgt = self._teacher_targets(batch) if self._teacher is not None else z.detach()
@@ -151,7 +163,7 @@ class FutureStateLoss(AuxLoss):
             total = w * lh if total is None else total + w * lh
         total = total / sum(self.hw)
         if self.vicreg_var or self.vicreg_cov:
-            v, c = vicreg_terms(z)
+            v, c = vicreg_terms(z if self.vicreg_backbone_grad else self.proj(hs.detach()))
             items["vicreg_var"], items["vicreg_cov"] = v.detach(), c.detach()
             total = total + self.vicreg_var * v + self.vicreg_cov * c
         self.log_items = items

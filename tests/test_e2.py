@@ -146,3 +146,50 @@ def test_monitor_spectral_norm_exact_for_linear_head():
     sn = spectral_norms(head, torch.randn(5, 16, generator=g, dtype=torch.float64), iters=50)
     assert torch.allclose(sn, torch.full_like(sn, float(torch.linalg.matrix_norm(W, 2))), rtol=1e-8)
     assert not sn.requires_grad
+
+
+def test_source_norm_makes_targets_scale_invariant():
+    """With source_norm, the projected states (targets and VICReg input) do not change when the residual stream is
+    scaled (its norm grows by orders of magnitude during training); without it they scale linearly."""
+    cfg = _tiny_cfg()
+    loss = FutureStateLoss(cfg.model, source_layer=2, proj_dim=16, horizons=[1], predictor_width=32, source_norm=True)
+    h = torch.randn(50, 256)
+    assert torch.allclose(loss.proj(loss._src(h)), loss.proj(loss._src(1000.0 * h)), atol=1e-5)
+    v1, c1 = vicreg_terms(loss.proj(loss._src(h)))
+    v2, c2 = vicreg_terms(loss.proj(loss._src(1000.0 * h)))
+    assert torch.allclose(c1, c2, rtol=1e-4) and torch.allclose(v1, v2, rtol=1e-4)
+    plain = FutureStateLoss(cfg.model, source_layer=2, proj_dim=16, horizons=[1], predictor_width=32)
+    assert not torch.allclose(vicreg_terms(plain.proj(h))[1], vicreg_terms(plain.proj(1000.0 * h))[1])
+
+
+def test_fixed_projection_option():
+    cfg = _tiny_cfg()
+    loss = FutureStateLoss(cfg.model, source_layer=2, proj_dim=16, horizons=[1], predictor_width=32,
+                           proj_trainable=False)
+    assert not loss.proj.weight.requires_grad
+    assert all(p.requires_grad for p in loss.heads.parameters())
+
+
+@pytest.mark.gpu
+def test_vicreg_backbone_grad_off_gives_no_source_gradient():
+    """vicreg_backbone_grad=False: VICReg trains P only. The cosine part never reaches h^src (targets are
+    stop-gradient), so h^src then receives no gradient at all."""
+    cfg = _tiny_cfg()
+    cu = torch.tensor([0, 30, 64], dtype=torch.int32, device="cuda")
+
+    class Batch:
+        cu_seqlens = cu
+
+    for flag, expect_grad in ((True, True), (False, False)):
+        loss = FutureStateLoss(cfg.model, source_layer=2, proj_dim=16, horizons=[1, 4], predictor_width=32,
+                               vicreg_var=0.04, vicreg_cov=0.04, vicreg_backbone_grad=flag).cuda()
+        hs = torch.randn(64, 256, device="cuda", requires_grad=True)
+
+        class Out:
+            hidden_layers = {2: hs}
+            hidden = torch.randn(64, 256, device="cuda")
+
+        loss(Out(), Batch(), 1).backward()
+        got = hs.grad is not None and float(hs.grad.abs().sum()) > 0
+        assert got == expect_grad, (flag, got)
+        assert loss.proj.weight.grad is not None and float(loss.proj.weight.grad.abs().sum()) > 0
