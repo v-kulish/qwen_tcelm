@@ -247,7 +247,7 @@ def main():
               table(["layer", "ρ", "95% CI", "shuffled ρ", "band", "ρ(A₁)", "persistent", "rotational",
                      "Markov k=2", "Markov k=8", "slow-subspace / full F3 gain k=8 (modes)", "raw ρ"], rows), ""]
         S += [f"Random Gaussian control ρ = {f(g(x3, 'control_random_gaussian_rho', 'mean'))}.", ""]
-    S += ["### X4: DeltaNet retention (median half-life over heads, write at t0 = 64)", ""]
+    S += ["### X4: DeltaNet retention (per layer: median over heads of each head's median key-side half-life n½ in tokens, writes at t0 ∈ {16, 64, 128} pooled, probe_id; decay-only = forgetting by α alone)", ""]
     ret = {m: load(CACHE / m / "retention.json") for m in ["s0_init", "s0_2.5B_d", "s0_10B_d", "s1_2.5B_d"]}
     ret = {m: r for m, r in ret.items() if r}
     if ret:
