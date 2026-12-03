@@ -1,0 +1,4 @@
+val_fwe_small: {'loss': 2.670027606827688, 'bpb': 0.8407412630766592, 'tokens': 10005037, 'bytes': 45840213.0}
+val_cosmo_small: {'loss': 1.7158644227474462, 'bpb': 0.476589343431831, 'tokens': 10000408, 'bytes': 51943463.0}
+val_web_raw_small: {'loss': 2.8656784512163544, 'bpb': 0.8928601068390554, 'tokens': 10001102, 'bytes': 46309110.0}
+wrote runs/_eval_h100/s1/loadercheck_5B.json

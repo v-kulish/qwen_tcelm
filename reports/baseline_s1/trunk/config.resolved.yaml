@@ -91,10 +91,10 @@ train:
   wandb: false
   wandb_project: tcelm
   stop_after_steps: 0
-  stop_at_step: 1907
+  stop_at_step: 3815
 aux: []
 run:
   name: baseline_s1
   out_dir: runs
-  resume: ''
+  resume: auto
   branch_of: ''

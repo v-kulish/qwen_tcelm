@@ -28,6 +28,11 @@ s2_ret_s1_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage retention s1_2.5B_
 # S3: E1 add-on X5, influence-vs-distance curves (7 checkpoints) and depth Jacobians (FP32; IEEE dots for fla)
 s3_infl_s0_2.5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_2.5B_d
 s3_infl_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_10B_d
+# X3 redo moved ahead of the remaining X5 jobs (2026-12-03 04:05): its numbers feed the E1 report at the 5B milestone
+s1_x3redo_s0_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_2.5B_d x2 x3 keep redo_x3
+s1_x3redo_s0_10B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_10B_d x2 x3 keep redo_x3
+# E1 cross-seed at 5B (TASK_P6_E1 §6, G1(b)): core/post/fmt for s1_5B_d and the pair with s0_5B_d (2026-12-03 04:50)
+e1_seeds5_s1 scripts/e1_run.sh seeds5
 s3_infl_s0_init TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_init
 s3_infl_s0_2.0B_s TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_2.0B_s
 s3_infl_s0_4.0B_s TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence s0_4.0B_s
@@ -37,8 +42,6 @@ s3_depth_s0_2.5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.ru
 s3_depth_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage depthjac s0_10B_d
 # X3 recompute (half-sampling CI for rho, rho(A1), undefined slow share without persistent modes) for the two models
 # processed before the fix; caches are kept, so only the fits rerun
-s1_x3redo_s0_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_2.5B_d x2 x3 keep redo_x3
-s1_x3redo_s0_10B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_10B_d x2 x3 keep redo_x3
 # S5: E2 smoke tests (TASK add-ons §4.5): production model, init from the x86 s0_init export, real data, 150 steps at
 # global batch 64 x 4096; baseline / multi-horizon self-target / multi-horizon EMA. Engineering check only (tokens/s
 # overhead, peak memory, monitor output), NOT for comparison; reported in reports/e2_prep.md.

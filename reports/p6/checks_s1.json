@@ -8,6 +8,22 @@
       "branch": 2.8028522228240966,
       "probe": 2.8028522228240966,
       "equal": true
+    },
+    "branch_d5B_first_step_equals_probe": {
+      "branch": 2.674874203300476,
+      "probe": 2.674874203300476,
+      "equal": true
+    },
+    "trunk_resume_step1908_equals_probe": {
+      "trunk": 2.8028522228240966,
+      "probe": 2.8028522228240966,
+      "equal": true
+    },
+    "trunk_resume_check": {
+      "step": 1907,
+      "lr_match": true,
+      "data_position_match": true,
+      "optim_match": true
     }
   },
   "ok": true

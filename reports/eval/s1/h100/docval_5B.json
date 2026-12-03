@@ -1,0 +1,82 @@
+{
+  "ckpt": "runs/baseline_s1_d5B/exports/final_5.00066B_decayed_step004769",
+  "protocol": "doc",
+  "sets": {
+    "val_fwe": {
+      "loss": 2.6355625486656344,
+      "bpb": 0.8293408550128379,
+      "tokens": 24974647,
+      "bytes": 114502288
+    },
+    "val_fwe_clean": {
+      "loss": 2.670471251346691,
+      "bpb": 0.8403285288875048,
+      "tokens": 23581361,
+      "bytes": 108114067
+    },
+    "val_cosmo": {
+      "loss": 1.6893094085215659,
+      "bpb": 0.46909801190311107,
+      "tokens": 24965974,
+      "bytes": 129708567
+    },
+    "val_web_raw": {
+      "loss": 2.8331241422939044,
+      "bpb": 0.8813184461396383,
+      "tokens": 24968032,
+      "bytes": 115795477
+    }
+  },
+  "peak_gpu_mem_gb": 5.4,
+  "provenance": {
+    "git": {
+      "commit": "a5524c07414697f0aeeee6cfcfab075126f01b4b",
+      "dirty": false
+    },
+    "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+    "libraries": {
+      "python": "3.12.3",
+      "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+      "machine": "x86_64",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0",
+      "fla": "0.6.0",
+      "transformers": "5.23.0",
+      "flash_attn": null,
+      "lm_eval": "0.4.13",
+      "numpy": "2.5.5",
+      "tokenizers": "0.23.3",
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device_name": "NVIDIA H100 80GB HBM3",
+      "device_capability": [
+        9,
+        0
+      ],
+      "device_count": 1
+    },
+    "hostname": "tcelm-a",
+    "driver": "580.196.07",
+    "torch_build": {
+      "version": "2.14.0+cu130",
+      "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+      "cuda": "13.0"
+    },
+    "argv": [
+      "/mnt/tcelm/repo/src/tcelm/eval/run.py",
+      "docval",
+      "--ckpt",
+      "runs/baseline_s1_d5B/exports/final_5.00066B_decayed_step004769",
+      "--sets",
+      "val_fwe",
+      "val_fwe_clean",
+      "val_cosmo",
+      "val_web_raw",
+      "--batch-tokens",
+      "65536",
+      "--out",
+      "runs/_eval_h100/s1/docval_5B.json"
+    ],
+    "finished_at": "2026-12-03T03:22:09"
+  }
+}
