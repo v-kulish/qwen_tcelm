@@ -5,6 +5,7 @@ run:
   name: e2_r2_ce_mtp
 train:
   export_every_tokens: 0.0
+  e2_monitor_every: 250
 model:
   mtp:
     enabled: true

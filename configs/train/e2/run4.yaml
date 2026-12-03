@@ -5,6 +5,7 @@ run:
   name: e2_r4_ce_multi_horizon_self
 train:
   export_every_tokens: 0.0
+  e2_monitor_every: 250
 aux:
 - name: future_state
   module: tcelm.e2.future_state:FutureStateLoss

@@ -499,3 +499,86 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   `tcelm-a` as RUNNING. Start/stop rights come from the editors group and are not exercised until a preemption.
 - **Learned on the way:** a fresh `nebius iam whoami` while the browser still has a Nebius web session reuses that
   session, so the new token expires with the old session, not 12 h later.
+
+### D-040 E1 add-ons X1–X5: choices the add-ons TASK leaves open (2026-12-03)
+- **Spark queue:** add-on GPU jobs run from `configs/queues/spark.queue` through `scripts/spark_queue.sh`.
+  - One job at a time, each under `scripts/memguard.sh`.
+  - Markers in `runs/_spark_queue/`.
+  - The file is re-read after every job, so entries can be appended while it runs.
+  - Order: S4 (F3 for `s2_2.5B_d`), S1 (X1–X3), S4 (X3 for `s1_2.5B_d`), S2 (X4), S3 (X5), the X3 redo, S5 (E2 smoke
+    tests).
+- **Memory guard:** on the owner's request (2026-12-03), `memguard.sh` keeps **20 GiB** of unified memory free
+  (`MIN_AVAIL_GB=20`, was 12).
+- **X1/X2 coordinates:** X2's causal running mean is taken in R4 (whitened PCA-256), not in the full 1,024-d state.
+  - Its weights sum to 1, so it commutes with the affine R4 map, and the F3 targets follow from R4 exactly.
+  - Limitation: the running-mean baseline sees only the top 256 PCA directions. Information outside them is not
+    available to it (nor to the F3 targets).
+  - The γ grid is {0.5, 0.8, 0.9, 0.95, 0.98, 0.99}. The best γ is chosen on probe-val, per horizon and layer.
+- **X3:**
+  - ridge λ by validation R² on probe-val, from a relative grid (λ · mean eigenvalue of XᵀX)
+  - no intercept (centered coordinates)
+  - CIs for ρ and the other operator statistics by **half-sampling over documents** (50% without replacement), like
+    the F2 mAP CIs of D-037. With resampling with replacement, duplicated documents inflate the symmetric part of A₁.
+    The bootstrap CI for ρ then excluded its own point estimate.
+  - Slow-context share is reported as undefined (`None`) when A₁ has no persistent mode (|λ| > 0.9). The projection
+    on an empty subspace is zero, and the earlier code turned that into a spurious negative share.
+  - Supplementary ρ(A₁) next to ρ(A₁ − I). Reason: the shuffled null sits at ρ ≈ 0.03 because J ≈ −I when A₁ ≈ 0, so a
+    low ρ(J) can come from weak predictability alone. The interpretation rule for that case is pre-registered in
+    `docs/prereg/EJ_conservative_dynamics.md` §5.
+  - `s0_2.5B_d` and `s0_10B_d` were fitted before this fix. Their caches are kept, and only the fits rerun (queue
+    entries `s1_x3redo_*`).
+- **X4 gate formulas:** the exact inputs of each GatedDeltaNet kernel call are captured by wrapping the layer's `gdr`
+  call, so no formula is re-derived:
+  - g = −exp(A_log) · softplus(a + dt_bias), α = exp(g), β = sigmoid(b)
+  - keys L2-normalized in the kernel (fla 0.6.0 `use_qk_l2norm_in_kernel`)
+  - transition M_t = α_t (I − β_t k_t k_tᵀ)
+  - half-life censored at the 512-token document window
+  - test J3 checks the naive recurrence driven by the captured gates against the kernel output
+- **X5:**
+  - Influence curves: Hutchinson estimator with R = 8 Rademacher probes, all in one batch (document copies), BF16
+    autocast, checked against an FP32 reference on a few documents (the TASK's 5% rule).
+  - FP32 reference: model cast to float32, `sdpa_math` attention, fla with `TRITON_F32_DEFAULT=ieee`.
+  - Depth Jacobian by **central differences** (ε = 1e-3 · |h|) through one layer on the sequence truncated at t. The
+    fla and FlashAttention kernels have no forward-mode AD. It runs in FP32 like the reference.
+
+### D-041 E2 preparation: components, monitor, configs and smoke tests (2026-12-03)
+- **Components:** all behind flags and off by default; the baseline path with them off is bit-identical (T10
+  extension in `tests/test_e2.py`).
+  - `FutureStateLoss` (`src/tcelm/e2/future_state.py`)
+  - `ExtraMLP` (`model.extra_mlp_params`)
+  - `train.init_from`
+  - aux state in checkpoints
+- **Predictor heads:** 2-layer MLP d → 1,024 → k with SiLU, one per horizon. The width is set by config. The TASK's
+  default is d → d → k, and with d = 1,024 these are the same.
+- **EMA teacher:**
+  - an FP32 deep copy of the backbone truncated to the source layer, plus the projection
+  - plain attributes, outside the optimizer
+  - updated after each optimizer step
+  - stored in the checkpoint's `_extra.aux`
+  - its forward pass is counted in FLOPs per token (`bind_accounting` measures the per-layer matmul parameters)
+- **Parameter-matched control:** `ExtraMLP` with exactly the largest E2 variant's added parameters (6,822,144 at k
+  256, five heads). Its output layer starts at zero, so it starts as the identity.
+- **Monitor:**
+  - Fixed batch: the first 64 packed 4,096-token sequences of `val_fwe_small`, the same in every run.
+  - Learned field: the ridge from P(h^src_t) to head₁'s ŝ_{t+1}, in coordinates whitened by an EMA (0.9) of the
+    monitor covariance.
+  - Smoothness: spectral norm on 512 random positions, 10-step power iteration with `torch.func` JVP/VJP.
+  - Logged with its own wall time (`e2_monitor/seconds`) to check the ≤ 1% budget.
+  - Per-horizon mask shares (`aux/future_state/mask_frac_h*`) show that the masks are active.
+- **Screen configs:** `scripts/e2_screen_configs.py` writes runs 1–5 (run 6 with `--alt-dim`) and
+  `configs/queues/e2_screen.queue`.
+  - Placeholders: source layer −1, which `FutureStateLoss` refuses, and a queue guard that fails on it.
+  - Fixed values: λ 0.1, warmup 500, EMA 0.999, VICReg 0.04/0.04, monitor every 250 steps.
+  - Not launched.
+- **Smoke tests (S5, Spark):**
+  - 150 steps at global batch 64 × 4,096, production model, init from the x86 `s0_init` export, real data
+  - baseline / multi-horizon self / multi-horizon EMA
+  - aux warmup 50, monitor every 50, source layer 22: a stand-in, **not** the E2 choice
+  - no checkpoints or exports
+  - Engineering numbers only, in `reports/e2_prep.md`.
+- **Pre-registrations:** `docs/prereg/E2_screen.md` and `docs/prereg/EJ_conservative_dynamics.md`, committed before
+  any E2 run.
+  - Strict reading of "beats both controls": the margin over each control must exceed the same threshold T as the
+    improvement over the baseline. The lenient reading (point estimate) is reported alongside.
+  - Iso-FLOP baseline for an EMA winner: M × tokens, M = max(1.33, the measured FLOP ratio). It resumes the seed-0
+    trunk from `step_001907` to 0.8 · M · 2,384 steps, followed by the decay branch.

@@ -5,5 +5,6 @@ run:
   name: e2_r1_ce_param_matched_mlp
 train:
   export_every_tokens: 0.0
+  e2_monitor_every: 250
 model:
   extra_mlp_params: 6822144

@@ -1,0 +1,156 @@
+# Pre-registration: E2 screen (multi-horizon future-state prediction at 2.5B)
+
+- **Status:** written 2026-12-03, before any E2 training run. No E2 result exists when this is committed.
+- **Source:** `docs/TASK_E1_addons_E2_prep.md` §4.6 and §1.3; E1 TASK (`docs/TASK_P6_E1.md`) §11.
+- **Amendments:** add a dated section at the end of this file. Never edit the rules above it. Under robustness rule 4,
+  the verdict under the original rules is always reported, even if an amendment argues for a different rule.
+
+## 1. Question
+
+Does adding a multi-horizon future-state prediction loss to pretraining from scratch lower per-document bits per byte
+at the 2.5B-token scale? The gain must exceed the seed-to-seed noise floor and beat two controls that add the same
+parameters or a known auxiliary objective.
+
+## 2. Preconditions (all needed before launch)
+
+1. The G1 verdict and the E2 recommendation (E1 TASK §11) are written, and the owner has accepted the recommendation.
+2. The placeholders are filled in from the accepted recommendation:
+   - source (target) layer: item 1
+   - predictor input: item 2
+   - projection dimension and normalization: item 3
+   - horizons: item 4
+
+   Regenerate with `scripts/e2_screen_configs.py --layer L --dim K --horizons ... [--alt-dim K2]`. Commit the filled
+   values as an amendment to this file (§10) before launch.
+3. The owner's go and a budget for the screen. It is not part of the P6 cap.
+4. `tests/test_e2.py` passes at the launch commit. That includes bit-identity with every E2 flag off.
+
+## 3. Protocol (fixed)
+
+- **Platform:** H100 (`tcelm-a`) only. No Spark-trained model is compared (robustness rule 6; the optional
+  platform-equivalence run in TASK §5 has not been done).
+- **Recipe:** `configs/train/baseline.yaml`, unchanged:
+  - same data and data order
+  - seed 0, with the init loaded through the normal path (the init fingerprint must match the x86 `s0_init` record)
+  - global batch 256 × 4,096, peak LR 4e-3, WSD schedule
+- **Scale (d2.5B protocol):**
+  - trunk to step 1,907 with a hard stop (`train.stop_at_step=1907`)
+  - then the 477-step decay branch to step 2,384, compared at its final step
+  - then the full H100 eval suite (`scripts/eval_h100.sh`): per-document validation, packed protocol, 8 benchmarks
+- **Variants** (`configs/train/e2/run{n}.yaml`, `configs/queues/e2_screen.queue`):
+
+  | Run | Variant | Role |
+  |---|---|---|
+  | 1 | CE + parameter-matched extra MLP: `extra_mlp_params` equals the largest E2 variant's added parameters (6,822,144 at the placeholder values) | control |
+  | 2 | CE + MTP, token t+2 (D-014) | control |
+  | 3 | CE + next-state prediction (h = 1), self-target | E2 |
+  | 4 | CE + multi-horizon, self-target | E2 |
+  | 5 | CE + multi-horizon, EMA teacher (decay 0.999) | E2 |
+  | 6 (optional) | The better of runs 4 and 5 (lower mean of the two primary bpb), with E1's alternate projection dimension. Run only if the recommendation names one. | E2 |
+
+- **Fixed E2 hyperparameters** (one value each; nothing is tuned inside the screen):
+  - λ cap 0.1, linear warmup from 0 over 500 steps
+  - VICReg variance and covariance weights 0.04 each
+  - predictor heads: 2-layer MLP with width 1,024 and SiLU
+  - L2-normalized projection (unless item 3 of the recommendation says otherwise)
+  - cosine loss per horizon with equal horizon weights
+  - `same_doc` masks on every pair
+- **Monitor:** `train.e2_monitor_every = 250` on the fixed monitor batch, which is the first 64 packed sequences of
+  `val_fwe_small`.
+- **Baseline:** the P6 seeds at d2.5B, s0–s4 (n = 5), or s0–s2 (n = 3) if the owner cuts s3/s4. The baseline uses the
+  same H100 eval suite. "SD" below is the sample SD (ddof 1) over those seeds' per-document bpb at 2.5B, for the set
+  in question, as in `reports/E0_tables.md`.
+
+## 4. Primary metrics
+
+Per-document bits per byte at the end of the d2.5B branch on:
+- `val_fwe_clean` (val_fwe minus the 1,384 documents with more than 50% 13-gram overlap)
+- `val_web_raw`
+
+For a variant v and a set S: improvement Δ_S(v) = mean over baseline seeds of bpb_S − bpb_S(v). Positive is better.
+
+## 5. Promotion rule
+
+The threshold T_S for each primary set S:
+- n = 5 baseline seeds: T_S = 2 × SD_S
+- n = 3: T_S = max(2 × SD_S, the full range of the 3 seeds on S)
+
+With the 3 seeds available today, that gives T ≈ 0.0010 bpb on `val_fwe_clean` (SD 0.0005, range 0.0009) and
+≈ 0.0014 bpb on `val_web_raw` (SD 0.0007, range 0.0012). These values are illustrative. The rule uses the final noise
+floor.
+
+An E2 variant (runs 3–6) is **promoted** only if all of the following hold:
+
+1. **Beats the baseline:** Δ_S(v) > T_S on **both** primary sets.
+2. **Beats both controls:** for each control c ∈ {run 1, run 2} and each primary set, bpb_S(c) − bpb_S(v) > T_S.
+
+   *This is the strict reading.* The lenient reading only needs bpb_S(v) < bpb_S(c), the point estimate, and it is
+   reported alongside. Promotion follows the strict reading.
+3. **No regression elsewhere:** on `val_fwe` and `val_cosmo`, bpb(v) ≤ baseline mean + 2 × SD of that set.
+4. **Benchmarks:** LAMBADA (openai) and HellaSwag (acc_norm) accuracy ≥ baseline mean − 2 × SE. SE is the lm-eval
+   standard error of the variant's accuracy.
+5. **EMA variants only (iso-FLOP rule):** the variant must also have lower bpb on both primary sets than a seed-0
+   baseline trained on M × the tokens. M = max(1.33, the measured FLOP-per-token ratio of the EMA variant to the
+   baseline from the accounting hook), rounded up to 0.01.
+   - At M = 1.33 this baseline is 3,179 steps:
+     - resume the seed-0 trunk from its permanent `step_001907` checkpoint (the stable phase is the same for every
+       decay start)
+     - hard stop at step 2,543
+     - 636-step decay branch
+   - It runs only if an EMA variant passes rules 1–4. Estimated cost ≈ 4.5 GPU-h.
+   - An EMA variant that passes rules 1–4 but not rule 5 is reported as "better at iso-token, not at iso-FLOP". It is
+     not promoted.
+
+Several variants may pass. They are then ranked by the mean of Δ_S(v) / T_S over the two primary sets. Up to two
+proceed to E2 confirm (winners × 2 seeds at 10B), with the owner's go.
+
+**Multiplicity:** there are up to four E2 variants. One variant from the same distribution as the baseline crosses
+2 × SD on one set with probability ≈ 2.3% (one-sided, normal). Needing both sets and both controls lowers that. The
+report states the number of variants tried.
+
+## 6. Kill criterion
+
+If no E2 variant beats both controls under rule 2, future-state prediction is **dropped from the core architecture at
+this scale**. This holds even if a variant beats the baseline.
+- The report states how far each variant came (Δ and the control margins in units of T).
+- A negative screen applies to the fixed hyperparameters of §3 (λ 0.1 among them). It is reported as such and not
+  re-run with other values inside this screen.
+
+Intermediate outcomes are reported as named:
+- beats the baseline but not the controls → "gain explained by added parameters / MTP"
+- beats the controls but not the baseline threshold → "no gain beyond noise"
+
+## 7. Reported, not gating
+
+- the packed-protocol metrics, frequency-decile losses, ECE and `val_long`
+- the other six benchmarks
+- the dynamics monitor:
+  - predictor smoothness
+  - learned-field ρ, persistent-mode fraction and top-5 |λ|
+  - erank, PR and anisotropy of the projected states
+  - the aux/CE gradient ratio
+- whether a collapse alarm fired. Thresholds come from E1 recommendation item 7. A fired alarm is reported. It neither
+  stops the run nor changes the verdict.
+- matched-compute statements for every variant: parameters added, FLOPs per token (including the EMA teacher's
+  forward pass), tokens. These come from the accounting hook and are checked against the Spark smoke-test overheads
+  in `reports/e2_prep.md`.
+
+## 8. Run hygiene
+
+- **One variable per comparison.** If a run fails (NaN/Inf, a crash or a check failure), stop and report. There is no
+  relaunch with changed settings inside the screen.
+- An infrastructure interruption (preemption) resumes from the last checkpoint. Resume exactness is checked as in P6:
+  LR, data position and optimizer fingerprint.
+- **Provenance on every number:** git commit, environment fingerprint, data manifest hash, model fingerprint,
+  platform.
+
+## 9. Budget (estimate)
+
+- ≈ 7.75 GPU-h per run (trunk 5.75 + branch 1.5 + eval 0.5). The EMA run adds the teacher forward pass, measured in
+  `reports/e2_prep.md`.
+- Runs 1–5 ≈ 40 GPU-h; with run 6 ≈ 48 GPU-h; plus ≈ 4.5 GPU-h for the iso-FLOP baseline if it is triggered.
+- Spending needs the owner's approval.
+
+## 10. Amendments
+
+(none yet)
