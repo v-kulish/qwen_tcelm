@@ -193,3 +193,61 @@ def test_vicreg_backbone_grad_off_gives_no_source_gradient():
         got = hs.grad is not None and float(hs.grad.abs().sum()) > 0
         assert got == expect_grad, (flag, got)
         assert loss.proj.weight.grad is not None and float(loss.proj.weight.grad.abs().sum()) > 0
+
+
+def test_running_mean_invariant_to_microbatch_split():
+    """The centering buffer is updated once per optimizer step from the global-batch mean of RMSNorm(h^src), so the
+    same data split into different micro-batches gives the same mu; after one update the bias-corrected mean is the
+    batch mean; no centering is applied before the first update."""
+    cfg = _tiny_cfg()
+    g = torch.Generator().manual_seed(0)
+    data = [torch.randn(64, 256, generator=g) * 50 + 3.0 for _ in range(3)]  # 3 optimizer steps of 64 positions
+    mus = []
+    for split in (1, 2, 4, 8):
+        loss = FutureStateLoss(cfg.model, source_layer=2, proj_dim=16, horizons=[1], predictor_width=32,
+                               source_norm=True, center=True)
+        assert torch.equal(loss._center(torch.ones(5, 256)), torch.ones(5, 256))  # no update yet: no centering
+        for step_data in data:
+            for chunk in step_data.chunk(split):
+                loss._accumulate(loss._norm(chunk))
+            loss.update_center()
+        mus.append(loss.mu.clone())
+        assert int(loss.mu_updates) == 3
+    for m in mus[1:]:
+        assert torch.allclose(m, mus[0], atol=1e-6)
+    one = FutureStateLoss(cfg.model, source_layer=2, proj_dim=16, horizons=[1], predictor_width=32, source_norm=True,
+                          center=True)
+    one._accumulate(one._norm(data[0]))
+    one.update_center()
+    u = one._norm(data[0])
+    assert torch.allclose(one._center(u).mean(0), torch.zeros(256), atol=1e-5)  # bias-corrected mean = batch mean
+    assert "mu" in one.state_dict() and "mu_updates" in one.state_dict()
+
+
+def test_fixed_orthonormal_projection_saved_and_untrained():
+    from tcelm.train.optim import param_groups
+
+    cfg = _tiny_cfg()
+    kw = dict(source_layer=2, proj_dim=16, horizons=[1], predictor_width=32, proj_init="orthonormal", proj_seed=7,
+              proj_trainable=False)
+    a, b = FutureStateLoss(cfg.model, **kw), FutureStateLoss(cfg.model, **kw)
+    W = a.proj.weight.double()
+    assert torch.allclose(W @ W.T, torch.eye(16, dtype=torch.float64), atol=1e-6)  # orthonormal rows
+    assert torch.equal(a.proj.weight, b.proj.weight)  # reproducible from the recorded seed
+    assert not a.proj.weight.requires_grad and "proj.weight" in a.state_dict()  # fixed, saved in checkpoints
+    names = [n for gr in param_groups(a, 0.1) for n in gr["param_names"]]
+    assert "proj.weight" not in names and any(n.startswith("heads.") for n in names)  # not in the optimizer
+
+
+def test_shuffled_targets_never_from_same_sequence():
+    from tcelm.e2.future_state import roll_rows
+
+    rows, T, k = 4, 10, 3
+    t = torch.arange(rows, dtype=torch.float32).repeat_interleave(T)[:, None].expand(rows * T, k).contiguous()
+    r = roll_rows(t, rows)
+    own = torch.arange(rows).repeat_interleave(T).float()
+    assert (r[:, 0] != own).all()  # never the own sequence
+    assert torch.equal(r[:, 0], ((own + 1) % rows))  # the next sequence, same within-row offset
+    pos = torch.arange(rows * T) % T
+    t2 = pos[:, None].float().expand(rows * T, k).contiguous()
+    assert torch.equal(roll_rows(t2, rows), t2)  # offsets preserved

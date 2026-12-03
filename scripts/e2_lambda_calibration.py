@@ -1,34 +1,36 @@
-"""λ calibration for the E2 future-state loss (reports/e2_prep.md §4; docs/prereg/E2_screen.md §10).
+"""λ / dose calibration for the E2 auxiliary losses (reports/e2_prep.md §6; docs/prereg/E2_screen.md amendments).
 
-In the Spark smoke tests the aux / CE gradient-norm ratio at the shared (backbone) parameters was 0.1-0.5% at
-λ = 0.1, but there the predictor heads were untrained. This measures the ratio with TRAINED heads on baseline
-checkpoints, so a λ amendment (if any) rests on a measurement:
+Measures the gradient ratio r = |∇ aux| / |∇ CE| at all backbone parameters (aux at weight 1) with the auxiliary
+head TRAINED on a frozen baseline checkpoint:
+1. Head phase: the backbone is frozen; the auxiliary head is trained with AdamW for --steps micro-batches of fresh
+   training data (after the 2.5B position, unseen by the checkpoints used here):
+   - future_state: projection + horizon heads of FutureStateLoss with the chosen --design (below); with centering, the
+     running mean is updated after every head step (once per "optimizer step")
+   - mtp: the model's MTP head (token t+2, one layer, as in the E2 MTP control), initialised as in training
+2. Measurement on --measure further micro-batches: gradients of CE (out.loss = CE + z-loss, as the trainer's dashboard)
+   and of the aux loss w.r.t. all backbone parameters (MTP head excluded): per-micro-batch ratio, ratio of the
+   micro-batch-averaged gradients, cosine between them. λ for a target dose ρ* is ρ* / r.
 
-1. Heads phase: the backbone is frozen (no gradients); the E2 projection P and the horizon heads (the screen's
-   architecture: k = 256, L2 norm, width 1,024 from the final hidden state, h in {1, 2, 4, 8, 16}, self-target,
-   VICReg 0.04 / 0.04) are trained with AdamW on fresh training data until the per-horizon losses flatten.
-2. Measurement: on further fresh micro-batches, the gradients of CE (out.loss = CE + z-loss, as in the trainer's
-   dashboard) and of the aux loss (λ = 1) with respect to all backbone parameters, by autograd.grad:
-   - per micro-batch norm ratio r = |g_aux| / |g_ce| (what the trainer's dashboard logs, times λ)
-   - the ratio of the norms of the micro-batch-averaged gradients (closer to an optimizer step on a bigger batch)
-   - the cosine between g_aux and g_ce
-   - the same for the cosine part alone (VICReg off)
-   λ for a target ratio ρ* is ρ* / r.
+Designs (future_state):
+  specified  the pre-registered design: P learned, VICReg 0.04/0.04 on P(h^src), equal horizon weights
+  srcnorm    + RMS normalization of h^src before P
+  final      the screen design (planning-agent decisions 2026-12-03 §2): RMSNorm, running-mean centering, fixed random
+             orthonormal P, no VICReg, horizon weights {1, 1, 1, 1, 0.5}, loss = sum_k w_k mean(1 - cos)
+Not an E2 run: no backbone update, no comparison.
 
-Not an E2 run: no backbone update, no comparison. Data: training sequences after the 2.5B position (unseen by the
-checkpoints used here).
-
-  python scripts/e2_lambda_calibration.py --model s0_2.0B_s [--layer 24 --steps 400 --measure 16]
-  -> reports/e2_lambda_calibration/<model>_L<layer>.json
+  python scripts/e2_lambda_calibration.py --model s0_2.0B_s --design final
+  python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp
+  -> reports/e2_lambda_calibration/<model>_<aux/design>_L<layer>.json
 """
 import argparse
+import copy
 import json
-import math
 import time
 from pathlib import Path
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 from tcelm.analysis import extract as X
 from tcelm.config import load_config
@@ -36,32 +38,55 @@ from tcelm.data.loader import BatchPlan, SequenceSource, TokenStream
 from tcelm.e2.future_state import FutureStateLoss
 from tcelm.utils import env_fingerprint
 
+DESIGNS = {
+    "specified": dict(vicreg_var=0.04, vicreg_cov=0.04),
+    "srcnorm": dict(vicreg_var=0.04, vicreg_cov=0.04, source_norm=True),
+    "final": dict(source_norm=True, center=True, center_decay=0.99, proj_init="orthonormal", proj_seed=20261203,
+                  proj_trainable=False, horizon_weights=[1, 1, 1, 1, 0.5], weight_sum_norm=False),
+}
+
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="s0_2.0B_s")
+    ap.add_argument("--aux", choices=["future_state", "mtp"], default="future_state")
+    ap.add_argument("--design", choices=list(DESIGNS), default="final")
     ap.add_argument("--layer", type=int, default=24)
     ap.add_argument("--steps", type=int, default=400)
     ap.add_argument("--measure", type=int, default=16)
     ap.add_argument("--micro", type=int, default=4)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--start-step", type=int, default=2400, help="data position (global step of 256 sequences)")
-    ap.add_argument("--source-norm", action="store_true", help="FutureStateLoss(source_norm=True)")
-    ap.add_argument("--vicreg-detach", action="store_true", help="FutureStateLoss(vicreg_backbone_grad=False)")
     a = ap.parse_args()
     t0 = time.time()
     e1 = X.load_cfg()
     tc = load_config("configs/train/baseline.yaml")
     torch.manual_seed(0)
     model = X.load_model(e1, a.model)
-    params = [p for p in model.parameters()]
-    for p in params:
+    for p in model.parameters():
         p.requires_grad_(False)
-    aux = FutureStateLoss(tc.model, source_layer=a.layer, proj_dim=256, l2norm=True, horizons=[1, 2, 4, 8, 16],
-                          predictor_width=1024, predictor_input="final", target="self",
-                          vicreg_var=0.04, vicreg_cov=0.04, source_norm=a.source_norm,
-                          vicreg_backbone_grad=not a.vicreg_detach).cuda()
-    opt = torch.optim.AdamW(aux.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.0)
+
+    if a.aux == "future_state":
+        aux = FutureStateLoss(tc.model, source_layer=a.layer, proj_dim=256, l2norm=True, horizons=[1, 2, 4, 8, 16],
+                              predictor_width=1024, predictor_input="final", target="self",
+                              **DESIGNS[a.design]).cuda()
+        head_params = [p for p in aux.parameters() if p.requires_grad]
+        tag = f"fs-{a.design}"
+    else:
+        from tcelm.model.model import TCELM, mtp_labels_from
+
+        mcfg = copy.deepcopy(model.cfg)
+        mcfg.mtp.enabled = True
+        ref = TCELM(mcfg, init_seed=0)  # MTP head initialised exactly as in an E2 MTP run (seed 0)
+        model.mtp = ref.mtp.cuda().float()
+        del ref
+        model.cfg.mtp.loss_weight = 0.0  # out.loss = CE + z only; the MTP loss is read from out.mtp_ce
+        for p in model.mtp.parameters():
+            p.requires_grad_(True)
+        head_params = list(model.mtp.parameters())
+        aux = None
+        tag = "mtp"
+    opt = torch.optim.AdamW(head_params, lr=a.lr, betas=(0.9, 0.95), weight_decay=0.0)
     source = SequenceSource(TokenStream(tc.data.train_dir), tc.data.seq_len)
     plan = BatchPlan(tc.data.global_batch_seqs, tc.data.skip_ranges)
     first = a.start_step * tc.data.global_batch_seqs
@@ -72,82 +97,84 @@ def main():
         cursor[0] += a.micro
         return source.collate(ids).to("cuda")
 
-    def fwd(mb, grad):
-        ctx = torch.enable_grad() if grad else torch.no_grad()
-        with ctx, torch.autocast("cuda", dtype=torch.bfloat16):
-            return model(mb.input_ids, mb.cu_seqlens, labels=mb.labels if grad else None, max_seqlen=mb.max_seqlen,
-                         z_coef=tc.train.z_loss, ce_chunk=tc.train.ce_chunk_tokens,
-                         return_hidden_layers=list(aux.hidden_layers))
+    def fwd(mb, labels: bool):
+        kw = dict(max_seqlen=mb.max_seqlen, z_coef=tc.train.z_loss, ce_chunk=tc.train.ce_chunk_tokens)
+        if aux is not None:
+            return model(mb.input_ids, mb.cu_seqlens, labels=mb.labels if labels else None,
+                         return_hidden_layers=list(aux.hidden_layers), **kw)
+        return model(mb.input_ids, mb.cu_seqlens, labels=mb.labels, mtp_labels=mtp_labels_from(mb.labels, mb.cu_seqlens),
+                     **kw)
 
-    # ------------------------------------------------------------------ 1. heads phase (backbone frozen)
+    def aux_loss(out, mb, step):
+        return aux(out, mb, step) if aux is not None else out.mtp_ce
+
+    # ------------------------------------------------------------------ 1. head phase (backbone frozen)
     log = []
     warm = 20
     for step in range(1, a.steps + 1):
         for gr in opt.param_groups:
             gr["lr"] = a.lr * min(1.0, step / warm)
         mb = next_mb()
-        out = fwd(mb, grad=False)
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            loss = aux(out, mb, step)
+            if aux is not None:
+                with torch.no_grad():
+                    out = fwd(mb, labels=False)
+            else:
+                out = fwd(mb, labels=True)  # backbone frozen: only the MTP head builds a graph
+            loss = aux_loss(out, mb, step)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         opt.step()
+        if aux is not None:
+            aux.update_center()  # no-op unless the design centers
         if step % 25 == 0 or step == 1:
-            rec = {"step": step, "loss": float(loss), **{k: float(v) for k, v in aux.log_items.items()}}
+            items = {k: float(v) for k, v in (aux.log_items.items() if aux is not None else [])}
+            rec = {"step": step, "loss": float(loss), **items}
             log.append(rec)
             print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in rec.items()}), flush=True)
 
     # ------------------------------------------------------------------ 2. gradient measurement
+    params = [p for n, p in model.named_parameters() if not n.startswith("mtp.")]
     for p in params:
         p.requires_grad_(True)
-    names = [n for n, _ in model.named_parameters()]
     flat = lambda gs: torch.cat([(g if g is not None else torch.zeros_like(p)).float().reshape(-1)
                                  for g, p in zip(gs, params)])
     sum_ce = sum_aux = None
     per = []
-    vv, vc = aux.vicreg_var, aux.vicreg_cov
     for k in range(a.measure):
         mb = next_mb()
-        out = fwd(mb, grad=True)
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            l_aux = aux(out, mb, a.steps + k)
-            aux.vicreg_var = aux.vicreg_cov = 0.0
-            l_cos = aux(out, mb, a.steps + k)
-            aux.vicreg_var, aux.vicreg_cov = vv, vc
+            out = fwd(mb, labels=True)
+            l_aux = aux_loss(out, mb, a.steps + k)
         g_ce = flat(torch.autograd.grad(out.loss, params, retain_graph=True, allow_unused=True))
-        g_aux = flat(torch.autograd.grad(l_aux, params, retain_graph=True, allow_unused=True))
-        g_cos = flat(torch.autograd.grad(l_cos, params, retain_graph=False, allow_unused=True))
-        n_ce, n_aux, n_cos = g_ce.norm().item(), g_aux.norm().item(), g_cos.norm().item()
-        per.append({"ce_loss": float(out.loss), "aux_loss": float(l_aux), "g_ce": n_ce, "g_aux": n_aux, "g_cos": n_cos,
-                    "ratio": n_aux / n_ce, "ratio_cos_only": n_cos / n_ce,
-                    "cos_aux_ce": float(torch.nn.functional.cosine_similarity(g_aux, g_ce, dim=0))})
+        g_aux = flat(torch.autograd.grad(l_aux, params, retain_graph=False, allow_unused=True))
+        n_ce, n_aux = g_ce.norm().item(), g_aux.norm().item()
+        per.append({"ce_loss": float(out.loss), "aux_loss": float(l_aux), "g_ce": n_ce, "g_aux": n_aux,
+                    "ratio": n_aux / n_ce, "cos_aux_ce": float(F.cosine_similarity(g_aux, g_ce, dim=0))})
         sum_ce = g_ce if sum_ce is None else sum_ce + g_ce
         sum_aux = g_aux if sum_aux is None else sum_aux + g_aux
-        del g_ce, g_aux, g_cos, out
-        print(json.dumps({k: round(v, 5) for k, v in per[-1].items()}), flush=True)
+        del g_ce, g_aux, out
+        print(json.dumps({k2: round(v, 5) for k2, v in per[-1].items()}), flush=True)
     r = float(np.median([x["ratio"] for x in per]))
-    r_mean = (sum_aux.norm() / sum_ce.norm()).item()
     res = {
-        "model": a.model, "layer": a.layer, "source_norm": a.source_norm, "vicreg_detach": a.vicreg_detach, "heads_steps": a.steps, "micro_seqs": a.micro, "lr": a.lr,
-        "data_start_seq": first, "measure_micro_batches": a.measure,
-        "heads_log": log, "per_micro_batch": per,
+        "model": a.model, "aux": a.aux, "design": a.design if aux is not None else None,
+        "design_kwargs": DESIGNS[a.design] if aux is not None else {"mtp_num_layers": model.cfg.mtp.num_layers},
+        "layer": a.layer, "head_steps": a.steps, "micro_seqs": a.micro, "lr": a.lr, "data_start_seq": first,
+        "measure_micro_batches": a.measure, "head_log": log, "per_micro_batch": per,
         "ratio_median_per_micro_batch": r,
-        "ratio_cos_only_median": float(np.median([x["ratio_cos_only"] for x in per])),
-        "ratio_of_mean_gradients": r_mean,
-        "cos_mean_gradients": float(torch.nn.functional.cosine_similarity(sum_aux, sum_ce, dim=0)),
-        "lambda_for_target_ratio": {str(t): t / r for t in (0.01, 0.05, 0.1, 0.2)},
-        "lambda_0.1_gives_ratio": 0.1 * r,
+        "ratio_of_mean_gradients": (sum_aux.norm() / sum_ce.norm()).item(),
+        "cos_mean_gradients": float(F.cosine_similarity(sum_aux, sum_ce, dim=0)),
+        "weight_for_dose": {str(t): t / r for t in (0.0175, 0.05, 0.07, 0.1, 0.28)},
         "seconds": round(time.time() - t0, 1), "provenance": env_fingerprint(),
-        "note": "ratio = |grad aux| / |grad CE| at all backbone parameters with lambda = 1; the trainer's dashboard "
-                "logs lambda * ratio on the first micro-batch of diagnostic steps",
+        "note": "ratio = |grad aux| / |grad CE| at all backbone parameters (MTP head excluded) with the aux loss at "
+                "weight 1; dose = weight * ratio",
     }
     out_dir = Path("reports/e2_lambda_calibration")
     out_dir.mkdir(parents=True, exist_ok=True)
-    p = out_dir / f"{a.model}_L{a.layer}{'_srcnorm' if a.source_norm else ''}{'_vicdetach' if a.vicreg_detach else ''}.json"
+    p = out_dir / f"{a.model}_{tag}_L{a.layer}.json"
     p.write_text(json.dumps(res, indent=1))
     print(json.dumps({k: res[k] for k in ("ratio_median_per_micro_batch", "ratio_of_mean_gradients",
-                                           "ratio_cos_only_median", "cos_mean_gradients", "lambda_0.1_gives_ratio",
-                                           "lambda_for_target_ratio")}, indent=1))
+                                           "cos_mean_gradients", "weight_for_dose")}, indent=1))
     print("wrote", p, "in", res["seconds"], "s")
 
 

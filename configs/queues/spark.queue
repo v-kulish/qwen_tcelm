@@ -82,3 +82,13 @@ e2cal_lambda_s0_1.0B_srcnorm .venv/bin/python scripts/e2_lambda_calibration.py -
 e1_seeds25_s3 scripts/e1_run.sh seeds25
 s6_f3_s3_2.5B .venv/bin/python -m tcelm.analysis.run_stage f3 s3_2.5B_d
 s6_dyn_s3_2.5B .venv/bin/python -m tcelm.analysis.run_stage dyn s3_2.5B_d x3 keep
+# E2 dose calibration for the final screen design (planning-agent decisions 2026-12-03 §3-§4): lambda_ref = 0.07 / r
+# at s0_2.0B_s (r also at s0_1.0B_s and s0_2.5B_d for the drift); MTP weight = 0.07 / r_MTP at s0_2.0B_s
+e2cal2_test_final .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --design final --steps 3 --measure 1
+e2cal2_test_mtp .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp --steps 3 --measure 1
+e2cal2_final_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --design final
+e2cal2_mtp_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp
+e2cal2_final_s0_1.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_1.0B_s --design final
+e2cal2_final_s0_2.5B_d .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.5B_d --design final
+e2cal2_mtp_s0_1.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_1.0B_s --aux mtp
+e2cal2_mtp_s0_2.5B_d .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.5B_d --aux mtp

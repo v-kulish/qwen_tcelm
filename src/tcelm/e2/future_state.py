@@ -44,13 +44,22 @@ def vicreg_terms(z: torch.Tensor, eps: float = 1e-4) -> tuple[torch.Tensor, torc
     return var, off.pow(2).sum() / k
 
 
+def roll_rows(t: torch.Tensor, rows: int) -> torch.Tensor:
+    """Shuffled-target control: t [rows * T, k] -> the same layout with row i's entries taken from row (i+1) % rows
+    (same within-row offset), so no position gets a target from its own sequence."""
+    n = t.shape[0]
+    return t.view(rows, n // rows, -1).roll(shifts=-1, dims=0).reshape(n, -1)
+
+
 class FutureStateLoss(AuxLoss):
     name = "future_state"
 
     def __init__(self, model_cfg=None, source_layer: int = -1, proj_dim: int = 256, l2norm: bool = True,
                  horizons=(1, 2, 4, 8, 16), predictor_width: int = 1024, predictor_input="final", target: str = "self",
                  ema_decay: float = 0.999, vicreg_var: float = 0.0, vicreg_cov: float = 0.0, horizon_weights=None,
-                 source_norm: bool = False, vicreg_backbone_grad: bool = True, proj_trainable: bool = True):
+                 source_norm: bool = False, vicreg_backbone_grad: bool = True, proj_trainable: bool = True,
+                 center: bool = False, center_decay: float = 0.99, proj_init: str = "normal", proj_seed: int = 0,
+                 weight_sum_norm: bool = True, shuffle_targets: bool = False):
         super().__init__()
         if source_layer is None or int(source_layer) < 0:
             raise ValueError("future_state.source_layer is a placeholder: set it from the accepted E2 recommendation")
@@ -72,16 +81,75 @@ class FutureStateLoss(AuxLoss):
         #   vicreg_backbone_grad False: VICReg shapes P only (h^src detached in the VICReg term)
         #   proj_trainable       False: P stays at its random initialization (a fixed random projection)
         self.source_norm, self.vicreg_backbone_grad = bool(source_norm), bool(vicreg_backbone_grad)
+        # E2 screen design (docs/prereg/E2_screen.md, amendment of 2026-12-03, planning-agent decisions §2, §4):
+        #   center           c_t = RMSNorm(h^src_t) - mu, mu a running mean of RMSNorm(h^src) updated once per optimizer
+        #                    step from the global-batch mean (all-reduced; accumulated over micro-batches), EMA decay
+        #                    center_decay, bias-corrected (mu / (1 - decay^n)), no gradient, in checkpoints; used at its
+        #                    value from the previous step (fixed within a step; no centering before the first update)
+        #   proj_init        "orthonormal": P has orthonormal rows from a QR of a seeded Gaussian (proj_seed); combined
+        #                    with proj_trainable=False P is fixed, never trained, saved in checkpoints
+        #   weight_sum_norm  False: loss = sum_k w_k * mean(1 - cos) (not divided by sum_k w_k)
+        #   shuffle_targets  control: the targets of each position come from the next sequence (row) of the same
+        #                    micro-batch (rows rolled by one, same offset k, same valid-position mask)
+        self.center, self.center_decay = bool(center), float(center_decay)
+        self.weight_sum_norm, self.shuffle_targets = bool(weight_sum_norm), bool(shuffle_targets)
+        if self.center and not self.source_norm:
+            raise ValueError("future_state.center requires source_norm (c_t = RMSNorm(h^src_t) - mu)")
+        if self.center:
+            self.register_buffer("mu", torch.zeros(d, dtype=torch.float32))
+            self.register_buffer("mu_updates", torch.zeros((), dtype=torch.int64))
+        self._acc_sum, self._acc_n = None, 0
         self._teacher = None  # (ema backbone, ema projection): plain attributes, not registered (not optimized)
         self.log_items: dict = {}
         for m in [self.proj, *self.heads.values()]:
             for p in m.parameters():
                 nn.init.normal_(p, std=0.02) if p.dim() > 1 else nn.init.zeros_(p)
+        if proj_init == "orthonormal":
+            g = torch.Generator().manual_seed(int(proj_seed))
+            q, _ = torch.linalg.qr(torch.randn(d, proj_dim, generator=g, dtype=torch.float64))
+            with torch.no_grad():
+                self.proj.weight.copy_(q.T.float())  # rows orthonormal
+        elif proj_init != "normal":
+            raise ValueError(f"unknown proj_init {proj_init}")
+        self.proj_seed = int(proj_seed)
         if not proj_trainable:
             self.proj.weight.requires_grad_(False)
 
+    def _norm(self, h: torch.Tensor) -> torch.Tensor:
+        return F.rms_norm(h.float(), (h.shape[-1],)) if self.source_norm else h
+
+    def _center(self, u: torch.Tensor) -> torch.Tensor:
+        if not self.center or int(self.mu_updates) == 0:
+            return u
+        mu_hat = self.mu / (1.0 - self.center_decay ** int(self.mu_updates))
+        return u - mu_hat.to(u.dtype)
+
     def _src(self, h: torch.Tensor) -> torch.Tensor:
-        return F.rms_norm(h.float(), (h.shape[-1],)).to(h.dtype) if self.source_norm else h
+        """The target space's input: RMSNorm (if source_norm), then centering (if center). Used identically for the
+        student's targets, the EMA teacher and the monitor."""
+        if not self.source_norm:
+            return h
+        out = self._center(self._norm(h))
+        return out if self.center else out.to(h.dtype)
+
+    @torch.no_grad()
+    def _accumulate(self, u: torch.Tensor) -> None:
+        s = u.detach().double().sum(0)
+        self._acc_sum = s if self._acc_sum is None else self._acc_sum + s
+        self._acc_n += u.shape[0]
+
+    @torch.no_grad()
+    def update_center(self) -> None:
+        """Once per optimizer step: mu <- decay * mu + (1 - decay) * (global-batch mean of RMSNorm(h^src))."""
+        if not self.center or self._acc_sum is None:
+            return
+        s, n = self._acc_sum, torch.tensor(float(self._acc_n), dtype=torch.float64, device=self._acc_sum.device)
+        if torch.distributed.is_available() and torch.distributed.is_initialized():
+            torch.distributed.all_reduce(s), torch.distributed.all_reduce(n)
+        mean = (s / n).to(self.mu.device)
+        self.mu.mul_(self.center_decay).add_(mean.float(), alpha=1.0 - self.center_decay)
+        self.mu_updates += 1
+        self._acc_sum, self._acc_n = None, 0
 
     # ------------------------------------------------------------------ teacher (EMA)
     def bind(self, model: nn.Module) -> None:
@@ -99,6 +167,7 @@ class FutureStateLoss(AuxLoss):
 
     @torch.no_grad()
     def after_optimizer_step(self, model: nn.Module, step: int) -> None:
+        self.update_center()
         if self._teacher is None:
             return
         backbone, proj = self._teacher
@@ -142,7 +211,13 @@ class FutureStateLoss(AuxLoss):
 
     # ------------------------------------------------------------------ loss
     def forward(self, out, batch, step: int) -> torch.Tensor:
-        hs = self._src(out.hidden_layers[self.source_layer])
+        h_raw = out.hidden_layers[self.source_layer]
+        if self.center:
+            u = self._norm(h_raw)
+            self._accumulate(u)
+            hs = self._center(u)
+        else:
+            hs = self._src(h_raw)
         z = self.proj(hs)
         inp = out.hidden if self.predictor_input == "final" else out.hidden_layers[int(self.predictor_input)]
         tgt = self._teacher_targets(batch) if self._teacher is not None else z.detach()
@@ -150,6 +225,11 @@ class FutureStateLoss(AuxLoss):
         if self.l2norm:
             tgt = F.normalize(tgt, dim=-1)
         n = hs.shape[0]
+        if self.shuffle_targets:
+            rows = len(batch.seq_ids)
+            if rows < 2 or n % rows:
+                raise ValueError("shuffle_targets needs >= 2 equal-length sequences per micro-batch")
+            tgt = roll_rows(tgt, rows)
         total, items = None, {}
         for h, w in zip(self.horizons, self.hw):
             m = same_doc(batch.cu_seqlens, n, h)
@@ -161,7 +241,8 @@ class FutureStateLoss(AuxLoss):
             lh = (1 - F.cosine_similarity(pred, tgt[idx + h], dim=-1)).mean()
             items[f"h{h}"] = lh.detach()
             total = w * lh if total is None else total + w * lh
-        total = total / sum(self.hw)
+        if self.weight_sum_norm:
+            total = total / sum(self.hw)
         if self.vicreg_var or self.vicreg_cov:
             v, c = vicreg_terms(z if self.vicreg_backbone_grad else self.proj(hs.detach()))
             items["vicreg_var"], items["vicreg_cov"] = v.detach(), c.detach()
