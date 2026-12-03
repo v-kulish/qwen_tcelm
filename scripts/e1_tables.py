@@ -195,7 +195,10 @@ def main():
 
     # ---------------------------------------------------------------- add-ons
     S += ["## 8. Add-ons X1–X5 (reported, not gating)", ""]
-    dyn = {m: load(CACHE / m / "dynamics.json") for m in ["s0_init", "s0_2.5B_d", "s0_5B_d", "s0_10B_d", "s1_2.5B_d"]}
+    order = ["s0_init", "s0_2.5B_d", "s1_2.5B_d", "s2_2.5B_d", "s3_2.5B_d", "s4_2.5B_d", "s0_5B_d", "s1_5B_d", "s2_5B_d",
+             "s0_10B_d"]
+    dyn = {m: load(CACHE / m / "dynamics.json") for m in order}
+    dyn = {m: d for m, d in dyn.items() if d and d.get("x3_linear_dynamics")}  # models with X3 (X2 tables skip others)
     S += ["### X1: F3 gain over training (k = 8, input = target layer)", ""]
     xm = sorted([p.name for p in CACHE.iterdir() if (p / "dynamics.json").exists()],
                 key=lambda s: (s != "s0_init", float(s.split("_")[1][:-1]) if s != "s0_init" else 0, s))
