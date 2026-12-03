@@ -92,3 +92,7 @@ e2cal2_final_s0_1.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s
 e2cal2_final_s0_2.5B_d .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.5B_d --design final
 e2cal2_mtp_s0_1.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_1.0B_s --aux mtp
 e2cal2_mtp_s0_2.5B_d .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.5B_d --aux mtp
+# TASK_spark_queue_E4_E7_R1 (2026-12-03 23:30). P1 background: R1 ground truth (attention head scores and classes,
+# DeltaNet half-life ranks), sealed in r1_truth/ (manifest hash only in git until scoring)
+r1_truth_s0_10B_d .venv/bin/python -m tcelm.analysis.run_stage r1truth s0_10B_d
+r1_truth_s0_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage r1truth s0_2.5B_d

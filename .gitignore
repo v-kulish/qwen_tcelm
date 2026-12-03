@@ -20,3 +20,7 @@ analysis_cache/
 
 # derived E1 eigenvalue spectra (report data, no training data)
 !reports/E1_spectra.npz
+
+# R1 sealed ground truth (only the manifest hash is committed until scoring) and the blind reader workspace
+r1_truth/
+r1_reader/

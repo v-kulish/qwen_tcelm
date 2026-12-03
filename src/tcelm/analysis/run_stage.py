@@ -141,6 +141,14 @@ def main(argv=None):
 
         dynamics.run(cfg, m, x2="x2" in flags, x3="x3" in flags, keep="keep" in flags,
                      redo_x3="redo_x3" in flags and "x3_ci" not in have.get("x3_linear_dynamics", {}))
+    elif stage == "r1truth":  # R1 ground truth (TASK_spark_queue_E4_E7_R1 §5.2), sealed in r1_truth/ (not in git)
+        m = args[0]
+        if (Path("r1_truth") / m / "attention.json").exists():
+            return print(f"skip r1truth {m}")
+        from tcelm.analysis import r1_truth
+
+        res = r1_truth.run(cfg, m)
+        print(json.dumps(res))
     elif stage == "retention":  # E1 add-on X4 (DeltaNet exact memory retention)
         m = args[0]
         out = root / m / "retention.json"
