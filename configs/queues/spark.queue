@@ -78,3 +78,7 @@ e2cal_lambda_s0_2.5B_d .venv/bin/python scripts/e2_lambda_calibration.py --model
 # lambda calibration with the source-normalization option (2026-12-03 17:00): VICReg scale and gradient ratios
 e2cal_lambda_s0_2.0B_srcnorm .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --source-norm
 e2cal_lambda_s0_1.0B_srcnorm .venv/bin/python scripts/e2_lambda_calibration.py --model s0_1.0B_s --source-norm
+# S6 for s3 at 2.5B (2026-12-03 21:15): core/post/fmt and the pairs with s0-s2 (e1_run.sh seeds25), F3, X3
+e1_seeds25_s3 scripts/e1_run.sh seeds25
+s6_f3_s3_2.5B .venv/bin/python -m tcelm.analysis.run_stage f3 s3_2.5B_d
+s6_dyn_s3_2.5B .venv/bin/python -m tcelm.analysis.run_stage dyn s3_2.5B_d x3 keep

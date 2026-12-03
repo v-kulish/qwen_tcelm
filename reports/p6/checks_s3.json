@@ -1,0 +1,20 @@
+{
+  "seed": 3,
+  "checks": {
+    "same_data": true,
+    "init_matches_expected": true,
+    "init_differs_from_seed0": true,
+    "branch_d2p5B_first_step_equals_probe": {
+      "branch": 2.808020309448242,
+      "probe": 2.808020309448242,
+      "equal": true
+    },
+    "trunk_resume_check": {
+      "step": 343,
+      "lr_match": true,
+      "data_position_match": true,
+      "optim_match": true
+    }
+  },
+  "ok": true
+}
