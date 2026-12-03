@@ -112,6 +112,22 @@ def main(argv=None):
             torch.cuda.empty_cache()
         probes.run(cfg, m)
         shutil.rmtree(fdir)  # ~23 GB per model; TASK §8.2: delete after the probes are done
+    elif stage == "f3":  # F3 only (E1 F3 definition), e.g. for models without the full probe set (TASK add-ons S4)
+        m = args[0]
+        if (root / m / "f3.json").exists() or (root / m / "probes.json").exists():
+            return print(f"skip f3 {m} (F3 exists)")
+        from tcelm.analysis import probes
+
+        fdir = probes.feature_dir(cfg, m)
+        if not (fdir / "meta.json").exists():
+            check_cache(cfg, need_gb=25)
+            model = X.load_model(cfg, m)
+            tfs = torch.load(root / m / "transforms.pt", weights_only=False)
+            probes.extract(cfg, m, model, tfs, X.probe_sets(cfg))
+            del model
+            torch.cuda.empty_cache()
+        probes.run(cfg, m, only_f3=True)
+        shutil.rmtree(fdir)
     elif stage == "probes_f2":  # recompute F2 + its context gain only (FP32 fix, D-036), keeping F1/F3
         m = args[0]
         pj = root / m / "probes.json"

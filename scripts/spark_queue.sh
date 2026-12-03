@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Spark-side GPU job queue (TASK_E1_addons_E2_prep §0): one GPU job at a time, each under scripts/memguard.sh (D-024),
+# back to back. The queue file is re-read after every job, so jobs can be appended while it runs.
+#   setsid nohup scripts/spark_queue.sh [configs/queues/spark.queue] > runs/_spark_queue.log 2>&1 &
+# Queue lines: "<name> <command...>" ('#' comments). A job is done when runs/_spark_queue/<name>.DONE exists; a failed
+# job gets <name>.FAILED (and is not retried until that file is removed). With nothing left, the runner waits and
+# re-reads the file every 60 s; it exits when runs/_spark_queue/STOP exists.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+Q=${1:-configs/queues/spark.queue}
+D=runs/_spark_queue; mkdir -p "$D"
+PY=${PYTHON:-.venv/bin/python}; export PYTHON=$PY
+next() {
+  while read -r name cmd; do
+    [[ -z ${name:-} || $name == \#* ]] && continue
+    [[ -f $D/$name.DONE || -f $D/$name.FAILED ]] && continue
+    printf '%s\t%s\n' "$name" "$cmd"; return 0
+  done < "$Q"
+  return 1
+}
+echo "[$(date '+%F %T')] spark queue started ($Q)"
+while [[ ! -f $D/STOP ]]; do
+  job=$(next) || { sleep 60; continue; }
+  name=${job%%$'\t'*}; cmd=${job#*$'\t'}
+  echo "[$(date '+%F %T')] start $name: $cmd"
+  echo "$name" > "$D/current"; t0=$SECONDS
+  scripts/memguard.sh bash -c "$cmd" > "$D/$name.log" 2>&1
+  rc=$?
+  if [[ $rc -eq 0 ]]; then date -Is > "$D/$name.DONE"; echo "[$(date '+%F %T')] done  $name in $(( (SECONDS - t0) / 60 )) min"
+  else echo "rc=$rc" > "$D/$name.FAILED"; echo "[$(date '+%F %T')] FAILED $name (exit $rc), see $D/$name.log"; tail -5 "$D/$name.log"; fi
+  rm -f "$D/current"
+done
+echo "[$(date '+%F %T')] spark queue stopped (STOP file)"

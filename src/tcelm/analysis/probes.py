@@ -148,7 +148,8 @@ def micro_auroc(scores: torch.Tensor, labels: torch.Tensor) -> float:
     return float(((r * y.double()).sum() - npos * (npos + 1) / 2) / (npos * nneg))
 
 
-def run(cfg: dict, model_id: str, layers=None, shuffled_layer: int = 14, only_f2: bool = False) -> dict:
+def run(cfg: dict, model_id: str, layers=None, shuffled_layer: int = 14, only_f2: bool = False,
+        only_f3: bool = False) -> dict:
     """Train and evaluate F1, F2, F3 from the cached features of one model; writes <cache>/<model>/probes.json."""
     t0 = time.time()
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -203,7 +204,7 @@ def run(cfg: dict, model_id: str, layers=None, shuffled_layer: int = 14, only_f2
         return float(np.nanmean(average_precision(sc[it], Yt_gpu[it]).cpu().numpy()))
 
     sc0, f2_weights = None, {}
-    for l in layers:
+    for l in ([] if only_f3 else layers):
         xtr, xva, xte, xood = _standardize(*[_feats(out, s, l) for s in SPLITS])
         # ---- F1
         res["f1"][l] = {}
@@ -303,10 +304,14 @@ def run(cfg: dict, model_id: str, layers=None, shuffled_layer: int = 14, only_f2
     res["seconds"] = round(time.time() - t0, 1)
     from tcelm.utils import atomic_write_json, env_fingerprint
 
-    torch.save(f2_weights, Path(cfg["cache_dir"]) / model_id / "probes_f2_weights.pt")
+    if f2_weights:
+        torch.save(f2_weights, Path(cfg["cache_dir"]) / model_id / "probes_f2_weights.pt")
     res["provenance"] = env_fingerprint()
     out_json = Path(cfg["cache_dir"]) / model_id / "probes.json"
-    if only_f2 and out_json.exists():  # replace only the F2 results (context-gain fix, D-036)
+    if only_f3:  # F3 only (E1 add-on X1, S4): written to f3.json; probes.json, if any, is left as it is
+        out_json = Path(cfg["cache_dir"]) / model_id / "f3.json"
+        res = {"model": model_id, "f3": res["f3"], "seconds": res["seconds"], "provenance": res["provenance"]}
+    elif only_f2 and out_json.exists():  # replace only the F2 results (context-gain fix, D-036)
         old_res = json.loads(out_json.read_text())
         old_res["f2"], old_res["baselines"]["f2_unigram_map"] = res["f2"], res["baselines"]["f2_unigram_map"]
         old_res["f2_recomputed"] = {"seconds": res["seconds"], "provenance": res["provenance"]}

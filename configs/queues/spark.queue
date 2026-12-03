@@ -1,0 +1,3 @@
+# Spark GPU job queue (scripts/spark_queue.sh; TASK_E1_addons_E2_prep §2). "<name> <command>"; appended as work is ready.
+# S4: E1 cross-seed at 2.5B (core + pairs for s1/s2 already done in phase seeds25); F3 for s2 (s1 has full probes)
+s4_f3_s2_2.5B .venv/bin/python -m tcelm.analysis.run_stage f3 s2_2.5B_d
