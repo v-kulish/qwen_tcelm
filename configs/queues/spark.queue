@@ -1,3 +1,19 @@
 # Spark GPU job queue (scripts/spark_queue.sh; TASK_E1_addons_E2_prep §2). "<name> <command>"; appended as work is ready.
 # S4: E1 cross-seed at 2.5B (core + pairs for s1/s2 already done in phase seeds25); F3 for s2 (s1 has full probes)
 s4_f3_s2_2.5B .venv/bin/python -m tcelm.analysis.run_stage f3 s2_2.5B_d
+# S1: E1 add-ons X1 (F3 on every seed-0 model), X2 + X3 on the decayed models and s0_init (caches kept)
+s1_dyn_s0_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_2.5B_d x2 x3 keep
+s1_dyn_s0_10B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_10B_d x2 x3 keep
+s1_dyn_s0_5B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s0_5B_d x2 x3 keep
+s1_dyn_s0_init .venv/bin/python -m tcelm.analysis.run_stage dyn s0_init x2 x3 keep
+s1_dyn_s0_1.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_1.0B_s
+s1_dyn_s0_2.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_2.0B_s
+s1_dyn_s0_3.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_3.0B_s
+s1_dyn_s0_4.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_4.0B_s
+s1_dyn_s0_5.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_5.0B_s
+s1_dyn_s0_6.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_6.0B_s
+s1_dyn_s0_7.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_7.0B_s
+s1_dyn_s0_8.0B_s .venv/bin/python -m tcelm.analysis.run_stage dyn s0_8.0B_s
+s1_dyn_s0_9.0B_m .venv/bin/python -m tcelm.analysis.run_stage dyn s0_9.0B_m
+# S4 (rest): X3 for s1_2.5B_d (cross-seed robustness of the dynamics), cache kept
+s4_dyn_s1_2.5B_d .venv/bin/python -m tcelm.analysis.run_stage dyn s1_2.5B_d x3 keep

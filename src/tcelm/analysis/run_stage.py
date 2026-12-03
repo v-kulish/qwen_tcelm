@@ -5,6 +5,7 @@
   python -m tcelm.analysis.run_stage fmt <model>         formatting robustness (formatting.json)
   python -m tcelm.analysis.run_stage probes <model>      probe features, F1-F3, then delete the feature cache
   python -m tcelm.analysis.run_stage probes_f2 <model>   recompute F2 and its context gain only (D-036)
+  python -m tcelm.analysis.run_stage dyn <model> [x2] [x3] [keep]   E1 add-ons X1-X3 (dynamics.json)
   python -m tcelm.analysis.run_stage controls <model>    stability controls (rotation of itself; vs s0_init)
   python -m tcelm.analysis.run_stage pair <a> <b>        cross-model stability (pairs/<a>__<b>.json)
   python -m tcelm.analysis.run_stage heatmap <a> <b>     layer x layer CKA (pairs/heatmap_<a>__<b>.json)
@@ -128,6 +129,17 @@ def main(argv=None):
             torch.cuda.empty_cache()
         probes.run(cfg, m, only_f3=True)
         shutil.rmtree(fdir)
+    elif stage == "dyn":  # E1 add-ons X1 (always), X2 / X3 (flags), dynamics cache kept with "keep" (TASK add-ons §3)
+        m, flags = args[0], set(args[1:])
+        pj = root / m / "dynamics.json"
+        have = json.loads(pj.read_text()) if pj.exists() else {}
+        need = ["x1_f3"] + (["x2_running_mean"] if "x2" in flags else []) + (["x3_linear_dynamics"] if "x3" in flags else [])
+        if all(k in have for k in need):
+            return print(f"skip dyn {m}")
+        check_cache(cfg, need_gb=25)
+        from tcelm.analysis import dynamics
+
+        dynamics.run(cfg, m, x2="x2" in flags, x3="x3" in flags, keep="keep" in flags)
     elif stage == "probes_f2":  # recompute F2 + its context gain only (FP32 fix, D-036), keeping F1/F3
         m = args[0]
         pj = root / m / "probes.json"
