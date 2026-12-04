@@ -178,7 +178,7 @@ trunk before the decay, on the packed small validation sets, not the pre-registe
   - then the run-4 gate, run 6 and the run-7 gate.
   - Each run takes ≈ 8 GPU-h. The unconditional path is ≈ 40.5 GPU-h plus the pilot's 2.2.
 - **Spark:**
-  - E7 train sampling ≈ 4–5 h, then candidate build and V0 log-probs (≈ 1 h), then the E7 phase A report;
+  - E7 train sampling ≈ 1.5 h (10 min per 4,000-context chunk), then candidate build and V0 log-probs (≈ 1 h), then the E7 phase A report;
   - N7 (8 models, ≈ 3 h), N9 per-target, N8 (≈ 2 h), N10 (≈ 10–12 h);
   - E7 phase B (≈ 12 h) after the phase A report.
 - Memory pressure from other processes on the Spark can stretch all of this.
