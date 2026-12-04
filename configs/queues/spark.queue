@@ -190,6 +190,7 @@ s_f_run3_1907 .venv/bin/python scripts/e2_token_conflict.py --checkpoint runs/e2
 s_p5_h3_smoke bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/e2/h3_smoke.yaml && .venv/bin/python scripts/h3_smoke_check.py runs/e2_h3_smoke/metrics.jsonl'
 # D-058: internal benchmark path vs HF on a baseline export, + A-1 register GPU test (A-track prerequisite)
 s_bench_internal_validation scripts/validate_bench_internal.sh
+s_h4_smoke bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/a_track/h4_smoke.yaml && .venv/bin/python scripts/a_track_smoke_check.py runs/a1_smoke'
 n7_s0_10B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_10B_d
 n7_s0_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_2.5B_d
 n7_s0_5B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_5B_d

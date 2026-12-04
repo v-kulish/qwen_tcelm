@@ -969,3 +969,22 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   - OOM setup kept as is.
 - **Budget:** ≈ 39 GPU-h committed, up to ≈ 97 GPU-h with one replication and one 10B confirmation.
   - If nothing runs when an H run ends, the VM stops rather than idling.
+
+### D-058 Exports of modules outside the HF layout, and a benchmark path through our model code (2026-12-04 19:40)
+- **Found while preparing H4:**
+  - The HF export loaded our state dict strictly into `Qwen3_5ForCausalLM`. A model with the A-1 register would fail
+    to export at the end of training.
+  - MTP-head weights were filtered out and never saved. Our loader then rejected an MTP export (missing `mtp.*`), so
+    the MTP control's (run 1) eval would have failed had it run.
+  - The benchmarks load the export with lm-eval's HF class, which would silently drop any module HF does not know.
+- **Fix:**
+  - Modules outside the Qwen3.5 layout (`mtp.*`, `ctx_register.*`) are saved to `tcelm_extra.safetensors` next to
+    the HF weights, and `tcelm.eval.run.load_model` restores them (round-trip test).
+  - `tcelm_export.json` records `hf_complete`: false when such a module changes the next-token forward (the register;
+    later the H5 / H6 changes).
+  - For those exports `scripts/eval_h100.sh` runs the same 8 lm-eval tasks through `bench-internal`: lm-eval's HFLM
+    handles requests, encoding, batching and scoring, and only the forward pass is our model code.
+- **Validation (queued on the Spark):** HF vs internal on baseline seed 0's 2.5B export, 200 items per task. Pass if
+  every task agrees within 3 items (0.015).
+- Exports made before this change have no `hf_complete` key and keep the HF path. Run 4's export comes from the VM's
+  17:51 code.

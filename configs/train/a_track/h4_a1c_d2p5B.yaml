@@ -1,0 +1,12 @@
+# A-1c, d2.5B decay branch
+include:
+- h4_a1c.yaml
+run:
+  name: a1c_ctx_register_nomem_d2p5B
+  branch_of: a1c_ctx_register_nomem@1907
+train:
+  total_steps: 2384
+  decay_start: 1907
+  ckpt_milestones: []
+  ckpt_every: 250
+  export_every_tokens: 0.0

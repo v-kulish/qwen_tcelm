@@ -1,0 +1,8 @@
+# A-1c control (only if H4 is a candidate): the register without memory (all gamma = 0)
+include:
+- h4_a1.yaml
+run:
+  name: a1c_ctx_register_nomem
+model:
+  context_register:
+    no_memory: true
