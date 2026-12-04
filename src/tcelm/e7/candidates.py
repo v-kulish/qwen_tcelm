@@ -148,9 +148,15 @@ def stage_build():
         new = t6_swap(toks[i], gold[i], tok)
         if new is not None:
             cand["t6"][i], has_t6[i] = new, True
-    # checks (TASK §4.2)
+    # checks (TASK §4.2). A negative identical to its gold (duplicated or boilerplate documents for T1-T3, repetitive
+    # text for T5) is not a negative: it is excluded (-1, skipped by the later stages) and counted
     checks = {}
     for k, v in cand.items():
+        same = (v == gold).all(1) & (v >= 0).all(1)
+        checks[f"{k}_equal_to_gold_excluded"] = int(same.sum())
+        v[same] = -1
+        if k == "t6":
+            has_t6 &= ~same
         valid = (v >= 0).all(1)
         checks[f"{k}_equals_gold"] = int(((v == gold).all(1) & valid).sum())
         checks[f"{k}_count"] = int(valid.sum())
