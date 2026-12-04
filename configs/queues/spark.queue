@@ -200,6 +200,8 @@ n7_s2_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s2_2.5B_d
 n7_s3_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s3_2.5B_d
 n7_s4_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s4_2.5B_d
 n9_influence_pt_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt s0_10B_d
+# A-1 register GPU test, on its own: it was chained after s_bench_internal_validation, which exited before reaching it
+test_ctx_register_gpu .venv/bin/python -m pytest tests/test_context_register.py -q
 # A1 track N8: document-opening anchoring
 n8_s0_10B_d .venv/bin/python -m tcelm.analysis.anchoring s0_10B_d
 n8_s0_2.5B_d .venv/bin/python -m tcelm.analysis.anchoring s0_2.5B_d
