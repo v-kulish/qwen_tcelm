@@ -116,6 +116,8 @@ r1_forward_test scripts/r1_forward_test.sh
 e2cal4_groups_mtp_lean_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp --suffix _groups --no-mean-grads
 # N10 code-path test (a few minutes; small document counts, analysis_cache/n10_smoke)
 n10_smoke scripts/n10_smoke.sh
+# E7 phase B GPU test (frozen layers stay frozen; the original model untouched); phase B stages are queued after the phase A report
+test_e7_gpu .venv/bin/python -m pytest tests/test_e7.py -q
 # E7 phase A sampling (9 min per 1,000 contexts x 8 samples; test adds 4 held-out s1_5B_d samples)
 e7_sample_test_00 .venv/bin/python -m tcelm.e7.candidates sample test 0
 e7_sample_test_01 .venv/bin/python -m tcelm.e7.candidates sample test 1
