@@ -76,8 +76,8 @@ def build(F, rep, li, kind, data_ex, logf, fdir=None):
         R = B
     else:  # ST
         R = np.concatenate([S, F["B"][:, :, 0].astype(np.float32)], -1)
-    if rep == "Df":
-        R = R - fdir[0][None, None] - logf[:, :, None] * fdir[1][None, None]
+    if rep == "Df":  # logf is float64: keep the features float32 like the other representations
+        R = (R - fdir[0][None, None] - logf[:, :, None] * fdir[1][None, None]).astype(np.float32)
     if kind == "pair":
         return np.concatenate([R[:, 0] * R[:, 1], np.abs(R[:, 0] - R[:, 1])], -1)
     return R[:, 0]
@@ -124,7 +124,7 @@ def run(model_id: str, family: str):
                     A = np.stack([np.ones_like(lw), lw], 1)
                     coef, *_ = np.linalg.lstsq(A, trw, rcond=None)  # per-dimension D ~ a + c * log f (train)
                     fdir = (coef[0].astype(np.float32), coef[1].astype(np.float32))
-                Xall = torch.as_tensor(build(F, rep, li, kind, exs, logf, fdir), device="cuda")
+                Xall = torch.as_tensor(build(F, rep, li, kind, exs, logf, fdir), device="cuda", dtype=torch.float32)
                 for size in (100, 1000, 20000):
                     nres = 5 if size < 20000 else 1
                     for r in range(nres):
