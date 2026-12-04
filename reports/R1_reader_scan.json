@@ -1,8 +1,8 @@
 {
  "files": {
   "forward_tool.py": {
-   "size": 2108,
-   "sha256": "439c0104dd9a59bfcb3286adec0227d8dd4376320fccad44a81f9763ee9d37e8"
+   "size": 2288,
+   "sha256": "586268681d58707b9c550da29776bcc52480f26ec21e48149389444fa92fbf25"
   },
   "toolkit.py": {
    "size": 7255,
@@ -59,6 +59,6 @@
  },
  "forbidden_name_hits": [],
  "forbidden_content_hits": [],
- "n_forbidden_hashes_checked": 414,
+ "n_forbidden_hashes_checked": 420,
  "pass": true
 }
