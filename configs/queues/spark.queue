@@ -109,6 +109,8 @@ e7_pool2 .venv/bin/python -m tcelm.e7.pool --workers 8
 e7_states .venv/bin/python -m tcelm.e7.candidates states
 e7_sample_val_00 .venv/bin/python -m tcelm.e7.candidates sample val 0
 r1_forward_test scripts/r1_forward_test.sh
+# N2 confirmation before run 1 (P0 for the screen): full 16 micro-batches, memory-lean
+e2cal4_groups_mtp_lean_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp --suffix _groups --no-mean-grads
 # E4 (P1; docs/prereg/E4.md): features per model, then probes per (model, family) — each stage < 1 h
 e4_feats_s0_10B_d .venv/bin/python -m tcelm.e4.features s0_10B_d
 e4_probes_s0_10B_d_wic .venv/bin/python -m tcelm.e4.probes s0_10B_d wic
@@ -146,4 +148,3 @@ n9_influence_pt_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analy
 # A1 track N8: document-opening anchoring
 n8_s0_10B_d .venv/bin/python -m tcelm.analysis.anchoring s0_10B_d
 n8_s0_2.5B_d .venv/bin/python -m tcelm.analysis.anchoring s0_2.5B_d
-e2cal4_groups_mtp_lean_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp --suffix _groups --no-mean-grads
