@@ -728,6 +728,13 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   - The new runner was swapped in with a STOP and restart; the running script was not edited in place.
   - The killed jobs were requeued; their logs are kept as `*.memfail.log`.
 - The other processes are not touched.
+- **Addendum 2026-12-04 04:58:** memguard kills kept coming as the other project's memory use swings:
+  - 12 kills by then, the latest during E1's s4 core stage and the N10 smoke test.
+  - Each one needed a manual requeue.
+  - The runner now requeues a job by itself when memguard stopped it (exit 137 with the memguard line in its log).
+    It keeps the log as `<name>.memfail<k>.log` and retries at most 6 times; any other failure still gets a
+    FAILED marker.
+  - Swapped in with a STOP and restart while no job was running.
 
 ### D-050 N10 cross-model replication: models, versions, document handling (2026-12-04 04:20)
 - **Models (all Apache-2.0; downloads approved in TASK_roadmap_2026-12-04; pinned in `scripts/download_n10.py`):**

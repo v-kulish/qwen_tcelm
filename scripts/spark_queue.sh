@@ -3,7 +3,8 @@
 # back to back. The queue file is re-read after every job, so jobs can be appended while it runs.
 #   setsid nohup scripts/spark_queue.sh [configs/queues/spark.queue] > runs/_spark_queue.log 2>&1 &
 # Queue lines: "<name> <command...>" ('#' comments). A job is done when runs/_spark_queue/<name>.DONE exists; a failed
-# job gets <name>.FAILED (and is not retried until that file is removed). With nothing left, the runner waits and
+# job gets <name>.FAILED (and is not retried until that file is removed), except a job memguard stopped for lack of
+# memory, which is requeued (log kept as <name>.memfail<k>.log; at most MEMFAIL_MAX = 6 times). With nothing left, the runner waits and
 # re-reads the file every 60 s; it exits when runs/_spark_queue/STOP exists.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -37,6 +38,12 @@ while [[ ! -f $D/STOP ]]; do
   scripts/memguard.sh bash -c "$cmd" > "$D/$name.log" 2>&1
   rc=$?
   if [[ $rc -eq 0 ]]; then date -Is > "$D/$name.DONE"; echo "[$(date '+%F %T')] done  $name in $(( (SECONDS - t0) / 60 )) min"
+  elif [[ $rc -eq 137 ]] && grep -q '^\[memguard\]' "$D/$name.log" \
+       && (( $(ls "$D/$name".memfail*.log 2>/dev/null | wc -l) < ${MEMFAIL_MAX:-6} )); then
+    # memguard stopped it because the machine ran short (other processes share the memory; D-049): requeue it
+    k=$(( $(ls "$D/$name".memfail*.log 2>/dev/null | wc -l) + 1 ))
+    mv "$D/$name.log" "$D/$name.memfail$k.log"
+    echo "[$(date '+%F %T')] memguard stopped $name after $(( (SECONDS - t0) / 60 )) min; requeued (attempt $k of ${MEMFAIL_MAX:-6})"
   else echo "rc=$rc" > "$D/$name.FAILED"; echo "[$(date '+%F %T')] FAILED $name (exit $rc), see $D/$name.log"; tail -5 "$D/$name.log"; fi
   rm -f "$D/current"
 done
