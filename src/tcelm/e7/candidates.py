@@ -173,11 +173,12 @@ def stage_build():
 def stage_logprob(split: str):
     toks, sp, _ = pool()
     idx = np.flatnonzero(sp == split)
-    c = np.load(D / "candidates.npz")
+    # load every array once: indexing an NpzFile re-reads the whole array on each access (memory churn on the test split)
+    c = dict(np.load(D / "candidates.npz"))
     t4 = {}
     for f in sorted(D.glob(f"t4_{split}_*.npz")):
-        z = np.load(f)
-        t4.update({int(i): (z["t4"][j], z["heldout"][j] if "heldout" in z.files else None) for j, i in enumerate(z["idx"])})
+        z = dict(np.load(f))
+        t4.update({int(i): (z["t4"][j], z["heldout"][j] if "heldout" in z else None) for j, i in enumerate(z["idx"])})
     cfg = X.load_cfg()
     model = X.load_model(cfg, "s0_10B_d")
     blocks, owner, kinds = [], [], []

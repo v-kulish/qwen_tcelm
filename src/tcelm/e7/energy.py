@@ -66,11 +66,11 @@ def candidate_list(split: str) -> dict:
     """owner (pool row), kind, block [n, 16]: the order of tcelm.e7.candidates.stage_logprob."""
     _, sp = pool()
     idx = np.flatnonzero(sp == split)
-    c = np.load(D / "candidates.npz")
+    c = dict(np.load(D / "candidates.npz"))  # arrays loaded once (NpzFile indexing re-reads each time)
     t4 = {}
     for f in sorted(D.glob(f"t4_{split}_*.npz")):
-        z = np.load(f)
-        t4.update({int(i): (z["t4"][j], z["heldout"][j] if "heldout" in z.files else None) for j, i in enumerate(z["idx"])})
+        z = dict(np.load(f))
+        t4.update({int(i): (z["t4"][j], z["heldout"][j] if "heldout" in z else None) for j, i in enumerate(z["idx"])})
     blocks, owner, kinds = [], [], []
     for i in idx:
         for k in ("gold", "t1", "t2", "t3", "t5", "t6"):
