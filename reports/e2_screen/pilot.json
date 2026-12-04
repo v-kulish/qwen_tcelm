@@ -1,0 +1,201 @@
+{
+ "run": "runs/e2_pilot/metrics.jsonl",
+ "steps": 300,
+ "last_step": 300,
+ "checks": {
+  "1_no_nan_inf": {
+   "pass": true,
+   "bad": []
+  },
+  "2_lambda_warmup": {
+   "pass": true,
+   "max_abs_dev": 0.0,
+   "coef_at_last": 0.057120000000000004
+  },
+  "3_monitor_budget": {
+   "pass": true,
+   "monitor_s": 19.98541760444641,
+   "train_s": 3179.185158252716,
+   "share_all_in_pilot": 0.006286333324300753,
+   "steady_share_per_interval": 0.0015401950615937133,
+   "first_call_s": 15.958829641342163,
+   "per_call_s": [
+    15.96,
+    0.81,
+    0.8,
+    0.81,
+    0.81,
+    0.8
+   ],
+   "rule": "steady-state monitor time per monitoring interval <= 1% of training time"
+  },
+  "4_throughput_memory": {
+   "pass": true,
+   "median_tok_s_plain": 100196.77505704913,
+   "baseline_s0_median_tok_s_steps_3_300": 103859.5116202205,
+   "overhead_vs_baseline": 0.035266260220486734,
+   "median_step_time_plain": 10.465167164802551,
+   "median_step_time_special": 17.952440977096558,
+   "peak_mem_alloc_gb": 59.24509572982788,
+   "peak_mem_reserved_gb": 59.50390625
+  },
+  "5_mu_behaves": {
+   "pass": true,
+   "mu_norm": {
+    "10": 17.310365676879883,
+    "25": 21.513593673706055,
+    "50": 19.34255027770996,
+    "100": 14.523689270019531,
+    "150": 11.406954765319824,
+    "200": 9.070966720581055,
+    "250": 7.573733806610107,
+    "300": 6.563892841339111
+   },
+   "rel_change_after_50": {
+    "50->100": 0.24913266030093284,
+    "100->150": 0.21459661156021934,
+    "150->200": 0.2047862986044965,
+    "200->250": 0.16505770113497228,
+    "250->300": 0.13333462609811292
+   },
+   "rule": "finite, never above 2x its early level, and changing more slowly at the end than at steps 50-100 (mu follows the representation while the model is still learning fast; settling is read off run 3's later monitor records)"
+  },
+  "6_dose_logging": {
+   "pass": true,
+   "steps": [
+    50,
+    100,
+    150,
+    200,
+    250,
+    300
+   ],
+   "layers_ratio": {
+    "50": 0.0039642765176028626,
+    "100": 0.010244868674207127,
+    "150": 0.01235492712600303,
+    "200": 0.02198338529265474,
+    "250": 0.03399972056462944,
+    "300": 0.04920806613102253
+   },
+   "target_layers": {
+    "50": 0.007000000000000001,
+    "100": 0.014000000000000002,
+    "150": 0.021,
+    "200": 0.028000000000000004,
+    "250": 0.035,
+    "300": 0.042
+   },
+   "embedding_ratio": {
+    "50": 0.00019897435911165102,
+    "100": 0.0008032144044617024,
+    "150": 0.0009355983398611985,
+    "200": 0.0014856537168378339,
+    "250": 0.0016863947653365345,
+    "300": 0.003149547620337653
+   },
+   "backbone_ratio": {
+    "50": 0.0023854528046025002,
+    "100": 0.007766424507589169,
+    "150": 0.00887379717882692,
+    "200": 0.01473785756958903,
+    "250": 0.017846175834410748,
+    "300": 0.03495587600314314
+   }
+  },
+  "7_collapse_alarms": {
+   "pass": true,
+   "note": "reported, not stopping",
+   "by_step": [
+    {
+     "step": 50,
+     "erank": 152.42199595969177,
+     "pr": 12.9001996284745,
+     "anisotropy": 0.038402196019887924,
+     "fired": []
+    },
+    {
+     "step": 100,
+     "erank": 202.16773003112712,
+     "pr": 39.20801278846238,
+     "anisotropy": 0.03781324252486229,
+     "fired": []
+    },
+    {
+     "step": 150,
+     "erank": 217.84509363183872,
+     "pr": 69.80463093922624,
+     "anisotropy": 0.026869619265198708,
+     "fired": []
+    },
+    {
+     "step": 200,
+     "erank": 225.83605225736292,
+     "pr": 95.09247665042614,
+     "anisotropy": 0.017097271978855133,
+     "fired": []
+    },
+    {
+     "step": 250,
+     "erank": 231.15082786011317,
+     "pr": 114.94379861340852,
+     "anisotropy": 0.014205246232450008,
+     "fired": []
+    },
+    {
+     "step": 300,
+     "erank": 236.5628606387994,
+     "pr": 135.83929315030176,
+     "anisotropy": 0.008266150020062923,
+     "fired": []
+    }
+   ],
+   "monitor_keys": [
+    "e2_monitor/anisotropy",
+    "e2_monitor/erank",
+    "e2_monitor/field_persistent_frac",
+    "e2_monitor/field_rho",
+    "e2_monitor/field_top5_abs_lambda",
+    "e2_monitor/pr",
+    "e2_monitor/seconds",
+    "e2_monitor/smooth_h16_max",
+    "e2_monitor/smooth_h16_mean",
+    "e2_monitor/smooth_h1_max",
+    "e2_monitor/smooth_h1_mean",
+    "e2_monitor/smooth_h2_max",
+    "e2_monitor/smooth_h2_mean",
+    "e2_monitor/smooth_h4_max",
+    "e2_monitor/smooth_h4_mean",
+    "e2_monitor/smooth_h8_max",
+    "e2_monitor/smooth_h8_mean"
+   ]
+  },
+  "8_ce_vs_baseline_s0": {
+   "50": {
+    "pilot": 6.067795753479004,
+    "baseline_s0": 6.026756763458252
+   },
+   "100": {
+    "pilot": 5.12455415725708,
+    "baseline_s0": 5.138890743255615
+   },
+   "150": {
+    "pilot": 4.5074381828308105,
+    "baseline_s0": 4.4871697425842285
+   },
+   "200": {
+    "pilot": 4.206536293029785,
+    "baseline_s0": 4.220545291900635
+   },
+   "250": {
+    "pilot": 3.8995158672332764,
+    "baseline_s0": 3.974916458129883
+   },
+   "300": {
+    "pilot": 3.671797752380371,
+    "baseline_s0": 3.703951597213745
+   }
+  }
+ },
+ "pass": true
+}

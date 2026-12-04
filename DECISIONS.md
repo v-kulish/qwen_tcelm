@@ -792,3 +792,24 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   - The opening carries both "document start" and topic information. The equal-length middle control separates
     the two only partly; the report says so.
 - In N10 the same N8 runs at relative depths 0.75 / 0.86 / 1.0, with m₅₁₁ at depth 0.86.
+
+### D-052 Spark out-of-memory crash and an unintended pilot re-run (2026-12-04, recorded 10:50)
+- **05:07 CET, global OOM on the Spark:** ~112 GB was resident in other processes (multi-worker Python jobs; our
+  queue runner was only waiting for memory).
+  - The kernel killed the Claude desktop app first, then the rest of the desktop session. The E2 watchdog (tmux)
+    and the Spark queue runner went with it.
+  - The machine itself did not reboot.
+- **Pilot:**
+  - The pilot finished its 300 steps at ≈ 05:30. `train.stop_after_steps` counts from each process start and the
+    queue entry had no stop marker, so the job runner resumed the run and trained steps 301–546.
+  - A preemption stopped the VM at ≈ 06:24.
+  - At 10:30 the restarted watchdog brought the VM back and the run resumed again; it was stopped at step 551. The
+    pilot was then marked done by hand (`runs/e2_pilot/DONE`, `runs/_queues/e2_pilot.DONE`).
+  - The pilot report uses steps ≤ 300. Cost ≈ 2.2 GPU-h instead of ≈ 1, charged to the 55 GPU-h cap.
+- **Screen:** not affected. Its entries use the absolute `train.stop_at_step` with `STOPPED_AT_*` markers (as P6), and
+  its branches finish with DONE.
+- **Rule from now on:** short runs on the H100 use `train.stop_at_step=N` in the queue entry (or a full run to DONE),
+  never `stop_after_steps`.
+- **Restored at 10:30:** watchdog and queue runner restarted.
+  - Memory risk on the Spark stays with the other processes. Our side is bounded by memguard and the start gate
+    (D-049).

@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 LAM, WARM, TARGET_DOSE, K = 0.0952, 500, 0.07, 256
+PILOT_STEPS = 300  # records past the pilot's 300 steps (the 2026-12-04 queue re-run, D-052) are not part of it
 
 
 def recs(p):
@@ -34,7 +35,7 @@ def finite(v):
 
 def main():
     p = Path(sys.argv[1] if len(sys.argv) > 1 else "runs/e2_pilot/metrics.jsonl")
-    R = [r for r in recs(p) if "step" in r and "loss" in r and "event" not in r]
+    R = [r for r in recs(p) if "step" in r and "loss" in r and "event" not in r and r["step"] <= PILOT_STEPS]
     base = {r["step"]: r for r in recs("reports/baseline_s0/run/metrics.jsonl")
             if "step" in r and "loss" in r and "event" not in r and r["step"] <= 300}
     out = {"run": str(p), "steps": len(R), "last_step": R[-1]["step"], "checks": {}}
