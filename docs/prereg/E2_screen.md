@@ -371,3 +371,13 @@ the n = 5 rule applies: T_S = 2 × SD_S. The values below are fixed for the scre
   - The 0.07 target is an all-backbone, per-micro-batch quantity.
   - Run 3's realized backbone dose is 0.14 at the end of the trunk (2.0×). Its layers group is 0.20–0.23 vs a
     calibrated 0.0935 (2.2–2.5×).
+
+### 2026-12-04 16:50 (run 3 at trunk step ≈ 1,810; no decayed eval exists): D-053 Amendment 1
+- **The rationale of the order deviation is corrected.** On the backbone group with global-batch gradients, run 3 is
+  at 2× the target, and the target lies between runs 3 and 4.
+- **The deviation is kept only if** run 3's dose in the calibration's convention exceeds 0.14. That convention is the
+  median over 4-sequence micro-batches, backbone group, λ included, measured at step 1,907. Otherwise, or if not
+  measured before run 1 finishes, the pre-registered order returns.
+- **Dose reporting:** backbone group in both batch conventions (main), layers group (secondary). MTP vs run 3 is
+  compared on the layers group in one convention, flagged if > 1.5× apart.
+- **Standing rule:** every dose number names its group, its batch convention and whether λ is included.

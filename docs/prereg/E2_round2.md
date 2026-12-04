@@ -68,3 +68,11 @@ This replaces §3's fixed λ. A fixed λ does not hold its dose under co-trainin
 variance carried by document context at layers 16–28.
 
 Everything else (targets, comparisons, thresholds) is unchanged.
+
+## Amendment 2026-12-04 16:50 (before any round-2 run; D-053 Amendment 1): controller target and flag band
+- **Measurement:** the global-batch backbone dose (what the optimizer applies). The median per-micro-batch ratio is
+  logged alongside.
+- **Target:** D* = 0.07 × k_cal, where k_cal = global-batch ratio / median 4-sequence micro-batch ratio, measured at
+  `s0_2.0B_s` with calibration heads (D-053 Amendment 1, (iii)).
+- **In-run flag band:** [0.7 · D*, 1.4 · D*] instead of [0.05, 0.10].
+- The rest of the controller section is unchanged.

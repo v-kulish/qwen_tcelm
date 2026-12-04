@@ -859,3 +859,50 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **Rule:** round 2 controls the realized dose directly. Details are in the dated amendment to
   `docs/prereg/E2_round2.md` (2026-12-04 16:55).
 - **Logged before run 3's decayed eval exists**, together with D-053.
+- **Amendment 1 to D-053 (2026-12-04 16:50; planning agent, `TASK_amendment_D053_2026-12-04.md`).** Logged before
+  run 3's decayed eval exists: run 3 is at step ≈ 1,810 of its trunk.
+  - **Correction:** the 3.3× compared the wrong quantities: the layers group instead of the target's backbone
+    group, and global-batch gradients instead of the calibration's 4-sequence micro-batches.
+    - On the backbone group with global-batch gradients, run 3 is at 2.0× the target; in the calibration's own batch
+      convention the number is unknown.
+    - If the dose scales with λ, the arms' global-batch backbone doses are ≈ 0.035 (run 4, 0.5×), 0.14 (run 3, 2×)
+      and ≈ 0.56 (run 5, 8×). The target sits halfway between runs 3 and 4 in log terms. **The rationale "the intended
+      dose sits at the ¼ arm" does not hold as written.**
+  - **Resolution rule:** measure on the backbone group, λ included, one global batch split into 64 micro-batches of
+    4 sequences:
+    - (i) the global-batch ratio, and (ii) the median per-micro-batch ratio, at run 3's step-1,907 checkpoint with
+      its co-trained heads;
+    - (iii) both at `s0_2.0B_s` with calibration heads, giving k_cal = global ratio / median micro-batch ratio.
+    - Where: on the Spark if it fits the memory rule, else on the H100 between run 3's eval and run 1's start (only if
+      that delays run 1 by ≤ 15 min). It must be done before run 1 finishes (≈ 03:00 Sat).
+    - **If run 3's dose from (ii) is > 0.14:** the deviation is kept, with the measured numbers as its rationale.
+    - **If it is ≤ 0.14, or not measured in time:** the deviation is withdrawn and the pre-registered order returns
+      (3, 1, 5, 2, [gate] 4, 6, [gate] 7; λ_ref for runs 6 and 7). The run 6 / 7 λ rule and the slot rules lapse
+      with it.
+    - The outcome is logged as Amendment 2 with numbers (i)–(iii).
+  - **Reporting:**
+    - the realized-dose table has the backbone group in both batch conventions as its main column, and the layers
+      group as secondary;
+    - MTP: run 1's and run 3's realized doses are compared on the layers group (the group of the MTP match), in the
+      same batch convention, flagged if > 1.5× apart;
+    - **standing rule:** every dose number names its parameter group, its batch convention (per micro-batch of n
+      sequences, or global batch) and whether λ is included.
+  - **Round-2 controller (D-054):**
+    - backbone group, global-batch measurement;
+    - target D* = 0.07 × k_cal;
+    - the median per-micro-batch ratio logged alongside;
+    - in-run flag band [0.7 D*, 1.4 D*].
+
+### D-055 Monitor additions from run 1 on (2026-12-04 17:00; decisions 2026-12-04 pm §2)
+- On dose steps (every monitor step, every 250 in the screen), all on global-batch mean gradients, λ included, per
+  group (embedding, layers, other, backbone), logged next to the existing ratio:
+  - |∇aux| and |∇CE| separately;
+  - cos(∇aux, ∇CE).
+- **Per-micro-batch convention:** the median per-micro-batch ratio, from the trainer's own 8-sequence micro-batches.
+  For each micro-batch, `.grad` is saved before its backward, and aux = that micro-batch's `autograd.grad`. This is
+  close to, but not the same as, the calibration's 4 sequences, so the exact conventions come from the D-053 Amendment
+  1 measurement.
+- **All read-only:** `.grad` is never modified. The bit-identity / identical-trajectory test is extended to the new
+  keys.
+- **Cost:** on dose steps only, one extra FP32 copy of the gradients (≈ 1.9 GB) and ≈ 0.5 s.
+- Run 3's trunk ran without these keys. Its decay branch and every later run log them once the code is synced.
