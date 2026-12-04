@@ -761,3 +761,27 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   first (8 × 0.27 GB) and is not queued yet.
 - **Code:** N7's per-layer computation became `two_timescale.layer_metrics`. This is pure code motion: on random
   data it gives output identical to the previous inline code. `x2_raw` adds the X2-type lookahead on the raw target.
+
+### D-051 N7 and N8 choices left open by the roadmap (2026-12-04 04:30)
+- **N7 (two-timescale test), `tcelm.analysis.two_timescale`:**
+  - Documents and coordinates: all 2,000 probe_id documents, all 512 positions, in E1's whitened PCA-256 (R4)
+    coordinates. The document split is E1's probe split (train 1,200 / val 300 / test 500).
+  - Layers: the attention layers 4, 8, …, 28.
+  - The oracle context is the mean over the document's 512 positions; it is non-causal and used for analysis only.
+  - Eigenvalue split threshold: |Im λ| ≤ 0.05 counts as "real slow", above as "complex".
+  - Ridge λ is chosen by validation R² over {1e-4, 1e-3, 1e-2, 1e-1} × mean eigenvalue, as X3.
+  - Lookahead uses positions t ≥ 32. The running-mean γ is chosen on val from X2's grid {0.5, 0.8, 0.9, 0.95, 0.98, 0.99}.
+- **N8 (opening anchoring), `tcelm.analysis.anchoring`:**
+  - Documents: 500 probe_id eval-half documents and 300 probe_ood documents, drawn with seed tag `n8/docs`.
+  - Donor: for document i, the document (i + 1 + U{0, …, n − 2}) mod n of the same set, drawn from the same
+    generator. It is never the document itself.
+  - Perturbation: the tokens at positions 0–15 / 0–31 (opening), or 200–215 / 200–231 (equal-length control in the
+    middle), are replaced by the donor's tokens at the same positions. The rest of the document is unchanged.
+  - Measures at positions 300–511 against the unperturbed run:
+    - cosine distance at layers 20 / 24 / 28;
+    - relative change of the layer-24 R4 running mean m₅₁₁ (γ = 0.95);
+    - change and absolute change of the per-token NLL.
+  - Attention mass from positions 300–511 onto 0–31 is measured on the unperturbed run, per attention layer and head.
+  - The opening carries both "document start" and topic information. The equal-length middle control separates
+    the two only partly; the report says so.
+- In N10 the same N8 runs at relative depths 0.75 / 0.86 / 1.0, with m₅₁₁ at depth 0.86.
