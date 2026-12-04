@@ -277,3 +277,45 @@ n10_x5_ours_2.5B_d_p2 .venv/bin/python -m tcelm.analysis.cross_model x5 ours_2.5
 n10_x5_ours_2.5B_d_p3 .venv/bin/python -m tcelm.analysis.cross_model x5 ours_2.5B_d
 n10_n8_probe_ood_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model n8 ours_2.5B_d probe_ood
 n10_n8_probe_id_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model n8 ours_2.5B_d probe_id
+# E7 phase B (P2; after N10 per master plan v2 §5): V2 features, V1 / V2 training (resumable, extra parts no-op),
+# scoring, reranking proxy, metrics and G6. Phase A report committed 2026-12-04 19:15.
+e7b_prep .venv/bin/python -m tcelm.e7.energy prep
+e7b_feats_train_00 .venv/bin/python -m tcelm.e7.energy feats train 0
+e7b_feats_train_01 .venv/bin/python -m tcelm.e7.energy feats train 1
+e7b_feats_train_02 .venv/bin/python -m tcelm.e7.energy feats train 2
+e7b_feats_train_03 .venv/bin/python -m tcelm.e7.energy feats train 3
+e7b_feats_train_04 .venv/bin/python -m tcelm.e7.energy feats train 4
+e7b_feats_train_05 .venv/bin/python -m tcelm.e7.energy feats train 5
+e7b_feats_train_06 .venv/bin/python -m tcelm.e7.energy feats train 6
+e7b_feats_train_07 .venv/bin/python -m tcelm.e7.energy feats train 7
+e7b_feats_train_08 .venv/bin/python -m tcelm.e7.energy feats train 8
+e7b_feats_train_09 .venv/bin/python -m tcelm.e7.energy feats train 9
+e7b_feats_val_00 .venv/bin/python -m tcelm.e7.energy feats val 0
+e7b_feats_test_00 .venv/bin/python -m tcelm.e7.energy feats test 0
+e7b_feats_test_01 .venv/bin/python -m tcelm.e7.energy feats test 1
+e7b_feats_ood_00 .venv/bin/python -m tcelm.e7.energy feats ood 0
+e7b_train_v1_p1 .venv/bin/python -m tcelm.e7.energy train v1
+e7b_train_v1_p2 .venv/bin/python -m tcelm.e7.energy train v1
+e7b_train_v1_p3 .venv/bin/python -m tcelm.e7.energy train v1
+e7b_train_v1_p4 .venv/bin/python -m tcelm.e7.energy train v1
+e7b_train_v1_p5 .venv/bin/python -m tcelm.e7.energy train v1
+e7b_train_v1_p6 .venv/bin/python -m tcelm.e7.energy train v1
+e7b_train_v1_p7 .venv/bin/python -m tcelm.e7.energy train v1
+e7b_train_v1_p8 .venv/bin/python -m tcelm.e7.energy train v1
+e7b_train_v2_p1 .venv/bin/python -m tcelm.e7.energy train v2
+e7b_train_v2_p2 .venv/bin/python -m tcelm.e7.energy train v2
+e7b_train_v2_p3 .venv/bin/python -m tcelm.e7.energy train v2
+e7b_train_v2_p4 .venv/bin/python -m tcelm.e7.energy train v2
+e7b_train_v2_p5 .venv/bin/python -m tcelm.e7.energy train v2
+e7b_train_v2_p6 .venv/bin/python -m tcelm.e7.energy train v2
+e7b_train_v2_p7 .venv/bin/python -m tcelm.e7.energy train v2
+e7b_train_v2_p8 .venv/bin/python -m tcelm.e7.energy train v2
+e7b_score_v1_val .venv/bin/python -m tcelm.e7.energy score v1 val
+e7b_score_v1_test .venv/bin/python -m tcelm.e7.energy score v1 test
+e7b_score_v1_ood .venv/bin/python -m tcelm.e7.energy score v1 ood
+e7b_score_v2_val .venv/bin/python -m tcelm.e7.energy score v2 val
+e7b_score_v2_test .venv/bin/python -m tcelm.e7.energy score v2 test
+e7b_score_v2_ood .venv/bin/python -m tcelm.e7.energy score v2 ood
+e7b_rerank_test .venv/bin/python -m tcelm.e7.energy rerank test
+e7b_rerank_ood .venv/bin/python -m tcelm.e7.energy rerank ood
+e7b_report .venv/bin/python -m tcelm.e7.energy report
