@@ -455,4 +455,4 @@ rest on the owner's delegation. This supersedes:
   - `reports/<arm>/te_readout.json` and `te_<arm>.png` (TE vs tokens, log x, band shaded, decayed point marked);
   - one descriptive line on the curve's shape: head start / durable / late bloomer / cost;
   - a row in `reports/te_summary.md`.
-- **Timing:** run 3 (H1) is evaluated retroactively. Run 4 (H2) was **in progress** when this was added (trunk at step ≈ 450 of 1,907); it gets the readout when it lands. H3 has no results yet.
+- **Timing:** run 3 (H1) is evaluated retroactively. Run 4 (H2) was **in progress** when this was added (trunk at step ≈ 355 of 1,907); it gets the readout when it lands. H3 has no results yet.
