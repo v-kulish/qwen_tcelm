@@ -329,3 +329,10 @@ The parameter-matched MLP control is removed.
   **w_MTP = λ_ref · r_FS,layers / r_MTP,layers = 0.0952 × 0.982 / 1.370 = 0.0682.**
 - Configs and queue are regenerated with w_MTP = 0.0682. If the full rerun moves the median layer ratio enough to
   change w by more than 10%, the weight is updated in a further dated note before run 1 starts.
+
+### 2026-12-04 03:50 (before any E2 run): N2 confirmation, MTP weight kept at 0.0682
+- **Second measurement:** a memory-lean rerun reached 8 measurement micro-batches before memguard stopped it. Other
+  projects were using most of the Spark's unified memory (D-049).
+- **Result:** MTP layer ratio median 1.343 (range 1.05–1.46). Pooled with the first 4: n = 12, median 1.345, which
+  implies w = 0.0695. That is a +2% change against the adopted 0.0682, below the 10% threshold.
+- **Decision:** **w_MTP = 0.0682 is kept.** File: `reports/e2_lambda_calibration/s0_2.0B_s_mtp_L24_groups_confirmation.json`.

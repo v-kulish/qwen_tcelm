@@ -1,0 +1,27 @@
+{
+ "runs": {
+  "first": 4,
+  "second": 8
+ },
+ "ratio_layers_all": [
+  1.47783,
+  1.3954,
+  1.34487,
+  1.34271,
+  1.46309,
+  1.38116,
+  1.34461,
+  1.34032,
+  1.45626,
+  1.13068,
+  1.05092,
+  1.21009
+ ],
+ "median_pooled": 1.34474,
+ "median_second": 1.342465,
+ "w_pooled": 0.0695129764861609,
+ "w_adopted": 0.0682,
+ "relative_change": 0.019251854635790266,
+ "decision": "keep 0.0682 (change < 10%)",
+ "note": "both MTP measurements were stopped by memguard while other projects used most of the unified memory; 12 of the planned 16 micro-batches pooled"
+}
