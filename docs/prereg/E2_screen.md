@@ -312,3 +312,20 @@ The parameter-matched MLP control is removed.
     (1,000 resamples), per seed and pooled over the seeds.
   - **Per step, descriptive:** the training-loss difference against the baseline seeds on the shared batches (the
     data order is identical).
+
+### 2026-12-04 01:10 (before any E2 run): N2 outcome, MTP weight re-matched on layers 1–28
+- **Parameter-group calibration at `s0_2.0B_s`** (median per micro-batch; `reports/e2_lambda_calibration/`):
+
+  | Loss | Layers 1–28 | Embedding | Total |
+  |---|---|---|---|
+  | future-state | r = 0.982 | 0.056 | 0.736 |
+  | MTP | r = 1.370 (1.34–1.48) | 4.4–7.7 | 3.3–4.7 |
+
+  - MTP's gradient is dominated by the tied embedding matrix.
+  - The MTP measurement was stopped by the memory guard after 4 of 16 micro-batches. The 4 values are consistent; a
+    memory-lean rerun with all 16 confirms before run 1.
+- **Rule N2:** at the total-ratio weight 0.0239, MTP's layer dose would be 0.0239 × 1.370 = 0.033, against the
+  future-state layer dose 0.0952 × 0.982 = 0.093. That is a factor of 2.85 > 1.5, so MTP is re-matched on the layers:
+  **w_MTP = λ_ref · r_FS,layers / r_MTP,layers = 0.0952 × 0.982 / 1.370 = 0.0682.**
+- Configs and queue are regenerated with w_MTP = 0.0682. If the full rerun moves the median layer ratio enough to
+  change w by more than 10%, the weight is updated in a further dated note before run 1 starts.

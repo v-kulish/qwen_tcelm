@@ -58,6 +58,7 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--start-step", type=int, default=2400, help="data position (global step of 256 sequences)")
     ap.add_argument("--suffix", default="", help="output file name suffix")
+    ap.add_argument("--no-mean-grads", action="store_true", help="skip the mean-gradient sums (saves ~3.8 GB)")
     a = ap.parse_args()
     t0 = time.time()
     e1 = X.load_cfg()
@@ -156,8 +157,8 @@ def main():
     for p in params:
         p.requires_grad_(True)
     # memory-lean (D-048): per-parameter accumulation, no flattened copies of the ~1.9 GB gradient vectors
-    sum_ce = [torch.zeros_like(p, dtype=torch.float32) for p in params]
-    sum_aux = [torch.zeros_like(p, dtype=torch.float32) for p in params]
+    sum_ce = None if a.no_mean_grads else [torch.zeros_like(p, dtype=torch.float32) for p in params]
+    sum_aux = None if a.no_mean_grads else [torch.zeros_like(p, dtype=torch.float32) for p in params]
     per = []
     for k in range(a.measure):
         mb = next_mb()
@@ -173,7 +174,8 @@ def main():
         for j, gc in enumerate(gl_ce):
             if gc is not None:
                 gcf = gc.float()
-                sum_ce[j] += gcf
+                if sum_ce is not None:
+                    sum_ce[j] += gcf
                 sq_ce.append(float(gcf.pow(2).sum()))
             else:
                 sq_ce.append(0.0)
@@ -182,7 +184,7 @@ def main():
             c2 = sq_ce[j]
             a2 = float(ga.float().pow(2).sum()) if ga is not None else 0.0
             d = float((gc.float() * ga.float()).sum()) if (gc is not None and ga is not None) else 0.0
-            if ga is not None:
+            if ga is not None and sum_aux is not None:
                 sum_aux[j] += ga.float()
             for bucket in (grp[gname], tot):
                 bucket["ce"] += c2; bucket["aux"] += a2; bucket["dot"] += d
@@ -194,9 +196,9 @@ def main():
                     **{f"share_ce_{g}": v["ce"] / max(n_ce ** 2, 1e-30) for g, v in grp.items()},
                     **{f"share_aux_{g}": v["aux"] / max(n_aux ** 2, 1e-30) for g, v in grp.items()}})
         print(json.dumps({k2: round(v, 5) for k2, v in per[-1].items()}), flush=True)
-    sce = sum(float(t.pow(2).sum()) for t in sum_ce) ** 0.5
-    sau = sum(float(t.pow(2).sum()) for t in sum_aux) ** 0.5
-    sdot = sum(float((x * y).sum()) for x, y in zip(sum_ce, sum_aux))
+    sce = sum(float(t.pow(2).sum()) for t in sum_ce) ** 0.5 if sum_ce is not None else float("nan")
+    sau = sum(float(t.pow(2).sum()) for t in sum_aux) ** 0.5 if sum_aux is not None else float("nan")
+    sdot = sum(float((x * y).sum()) for x, y in zip(sum_ce, sum_aux)) if sum_ce is not None else float("nan")
     r = float(np.median([x["ratio"] for x in per]))
     res = {
         "model": a.model, "aux": a.aux, "design": a.design if aux is not None else None,

@@ -1,0 +1,29 @@
+{
+ "n_micro_batches": 4,
+ "mtp_ratio_layers": [
+  1.47783,
+  1.3954,
+  1.34487,
+  1.34271
+ ],
+ "mtp_ratio_embedding": [
+  7.71751,
+  5.26236,
+  4.80591,
+  4.40055
+ ],
+ "mtp_ratio_total": [
+  4.74709,
+  3.49541,
+  3.33077,
+  3.29921
+ ],
+ "mtp_ratio_layers_median": 1.3701349999999999,
+ "fs_ratio_layers_median": 0.9819057676134697,
+ "fs_layer_dose_at_lambda_ref": 0.09347742907680233,
+ "mtp_layer_dose_at_w_total": 0.032746226499999996,
+ "factor": 2.854601554679967,
+ "rule": "re-match if factor > 1.5",
+ "w_layers": 0.06822497715685122,
+ "note": "MTP measurement stopped by memguard after 4 of 16 micro-batches (19 GB < 20 GB); full rerun queued to confirm"
+}

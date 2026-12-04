@@ -146,3 +146,4 @@ n9_influence_pt_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analy
 # A1 track N8: document-opening anchoring
 n8_s0_10B_d .venv/bin/python -m tcelm.analysis.anchoring s0_10B_d
 n8_s0_2.5B_d .venv/bin/python -m tcelm.analysis.anchoring s0_2.5B_d
+e2cal4_groups_mtp_lean_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp --suffix _groups --no-mean-grads

@@ -9,4 +9,4 @@ train:
 model:
   mtp:
     enabled: true
-    loss_weight: 0.0239
+    loss_weight: 0.0682
