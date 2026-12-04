@@ -946,3 +946,26 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   - **Gradient conflict (decisions §2.5, optional item, done here):** cos(∇aux, ∇CE) on the global batch is
     **−0.24** for run 3 at step 1,907, vs −0.07 at the calibration point. The aux gradient points partly against CE.
   - **Round 2:** D* = 0.07 × k_cal = **0.110** (global batch, backbone, λ included); flag band [0.077, 0.154].
+
+### D-057 Single-seed screening policy and the H-run plan (2026-12-04 17:55; owner + planning agent, master plan v2)
+- **Owner decision (17:33):**
+  - Arms are screened with one d2.5B run each (seed 0) against the 5-seed baseline mean (T = 0.00110 / 0.00130).
+  - Verdicts: candidate / negative / neutral (/ efficiency candidate for A-3).
+  - Seeds 1–2 and controls run only for candidates; promotion needs the 3-seed rule.
+  - Full text: the owner deviation of 17:55 in `docs/prereg/E2_screen.md`; `TASK_master_plan_2026-12-04_v2.md`.
+- **Logged before run 3's decayed eval exists**, as the plan requires. Run 1 is not launched.
+- **H100 plan:**
+  - committed: H1 (run 3), H2 (run 4, or run 3's replication first if H1 is a candidate), H3 (R2-A), H4 (A-1
+    context register), H5 (A-3 conv mixer in layers 1–3, iso-parameter), H6 (A-2 protected slow DeltaNet heads);
+  - conditional: H7 (replication, ≤ 31 GPU-h), H8 (10B confirmation), H9 (E2-PC), H10 (E5), H11 / H12.
+- **Approvals (settled by the planning agent on the owner's delegation):**
+  - H2 and H3 inside the E2 cap.
+  - H4–H6 (≈ 24 GPU-h); `docs/prereg/A_track.md` must be committed before H4 launches.
+  - H7 pre-approved for the first candidate in any track (notify the owner at launch).
+  - H8 pre-approved for the first promoted arm (notify the owner before launch).
+  - H9 and H10 not yet approved.
+  - R1 reader: A 2 h, B 3 h plus 50 forward passes.
+  - Round-2 controller: the ratio-smoothing variant is adopted.
+  - OOM setup kept as is.
+- **Budget:** ≈ 39 GPU-h committed, up to ≈ 97 GPU-h with one replication and one 10B confirmation.
+  - If nothing runs when an H run ends, the VM stops rather than idling.

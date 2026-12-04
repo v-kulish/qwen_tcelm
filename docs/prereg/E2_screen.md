@@ -389,3 +389,49 @@ the n = 5 rule applies: T_S = 2 × SD_S. The values below are fixed for the scre
   for runs 6 and 7.
 - **Gradient conflict:** cos(∇aux, ∇CE) on the global batch is −0.24 for run 3 at step 1,907.
 - Numbers: D-053 Amendment 2.
+
+### 2026-12-04 17:55 OWNER DEVIATION (run 3's decay at step ≈ 2,170; no decayed eval exists): single-seed screening
+Source: `TASK_master_plan_2026-12-04_v2.md`. The owner decided the policy (17:33); the planning agent settled the
+rest on the owner's delegation. This supersedes:
+- the screen order and gates, including the order restored by D-053 Amendment 2;
+- the rule "controls in every experiment";
+- roadmap triggers X-2 and X-3.
+
+**Budget rationale:**
+- The pre-registered screen spends ≈ 40 GPU-h on one seed per arm plus fixed controls.
+- Under single-seed screening, controls and seeds go only to arms that show a candidate effect. That frees the
+  hours for new arms that follow from E1 / A1 (residual targets, slow-context lane, cheaper early mixers, protected
+  slow heads).
+- The E2 share becomes ≈ 25.5 GPU-h of the 55 cap: pilot, run 3, run 4, R2-A.
+
+**Policy (one run per arm, d2.5B protocol, seed 0 init and data order):**
+- **Comparator:** the 5-seed baseline mean at d2.5B, per-document bpb on `val_fwe_clean` and `val_web_raw`.
+  - T = 0.00110 and 0.00130; Δ = arm − baseline mean, negative is better.
+  - Also reported: Δ vs seed 0 on paired documents, and the arm's place in the 5-seed range.
+- **Verdicts:**
+  - **candidate:** Δ ≤ −T on at least one primary metric and Δ < +T on the other;
+  - **negative:** Δ ≥ +T on at least one metric and not a candidate;
+  - **neutral:** everything else, reported as "no effect at single-run resolution (±T)";
+  - **efficiency candidate** (A-3 only): neutral and throughput ≥ +3% at equal parameters.
+- **Replication (candidates only):** seeds 1 and 2 of the arm (init seeds as baseline seeds 1 and 2; same data
+  order) plus the arm's controls. **Promote** if:
+  - the 3-seed mean beats the baseline mean by > T on the triggering metric;
+  - all three seeds are below the baseline mean;
+  - the arm beats its control(s) by > T.
+- **Dose and design variants** are separate arms. Controls (MTP-matched, shuffled-target, no-memory, iso-FLOP) run
+  only for candidates.
+- **Every arm reports:**
+  - both Δs;
+  - per-position bpb (bins [0, 32), [32, 128), [128, 512), [512, end));
+  - realized dose and gradient cosine (aux arms);
+  - arm-specific measures;
+  - benchmarks as no-regression only.
+
+**E2 runs under the policy:**
+- **H1** = run 3 (λ_ref), running.
+- **H2** = run 4 (λ_ref / 4), right after H1's verdict if H1 is not a candidate.
+  - If H1 is a candidate, its replication runs first (run 3 at seeds 1 and 2, the MTP control run 1, the
+    shuffled-target control run 2; ≈ 31 GPU-h), then run 4 as the adjacent dose.
+- Runs 5, 6 and 7 are cut. Run 5 runs only on the owner's request.
+- **H3** = round-2 R2-A with the dose controller (ratio-smoothing variant), after its preparation (P1–P5).
+- **Unchanged:** the thresholds and the metric definitions.
