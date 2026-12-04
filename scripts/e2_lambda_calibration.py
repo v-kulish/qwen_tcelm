@@ -59,16 +59,41 @@ def main():
     ap.add_argument("--start-step", type=int, default=2400, help="data position (global step of 256 sequences)")
     ap.add_argument("--suffix", default="", help="output file name suffix")
     ap.add_argument("--no-mean-grads", action="store_true", help="skip the mean-gradient sums (saves ~3.8 GB)")
+    ap.add_argument("--from-checkpoint", default="", help="D-053 Amendment 1: a trainer checkpoint dir of an E2 run; its "
+                    "weights and co-trained heads / running mean are loaded, no head phase (--steps 0)")
+    ap.add_argument("--run-config", default="", help="with --from-checkpoint: the run's config.resolved.yaml")
     a = ap.parse_args()
     t0 = time.time()
     e1 = X.load_cfg()
-    tc = load_config("configs/train/baseline.yaml")
+    tc = load_config(a.run_config or "configs/train/baseline.yaml")
     torch.manual_seed(0)
-    model = X.load_model(e1, a.model)
+    lam = None  # the run's aux weight (dose = lambda * ratio), with --from-checkpoint
+    if a.from_checkpoint:
+        from tcelm.model.model import TCELM, set_compile
+        from tcelm.train import checkpoint as C
+
+        model = TCELM(tc.model, init_seed=None)
+        C.load_checkpoint(Path(a.from_checkpoint), model, optimizer=None, restore_rng=False)
+        model = model.cuda().eval()
+        set_compile(False)
+        a.steps = 0
+    else:
+        model = X.load_model(e1, a.model)
     for p in model.parameters():
         p.requires_grad_(False)
 
-    if a.aux == "future_state":
+    if a.from_checkpoint:
+        spec = tc.aux[0]
+        spec = spec if isinstance(spec, dict) else vars(spec)
+        aux = FutureStateLoss(tc.model, **spec["kwargs"]).cuda()
+        extra = torch.load(Path(a.from_checkpoint) / "extra.pt", map_location="cuda", weights_only=False)
+        sd = {k.split(".", 2)[2]: v for k, v in extra["aux"].items() if k.startswith("losses.future_state.")}
+        missing, unexpected = aux.load_state_dict(sd, strict=False)
+        assert not unexpected and all(m.startswith("_") for m in missing), (missing, unexpected)
+        lam = float(spec["weight"])
+        head_params = [p for p in aux.parameters() if p.requires_grad]
+        tag = f"ckpt-{Path(a.from_checkpoint).parent.parent.name}-{Path(a.from_checkpoint).name}"
+    elif a.aux == "future_state":
         aux = FutureStateLoss(tc.model, source_layer=a.layer, proj_dim=256, l2norm=True, horizons=[1, 2, 4, 8, 16],
                               predictor_width=1024, predictor_input="final", target="self",
                               **DESIGNS[a.design]).cuda()
@@ -88,7 +113,7 @@ def main():
         head_params = list(model.mtp.parameters())
         aux = None
         tag = "mtp"
-    opt = torch.optim.AdamW(head_params, lr=a.lr, betas=(0.9, 0.95), weight_decay=0.0)
+    opt = torch.optim.AdamW(head_params, lr=a.lr, betas=(0.9, 0.95), weight_decay=0.0) if head_params else None
     source = SequenceSource(TokenStream(tc.data.train_dir), tc.data.seq_len)
     plan = BatchPlan(tc.data.global_batch_seqs, tc.data.skip_ranges)
     first = a.start_step * tc.data.global_batch_seqs
@@ -200,6 +225,12 @@ def main():
     sau = sum(float(t.pow(2).sum()) for t in sum_aux) ** 0.5 if sum_aux is not None else float("nan")
     sdot = sum(float((x * y).sum()) for x, y in zip(sum_ce, sum_aux)) if sum_ce is not None else float("nan")
     r = float(np.median([x["ratio"] for x in per]))
+    glob_grp = {}
+    if sum_ce is not None:  # global (averaged over the measured micro-batches) ratio per group
+        for g in ("embedding", "layers", "other"):
+            c2 = sum(float(t.pow(2).sum()) for t, gg in zip(sum_ce, group_of) if gg == g)
+            a2 = sum(float(t.pow(2).sum()) for t, gg in zip(sum_aux, group_of) if gg == g)
+            glob_grp[g] = (a2 ** 0.5) / max(c2 ** 0.5, 1e-30)
     res = {
         "model": a.model, "aux": a.aux, "design": a.design if aux is not None else None,
         "design_kwargs": DESIGNS[a.design] if aux is not None else {"mtp_num_layers": model.cfg.mtp.num_layers},
@@ -213,6 +244,16 @@ def main():
                                 "share_of_aux_grad_sq": float(np.median([x[f"share_aux_{g}"] for x in per]))}
                             for g in ("embedding", "layers", "other")},
         "weight_for_dose": {str(t): t / r for t in (0.0175, 0.05, 0.07, 0.1, 0.28)},
+        "ratio_of_mean_gradients_by_group": glob_grp,
+        "global_batch_seqs": a.micro * a.measure,
+        "k_global_over_median_micro": (sau / sce) / r,
+        "lambda_in_run": lam,
+        "dose_backbone": None if lam is None else {"global_batch": lam * sau / sce,
+                                                   f"median_per_micro_batch_{a.micro}_seqs": lam * r},
+        "dose_layers": None if lam is None else {"global_batch": lam * glob_grp.get("layers", float("nan")),
+                                                 f"median_per_micro_batch_{a.micro}_seqs":
+                                                     lam * float(np.median([x["ratio_layers"] for x in per]))},
+        "from_checkpoint": a.from_checkpoint or None,
         "seconds": round(time.time() - t0, 1), "provenance": env_fingerprint(),
         "note": "ratio = |grad aux| / |grad CE| at all backbone parameters (MTP head excluded) with the aux loss at "
                 "weight 1; dose = weight * ratio",
@@ -222,7 +263,9 @@ def main():
     p = out_dir / f"{a.model}_{tag}_L{a.layer}{a.suffix}.json"
     p.write_text(json.dumps(res, indent=1))
     print(json.dumps({k: res[k] for k in ("ratio_median_per_micro_batch", "ratio_of_mean_gradients",
-                                           "cos_mean_gradients", "weight_for_dose", "by_group_median")}, indent=1))
+                                           "cos_mean_gradients", "k_global_over_median_micro", "dose_backbone",
+                                           "dose_layers", "by_group_median", "ratio_of_mean_gradients_by_group")},
+                     indent=1))
     print("wrote", p, "in", res["seconds"], "s")
 
 

@@ -92,7 +92,7 @@ def main():
         q += blocks[n]
     q += ["@cmd select_run6 scripts/e2_gate.sh select6"] + blocks[6] + blocks["6q"]
     q += ["@cmd select_slot scripts/e2_gate.sh slot"] + blocks["2q"] + blocks[7] + blocks["7q"]
-    Path("configs/queues/e2_screen.queue").write_text("\n".join(q) + "\n")
+    Path("configs/queues/e2_screen_d053.queue").write_text("\n".join(q) + "\n")  # provisional (D-053 Amendment 1)
     pilot = {"include": ["run3.yaml"], "run": {"name": "e2_pilot"},
              "train": {"stop_after_steps": 300, "e2_monitor_every": 50, "diag_every": 50, "ckpt_milestones": [],
                        "ckpt_every": 0, "ckpt_every_minutes": 0.0, "export_final": False}}

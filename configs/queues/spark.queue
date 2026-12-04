@@ -165,6 +165,8 @@ e7_sample_train_00 .venv/bin/python -m tcelm.e7.candidates sample train 0
 e7_sample_train_01 .venv/bin/python -m tcelm.e7.candidates sample train 1
 # E2 monitor additions (decisions 2026-12-04 pm §2): must pass before run 1 starts on the H100 (~19:00)
 test_dose_monitor2 .venv/bin/python -m pytest tests/test_e2.py -q -k 'realized_dose or bit_identical'
+# D-053 Amendment 1 (iii): k_cal at s0_2.0B_s with calibration heads, one global batch = 64 micro-batches of 4
+e2dose_kcal_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --design final --measure 64 --suffix _kcal64
 e7_sample_train_02 .venv/bin/python -m tcelm.e7.candidates sample train 2
 e7_sample_train_03 .venv/bin/python -m tcelm.e7.candidates sample train 3
 e7_sample_train_04 .venv/bin/python -m tcelm.e7.candidates sample train 4
