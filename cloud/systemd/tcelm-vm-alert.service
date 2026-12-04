@@ -1,0 +1,14 @@
+[Unit]
+Description=tcelm alert: H100 VM stopped > 15 min with its queue unfinished
+
+[Service]
+WorkingDirectory=/home/dianegative/qwen_tcelm
+ExecStart=/home/dianegative/qwen_tcelm/scripts/vm_stop_alert.sh tcelm-a
+StandardOutput=append:/home/dianegative/qwen_tcelm/cloud/nebius/state/vm_alert.log
+StandardError=append:/home/dianegative/qwen_tcelm/cloud/nebius/state/vm_alert.log
+Restart=always
+RestartSec=60
+OOMScoreAdjust=100
+
+[Install]
+WantedBy=default.target

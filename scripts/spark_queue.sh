@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Spark-side GPU job queue (TASK_E1_addons_E2_prep §0): one GPU job at a time, each under scripts/memguard.sh (D-024),
 # back to back. The queue file is re-read after every job, so jobs can be appended while it runs.
-#   setsid nohup scripts/spark_queue.sh [configs/queues/spark.queue] > runs/_spark_queue.log 2>&1 &
+#   systemctl --user start tcelm-spark-queue   (the user service; lingering on, so it survives the desktop session)
 # Queue lines: "<name> <command...>" ('#' comments). A job is done when runs/_spark_queue/<name>.DONE exists; a failed
 # job gets <name>.FAILED (and is not retried until that file is removed), except a job memguard stopped for lack of
 # memory, which is requeued (log kept as <name>.memfail<k>.log; at most MEMFAIL_MAX = 6 times). With nothing left, the runner waits and
@@ -35,7 +35,8 @@ while [[ ! -f $D/STOP ]]; do
   name=${job%%$'\t'*}; cmd=${job#*$'\t'}
   echo "[$(date '+%F %T')] start $name: $cmd"
   echo "$name" > "$D/current"; t0=$SECONDS
-  scripts/memguard.sh bash -c "$cmd" > "$D/$name.log" 2>&1
+  # jobs run at oom_score_adj 300 (more killable than the runner and watchdog services at 100; decisions 2026-12-04 pm §6)
+  choom -n 300 -- scripts/memguard.sh bash -c "$cmd" > "$D/$name.log" 2>&1
   rc=$?
   if [[ $rc -eq 0 ]]; then date -Is > "$D/$name.DONE"; echo "[$(date '+%F %T')] done  $name in $(( (SECONDS - t0) / 60 )) min"
   elif [[ $rc -eq 137 ]] && grep -q '^\[memguard\]' "$D/$name.log" \

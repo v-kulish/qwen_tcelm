@@ -1,0 +1,14 @@
+[Unit]
+Description=tcelm H100 watchdog for the E2 queues (restarts preempted VMs; final fetch before every stop)
+
+[Service]
+WorkingDirectory=/home/dianegative/qwen_tcelm
+ExecStart=/home/dianegative/qwen_tcelm/cloud/nebius/state/watchdog_e2.sh
+StandardOutput=append:/home/dianegative/qwen_tcelm/cloud/nebius/state/watchdog_e2.log
+StandardError=append:/home/dianegative/qwen_tcelm/cloud/nebius/state/watchdog_e2.log
+Restart=on-failure
+RestartSec=30
+OOMScoreAdjust=100
+
+[Install]
+WantedBy=default.target

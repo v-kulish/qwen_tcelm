@@ -906,3 +906,17 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   keys.
 - **Cost:** on dose steps only, one extra FP32 copy of the gradients (≈ 1.9 GB) and ≈ 0.5 s.
 - Run 3's trunk ran without these keys. Its decay branch and every later run log them once the code is synced.
+
+### D-056 Watchdog, Spark queue and stop alert as systemd user services (2026-12-04 16:50; decisions 2026-12-04 pm §6)
+- **Services** (`~/.config/systemd/user/`, copies in `cloud/systemd/`; lingering enabled with `loginctl enable-linger`,
+  so they survive the desktop session):
+  - `tcelm-watchdog-e2`: the H100 watchdog; replaces the tmux session.
+  - `tcelm-spark-queue`: the Spark queue runner; replaces the nohup process. It was swapped with a STOP between jobs.
+  - `tcelm-vm-alert`: writes `cloud/nebius/state/alerts.log` plus a desktop notification when the H100 VM has been
+    STOPPED for > 15 min with its queue unfinished. The agent session watches that log and notifies the owner.
+- **OOM scores:**
+  - `OOMScoreAdjust=-900` is not possible without root. The user manager runs at +100, and an unprivileged process
+    can only raise its score. So the services run at +100, the floor, and the runner starts analysis jobs at +300
+    (`choom`). The kernel then kills analysis jobs before the services.
+  - With +100, a small service can still be chosen before a large process at 0. -900 needs the owner to add a root
+    drop-in for `user@1000.service` (`[Service] OOMScoreAdjust=-900`); the runner already raises its jobs to +300.
