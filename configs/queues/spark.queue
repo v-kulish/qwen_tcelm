@@ -180,6 +180,11 @@ e7_logprob_val .venv/bin/python -m tcelm.e7.candidates logprob val
 e7_logprob_test .venv/bin/python -m tcelm.e7.candidates logprob test
 e7_logprob_ood .venv/bin/python -m tcelm.e7.candidates logprob ood
 # A1 track (TASK_roadmap_2026-12-04): N7 two-timescale test per model (< 1 h each)
+# master plan v2 §5: S-b (H5 pre-check: DeltaNet memory ablation, layers 1-3 vs 5/15/17) and S-f (E2-PC pre-check:
+# per-token aux/CE conflict at h_final on run 3's step-1,907 checkpoint), before N7
+s_b_s0_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sb s0_2.5B_d
+s_b_s0_10B_d .venv/bin/python -m tcelm.analysis.doc_bpb sb s0_10B_d
+s_f_run3_1907 .venv/bin/python scripts/e2_token_conflict.py --checkpoint runs/e2_r3_main_lref/checkpoints/step_001907 --run-config runs/e2_r3_main_lref/config.resolved.yaml --start-step 1907
 n7_s0_10B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_10B_d
 n7_s0_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_2.5B_d
 n7_s0_5B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_5B_d
@@ -192,6 +197,13 @@ n9_influence_pt_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analy
 # A1 track N8: document-opening anchoring
 n8_s0_10B_d .venv/bin/python -m tcelm.analysis.anchoring s0_10B_d
 n8_s0_2.5B_d .venv/bin/python -m tcelm.analysis.anchoring s0_2.5B_d
+# S-c: per-position bpb (val_fwe_clean, val_web_raw; full sets) for the five baseline seeds at d2.5B; run 3 is added
+# once its decayed export is fetched
+s_c_s0_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sc s0_2.5B_d
+s_c_s1_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sc s1_2.5B_d
+s_c_s2_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sc s2_2.5B_d
+s_c_s3_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sc s3_2.5B_d
+s_c_s4_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sc s4_2.5B_d
 # A1 track N10: cross-model replication (tcelm.analysis.cross_model; probe_ood primary). Our models go through the
 # same HF path; ours_10B_d first as the reference. Stages < 1 h from the smoke timings: the 1.7B/2B states in three
 # parts, X5 resumable over several entries (extra entries are no-ops), N8 one set per entry.
