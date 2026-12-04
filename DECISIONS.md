@@ -714,3 +714,16 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **E4 data:** WiC 4,885 / 543 / 638; UD 20,000 / 5,000 / 10,000; GAP 4,000 / 908 / 4,000; Discovery top-20
   9,598 / 1,134 / 5,000; out-of-context 7,176 / 1,788 / 3,036 (train / val / test).
   - Probes standardize their inputs, so D = s − b is used without the R1 centering, which cancels in D.
+
+### D-049 Spark queue waits for memory before starting a job (2026-12-04 02:45)
+- **What happened:** other projects' processes on the Spark (`swellm` tokenizer and data-mix builds, ~46 GB
+  resident) cut available memory to 12–16 GB. memguard (20 GB floor, owner's setting) then killed 10 queued jobs
+  within a minute of starting each:
+  - the MTP confirmation;
+  - E7 test/OOD sampling;
+  - E4 features and the probes that depend on them.
+- **Change:** the runner now starts a job only when MemAvailable ≥ `MIN_START_GB` (default 40 = the 20 GB floor +
+  ~20 GB job headroom). Otherwise it waits and re-checks every 60 s.
+  - The new runner was swapped in with a STOP and restart; the running script was not edited in place.
+  - The killed jobs were requeued; their logs are kept as `*.memfail.log`.
+- The other processes are not touched.
