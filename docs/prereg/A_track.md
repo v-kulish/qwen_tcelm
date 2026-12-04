@@ -139,3 +139,24 @@ idea.
   tokens). At the 2.5B screening scale it is small.
 - Any change to this rule is the planning agent's / owner's call.
 - **Owner decision 2026-12-04 (evening): H5 stays dropped**, as the S-b rule says. Its ≈ 7.8 GPU-h are not spent.
+
+## Amendment 2026-12-04 20:15: token-equivalent (TE) readout (owner)
+- **Status:** descriptive secondary readout only. It changes no verdict under the single-seed policy (D-057) and gates
+  nothing.
+- **Definition:** at each evaluation point, TE = (baseline tokens needed to reach the arm's loss) / (tokens the arm
+  has trained on). TE > 1 means the arm is ahead; it is also reported as % tokens saved (TE − 1) or lost.
+- **Trunk points:**
+  - the trunk evals every 250 steps (`val_fwe_small`, `val_web_raw_small`; bpb, which is proportional to the loss);
+  - baseline curve = the mean over the seeds available at each step: 5 to step 1,750, 4 at 1,907 (seed 0's 10B run
+    has no eval there), 3 to step 3,815 and seed 0 alone to step 7,630 (all at the stable LR);
+  - interpolated linearly in log(tokens) between baseline eval points; trunk compared with trunk only.
+- **Decayed point:** per-document bpb on `val_fwe_clean` and `val_web_raw`, against the decayed baselines at 2.5B (5
+  seeds), 5B (3) and 10B (1), interpolated in log(tokens). If the arm is worse than the decayed 2.5B baseline, the
+  value is extrapolated with the 2.5B → 5B slope and marked extrapolated.
+- **Noise band:** at every trunk step, each baseline seed's TE against the mean of the other four (leave-one-out).
+  The arm's TE is reported with this band.
+- **Outputs per arm:**
+  - `reports/<arm>/te_readout.json` and `te_<arm>.png` (TE vs tokens, log x, band shaded, decayed point marked);
+  - one descriptive line on the curve's shape: head start / durable / late bloomer / cost;
+  - a row in `reports/te_summary.md`.
+- **Timing:** no A-track arm (H4, H6) has results yet.
