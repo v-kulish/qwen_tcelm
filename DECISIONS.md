@@ -683,3 +683,34 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   - **GAP:** development → train, validation → val, test → test.
 - **E7 pool:** contexts are sampled in the training mix (85% FineWeb-Edu, 15% Cosmopedia), then the 13-gram filter
   against the training stream drops documents with > 10% overlap (TASK §4.2).
+
+### D-048 Night of 2026-12-03/04: N1 dose logging, N2 MTP re-match, E7 pool, R1 workspace, E4 data
+- **N1, realized-dose logging** (trainer).
+  - **How:** on monitor steps the auxiliary term's gradient at the backbone (λ · aux, or the weighted MTP term) is
+    taken with `autograd.grad` for logging only. The step itself runs the normal full backward. The ratio uses the
+    global-batch mean gradients: |aux| / |total − aux|, overall and per group (embedding, layers 1–28, other).
+  - **Two bugs caught by the test and fixed:**
+    - subtracting the aux term in the backward left rounding noise that Adam amplified;
+    - the predictor heads got no gradient on dose steps.
+  - **Final test:** an identical training trajectory with and without logging. Donated buffers are now also off for
+    compiled MTP runs.
+- **N2:** MTP's gradient is dominated by the tied embedding (ratio 4.4–7.7). On layers 1–28 it is 1.37 vs the
+  future-state 0.98. The factor 2.85 > 1.5, so the MTP weight is **0.0682** (was 0.0239).
+  - The MTP measurement was stopped twice by memguard (17–19 GB available). The value rests on 4 of 16
+    micro-batches; a memory-lean full rerun is queued to confirm before run 1.
+- **E7 fresh pool:**
+  - FineWeb-Edu 34,214 kept and 6,161 (15%) dropped by the 13-gram filter (> 10% overlap); Cosmopedia 6,277 kept and
+    848 (12%) dropped.
+  - Splits filled in the training mix (train 30,000, val 3,000, test 5,000); OOD 2,000 from `val_web_raw`.
+  - The first build was stopped because `np.isin` re-sorted ~2M hashes per document. It now uses sorted-array
+    lookup and a SHA-256-keyed cache of the scan.
+  - **Sampling:** 9 min per 1,000 contexts × 8 samples (transformers' reference conv path; `causal_conv1d` not
+    installed). 8 of 24,000 val samples equal the gold; they are dropped and counted.
+- **R1:**
+  - Ground truth sealed (manifest hash `acfd8ada…`). Attention probabilities rebuilt from q/k reproduce the kernel
+    output (test). Class counts: 10B 12 induction / 2 inactive / 42 other; 2.5B 9 / 0 / 47; init 0 / 0 / 56.
+  - Reader workspace with a weights-only toolkit and a 50-call forward tool; the forward tool runs on CUDA, because
+    the DeltaNet kernels need it. Scan passes (14 files, 414 forbidden hashes). Static-decay baseline computed.
+- **E4 data:** WiC 4,885 / 543 / 638; UD 20,000 / 5,000 / 10,000; GAP 4,000 / 908 / 4,000; Discovery top-20
+  9,598 / 1,134 / 5,000; out-of-context 7,176 / 1,788 / 3,036 (train / val / test).
+  - Probes standardize their inputs, so D = s − b is used without the R1 centering, which cancels in D.
