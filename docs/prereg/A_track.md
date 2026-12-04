@@ -138,3 +138,4 @@ idea.
 - **Reading:** the early layers' memory use grows with training (layers 1–3 ablation cost ×3.6 from 2.5B to 10B
   tokens). At the 2.5B screening scale it is small.
 - Any change to this rule is the planning agent's / owner's call.
+- **Owner decision 2026-12-04 (evening): H5 stays dropped**, as the S-b rule says. Its ≈ 7.8 GPU-h are not spent.

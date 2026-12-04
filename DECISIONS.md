@@ -988,3 +988,9 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   every task agrees within 3 items (0.015).
 - Exports made before this change have no `hf_complete` key and keep the HF path. Run 4's export comes from the VM's
   17:51 code.
+
+### D-059 H5 (A-3 conv mixer) dropped (2026-12-04 evening; owner)
+- **Pre-check S-b failed at 10B:** the layers 1–3 memory ablation costs 0.27× the control, against a limit of 0.2. It
+  passed at 2.5B (0.07×).
+- **Owner's decision:** keep H5 dropped, as the pre-registered rule says. Its ≈ 7.8 GPU-h are not spent.
+- **The finding stands as a result:** early-layer memory use grows with training, ×3.6 from 2.5B to 10B tokens.
