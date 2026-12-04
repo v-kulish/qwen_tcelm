@@ -13,6 +13,8 @@ Per layer in {4, 8, 12, 16, 20, 24, 28}:
       |lambda| ranges (min / median / max)
   (e) lookahead on residual targets: ridge R^2 on test docs for target e_{t+k} (k = 1, 4, 8, 16) from z_t, from the
       causal running mean m_t of z (gamma chosen on val from X2's grid), and from [z_t ; m_t]; positions t >= 32
+  S-d (master plan v2 §5, added before N7 ran): the document source (FineWeb-Edu vs Cosmopedia) decoded from mu_doc,
+      m_t, e_t and z_t at positions 8 / 32 / 128 / 511 (logistic probes, test accuracy)
 """
 from __future__ import annotations
 
@@ -133,6 +135,49 @@ def layer_metrics(z: torch.Tensor, idx: dict, x2_raw: bool = False) -> dict:
     return ent
 
 
+def _logreg_acc(xtr, ytr, xva, yva, xte, yte, lams=(1e-3, 1e-2, 1e-1, 1.0)) -> float:
+    """L2 logistic regression on standardized features (train stats), lambda by val accuracy; test accuracy."""
+    mu, sd = xtr.mean(0, keepdim=True), xtr.std(0, keepdim=True).clamp(min=1e-6)
+    xtr, xva, xte = (xtr - mu) / sd, (xva - mu) / sd, (xte - mu) / sd
+    best = None
+    for lam in lams:
+        w = torch.zeros(xtr.shape[1], device=xtr.device, requires_grad=True)
+        b = torch.zeros((), device=xtr.device, requires_grad=True)
+        opt = torch.optim.LBFGS([w, b], lr=1.0, max_iter=100, line_search_fn="strong_wolfe")
+
+        def closure():
+            opt.zero_grad()
+            loss = torch.nn.functional.binary_cross_entropy_with_logits(xtr @ w + b, ytr) + lam * w.pow(2).mean()
+            loss.backward()
+            return loss
+
+        with torch.enable_grad():
+            opt.step(closure)
+        with torch.no_grad():
+            va = float(((xva @ w + b > 0).float() == yva).float().mean())
+            te = float(((xte @ w + b > 0).float() == yte).float().mean())
+        if best is None or va > best[0]:
+            best = (va, te)
+    return best[1]
+
+
+SD_POS = [8, 32, 128, 511]
+
+
+def source_probe(z: torch.Tensor, y: torch.Tensor, idx: dict) -> dict:
+    """S-d (master plan v2 §5): decode the document source (FineWeb-Edu = 1 vs Cosmopedia = 0) from the slow component
+    (mu_doc, oracle; m_t, causal running mean, gamma 0.95) vs the residual e_t = z_t - mu_doc and the state z_t, at
+    positions SD_POS. Logistic probes on train documents, lambda by val, test accuracy (chance 0.5)."""
+    mu = z.mean(1)
+    m = running_mean(z, 0.95)
+    sets = lambda f: [f[idx[s]] for s in ("train", "val", "test")]
+    ys = [y[idx[s]].float() for s in ("train", "val", "test")]
+    out = {"mu_doc": _logreg_acc(*[t for pair in zip(sets(mu), ys) for t in pair])}
+    for name, f in (("m_t", lambda t: m[:, t]), ("e_t", lambda t: z[:, t] - mu), ("z_t", lambda t: z[:, t])):
+        out[name] = {str(t): _logreg_acc(*[q for pair in zip(sets(f(t)), ys) for q in pair]) for t in SD_POS}
+    return out
+
+
 @torch.no_grad()
 def run(cfg: dict, model_id: str) -> dict:
     t0 = time.time()
@@ -153,8 +198,12 @@ def run(cfg: dict, model_id: str) -> dict:
     torch.cuda.empty_cache()
     res = {"model": model_id, "layers": {}, "n_docs": {s: int((split == s).sum()) for s in ("train", "val", "test")}}
     idx = {s: torch.as_tensor(np.flatnonzero(split == s), device="cuda") for s in ("train", "val", "test")}
+    src = torch.as_tensor((np.asarray(ps["pid_src"]).astype(str) == "val_fwe").astype(np.int64), device="cuda")
     for l in LAYERS:
-        ent = layer_metrics(torch.cat(Z[l]).float(), idx)
+        zl = torch.cat(Z[l]).float()
+        ent = layer_metrics(zl, idx)
+        ent["source_probe"] = source_probe(zl, src, idx)  # S-d
+        del zl
         res["layers"][str(l)] = ent
         print(model_id, l, {k: (round(v, 3) if isinstance(v, float) else None) for k, v in ent.items()}, flush=True)
     res["seconds"] = round(time.time() - t0, 1)
