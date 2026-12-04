@@ -24,11 +24,13 @@ while [[ ! -f $D/STOP ]]; do
   # start a job only when the machine has room for it on top of memguard's floor (other users' processes share the
   # unified memory; D-049): wait until MemAvailable >= MIN_START_GB (default 40)
   avail=$(awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo)
-  if (( avail < ${MIN_START_GB:-40} )); then
-    [[ ${waited:-0} -eq 0 ]] && echo "[$(date '+%F %T')] waiting for memory: ${avail} GB available < ${MIN_START_GB:-40} GB"
-    waited=1; sleep 60; continue
+  if (( avail < ${MIN_START_GB:-45} )); then
+    [[ ${waited:-0} -eq 0 ]] && echo "[$(date '+%F %T')] waiting for memory: ${avail} GB available < ${MIN_START_GB:-45} GB"
+    waited=1; okc=0; sleep 60; continue
   fi
-  waited=0
+  okc=$(( ${okc:-0} + 1 ))
+  if (( okc < ${MIN_START_CHECKS:-3} )); then sleep 60; continue; fi  # stable for MIN_START_CHECKS minutes
+  waited=0; okc=0
   name=${job%%$'\t'*}; cmd=${job#*$'\t'}
   echo "[$(date '+%F %T')] start $name: $cmd"
   echo "$name" > "$D/current"; t0=$SECONDS

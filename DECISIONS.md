@@ -722,7 +722,8 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   - the MTP confirmation;
   - E7 test/OOD sampling;
   - E4 features and the probes that depend on them.
-- **Change:** the runner now starts a job only when MemAvailable ≥ `MIN_START_GB` (default 40 = the 20 GB floor +
+- **Change:** the runner now starts a job only when MemAvailable ≥ `MIN_START_GB` (default 45 since 03:05, was 40;
+  the 20 GB floor plus job headroom) for `MIN_START_CHECKS` consecutive minutes (default 3). Earlier wording: (default 40 = the 20 GB floor +
   ~20 GB job headroom). Otherwise it waits and re-checks every 60 s.
   - The new runner was swapped in with a STOP and restart; the running script was not edited in place.
   - The killed jobs were requeued; their logs are kept as `*.memfail.log`.
