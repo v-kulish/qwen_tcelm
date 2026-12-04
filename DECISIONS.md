@@ -1003,3 +1003,16 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **Consequence:** the tolerance is not relaxed after the fact. A-track arms' benchmarks (internal path) are compared
   with the **five baseline seeds' benchmarks recomputed on the same internal path** (queued on the Spark, full task
   sets), never with the HF-path numbers.
+
+### D-060 Service-account profile is the kit's default CLI profile (owner, 2026-12-04 23:25)
+- **Trigger:** the owner's federated login (`vadimk`, the CLI default) expired at ≈ 21:50, and ad-hoc kit calls from
+  the agent session (`prep.sh sync-code`, `gpu_vm.sh set-queue`) hung in `wait_ssh` on the VM state query.
+- The E2 watchdog and the VM-stop alert were not affected: both already export `NEB_PROFILE=tcelm-sa` (D-039).
+- **Decision (owner):** `cloud/nebius/config.env` (not in git) now sets `NEB_PROFILE="${NEB_PROFILE:-tcelm-sa}"`, so
+  every kit call uses the service account `cl-tcelm-a` (non-expiring key; tenant editors group) unless a call sets
+  `NEB_PROFILE=vadimk`.
+- **Verified:** `vm_state` and `gpu_vm.sh status` read `tcelm-a` as RUNNING through the default config.
+- **Same evening:**
+  - The code sync ran over SSH with the cached IP.
+  - H4 was added to the H100 queue (`set-queue` with the service account).
+  - Run 4 stopped at step 1,383 and resumed there (resume check: LR, data position and optimizer match).
