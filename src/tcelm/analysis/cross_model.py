@@ -1,0 +1,558 @@
+"""N10 (TASK_roadmap_2026-12-04 §2.4): cross-model replication of the A1 measures, one code path for all models.
+
+  python -m tcelm.analysis.cross_model tokens <model>        documents in the model's tokenizer (+ counts)
+  python -m tcelm.analysis.cross_model states <model>        R4 fit + whitened coordinates z of every document
+  python -m tcelm.analysis.cross_model n7 <model> <set>      N7 (a)-(e), X3 (rho, eigenvalue split, Markov), X2-type
+  python -m tcelm.analysis.cross_model x5 <model>            influence curves + the N9 summaries
+  python -m tcelm.analysis.cross_model n8 <model>            opening anchoring (perturbations + attention mass)
+  python -m tcelm.analysis.cross_model x4 <model>            DeltaNet retention (hybrids) + the J3-type kernel check
+  python -m tcelm.analysis.cross_model check <model>         ours only: HF path vs our model code (states, NLL)
+
+Models (MODELS): SmolLM2-135M / 360M / 1.7B (pure attention, our tokenizer), Qwen3.5-0.8B-Base / 2B-Base (hybrid
+Gated DeltaNet + gated attention, own tokenizer; text tower only), and two of ours (s0_10B_d, s0_2.5B_d) through the
+same HF path (our exports are Qwen3_5ForCausalLM checkpoints) so every number is comparable. Revisions are pinned
+(scripts/download_n10.py; all Apache-2.0).
+
+Layers by relative depth REL of n decoder layers: index round(r * n) on the scale 0 = embedding output, i = output
+of decoder layer i before the final norm (forward hooks; HF's hidden_states tuple ends after the final norm).
+Documents: the E1 probe_id / probe_ood documents. Models with our tokenizer use E1's 512 tokens exactly; Qwen3.5
+re-tokenizes each full document (text decoded from data/val) and keeps its first 512 tokens; documents with fewer
+tokens are dropped and counted. probe_ood is the primary set for cross-model claims (newer crawl, less overlap with
+SmolLM2's training data); probe_id comes from FineWeb-Edu / Cosmopedia, which SmolLM2 was trained on (contamination
+note in the report). Splits: probe_id keeps E1's probe split (train / val / test); probe_ood gets a seeded document
+split 60 / 15 / 25 (tag "n10/ood_split"). R4 (whitened PCA-256) is fitted per model on all positions of the probe_id
+fit half, as in E1.
+X5 differs from E1 in one detail: Hutchinson probes are drawn per target position (batch of R = 8 per call instead of
+3 x 8), to bound memory for the 2B models; the estimator is the same.
+Output: analysis_cache/n10/<model>/ (states are float16 .npy, one file per set and layer).
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from tcelm.analysis import extract as X
+
+SMOKE = bool(os.environ.get("N10_SMOKE"))  # code-path test: first 120 / 80 documents, few docs per measure
+ROOT = Path("analysis_cache/n10_smoke" if SMOKE else "analysis_cache/n10")
+REL = [0.0, 0.25, 0.5, 0.6, 0.75, 0.86, 1.0]
+L = 512
+MODELS = {
+    "smollm2_135m": {"repo": "HuggingFaceTB/SmolLM2-135M", "rev": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2", "tok": "ours"},
+    "smollm2_360m": {"repo": "HuggingFaceTB/SmolLM2-360M", "rev": "f8027fd0eaeea54caa13c31d31b9fdc459c38b49", "tok": "ours"},
+    "smollm2_1.7b": {"repo": "HuggingFaceTB/SmolLM2-1.7B", "rev": "effd688a12921b4cc83e3312b6feb579f70f9c71", "tok": "ours"},
+    "qwen35_0.8b": {"repo": "Qwen/Qwen3.5-0.8B-Base", "rev": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68", "tok": "own"},
+    "qwen35_2b": {"repo": "Qwen/Qwen3.5-2B-Base", "rev": "b1485b2fa6dfa1287294f269f5fb618e03d52d7c", "tok": "own"},
+    "ours_10B_d": {"e1": "s0_10B_d", "tok": "ours"},
+    "ours_2.5B_d": {"e1": "s0_2.5B_d", "tok": "ours"},
+}
+
+
+def model_path(mid: str) -> str:
+    spec = MODELS[mid]
+    if "e1" in spec:
+        return X.resolve_export(X.load_cfg()["models"][spec["e1"]])
+    from huggingface_hub.constants import HF_HUB_CACHE
+
+    path = Path(HF_HUB_CACHE) / f"models--{spec['repo'].replace('/', '--')}" / "snapshots" / spec["rev"]
+    assert (path / "config.json").exists(), f"{spec['repo']}@{spec['rev']} not downloaded (scripts/download_n10.py)"
+    return str(path)
+
+
+def load_hf(mid: str, device="cuda"):
+    """-> (full model, decoder stack with .embed_tokens / .layers, lm_head, text config)."""
+    from transformers import AutoConfig, AutoModelForCausalLM
+
+    path = model_path(mid)
+    cfg = AutoConfig.from_pretrained(path)
+    if getattr(cfg, "text_config", None) is not None:
+        # multimodal Qwen3.5 checkpoint (weights under model.language_model.*): load it whole, use the text tower
+        from transformers import Qwen3_5ForConditionalGeneration
+
+        m = Qwen3_5ForConditionalGeneration.from_pretrained(path, dtype=torch.bfloat16, attn_implementation="sdpa")
+        m.model.visual = None
+        m = m.to(device).eval()
+        return m, m.model.language_model, m.lm_head, m.config.text_config
+    m = AutoModelForCausalLM.from_pretrained(path, dtype=torch.bfloat16, attn_implementation="sdpa").to(device).eval()
+    return m, m.model, m.lm_head, m.config
+
+
+class Subject:
+    """An HF causal LM seen through layer-output hooks."""
+
+    def __init__(self, mid: str, device="cuda"):
+        self.mid = mid
+        self.m, self.base, self.lm_head, self.cfg = load_hf(mid, device)
+        self.blocks = self.base.layers
+        self.n = len(self.blocks)
+        self.layers = [int(round(r * self.n)) for r in REL]
+        assert len(set(self.layers)) == len(self.layers), self.layers
+        self.d = self.cfg.hidden_size
+        self.layer_types = list(getattr(self.cfg, "layer_types", None) or ["full_attention"] * self.n)
+
+    @contextmanager
+    def hooks(self, layers):
+        store, hs = {}, []
+        if 0 in layers:
+            hs.append(self.base.embed_tokens.register_forward_hook(lambda m, i, o: store.__setitem__(0, o)))
+        for l in layers:
+            if l > 0:
+                hs.append(self.blocks[l - 1].register_forward_hook(
+                    lambda m, i, o, l=l: store.__setitem__(l, o[0] if isinstance(o, tuple) else o)))
+        try:
+            yield store
+        finally:
+            for h in hs:
+                h.remove()
+
+    def forward(self, toks: torch.Tensor | None, layers, inputs_embeds=None):
+        """toks [B, L] (each row one document from position 0) -> ({layer: [B, L, d]}, final-normed last hidden)."""
+        with self.hooks(layers) as st:
+            out = self.base(input_ids=None if toks is None else toks.cuda(), inputs_embeds=inputs_embeds, use_cache=False)
+        return dict(st), out.last_hidden_state
+
+    @torch.no_grad()
+    def nll(self, last: torch.Tensor, toks: torch.Tensor) -> torch.Tensor:
+        """[B, L] per-token NLL of the next token (last position NaN), one document at a time (large vocabularies)."""
+        W = self.lm_head.weight
+        b = getattr(self.lm_head, "bias", None)
+        out = torch.full(toks.shape, float("nan"), device="cuda")
+        for i in range(len(toks)):
+            lg = (last[i, :-1] @ W.T).float()
+            if b is not None:
+                lg = lg + b.float()
+            out[i, :-1] = F.cross_entropy(lg, toks[i, 1:].cuda(), reduction="none")
+        return out
+
+
+# ===================================================================================== documents
+def ood_split(n: int) -> np.ndarray:
+    rng = X.rng_for(X.load_cfg()["e1_seed"], "n10/ood_split")
+    lab = np.array(["train"] * int(round(0.6 * n)) + ["val"] * int(round(0.15 * n)))
+    lab = np.concatenate([lab, np.array(["test"] * (n - len(lab)))])
+    return lab[rng.permutation(n)]
+
+
+def stage_tokens(mid: str) -> dict:
+    """Per set: tokens [N, 512], the E1 row index of each kept document, and its split (probe_id also fit / eval)."""
+    cfg = X.load_cfg()
+    ps = X.probe_sets(cfg)
+    sets = {"probe_id": {"tokens": ps["pid_tokens"], "row": np.arange(len(ps["pid_tokens"])),
+                         "split": np.asarray(ps["pid_probe_split"]).astype(str),
+                         "fit_eval": np.asarray(ps["pid_fit_eval"]).astype(str)},
+            "probe_ood": {"tokens": ps["ood_tokens"], "row": np.arange(len(ps["ood_tokens"])),
+                          "split": ood_split(len(ps["ood_tokens"]))}}
+    stats = {}
+    if MODELS[mid]["tok"] == "own":
+        from transformers import AutoTokenizer
+
+        ours = json.loads(Path("data/manifest.json").read_text())["tokenizer"]
+        dec = AutoTokenizer.from_pretrained(ours["name"], revision=ours["revision"])
+        enc = AutoTokenizer.from_pretrained(model_path(mid))
+        vdir = Path(cfg["data"]["val_dir"])
+
+        def doc_text(src: str, d: int) -> str:
+            st = np.load(vdir / f"{src}.idx.npz")["doc_starts"]
+            t = np.memmap(vdir / f"{src}.bin", dtype=np.uint16, mode="r")[st[d]:st[d + 1] - 1]  # without EOS
+            return dec.decode(t.astype(np.int64).tolist())
+
+        srcs = {"probe_id": list(zip(ps["pid_src"], ps["pid_doc"])), "probe_ood": [("val_web_raw", d) for d in ps["ood_doc"]]}
+        for name, s in sets.items():
+            toks, keep = [], []
+            for i, (src, d) in enumerate(srcs[name]):
+                ids = enc(doc_text(str(src), int(d)), add_special_tokens=False)["input_ids"]
+                if len(ids) >= L:
+                    toks.append(ids[:L])
+                    keep.append(i)
+            keep = np.asarray(keep)
+            stats[name] = {"docs": len(srcs[name]), "kept_ge_512_tokens": int(len(keep))}
+            s["tokens"] = np.asarray(toks, dtype=np.int32)
+            for k in ("row", "split", "fit_eval"):
+                if k in s:
+                    s[k] = s[k][keep]
+    else:
+        stats = {n: {"docs": len(s["row"]), "kept_ge_512_tokens": len(s["row"])} for n, s in sets.items()}
+    out = ROOT / mid
+    out.mkdir(parents=True, exist_ok=True)
+    np.savez(out / "docs.npz", **{f"{n}__{k}": v for n, s in sets.items() for k, v in s.items()})
+    (out / "docs.json").write_text(json.dumps(stats, indent=1))
+    print(mid, stats)
+    return stats
+
+
+def docs(mid: str) -> dict:
+    z = np.load(ROOT / mid / "docs.npz")
+    out = {}
+    for k in z.files:
+        n, f = k.split("__")
+        out.setdefault(n, {})[f] = z[k]
+    if SMOKE:
+        out = {n: {k: v[:120 if n == "probe_id" else 80] for k, v in s.items()} for n, s in out.items()}
+    return out
+
+
+# ===================================================================================== states and R4
+@torch.no_grad()
+def stage_states(mid: str, batch: int = 16):
+    from tcelm.analysis.representations import affine, fit_layer
+    from tcelm.analysis.stats import Moments
+
+    t0 = time.time()
+    S = Subject(mid)
+    D = docs(mid)
+    seed = X.load_cfg()["e1_seed"]
+    pid = D["probe_id"]
+    fit = np.flatnonzero(pid["fit_eval"] == "fit")
+    mom = {l: Moments(S.d) for l in S.layers}
+    for s in range(0, len(fit), batch):
+        st, _ = S.forward(torch.from_numpy(pid["tokens"][fit[s:s + batch]].astype(np.int64)), S.layers)
+        for l in S.layers:
+            mom[l].add(st[l].float().reshape(-1, S.d))
+    tfs = {l: fit_layer(mom[l], rand_seed=seed * 100 + l) for l in S.layers}
+    del mom
+    out = ROOT / mid
+    torch.save({"layers": S.layers, "rel": REL, "n_layers": S.n, "d": S.d, "layer_types": S.layer_types,
+                "transforms": {l: {k: tfs[l][k] for k in ("mean", "eigvals", "eigvecs")} for l in S.layers}},
+               out / "transforms.pt")
+    r4 = {l: [t.to("cuda", torch.float32) for t in affine(tfs[l], "R4", "cuda")] for l in S.layers}
+    for name, s in D.items():
+        n = len(s["tokens"])
+        mm = {l: np.lib.format.open_memmap(out / f"z_{name}_L{l}.npy", mode="w+", dtype=np.float16, shape=(n, L, 256))
+              for l in S.layers}
+        for b in range(0, n, batch):
+            st, _ = S.forward(torch.from_numpy(s["tokens"][b:b + batch].astype(np.int64)), S.layers)
+            for l in S.layers:
+                shift, T = r4[l]
+                mm[l][b:b + batch] = ((st[l].float() - shift) @ T).half().cpu().numpy()
+        for m in mm.values():
+            m.flush()
+    meta = {"model": mid, "layers": S.layers, "n_layers": S.n, "d": S.d, "seconds": round(time.time() - t0, 1),
+            "eigvals_top5": {str(l): tfs[l]["eigvals"][:5].tolist() for l in S.layers}}
+    (out / "states.json").write_text(json.dumps(meta, indent=1))
+    print(json.dumps(meta))
+
+
+def layer_meta(mid: str) -> dict:
+    return torch.load(ROOT / mid / "transforms.pt", weights_only=False)
+
+
+# ===================================================================================== N7 / X3 / X2
+@torch.no_grad()
+def stage_n7(mid: str, name: str):
+    from tcelm.analysis.two_timescale import layer_metrics
+
+    t0 = time.time()
+    meta = layer_meta(mid)
+    sp = docs(mid)[name]["split"]
+    idx = {s: torch.as_tensor(np.flatnonzero(sp == s), device="cuda") for s in ("train", "val", "test")}
+    res = {"model": mid, "set": name, "n_docs": {s: int(len(v)) for s, v in idx.items()}, "layers": {}}
+    for r, l in zip(REL, meta["layers"]):
+        if l == 0:
+            continue
+        z = torch.from_numpy(np.load(ROOT / mid / f"z_{name}_L{l}.npy")).cuda().float()
+        ent = layer_metrics(z, idx, x2_raw=True)
+        ent["rel_depth"] = r
+        res["layers"][str(l)] = ent
+        del z
+        torch.cuda.empty_cache()
+        print(mid, name, l, round(ent["variance_share_context"], 3), round(ent["x3_z"]["rho_J"], 3), flush=True)
+    res["seconds"] = round(time.time() - t0, 1)
+    return res
+
+
+# ===================================================================================== X5 + N9
+def n9_summary(curve: list, distances) -> dict:
+    """The N9 threshold-free summaries of a normalized mean curve I(k)/I(0) (as scripts/a1_x5_summary.py)."""
+    I, dist = np.asarray(curve, dtype=float), np.asarray(distances, dtype=float)
+    near = np.abs(I - 0.5) < 0.1
+    mid = I[(dist >= 16) & (dist <= 64)].min()
+    far = max(I[dist == 128][0], I[dist == 256][0])
+    return {"mean_distance": float((dist * I).sum() / I.sum()), "area": float(I[1:].mean()),
+            "plateau": bool(any(near[i] and near[i + 1] for i in range(len(near) - 1))),
+            "far_uptick_ratio": float(far / max(mid, 1e-12))}
+
+
+def stage_x5(mid: str, n_id: int = 64, n_ood: int = 32, R: int = 8):
+    from tcelm.analysis.jacobians import DISTANCES, TARGETS, influence_from_fn, summarize_curves
+
+    t0 = time.time()
+    S = Subject(mid)
+    for p in S.m.parameters():  # gradients only with respect to the input embeddings
+        p.requires_grad_(False)
+    meta_layers = [l for l in S.layers if l > 0]
+    D = docs(mid)
+    rng = X.rng_for(X.load_cfg()["e1_seed"], "x5/docs")  # E1's draw (same documents for our tokenizer)
+    ev = np.flatnonzero(D["probe_id"]["fit_eval"] == "eval")
+    sets = {"probe_id": np.sort(rng.choice(ev, n_id, replace=False)),
+            "probe_ood": np.sort(rng.choice(len(D["probe_ood"]["tokens"]), n_ood, replace=False))}
+    res = {"model": mid, "distances": DISTANCES, "targets": TARGETS, "R": R, "layers": meta_layers, "sets": {},
+           "sets_by_target": {}, "n9": {}, "n9_by_target": {}}
+    for name, idx in sets.items():
+        acc = {l: [] for l in meta_layers}
+        for di in idx:
+            tok = torch.from_numpy(D[name]["tokens"][di].astype(np.int64)).cuda()
+            with torch.no_grad():
+                e0 = S.base.embed_tokens(tok).float()
+            per_t = []
+            for j, t in enumerate(TARGETS):
+                def fn(e, tok=tok):
+                    st, _ = S.forward(None, meta_layers, inputs_embeds=e.to(torch.bfloat16))
+                    return st
+
+                per_t.append(influence_from_fn(fn, e0, [t], DISTANCES, R, seed=int(di) * 10 + j, layers=meta_layers))
+            for l in meta_layers:
+                acc[l].append(np.concatenate([p[l] for p in per_t]))  # [3, K]
+        res["sets"][name] = {str(l): summarize_curves(np.concatenate(acc[l]), DISTANCES) for l in meta_layers}
+        res["sets_by_target"][name] = {str(l): {str(t): summarize_curves(np.stack(acc[l])[:, j], DISTANCES)
+                                                for j, t in enumerate(TARGETS)} for l in meta_layers}
+        res["n9"][name] = {l: n9_summary(v["normalized_mean"], DISTANCES) for l, v in res["sets"][name].items()}
+        res["n9_by_target"][name] = {l: {t: n9_summary(c["normalized_mean"], DISTANCES) for t, c in v.items()}
+                                     for l, v in res["sets_by_target"][name].items()}
+        print(mid, name, {l: round(v["mean_distance"], 2) for l, v in res["n9"][name].items()}, flush=True)
+    res["seconds"] = round(time.time() - t0, 1)
+    return res
+
+
+# ===================================================================================== N8
+PERT = {"open16": (0, 16), "open32": (0, 32), "mid16": (200, 216), "mid32": (200, 232)}
+WIN = slice(300, 512)
+
+
+@contextmanager
+def attention_weights(S: Subject):
+    """Eager attention for the duration; yields {layer index (1-based): [B, H] attention mass from positions 300-511
+    onto 0-31 (mean over the query positions)} of the full-attention layers (the module returns (output, weights)
+    under eager; reduced inside the hook so the full matrices are never kept)."""
+    S.m.set_attn_implementation("eager")
+    store, hs = {}, []
+    for i, blk in enumerate(S.blocks):
+        if S.layer_types[i] == "full_attention":
+            hs.append(blk.self_attn.register_forward_hook(lambda m, inp, o, l=i + 1: store.__setitem__(l, o[1][:, :, 300:512, :32].float().sum(-1).mean(-1))))
+    try:
+        yield store
+    finally:
+        for h in hs:
+            h.remove()
+        S.m.set_attn_implementation("sdpa")
+
+
+@torch.no_grad()
+def stage_n8(mid: str, n_id: int = 500, n_ood: int = 300, batch: int = 25):
+    from tcelm.analysis.representations import affine
+
+    t0 = time.time()
+    S = Subject(mid)
+    meta = layer_meta(mid)
+    late = [meta["layers"][REL.index(r)] for r in (0.75, 0.86, 1.0)]
+    l86 = meta["layers"][REL.index(0.86)]
+    tf = meta["transforms"][l86]
+    shift, T = [t.to("cuda", torch.float32) for t in affine(tf, "R4", "cuda")]
+    D = docs(mid)
+    rng = X.rng_for(X.load_cfg()["e1_seed"], "n8/docs")  # as tcelm.analysis.anchoring (same draws for our tokenizer)
+    ev = np.flatnonzero(D["probe_id"]["fit_eval"] == "eval")
+    sets = {"probe_id": D["probe_id"]["tokens"][np.sort(rng.choice(ev, min(n_id, len(ev)), replace=False))],
+            "probe_ood": D["probe_ood"]["tokens"][np.sort(rng.choice(len(D["probe_ood"]["tokens"]),
+                                                                     min(n_ood, len(D["probe_ood"]["tokens"])), replace=False))]}
+    res = {"model": mid, "late_layers": late, "m511_layer": l86, "sets": {}}
+
+    def run(toks):
+        st, last = S.forward(toks, late)
+        return S.nll(last, toks), {l: st[l].float() for l in late}
+
+    def m511(H):
+        z = (H[l86] - shift) @ T
+        m = z[:, 0].clone()
+        for t in range(1, L):
+            m = 0.95 * m + 0.05 * z[:, t]
+        return m
+
+    for name, toks in sets.items():
+        toks = toks.astype(np.int64)
+        donor = (np.arange(len(toks)) + 1 + rng.integers(0, len(toks) - 1, len(toks))) % len(toks)
+        acc = {p: {"cos_dist": {l: [] for l in late}, "m511_rel": [], "dnll": [], "absdnll": []} for p in PERT}
+        mass = {}
+        for s in range(0, len(toks), batch):
+            base = torch.from_numpy(toks[s:s + batch])
+            nll0, H0 = run(base)
+            m0 = m511(H0)
+            for p, (a, b) in PERT.items():
+                pert = base.clone()
+                pert[:, a:b] = torch.from_numpy(toks[donor[s:s + batch]])[:, a:b]
+                nll1, H1 = run(pert)
+                for l in late:
+                    cs = F.cosine_similarity(H0[l][:, WIN], H1[l][:, WIN], dim=-1)
+                    acc[p]["cos_dist"][l] += (1 - cs).mean(1).tolist()
+                acc[p]["m511_rel"] += ((m511(H1) - m0).norm(dim=-1) / m0.norm(dim=-1)).tolist()
+                dn = (nll1 - nll0)[:, WIN][:, :-1]  # the last position has no next token
+                acc[p]["dnll"] += dn.mean(1).tolist()
+                acc[p]["absdnll"] += dn.abs().mean(1).tolist()
+            for c in range(0, len(base), 5):  # attention mass from 300-511 onto 0-31 (unperturbed), small batches
+                with attention_weights(S) as aw:
+                    S.forward(base[c:c + 5], [])
+                for l, P in aw.items():
+                    mass.setdefault(l, []).append(P.cpu().numpy())
+        ci = lambda x: [float(np.mean(x)), float(np.percentile(x, 2.5)), float(np.percentile(x, 97.5))]
+        summ = {p: {"cos_dist": {str(l): ci(v["cos_dist"][l]) for l in late}, "m511_rel_change": ci(v["m511_rel"]),
+                    "dnll_mean": ci(v["dnll"]), "absdnll_mean": ci(v["absdnll"])} for p, v in acc.items()}
+        res["sets"][name] = {"perturbations": summ, "n_docs": int(len(toks)),
+                             "attention_mass_300_511_on_0_31": {str(l): np.concatenate(v).mean(0).tolist()
+                                                                for l, v in mass.items()}}
+        print(mid, name, {p: round(summ[p]["cos_dist"][str(late[-1])][0], 4) for p in PERT}, flush=True)
+    res["seconds"] = round(time.time() - t0, 1)
+    return res
+
+
+# ===================================================================================== X4 (hybrids)
+@contextmanager
+def capture_gdn(S: Subject):
+    """(layer, q, k, v, g, beta, out) at every chunk_gated_delta_rule call of the Qwen3.5 Gated DeltaNet layers."""
+    import transformers.models.qwen3_5.modeling_qwen3_5 as M
+
+    store, cur, hs = [], [None], []
+    orig = M.torch_chunk_gated_delta_rule
+
+    def wrapped(q, k, v, g=None, beta=None, **kw):
+        o = orig(q, k, v, g=g, beta=beta, **kw)
+        store.append((cur[0], q.detach(), k.detach(), v.detach(), g.detach(), beta.detach(), o[0].detach()))
+        return o
+
+    for i, blk in enumerate(S.blocks):
+        if S.layer_types[i] == "linear_attention":
+            hs.append(blk.linear_attn.register_forward_pre_hook(lambda m, a, l=i + 1: cur.__setitem__(0, l)))
+    M.torch_chunk_gated_delta_rule = wrapped
+    try:
+        yield store
+    finally:
+        M.torch_chunk_gated_delta_rule = orig
+        for h in hs:
+            h.remove()
+
+
+@torch.no_grad()
+def stage_x4(mid: str, n_id: int = 200, n_ood: int = 100, batch: int = 25):
+    from tcelm.analysis.retention import T0S, half_life, normalize_keys, retention_curves
+    from tcelm.model.kernels import gdr_naive
+
+    t0_ = time.time()
+    S = Subject(mid)
+    if "linear_attention" not in S.layer_types:
+        return {"model": mid, "skipped": "no Gated DeltaNet layers"}
+    D = docs(mid)
+    rng = X.rng_for(X.load_cfg()["e1_seed"], "x4/docs")
+    sets = {n: np.sort(rng.choice(len(D[n]["tokens"]), min(k, len(D[n]["tokens"])), replace=False))
+            for n, k in (("probe_id", n_id), ("probe_ood", n_ood))}
+    res = {"model": mid, "t0": T0S, "n_docs": {n: int(len(v)) for n, v in sets.items()}, "layers": {}}
+    # J3-type check on 2 documents: the naive FP32 recurrence driven by the captured inputs reproduces the kernel output
+    with capture_gdn(S) as store:
+        S.forward(torch.from_numpy(D["probe_id"]["tokens"][sets["probe_id"][:2]].astype(np.int64)), [])
+    errs = []
+    for (li, q, k, v, g, beta, o) in store:
+        B = q.shape[0]
+        cu = torch.arange(0, B * L + 1, L, dtype=torch.int32, device="cuda")
+        ref = gdr_naive(q.flatten(0, 1), k.flatten(0, 1), v.flatten(0, 1), g.flatten(0, 1), beta.flatten(0, 1), cu)
+        errs.append(float((o.flatten(0, 1).float() - ref.float()).norm() / ref.float().norm()))
+    res["kernel_check"] = {"max_rel_err": max(errs), "median_rel_err": float(np.median(errs)), "layers": len(errs)}
+    acc = {}
+    for name, idx in sets.items():
+        for s in range(0, len(idx), batch):
+            sel = idx[s:s + batch]
+            with capture_gdn(S) as store:
+                S.forward(torch.from_numpy(D[name]["tokens"][sel].astype(np.int64)), [])
+            for (li, q, k, v, g, beta, o) in store:
+                B, hv = len(sel), g.shape[-1]
+                kk = normalize_keys(k)
+                if kk.shape[2] != hv:
+                    kk = kk.repeat_interleave(hv // kk.shape[2], dim=2)
+                al, be = g.float().exp(), beta.float()
+                a = acc.setdefault((name, li), {"nh": [], "cens": [], "nh_dec": [], "cens_dec": [], "alpha": [], "beta": []})
+                for t0, (r, dcy) in retention_curves(kk, al, be, T0S, L).items():
+                    nh, cen, _ = half_life(r)
+                    nhd, cend, _ = half_life(dcy)
+                    a["nh"].append(nh.cpu()), a["cens"].append(cen.cpu())
+                    a["nh_dec"].append(nhd.cpu()), a["cens_dec"].append(cend.cpu())
+                a["alpha"].append(al.reshape(-1, hv).cpu()), a["beta"].append(be.reshape(-1, hv).cpu())
+    for (name, li), a in sorted(acc.items(), key=lambda x: (x[0][1], x[0][0])):
+        nh, cen = torch.cat(a["nh"]).double(), torch.cat(a["cens"])
+        nhd, cend = torch.cat(a["nh_dec"]).double(), torch.cat(a["cens_dec"])
+        al, be = torch.cat(a["alpha"]).double(), torch.cat(a["beta"]).double()
+        heads = []
+        for h in range(nh.shape[1]):
+            tau = -1.0 / torch.log(al[:, h].clamp(1e-12, 1 - 1e-12))
+            heads.append({"n_half_median": float(nh[:, h].median()), "censored_share": float(cen[:, h].double().mean()),
+                          "decay_only_n_half_median": float(nhd[:, h].median()),
+                          "decay_only_censored_share": float(cend[:, h].double().mean()),
+                          "alpha_timescale_quantiles": {q: float(tau.quantile(q)) for q in (0.1, 0.5, 0.9)},
+                          "beta_quantiles": {q: float(be[:, h].quantile(q)) for q in (0.1, 0.5, 0.9)}})
+        res["layers"].setdefault(str(li), {})[name] = heads
+    res["seconds"] = round(time.time() - t0_, 1)
+    return res
+
+
+# ===================================================================================== check (ours)
+@torch.no_grad()
+def stage_check(mid: str, n: int = 4) -> dict:
+    """The HF path against our model code on the same documents: per-layer cosine of the states and the NLL gap."""
+    from tcelm.model.loss import token_logprobs
+
+    spec = MODELS[mid]
+    assert "e1" in spec, "check is for our models"
+    cfg = X.load_cfg()
+    toks = torch.from_numpy(docs(mid)["probe_id"]["tokens"][:n].astype(np.int64))
+    S = Subject(mid)
+    st, last = S.forward(toks, S.layers)
+    nll_hf = S.nll(last, toks)
+    hf = {l: st[l].float() for l in S.layers}
+    del S
+    torch.cuda.empty_cache()
+    ours = X.load_model(cfg, spec["e1"])
+    B = len(toks)
+    ids = toks.reshape(-1).cuda()
+    cu = torch.arange(0, B * L + 1, L, dtype=torch.int32, device="cuda")
+    labels = torch.cat([toks[:, 1:], torch.full_like(toks[:, :1], -100)], 1).reshape(-1).cuda()
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        out = ours(ids, cu, max_seqlen=L, return_hidden_layers=list(hf))
+        nll, _, _ = token_logprobs(out.hidden, ours.output_weight, labels, bias=ours.logit_bias())
+    nll = nll.float().view(B, L)
+    res = {"model": mid, "docs": n, "layers": {}}
+    for l, h in hf.items():
+        o = out.hidden_layers[l].float().view(B, L, -1)
+        res["layers"][str(l)] = {"cos_mean": float(F.cosine_similarity(h, o, dim=-1).mean()),
+                                 "rel_err": float((h - o).norm() / o.norm())}
+    res["nll_mean_hf"] = float(nll_hf[:, :-1].mean())
+    res["nll_mean_ours"] = float(nll[:, :-1].mean())
+    res["ok"] = all(v["cos_mean"] > 0.99 for v in res["layers"].values()) and abs(res["nll_mean_hf"] - res["nll_mean_ours"]) < 0.02
+    print(json.dumps(res))
+    return res
+
+
+if __name__ == "__main__":
+    st, mid = sys.argv[1], sys.argv[2]
+    (ROOT / mid).mkdir(parents=True, exist_ok=True)
+    outs = {"n7": f"n7_{sys.argv[3] if len(sys.argv) > 3 else ''}.json", "x5": "x5.json", "n8": "n8.json",
+            "x4": "x4.json", "check": "check.json"}
+    if st == "tokens":
+        stage_tokens(mid)
+    elif st == "states":
+        stage_states(mid)
+    else:
+        out = ROOT / mid / outs[st]
+        if out.exists():
+            print(f"skip {out}")
+            sys.exit(0)
+        from tcelm.utils import env_fingerprint
+
+        sm = {"x5": dict(n_id=3, n_ood=2), "n8": dict(n_id=10, n_ood=10, batch=5), "x4": dict(n_id=10, n_ood=5)}
+        kw = lambda k: sm.get(k, {}) if SMOKE else {}
+        r = {"n7": lambda: stage_n7(mid, sys.argv[3]), "x5": lambda: stage_x5(mid, **kw("x5")),
+             "n8": lambda: stage_n8(mid, **kw("n8")), "x4": lambda: stage_x4(mid, **kw("x4")),
+             "check": lambda: stage_check(mid)}[st]()
+        r["provenance"] = env_fingerprint()
+        out.write_text(json.dumps(r, indent=1))

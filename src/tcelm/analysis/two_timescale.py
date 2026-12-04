@@ -78,6 +78,61 @@ def pairs(a, b, k, t0=0):
     return a[:, t0:L - k].reshape(-1, a.shape[-1]), b[:, t0 + k:].reshape(-1, b.shape[-1])
 
 
+def layer_metrics(z: torch.Tensor, idx: dict, x2_raw: bool = False) -> dict:
+    """(a)-(e) for one layer. z [D, L, k] (float32), idx {train, val, test} document indices (tensors on z's device).
+    x2_raw: also the X2-type lookahead on the raw target z_{t+k} (from m_t vs from [z_t ; m_t]; N10)."""
+    mu = z.mean(1, keepdim=True)
+    e = z - mu
+    between = float(((mu - z.mean((0, 1), keepdim=True)) ** 2).sum() * z.shape[1])
+    within = float((e ** 2).sum())
+    ent = {"variance_share_context": between / (between + within)}
+    var_e = float((e ** 2).sum(-1).mean())
+    ent["residual_autocorr"] = {str(k): float((e[:, :-k] * e[:, k:]).sum(-1).mean() / var_e) for k in LAGS}
+    eye = torch.eye(z.shape[-1], device=z.device)
+    for name, w in (("z", z), ("e", e)):
+        tr, va = w[idx["train"]], w[idx["val"]]
+        A = {}
+        for k in HZ:
+            x, y = pairs(tr, tr, k)
+            xv, yv = pairs(va, va, k)
+            B, _ = ridge(x, y, xv, yv)
+            A[k] = B.T
+        J = A[1] - eye
+        ent[f"x3_{name}"] = {"rho_J": rotational_share(J), "rho_A1": rotational_share(A[1]),
+                             "markov": {str(k): float((A[k] - torch.linalg.matrix_power(A[1], k)).norm() / A[k].norm())
+                                        for k in HZ[1:]},
+                             "eigen": eig_pops(A[1])}
+    # (e) lookahead on residual targets from z_t, from m_t, from [z_t ; m_t] (positions t >= 32)
+    targets = (("residual", e), ("raw", z)) if x2_raw else (("residual", e),)
+    for tname, tgt in targets:
+        look, best_g = {}, {}
+        for k in (1, 4, 8, 16):
+            out_k = {}
+            ytr, yva, yte = (pairs(tgt[idx[s]], tgt[idx[s]], k, 32)[1] for s in ("train", "val", "test"))
+            xs = {s: pairs(z[idx[s]], z[idx[s]], k, 32)[0] for s in ("train", "val", "test")}
+            Bz, _ = ridge(xs["train"], ytr, xs["val"], yva)
+            out_k["from_state"] = r2(Bz, xs["test"], yte)
+            best = None
+            for g in GAMMAS:
+                m = {s: pairs(running_mean(z[idx[s]], g), z[idx[s]], k, 32)[0] for s in ("train", "val", "test")}
+                Bm, sc = ridge(m["train"], ytr, m["val"], yva)
+                if best is None or sc > best[1]:
+                    best = (g, sc, Bm, m)
+            g, _, Bm, m = best
+            best_g[str(k)] = g
+            out_k["from_running_mean"] = r2(Bm, m["test"], yte)
+            xc = {s: torch.cat([xs[s], m[s]], 1) for s in ("train", "val", "test")}
+            Bc, _ = ridge(xc["train"], ytr, xc["val"], yva)
+            out_k["from_state_and_mean"] = r2(Bc, xc["test"], yte)
+            out_k["increment_state_beyond_mean"] = out_k["from_state_and_mean"] - out_k["from_running_mean"]
+            look[str(k)] = out_k
+        if tname == "residual":
+            ent["lookahead_residual_R2"], ent["gamma"] = look, best_g
+        else:
+            ent["lookahead_raw_R2"], ent["gamma_raw"] = look, best_g
+    return ent
+
+
 @torch.no_grad()
 def run(cfg: dict, model_id: str) -> dict:
     t0 = time.time()
@@ -99,52 +154,7 @@ def run(cfg: dict, model_id: str) -> dict:
     res = {"model": model_id, "layers": {}, "n_docs": {s: int((split == s).sum()) for s in ("train", "val", "test")}}
     idx = {s: torch.as_tensor(np.flatnonzero(split == s), device="cuda") for s in ("train", "val", "test")}
     for l in LAYERS:
-        z = torch.cat(Z[l]).float()  # [D, 512, 256]
-        mu = z.mean(1, keepdim=True)
-        e = z - mu
-        between = float(((mu - z.mean((0, 1), keepdim=True)) ** 2).sum() * z.shape[1])
-        within = float((e ** 2).sum())
-        ent = {"variance_share_context": between / (between + within)}
-        var_e = float((e ** 2).sum(-1).mean())
-        ent["residual_autocorr"] = {str(k): float((e[:, :-k] * e[:, k:]).sum(-1).mean() / var_e) for k in LAGS}
-        for name, w in (("z", z), ("e", e)):
-            tr, va = w[idx["train"]], w[idx["val"]]
-            A = {}
-            for k in HZ:
-                x, y = pairs(tr, tr, k)
-                xv, yv = pairs(va, va, k)
-                B, _ = ridge(x, y, xv, yv)
-                A[k] = B.T
-            J = A[1] - torch.eye(A[1].shape[0], device="cuda")
-            ent[f"x3_{name}"] = {"rho_J": rotational_share(J), "rho_A1": rotational_share(A[1]),
-                                 "markov": {str(k): float((A[k] - torch.linalg.matrix_power(A[1], k)).norm() / A[k].norm())
-                                            for k in HZ[1:]},
-                                 "eigen": eig_pops(A[1])}
-        # (e) lookahead on residual targets from z_t, from m_t, from [z_t ; m_t] (positions t >= 32)
-        look = {}
-        best_g = {}
-        for k in (1, 4, 8, 16):
-            out_k = {}
-            ytr, yva, yte = (pairs(e[idx[s]], e[idx[s]], k, 32)[1] for s in ("train", "val", "test"))
-            xs = {s: pairs(z[idx[s]], z[idx[s]], k, 32)[0] for s in ("train", "val", "test")}
-            Bz, _ = ridge(xs["train"], ytr, xs["val"], yva)
-            out_k["from_state"] = r2(Bz, xs["test"], yte)
-            best = None
-            for g in GAMMAS:
-                m = {s: pairs(running_mean(z[idx[s]], g), z[idx[s]], k, 32)[0] for s in ("train", "val", "test")}
-                Bm, sc = ridge(m["train"], ytr, m["val"], yva)
-                if best is None or sc > best[1]:
-                    best = (g, sc, Bm, m)
-            g, _, Bm, m = best
-            best_g[str(k)] = g
-            out_k["from_running_mean"] = r2(Bm, m["test"], yte)
-            xc = {s: torch.cat([xs[s], m[s]], 1) for s in ("train", "val", "test")}
-            Bc, _ = ridge(xc["train"], ytr, xc["val"], yva)
-            out_k["from_state_and_mean"] = r2(Bc, xc["test"], yte)
-            out_k["increment_state_beyond_mean"] = out_k["from_state_and_mean"] - out_k["from_running_mean"]
-            look[str(k)] = out_k
-        ent["lookahead_residual_R2"] = look
-        ent["gamma"] = best_g
+        ent = layer_metrics(torch.cat(Z[l]).float(), idx)
         res["layers"][str(l)] = ent
         print(model_id, l, {k: (round(v, 3) if isinstance(v, float) else None) for k, v in ent.items()}, flush=True)
     res["seconds"] = round(time.time() - t0, 1)

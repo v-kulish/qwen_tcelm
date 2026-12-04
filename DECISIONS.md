@@ -728,3 +728,32 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   - The new runner was swapped in with a STOP and restart; the running script was not edited in place.
   - The killed jobs were requeued; their logs are kept as `*.memfail.log`.
 - The other processes are not touched.
+
+### D-050 N10 cross-model replication: models, versions, document handling (2026-12-04 04:20)
+- **Models (all Apache-2.0; downloads approved in TASK_roadmap_2026-12-04; pinned in `scripts/download_n10.py`):**
+  - SmolLM2-135M `93efa2f0…`, SmolLM2-360M `f8027fd0…` (the revision of our tokenizer), SmolLM2-1.7B `effd688a…`.
+    Pure attention, our tokenizer.
+  - Qwen3.5-0.8B-Base `dc7cdfe2…` (smallest dense hybrid) and Qwen3.5-2B-Base `b1485b2f…` (next size up; 4.6 GB, well
+    under the memory cap). These are multimodal checkpoints: they are loaded whole and only the text tower is used
+    (`model.language_model`, tied `lm_head`).
+  - Two of ours, `s0_10B_d` and `s0_2.5B_d`, through the same HF path. Our exports are `Qwen3_5ForCausalLM`
+    checkpoints, so the numbers are comparable. The `check` stage compares the HF path with our model code.
+- **Layers:** relative depths 0, 0.25, 0.5, 0.6, 0.75, 0.86, 1.0 → index round(r · n). Layer outputs come from forward
+  hooks before the final norm, as in E1; HF's `hidden_states` tuple ends after the final norm, so it is not used.
+- **Documents:**
+  - SmolLM2 and ours use E1's 512 tokens exactly.
+  - Qwen3.5 re-tokenizes each full document (decoded from `data/val`) and keeps the first 512 tokens. Kept
+    1,969 / 2,000 probe_id and 971 / 1,000 probe_ood documents; the shorter ones are dropped.
+  - probe_ood gets a seeded 60/15/25 document split (`n10/ood_split`); probe_id keeps E1's probe split. probe_ood is
+    primary for cross-model claims.
+  - X5, N8 and X4 draw documents with E1's tags (`x5/docs`, `n8/docs`, `x4/docs`), so models with our tokenizer get
+    E1's documents.
+- **X5 detail:** Hutchinson probes are drawn per target position (8 per call instead of 3 × 8 at once) to bound memory
+  on the 2B models. The estimator is the same.
+- **X4 gates in Qwen3.5 (HF implementation, checked against our X4):** g = −exp(A_log)·softplus(a + dt_bias),
+  β = sigmoid(b), q/k L2-normalized in the kernel (eps 1e-6), k heads repeat-interleaved to the v heads. This is the
+  same parameterization as ours. The stage also runs a J3-type check: the naive FP32 recurrence driven by the
+  captured inputs reproduces the kernel output.
+- **SmolLM2 intermediate checkpoints (X1):** not checked yet; X1 is skipped unless they are published.
+- **Code:** N7's per-layer computation became `two_timescale.layer_metrics`. This is pure code motion: on random
+  data it gives output identical to the previous inline code. `x2_raw` adds the X2-type lookahead on the raw target.
