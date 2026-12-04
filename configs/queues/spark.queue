@@ -153,6 +153,13 @@ e4_probes_s0_init_syntax .venv/bin/python -m tcelm.e4.probes s0_init syntax
 e4_probes_s0_init_coref .venv/bin/python -m tcelm.e4.probes s0_init coref
 e4_probes_s0_init_discourse .venv/bin/python -m tcelm.e4.probes s0_init discourse
 e4_probes_s0_init_ooc .venv/bin/python -m tcelm.e4.probes s0_init ooc
+# E4 add-on (prereg §6): Jacobian token-vs-context share, resumable (extra entries are no-ops)
+e4_jshare_s0_10B_d_p1 .venv/bin/python -m tcelm.e4.jacobian_share s0_10B_d
+e4_jshare_s0_10B_d_p2 .venv/bin/python -m tcelm.e4.jacobian_share s0_10B_d
+e4_jshare_s0_10B_d_p3 .venv/bin/python -m tcelm.e4.jacobian_share s0_10B_d
+e4_jshare_s0_2.5B_d_p1 .venv/bin/python -m tcelm.e4.jacobian_share s0_2.5B_d
+e4_jshare_s0_2.5B_d_p2 .venv/bin/python -m tcelm.e4.jacobian_share s0_2.5B_d
+e4_jshare_s0_2.5B_d_p3 .venv/bin/python -m tcelm.e4.jacobian_share s0_2.5B_d
 # E7 phase A: train sampling (8 chunks x 4,000 contexts, ~36 min each), then candidates and log-probs
 e7_sample_train_00 .venv/bin/python -m tcelm.e7.candidates sample train 0
 e7_sample_train_01 .venv/bin/python -m tcelm.e7.candidates sample train 1
