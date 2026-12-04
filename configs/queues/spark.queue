@@ -106,6 +106,7 @@ e7_pool .venv/bin/python -m tcelm.e7.pool --workers 8
 # P0 (critical path for the pilot): N1 dose-logging test + baseline bit-identity
 test_n1_dose .venv/bin/python -m pytest tests/test_e2.py -q -k 'realized_dose or bit_identical'
 e7_pool2 .venv/bin/python -m tcelm.e7.pool --workers 8
+test_n1_dose2 .venv/bin/python -m pytest tests/test_e2.py -q -k 'realized_dose or bit_identical'
 e7_states .venv/bin/python -m tcelm.e7.candidates states
 e7_sample_val_00 .venv/bin/python -m tcelm.e7.candidates sample val 0
 r1_forward_test scripts/r1_forward_test.sh

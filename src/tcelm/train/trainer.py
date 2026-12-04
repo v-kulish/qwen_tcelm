@@ -485,7 +485,10 @@ def train(cfg: Config) -> dict:
                         if gg is not None:
                             acc += gg.float()
                     del ga
-                    ((loss - aux_part) / len(mbs)).backward()
+                    # main part: out.loss directly (no subtraction of the aux term, which would leave rounding noise
+                    # that Adam amplifies); only the MTP term lives inside out.loss and has to be taken out
+                    ce_part = out.loss - out.mtp_loss if out.mtp_loss is not None else out.loss
+                    (ce_part / len(mbs)).backward()
                 else:
                     (loss / len(mbs)).backward()
             ce_acc += out.ce.detach() / len(mbs)
