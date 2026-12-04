@@ -207,6 +207,8 @@ s_c_s1_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sc s1_2.5B_d
 s_c_s2_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sc s2_2.5B_d
 s_c_s3_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sc s3_2.5B_d
 s_c_s4_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sc s4_2.5B_d
+# H1 (run 3) post-run: per-position bpb and per-document totals (paired delta vs seed 0)
+s_c_e2r3_d2p5B .venv/bin/python -m tcelm.analysis.doc_bpb sc e2_r3_d2p5B runs/e2_r3_main_lref_d2p5B/exports/final_2.49981B_decayed_step002384
 # A1 track N10: cross-model replication (tcelm.analysis.cross_model; probe_ood primary). Our models go through the
 # same HF path; ours_10B_d first as the reference. Stages < 1 h from the smoke timings: the 1.7B/2B states in three
 # parts, X5 resumable over several entries (extra entries are no-ops), N8 one set per entry.

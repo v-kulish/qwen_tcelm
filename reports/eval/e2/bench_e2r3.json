@@ -1,0 +1,152 @@
+{
+  "model": "runs/e2_r3_main_lref_d2p5B/exports/final_2.49981B_decayed_step002384",
+  "revision": null,
+  "limit": 0,
+  "tasks": {
+    "hellaswag": {
+      "metric": "acc_norm",
+      "value": 0.37054371639115713,
+      "stderr": 0.004819633668832263,
+      "all": {
+        "sample_len": 10042,
+        "acc,none": 0.31776538538139815,
+        "acc_stderr,none": 0.004646561453031702,
+        "acc_norm,none": 0.37054371639115713,
+        "acc_norm_stderr,none": 0.004819633668832263
+      }
+    },
+    "arc_easy": {
+      "metric": "acc_norm",
+      "value": 0.5260942760942761,
+      "stderr": 0.010245801990240031,
+      "all": {
+        "sample_len": 2376,
+        "acc,none": 0.5934343434343434,
+        "acc_stderr,none": 0.01007905641922357,
+        "acc_norm,none": 0.5260942760942761,
+        "acc_norm_stderr,none": 0.010245801990240031
+      }
+    },
+    "arc_challenge": {
+      "metric": "acc_norm",
+      "value": 0.2781569965870307,
+      "stderr": 0.013094469919538899,
+      "all": {
+        "sample_len": 1172,
+        "acc,none": 0.25170648464163825,
+        "acc_stderr,none": 0.012682496334042911,
+        "acc_norm,none": 0.2781569965870307,
+        "acc_norm_stderr,none": 0.013094469919538899
+      }
+    },
+    "piqa": {
+      "metric": "acc_norm",
+      "value": 0.661588683351469,
+      "stderr": 0.011039817512986966,
+      "all": {
+        "sample_len": 1838,
+        "acc,none": 0.6577801958650707,
+        "acc_stderr,none": 0.011069764658685503,
+        "acc_norm,none": 0.661588683351469,
+        "acc_norm_stderr,none": 0.011039817512986966
+      }
+    },
+    "winogrande": {
+      "metric": "acc",
+      "value": 0.5067087608524072,
+      "stderr": 0.014051220692330247,
+      "all": {
+        "sample_len": 1267,
+        "acc,none": 0.5067087608524072,
+        "acc_stderr,none": 0.014051220692330247
+      }
+    },
+    "openbookqa": {
+      "metric": "acc_norm",
+      "value": 0.344,
+      "stderr": 0.021265758037978793,
+      "all": {
+        "sample_len": 500,
+        "acc,none": 0.218,
+        "acc_stderr,none": 0.01848337822317885,
+        "acc_norm,none": 0.344,
+        "acc_norm_stderr,none": 0.021265758037978793
+      }
+    },
+    "lambada_openai": {
+      "metric": "acc",
+      "value": 0.29963128274791384,
+      "stderr": 0.0063821795697938085,
+      "all": {
+        "sample_len": 5153,
+        "perplexity,none": 54.20866232242443,
+        "perplexity_stderr,none": 2.2369980697891547,
+        "acc,none": 0.29963128274791384,
+        "acc_stderr,none": 0.0063821795697938085
+      }
+    },
+    "sciq": {
+      "metric": "acc_norm",
+      "value": 0.723,
+      "stderr": 0.014158794845306273,
+      "all": {
+        "sample_len": 1000,
+        "acc,none": 0.804,
+        "acc_stderr,none": 0.012559527926707347,
+        "acc_norm,none": 0.723,
+        "acc_norm_stderr,none": 0.014158794845306273
+      }
+    }
+  },
+  "seconds": 330.3,
+  "versions": {
+    "lm_eval": "0.4.13"
+  },
+  "peak_gpu_mem_gb": 3.57,
+  "provenance": {
+    "git": {
+      "commit": "20d5d58d35bb26613953f667c9e59f2a9eeec2dd",
+      "dirty": false
+    },
+    "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+    "libraries": {
+      "python": "3.12.3",
+      "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+      "machine": "x86_64",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0",
+      "fla": "0.6.0",
+      "transformers": "5.23.0",
+      "flash_attn": null,
+      "lm_eval": "0.4.13",
+      "numpy": "2.5.5",
+      "tokenizers": "0.23.3",
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device_name": "NVIDIA H100 80GB HBM3",
+      "device_capability": [
+        9,
+        0
+      ],
+      "device_count": 1
+    },
+    "hostname": "tcelm-a",
+    "driver": "580.196.07",
+    "torch_build": {
+      "version": "2.14.0+cu130",
+      "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+      "cuda": "13.0"
+    },
+    "argv": [
+      "/mnt/tcelm/repo/src/tcelm/eval/run.py",
+      "bench",
+      "--model",
+      "runs/e2_r3_main_lref_d2p5B/exports/final_2.49981B_decayed_step002384",
+      "--batch-size",
+      "16",
+      "--out",
+      "runs/_eval_h100/s0/bench_e2r3.json"
+    ],
+    "finished_at": "2026-12-04T18:00:14"
+  }
+}
