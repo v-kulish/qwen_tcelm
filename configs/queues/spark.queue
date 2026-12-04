@@ -120,6 +120,10 @@ n10_smoke scripts/n10_smoke.sh
 test_e7_gpu .venv/bin/python -m pytest tests/test_e7.py -q
 # N10 split stages (states fit/per set, resumable X5, N8 per set): code-path test on ours_2.5B_d
 n10_smoke2 scripts/n10_smoke2.sh
+# P0 (TASK_spark_queue §2): s4 landed 04:29; E1 with all five 2.5B seeds (10 pairs), then F3 and X3 on s4
+e1_seeds25_s4 scripts/e1_run.sh seeds25
+s6_f3_s4_2.5B .venv/bin/python -m tcelm.analysis.run_stage f3 s4_2.5B_d
+s6_dyn_s4_2.5B .venv/bin/python -m tcelm.analysis.run_stage dyn s4_2.5B_d x3 keep
 # E7 phase A sampling (9 min per 1,000 contexts x 8 samples; test adds 4 held-out s1_5B_d samples)
 e7_sample_test_00 .venv/bin/python -m tcelm.e7.candidates sample test 0
 e7_sample_test_01 .venv/bin/python -m tcelm.e7.candidates sample test 1
@@ -170,6 +174,7 @@ n7_s0_init .venv/bin/python -m tcelm.analysis.two_timescale s0_init
 n7_s1_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s1_2.5B_d
 n7_s2_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s2_2.5B_d
 n7_s3_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s3_2.5B_d
+n7_s4_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s4_2.5B_d
 n9_influence_pt_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt s0_10B_d
 # A1 track N8: document-opening anchoring
 n8_s0_10B_d .venv/bin/python -m tcelm.analysis.anchoring s0_10B_d
