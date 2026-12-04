@@ -101,12 +101,16 @@ c(ℓ) = ‖∂h^ℓ_t/∂e_t‖²_F / Σ_{t′ ≤ t} ‖∂h^ℓ_t/∂e_{t′}
 |---|---|---|---|---|---|---|---|---|---|---|
 | `s0_10B_d`: mean c | 0.93 | 0.86 | 0.79 | 0.74 | 0.63 | 0.56 | 0.47 | 0.41 | 0.38 | 0.41 |
 | `s0_10B_d`: Spearman(c, ‖δ‖/‖s‖) | −0.46 | −0.46 | −0.40 | −0.06 | −0.33 | −0.19 | −0.23 | −0.37 | −0.42 | 0.00 |
+| `s0_2.5B_d`: mean c | 0.91 | 0.83 | 0.76 | 0.71 | 0.60 | 0.52 | 0.45 | 0.41 | 0.38 | 0.39 |
+| `s0_2.5B_d`: Spearman(c, ‖δ‖/‖s‖) | −0.42 | −0.26 | −0.33 | −0.20 | −0.43 | −0.21 | −0.13 | −0.17 | −0.22 | +0.12 |
 
 - With depth, a state's sensitivity moves from its own token to the context: from 93% self at layer 2 to ~40% at
   layers 24–28.
 - The spread is wide (10–90% range at layer 24: 0.03–0.83).
-- Displacement is larger where context dominates: the correlation is negative at 8 of 10 layers. Layers 8 and 28
-  are the exceptions.
+- `s0_2.5B_d` has the same profile, 2–5 points lower in the early layers. So the shift from token to context is
+  set by 2.5B tokens and changes little to 10B.
+- Displacement is larger where context dominates: the correlation is negative at 9 of 10 layers in both models.
+  Layer 28 is the exception (0.00 and +0.12), and layer 8 is weak at 10B (−0.06).
 - ‖δ‖/‖s‖ is 0.5–0.7 even at layer 2, where c ≈ 0.93: b is the position-0 state, so δ also contains position effects
   (position 0 is special). The correlation, not the size of δ, is the informative quantity.
 
@@ -123,8 +127,7 @@ c(ℓ) = ‖∂h^ℓ_t/∂e_t‖²_F / Σ_{t′ ≤ t} ‖∂h^ℓ_t/∂e_{t′}
   solvable without context. It does not change G4: D ≈ S there.
 
 **Not done** (reported-only items of prereg §5):
-- the subword-mean variant (features were built from the last subword only);
-- the Jacobian share for `s0_2.5B_d`, still running when this was written.
+- the subword-mean variant (features were built from the last subword only).
 
 ## 7. Implications
 
