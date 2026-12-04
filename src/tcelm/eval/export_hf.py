@@ -37,10 +37,17 @@ def hf_config(mc: ModelConfig, eos_id: int = 0):
     )
 
 
+# modules outside the HF Qwen3.5 layout: saved to tcelm_extra.safetensors next to the HF weights (HF ignores the file;
+# tcelm.eval.run.load_model reads it). FORWARD_EXTRAS change the next-token forward pass, so an export holding them is
+# not complete as an HF model (tcelm_export.json "hf_complete": false; benchmarks then go through our model code).
+EXTRA_PREFIXES = ("mtp.", "ctx_register.")
+FORWARD_EXTRAS = ("ctx_register.",)
+
+
 def to_hf_state_dict(sd: dict) -> dict:
     out = {}
     for k, v in sd.items():
-        if k.startswith("mtp."):
+        if k.startswith(EXTRA_PREFIXES):
             out[k] = v
         elif k in ("log_p0", "logit_prior_beta", "logit_prior_beta_buf"):
             continue
@@ -56,7 +63,7 @@ def build_hf_model(mc: ModelConfig, sd: dict, dtype=torch.bfloat16, attn_impl: s
     cfg._attn_implementation = attn_impl
     with torch.device("meta"):
         model = Qwen3_5ForCausalLM(cfg)
-    hsd = {k: v for k, v in to_hf_state_dict(sd).items() if not k.startswith("mtp.")}
+    hsd = {k: v for k, v in to_hf_state_dict(sd).items() if not k.startswith(EXTRA_PREFIXES)}
     hsd["lm_head.weight"] = hsd["model.embed_tokens.weight"]
     model.load_state_dict(hsd, strict=True, assign=True)
     model.tie_weights()
@@ -85,7 +92,14 @@ def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bf
     model = build_hf_model(mc, sd, dtype)
     model.save_pretrained(out, safe_serialization=True)
     AutoTokenizer.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1]).save_pretrained(out)
-    (out / "tcelm_export.json").write_text(json.dumps({"dtype": str(dtype), **(meta or {})}, indent=2))
+    extras = {k: v.detach().to(dtype).contiguous() for k, v in sd.items() if k.startswith(EXTRA_PREFIXES)}
+    if extras:
+        from safetensors.torch import save_file
+
+        save_file(extras, str(out / "tcelm_extra.safetensors"))
+    hf_complete = not any(k.startswith(FORWARD_EXTRAS) for k in extras)
+    (out / "tcelm_export.json").write_text(json.dumps({"dtype": str(dtype), "hf_complete": hf_complete,
+                                                       "extra_keys": len(extras), **(meta or {})}, indent=2))
     return out
 
 

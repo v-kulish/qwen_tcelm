@@ -44,5 +44,11 @@ print("[eval_h100] loader check vs trainer (step %d): max |diff| %.2e" % (last["
 EOF
 ev "$OUT/docval_$SIZE.json" docval --ckpt "$EXP" --sets "${SETS[@]}" --batch-tokens 65536 || exit 1
 ev "$OUT/packed_$SIZE.json" internal --ckpt "$EXP" --sets "${SETS[@]}" --micro 8 --compile || exit 1
-ev "$OUT/bench_$SIZE.json" bench --model "$EXP" --batch-size 16 || exit 1
+# exports whose forward HF cannot reproduce (tcelm_export.json "hf_complete": false, e.g. the A-1 context register)
+# run the same lm-eval tasks through our model code (D-058); HF-complete exports keep the HF path
+if "$PY" -c "import json,sys; sys.exit(0 if json.load(open('$EXP/tcelm_export.json')).get('hf_complete', True) else 1)"; then
+  ev "$OUT/bench_$SIZE.json" bench --model "$EXP" --batch-size 16 || exit 1
+else
+  ev "$OUT/bench_$SIZE.json" bench-internal --model "$EXP" --batch-size 16 || exit 1
+fi
 echo "[eval_h100] $(date -Is) $RUN complete"

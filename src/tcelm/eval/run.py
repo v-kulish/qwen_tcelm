@@ -63,6 +63,8 @@ def load_model(ckpt: str | Path, device="cuda", config: str | Path | None = None
 
         sd = {k[len("model."):]: v for k, v in load_file(ckpt / "model.safetensors").items()
               if k.startswith("model.")}
+        if (ckpt / "tcelm_extra.safetensors").exists():  # modules outside the HF layout (MTP head, context register)
+            sd.update(load_file(ckpt / "tcelm_extra.safetensors"))
         missing, unexpected = model.load_state_dict(sd, strict=False)
         allowed = {"log_p0", "logit_prior_beta", "logit_prior_beta_buf"}  # not exported; only with logit_prior
         if unexpected or set(missing) - allowed or (cfg.model.logit_prior.enabled and missing):
@@ -305,9 +307,71 @@ def run_bench(args) -> dict:
     return res
 
 
+class _OurModelForLmEval(torch.nn.Module):
+    """Our TCELM behind the interface lm-eval's HFLM uses (config, device, forward(input_ids).logits), so request
+    encoding, batching and scoring stay exactly lm-eval's HF path (D-058). Each row is its own sequence from position 0;
+    right padding cannot affect earlier positions (causal)."""
+
+    def __init__(self, model, hf_config):
+        super().__init__()
+        self.inner, self.config = model, hf_config
+
+    @property
+    def device(self):
+        return next(self.inner.parameters()).device
+
+    @property
+    def dtype(self):
+        return torch.bfloat16
+
+    def tie_weights(self):
+        pass
+
+    @torch.no_grad()
+    def forward(self, input_ids, attention_mask=None, **kw):
+        from types import SimpleNamespace
+
+        B, L = input_ids.shape
+        cu = torch.arange(0, B * L + 1, L, dtype=torch.int32, device=input_ids.device)
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            h = self.inner(input_ids.reshape(-1), cu, max_seqlen=L).hidden
+            logits = h @ self.inner.output_weight.T
+            b = self.inner.logit_bias()
+            if b is not None:
+                logits = logits + b
+        return SimpleNamespace(logits=logits.float().view(B, L, -1))
+
+
+def run_bench_internal(args) -> dict:
+    """Benchmarks through our model code (exports whose forward HF cannot reproduce: tcelm_export.json hf_complete =
+    false). lm-eval's HFLM handles the requests; only the forward pass is ours."""
+    import lm_eval
+    from lm_eval.models.huggingface import HFLM
+    from transformers import AutoConfig, AutoTokenizer
+
+    t0 = time.time()
+    model, _ = load_model(args.model, config=args.config)
+    set_compile(False)
+    wrapper = _OurModelForLmEval(model, AutoConfig.from_pretrained(args.model))
+    tok = AutoTokenizer.from_pretrained(args.model)
+    lm = HFLM(pretrained=wrapper, tokenizer=tok, backend="causal", batch_size=args.batch_size, max_length=4096)
+    out = lm_eval.simple_evaluate(model=lm, tasks=args.tasks, num_fewshot=0, batch_size=args.batch_size,
+                                  limit=args.limit or None, log_samples=False)
+    res = {"model": args.model, "path": "internal (our model code via HFLM)", "limit": args.limit, "tasks": {}}
+    for t, r in out["results"].items():
+        metric = "acc_norm,none" if "acc_norm,none" in r else ("acc,none" if "acc,none" in r else None)
+        res["tasks"][t] = {"metric": metric.split(",")[0] if metric else None,
+                           "value": r.get(metric) if metric else None,
+                           "stderr": r.get(metric.replace(",", "_stderr,")) if metric else None,
+                           "all": {k: v for k, v in r.items() if isinstance(v, (int, float))}}
+    res["versions"] = {"lm_eval": getattr(lm_eval, "__version__", None)}
+    res["seconds"] = round(time.time() - t0, 1)
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["internal", "docval", "hfval", "bench"])
+    ap.add_argument("mode", choices=["internal", "docval", "hfval", "bench", "bench-internal"])
     ap.add_argument("--ckpt")
     ap.add_argument("--model")
     ap.add_argument("--revision", help="hub revision for --model (hfval, bench)")
@@ -332,7 +396,8 @@ def main():
     from tcelm.utils import limit_gpu_memory
 
     limit_gpu_memory()
-    fn = {"internal": run_internal, "docval": run_docval_internal, "hfval": run_hfval, "bench": run_bench}[a.mode]
+    fn = {"internal": run_internal, "docval": run_docval_internal, "hfval": run_hfval, "bench": run_bench,
+          "bench-internal": run_bench_internal}[a.mode]
     res = fn(a)
     if torch.cuda.is_available():
         res["peak_gpu_mem_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 2)

@@ -25,6 +25,18 @@ class MTPConfig:
 
 
 @dataclass
+class ContextRegisterConfig:
+    """A-track A-1 (docs/prereg/A_track.md §3): a slow-context register read from the output of layer `read_layer`
+    (1-based), with fixed-half-life causal EMAs (one per `group_dim` group, reset at document starts), written back at
+    the input of layer read_layer + 1 through W_out and a scalar sigmoid gate. Disabled for the baseline."""
+    enabled: bool = False
+    read_layer: int = 14
+    half_lives: list = field(default_factory=lambda: [16, 32, 64, 128, 256, 512])
+    group_dim: int = 64
+    no_memory: bool = False      # A-1c control: every gamma = 0 (the register is the current projected state)
+
+
+@dataclass
 class LogitPriorConfig:
     """E5 hook: logits += beta * log p0(w); p0 from unigram counts. Disabled for the baseline."""
     enabled: bool = False
@@ -75,6 +87,8 @@ class ModelConfig:
     # E2 control (TASK add-ons §4.1): a residual MLP on the final hidden state (before the LM head) with exactly this
     # many parameters, to match an E2 variant's added parameters. 0 = off (the baseline builds no module).
     extra_mlp_params: int = 0
+    # A-track A-1 context register (H4); off for the baseline (no module is built)
+    context_register: ContextRegisterConfig = field(default_factory=ContextRegisterConfig)
 
     def layer_types(self) -> list[str]:
         p = self.layer_pattern

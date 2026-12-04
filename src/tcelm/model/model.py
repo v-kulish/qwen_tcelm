@@ -414,6 +414,47 @@ class ExtraMLP(nn.Module):
         return h + self.fc2(F.silu(z))
 
 
+class ContextRegister(nn.Module):
+    """A-track A-1 (H4): r = W_in RMSNorm(x); per group g a causal EMA m = gamma_g m + (1 - gamma_g) r with m = r at
+    each document start (gamma_g = 2^(-1/h_g); 0 for the no-memory control); delta = sigmoid(w_g . RMSNorm(x) + b_g) *
+    W_out m. W_out starts at zero, so the module starts as a no-op."""
+
+    def __init__(self, d: int, cfg):
+        super().__init__()
+        self.groups, self.gd = len(cfg.half_lives), int(cfg.group_dim)
+        w = self.groups * self.gd
+        self.w_in = nn.Linear(d, w, bias=False)
+        self.w_out = nn.Linear(w, d, bias=False)
+        self.gate = nn.Linear(d, 1, bias=True)
+        g = [0.0 if cfg.no_memory else 2.0 ** (-1.0 / float(h)) for h in cfg.half_lives]
+        self.register_buffer("gammas", torch.tensor(g, dtype=torch.float32), persistent=False)
+
+    def init(self, gen: torch.Generator, std: float):
+        with torch.no_grad():
+            self.w_in.weight.copy_(torch.randn(self.w_in.weight.shape, generator=gen) * std)
+            self.gate.weight.copy_(torch.randn(self.gate.weight.shape, generator=gen) * std)
+            self.gate.bias.zero_(), self.w_out.weight.zero_()
+
+    def forward(self, x, cu_seqlens):
+        from tcelm.e2.residual_target import linear_scan
+
+        n = x.shape[0]
+        xn = F.rms_norm(x.float(), (x.shape[-1],))
+        r = self.w_in(xn.to(self.w_in.weight.dtype) if not torch.is_autocast_enabled("cuda") else xn).float()
+        start = torch.zeros(n, dtype=torch.bool, device=x.device)
+        start[cu_seqlens[:-1].long()] = True
+        ms = []
+        for gi in range(self.groups):
+            gam = self.gammas[gi]
+            rg = r[:, gi * self.gd:(gi + 1) * self.gd]
+            a = torch.where(start, torch.zeros_like(start, dtype=torch.float32), gam.expand(n))
+            u = torch.where(start[:, None], rg, (1 - gam) * rg)
+            ms.append(linear_scan(a, u))
+        m = torch.cat(ms, -1)
+        g = torch.sigmoid(self.gate(xn).float())
+        return (g * self.w_out(m.to(self.w_out.weight.dtype) if not torch.is_autocast_enabled("cuda") else m).float()).to(x.dtype)
+
+
 class TCELM(nn.Module):
     def __init__(self, cfg: ModelConfig, init_seed: int | None = 0):
         super().__init__()
@@ -433,6 +474,11 @@ class TCELM(nn.Module):
             self.mtp = MTPHead(cfg)
             if init_seed is not None:
                 self._init_module(self.mtp, torch.Generator().manual_seed(init_seed + 1_000_003))
+        self.ctx_register = None
+        if cfg.context_register.enabled:  # A-track A-1 (H4): own RNG stream, the base init is unchanged
+            self.ctx_register = ContextRegister(cfg.d_model, cfg.context_register)
+            if init_seed is not None:
+                self.ctx_register.init(torch.Generator().manual_seed(init_seed + 3_000_003), cfg.init_std)
         self.extra_mlp = None
         if cfg.extra_mlp_params > 0:  # E2 parameter-matched control; off for the baseline
             self.extra_mlp = ExtraMLP(cfg.d_model, cfg.extra_mlp_params)
@@ -550,9 +596,17 @@ class TCELM(nn.Module):
         if torch.is_autocast_enabled("cuda") and x.is_cuda:
             x = x.to(torch.get_autocast_dtype("cuda"))  # bf16 residual stream
         pending = None
+        reg_at = self.cfg.context_register.read_layer if self.ctx_register is not None else -1
         for i, layer in enumerate(self.layers):
             if i in want:
                 out.hidden_layers[i] = x if pending is None else x + pending
+            if i == reg_at:  # the register reads layer read_layer's output and writes at the next layer's input
+                h_reg = x if pending is None else x + pending
+                delta = self.ctx_register(h_reg, ctx.cu_seqlens)
+                if pending is None:
+                    x = x + delta
+                else:
+                    pending = pending + delta
             d = {} if collect_diag else None
             if self.activation_checkpointing and self.training and torch.is_grad_enabled():
                 x, pending = checkpoint(layer, x, ctx, d, pending, use_reentrant=False)
