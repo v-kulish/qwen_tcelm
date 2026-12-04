@@ -754,6 +754,10 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   β = sigmoid(b), q/k L2-normalized in the kernel (eps 1e-6), k heads repeat-interleaved to the v heads. This is the
   same parameterization as ours. The stage also runs a J3-type check: the naive FP32 recurrence driven by the
   captured inputs reproduces the kernel output.
-- **SmolLM2 intermediate checkpoints (X1):** not checked yet; X1 is skipped unless they are published.
+- **SmolLM2 intermediate checkpoints (X1):** they are published, Apache-2.0:
+  - `HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints`: 8 branches, step-240000 … step-1920000;
+  - `HuggingFaceTB/SmolLM2-360M-intermediate-checkpoints`: 16 branches.
+  X1 on them needs F3 in the HF path, so it waits for the N10 core results. It is planned for the 135M series
+  first (8 × 0.27 GB) and is not queued yet.
 - **Code:** N7's per-layer computation became `two_timescale.layer_metrics`. This is pure code motion: on random
   data it gives output identical to the previous inline code. `x2_raw` adds the X2-type lookahead on the raw target.
