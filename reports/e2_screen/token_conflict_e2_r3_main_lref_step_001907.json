@@ -1,0 +1,94 @@
+{
+ "checkpoint": "runs/e2_r3_main_lref/checkpoints/step_001907",
+ "lambda": 0.0952,
+ "tokens": 1047188,
+ "micro_seqs": 4,
+ "micro_batches": 64,
+ "data_start_step": 1907,
+ "cos_quantiles": {
+  "0.05": -0.03545944765210152,
+  "0.1": -0.019437531009316444,
+  "0.25": 0.005695688538253307,
+  "0.5": 0.03557559475302696,
+  "0.75": 0.07023167610168457,
+  "0.9": 0.10805536806583405,
+  "0.95": 0.13599637150764465
+ },
+ "cos_mean": 0.0411793477833271,
+ "share_negative": 0.208217626634377,
+ "share_below_minus_0.1": 0.0026050718686615967,
+ "norm_ratio_aux_over_ce_quantiles": {
+  "0.1": 0.007147451862692833,
+  "0.5": 0.012076718732714653,
+  "0.9": 0.17410649359226227
+ },
+ "by_position": {
+  "[0, 32)": {
+   "cos_mean": 0.05376352742314339,
+   "share_negative": 0.15034980919498456,
+   "tokens": 44024
+  },
+  "[32, 128)": {
+   "cos_mean": 0.044023096561431885,
+   "share_negative": 0.1884727929274063,
+   "tokens": 128496
+  },
+  "[128, 512)": {
+   "cos_mean": 0.041057050228118896,
+   "share_negative": 0.20655300076936184,
+   "tokens": 387334
+  },
+  "[512, 1024)": {
+   "cos_mean": 0.03986135125160217,
+   "share_negative": 0.2161746293384371,
+   "tokens": 237211
+  },
+  "[1024, 2048)": {
+   "cos_mean": 0.03982013091444969,
+   "share_negative": 0.2194505584087389,
+   "tokens": 159471
+  },
+  "[2048, 4096)": {
+   "cos_mean": 0.03739956393837929,
+   "share_negative": 0.23083881216079072,
+   "tokens": 90652
+  }
+ },
+ "cos_of_batch_summed_h_gradients": -0.07498957216739655,
+ "seconds": 65.2,
+ "provenance": {
+  "git": {
+   "commit": "acef3a3b01fd1f6a4134edb02f1a3d6095402f1c",
+   "dirty": false
+  },
+  "container_digest": null,
+  "libraries": {
+   "python": "3.12.3",
+   "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+   "machine": "aarch64",
+   "torch": "2.14.0+cu130",
+   "triton": "3.8.0",
+   "fla": "0.6.0",
+   "transformers": "5.23.0",
+   "flash_attn": null,
+   "lm_eval": "0.4.13",
+   "numpy": "2.5.5",
+   "tokenizers": "0.23.3",
+   "cuda": "13.0",
+   "cudnn": 92400,
+   "device_name": "NVIDIA GB10",
+   "device_capability": [
+    12,
+    1
+   ],
+   "device_count": 1
+  },
+  "hostname": "spark-e63b",
+  "driver": "580.173.02",
+  "torch_build": {
+   "version": "2.14.0+cu130",
+   "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+   "cuda": "13.0"
+  }
+ }
+}
