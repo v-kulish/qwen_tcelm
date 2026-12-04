@@ -1,8 +1,9 @@
-# E1: representation geometry of the E0 baseline (first version, 5B milestone, 2026-12-03)
+# E1: representation geometry of the E0 baseline (G1 final, 2026-12-04)
 
-> **Status: first version at the 5B milestone (2026-12-03 14:30).**
-> - G1 is a **PASS, provisional only at 2.5B**: criterion (b) has all 3 seed pairs at 5B but 3 of the 10 planned
->   pairs at 2.5B. Seeds 3–4 (2.5B) are running; the final verdict follows them (≈ Fri 05:00).
+> **Status: G1 final (2026-12-04 11:00).**
+> - G1 is a **PASS**. Criterion (b) now has all planned seed pairs: 10 at 2.5B (seeds 0–4) and 3 at 5B. **31 of
+>   the 66** grid rows pass.
+> - The first version (2026-12-03, 3 pairs at 2.5B) is in git history.
 > - X1–X5 are complete (X3 redone with half-sampling CIs, D-040).
 > - Everything marked *provisional* may change. Numbers come from `reports/E1_tables.md` (generated) and
 >   `reports/E1_metrics.json`. Figures are in `reports/E1_figs/`.
@@ -26,8 +27,8 @@
    - Gradient-boosted trees add 0.1–0.2 throughout.
    - Criterion (c) passes from layer 12 or 14 on, at both scales.
 4. **Cross-seed similarity is U-shaped over depth.**
-   - Linear CKA between seeds at 2.5B is 0.75 at layer 4, has its minimum of 0.64 at layer 16, and reaches 0.89 at
-     layer 28 (R1, 3 pairs).
+   - Linear CKA between seeds at 2.5B is 0.77 at layer 4, has its minimum of 0.66 at layer 16, and reaches 0.87 at
+     layer 28 (R1, all 10 pairs).
    - Whitened representations (R3, R4) are much less similar across seeds: CKA 0.38–0.64.
    - Within one run, the stable phase drifts at a near-constant held-out Procrustes residual of ≈ 0.23 per billion
      tokens (CKA ≈ 0.90–0.92). Drift slows to 0.16 in the decay.
@@ -36,7 +37,8 @@
      about 4× the unigram mAP of 0.006. CIs exclude 0 at every layer.
    - F3 cosine gains over the copy baseline are 0.13–0.16 for every horizon k ∈ {1, …, 16} from layer 12 on, at
      2.5B, 5B and 10B.
-   - Seed 1 reproduces these within ≈ 0.005. The untrained control is ≈ 0.
+   - Seeds 1–4 reproduce these: F3 gain at k = 8, layer 24, 2.5B is 0.132–0.138 across the five seeds. The
+     untrained control is ≈ 0.
 6. **Long-horizon future states are mostly slow context (X2).**
    - For k ≥ 4, a causal running mean of past states (γ 0.8–0.95) predicts the future state *better* than the current
      state does: F3 − running mean = −0.03 to −0.05 at k = 8 and 16.
@@ -50,16 +52,16 @@
    - Early layers are closer to the mixed band: ρ(A₁) = 0.49–0.56 at layers 4–8.
    - Persistent modes are rare: 0–4 of the 256.
    - The dynamics is far from first-order Markov: ‖A₈ − A₁⁸‖/‖A₈‖ ≈ 0.72–0.79.
-   - All of this is the same at 2.5B, 5B and 10B and in seed 1, to ±0.01.
+   - All of this is the same at 2.5B, 5B and 10B and in seeds 1–4, to ±0.01 (layer 24 ρ 0.271–0.275 for s0, s3, s4).
    - The untrained model shows why ρ(A₁) is needed: ρ(J) ≈ 0.04, yet ρ(A₁) ≈ 0.68, which is random-like.
-8. **G1: PASS** (final at 5B with all 3 seed pairs; at 2.5B, 3 of the 10 planned pairs so far). 25 of the 66
-   (layer, representation) rows pass all four criteria on both models:
+8. **G1: PASS (final).** Criterion (b) uses all planned pairs: 10 at 2.5B and 3 at 5B. **31 of the 66** (layer,
+   representation) rows pass all four criteria on both models:
    - layer 8 in R2-k
-   - layer 20 in R2-128 and R2-256 (5B CKA 0.711 and 0.704, just above 0.7)
-   - layers 12, 22, 24, 26 and 28 in R1 and R2-k
+   - layers 12, 14, 20, 22, 24, 26 and 28 in R1 and R2-k
 
-   No R3/R4 row passes. With s0–s1 alone at 5B, layer 20 had briefly dropped out (CKA 0.697–0.699). Seeds 3–4
-   at 2.5B can still move rows whose 2.5B CKA is near 0.7 (layers 12 and 20–22).
+   No R3/R4 row passes. Seeds 3–4 added three rows: 14/R1, 14/R2-512 and 20/R1. Rows whose 2.5B CKA sits near 0.7
+   (layers 14 and 20: 0.707 and 0.705 in R1) remain the marginal ones. Layers 16–18 fail (b): 2.5B CKA 0.66–0.68,
+   5B 0.66–0.70. Layer 4 fails (c).
 
 ## 1. Setup (as pre-registered in `docs/TASK_P6_E1.md` §5–§8)
 
@@ -68,6 +70,7 @@
   `s0_2.5B_d`, `s0_5B_d`, `s0_10B_d`
 - seeds 1–2: `s1_2.5B_d`, `s2_2.5B_d`, `s1_5B_d`, `s2_5B_d` (core, post, formatting, pairs; probes for s1 at
   2.5B; F3 for s2 at 2.5B)
+- seeds 3–4: `s3_2.5B_d`, `s4_2.5B_d` (core, post, formatting, pairs, F3 and X3)
 - `s0_init` is the x86 export, fingerprint-checked (D-035)
 
 **Probe sets:** `probe_id` (in-distribution) and `probe_ood` (`reports/E1_probe_sets.json`).
@@ -147,15 +150,18 @@ All are fitted on the fit half.
 
 ## 5. Stability (`E1_tables.md` §5; G1(b))
 
-- **Across seeds (2.5B, 3 pairs, R1):**
-  - CKA: 0.745 (L4), 0.717 (L12), 0.637 (L16), 0.693 (L20), 0.733 (L22), 0.787 (L24), 0.820 (L26), 0.889 (L28).
+- **Across seeds (2.5B, all 10 pairs of seeds 0–4, R1):**
+  - CKA: 0.772 (L4), 0.744 (L12), 0.707 (L14), 0.659 (L16), 0.705 (L20), 0.743 (L22), 0.792 (L24), 0.819 (L26),
+    0.869 (L28).
+  - The first version, with 3 pairs, had 0.745 / 0.717 / 0.637 / 0.693 / 0.733 / 0.787 / 0.820 / 0.889 at
+    L4 / 12 / 16 / 20 / 22 / 24 / 26 / 28.
   - At 5B (3 pairs): 0.882 (L4), 0.835 (L12), 0.695 (L16), 0.700 (L20), 0.762 (L22),
     0.827 (L24), 0.850 (L26), 0.873 (L28). Same U shape, higher than at 2.5B in every layer
     except 28: the seeds converge with more training, mostly in early and middle layers.
   - Held-out Procrustes residual: 0.54–0.72.
   - The layer-by-layer CKA heatmap of s0 vs s1 is diagonal (`cka_layer_heatmap_s0_s1.png`), so layers correspond
     one to one across seeds.
-- **Whitening destroys cross-seed similarity:** R3 CKA is 0.38–0.42 and R4 0.50–0.64. Whitening gives low-variance
+- **Whitening destroys cross-seed similarity:** R3 CKA is 0.38–0.42 and R4 0.50–0.64 (10 pairs). Whitening gives low-variance
   directions equal weight, and those directions are seed-specific. This argues against whitening-like normalization
   of E2 targets (§9 item 3).
 - **Within a run (seed 0):**
@@ -233,18 +239,40 @@ and `s0_10B_d` were re-fitted.
     over many directions with moderate eigenvalues, consistent with the large Markov inconsistency: the future
     depends on a longer history than z_t.
 
-**X4 (DeltaNet retention) and X5 (influence curves, depth Jacobians):** queued on the Spark (S2, S3). Section to be
-filled in.
+**X4 (DeltaNet retention; `reports/digest_2026-12-04.md` §5):**
+- Key-side half-lives n½ are short in most heads after training: layers 1–3 have 1 token, and most other layers have
+  medians of 3–20 tokens.
+- A few layers keep long writes, with medians of 37–59 tokens: 5, 15 and 17.
+  - The decay alone would keep them far longer: decay-only n½ 125–360. So overwriting by the delta rule, not the
+    decay, sets their memory span.
+  - Layer 26 shows the same gap at its own scale: n½ 4–5, but decay-only 318–362.
+- Censoring at the 512-token window is ≤ 1%. 2.5B and 10B agree closely; the untrained model is different
+  (n½ 2–33 with little overwriting).
 
-## 9. E2 recommendation (TASK_P6_E1 §11, add-ons §3.8): provisional
+**X5 (influence curves and depth Jacobians; digest §6, N9 summary `reports/A1_x5_summary.json`):**
+- Influence of earlier tokens on the late states falls off within a few tokens.
+  - The threshold-free mean influence distance (N9) at layer 28 is 4.3–4.7 tokens in every trained model: 4.0B and
+    8.0B stable, 2.5B and 10B decayed.
+  - It grows with depth: ≈ 1 token at layer 12, ≈ 3 at 20, ≈ 4 at 24.
+- **Correction (N9):** the first version's reading that "the decay localizes influence" came from the threshold-based
+  half-influence distance (24 and 9 tokens in the stable 4.0B and 8.0B models, vs 3.6–4.0 decayed). It does not hold
+  for the threshold-free measure, which is the same before and after the decay.
+- **A far-distance uptick is real but small:** influence at 128–256 tokens back rises again, to 1.2–5.3× its 16–64
+  minimum at layers 20–28 (`far_uptick_ratio`). The queued per-target recompute (N9) tests whether it tracks the
+  document start.
+- Depth Jacobian D(l) = ‖(∂h^l/∂h^{l−1} − I)u‖ is 0.2–0.35 per layer except layer 1 (30 at 2.5B, 6 at 10B). Every
+  layer is a small update to the residual stream.
 
-G1 passes (5B final; 2.5B provisional on 3 of 10 seed pairs).
+## 9. E2 recommendation (TASK_P6_E1 §11, add-ons §3.8)
+
+G1 passes (final: 10 seed pairs at 2.5B, 3 at 5B). The recommendation was adopted for the screen, with the E2 design
+changes recorded in `docs/prereg/E2_screen.md`.
 
 1. **Target layer.** Primary **24ᴬ** (attention); alternate **26** (GatedDeltaNet).
    - F3 gains are flat over layers 20–28 (k ≥ 4: 0.13–0.14), so the choice rests on stability and artifacts. Both
      improve monotonically toward the top.
    - At layer 24:
-     - cross-seed CKA 0.79 (2.5B) and 0.83 (5B, 3 pairs)
+     - cross-seed CKA 0.79 (2.5B, 10 pairs) and 0.83 (5B, 3 pairs)
      - OLS artifact R² 0.12–0.16
      - R1 PR/dim 0.09–0.15
      - F2 context gain at its peak
@@ -280,7 +308,8 @@ G1 passes (5B final; 2.5B provisional on 3 of 10 seed pairs).
    - Alarms are reported, not stopping (`docs/prereg/E2_screen.md` §7).
 8. **Confidence overall:** moderate.
    - The evidence is consistent across seeds 0/1 and across 2.5B/5B/10B.
-   - Open item: the 2.5B cross-seed pairs with seeds 3–4 (final G1(b) at 2.5B).
+   - The 2.5B cross-seed pairs with seeds 3–4 are in: layer 24's CKA is 0.792 with 10 pairs, unchanged from 0.787
+     with 3.
 11. **Design issues found by the pre-launch calibration** (`reports/e2_prep.md` §6). They come from the E2 prep, not
     from E1, and the proposal there is not adopted:
     - VICReg on the raw residual stream dominates the aux gradient.
