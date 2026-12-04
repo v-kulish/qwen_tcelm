@@ -7,3 +7,4 @@ per-document bpb, % = tokens saved (+) or lost (−); * = extrapolated below the
 | Arm | Trunk TE @500 | @1,000 | @1,500 | @1,907 | Decayed `val_fwe_clean` | Decayed `val_web_raw` | Trunk shape |
 |---|---|---|---|---|---|---|---|
 | h1_run3 | 0.961 | 0.967 | 0.967 | 0.956 | 0.944 (-6%)* | 0.941 (-6%)* | below the band at every point, flat (TE 0.961 at step 500 → 0.956 at 1,907): cost |
+| h2_run4 | 0.990 | 0.988 | 0.989 | 0.990 | — | — | ends below the band, flat (TE 0.990 at step 500 → 0.990 at 1,907): cost |
