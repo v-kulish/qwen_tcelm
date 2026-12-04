@@ -381,3 +381,11 @@ the n = 5 rule applies: T_S = 2 × SD_S. The values below are fixed for the scre
 - **Dose reporting:** backbone group in both batch conventions (main), layers group (secondary). MTP vs run 3 is
   compared on the layers group in one convention, flagged if > 1.5× apart.
 - **Standing rule:** every dose number names its group, its batch convention and whether λ is included.
+
+### 2026-12-04 17:30 (run 3's decay at step ≈ 2,030; no decayed eval exists): D-053 Amendment 2, deviation withdrawn
+- **Run 3's dose at step 1,907 in the calibration's convention** (median per 4-sequence micro-batch, backbone,
+  λ included) is **0.054**. Its global-batch dose is 0.152. At the calibration point, k_cal = 1.57.
+- **Decision:** 0.054 ≤ 0.14, so the **pre-registered order stands**: 3, 1, 5, 2, [gate] 4, 6, [gate] 7, with λ_ref
+  for runs 6 and 7.
+- **Gradient conflict:** cos(∇aux, ∇CE) on the global batch is −0.24 for run 3 at step 1,907.
+- Numbers: D-053 Amendment 2.

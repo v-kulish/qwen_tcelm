@@ -167,6 +167,8 @@ e7_sample_train_01 .venv/bin/python -m tcelm.e7.candidates sample train 1
 test_dose_monitor2 .venv/bin/python -m pytest tests/test_e2.py -q -k 'realized_dose or bit_identical'
 # D-053 Amendment 1 (iii): k_cal at s0_2.0B_s with calibration heads, one global batch = 64 micro-batches of 4
 e2dose_kcal_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --design final --measure 64 --suffix _kcal64
+# D-053 Amendment 1 (i)-(ii): run 3 at step 1,907 with its co-trained heads; one global batch (step 1,908's) = 64 x 4
+e2dose_run3_1907 .venv/bin/python scripts/e2_lambda_calibration.py --model e2_r3_main_lref@1907 --from-checkpoint runs/e2_r3_main_lref/checkpoints/step_001907 --run-config runs/e2_r3_main_lref/config.resolved.yaml --measure 64 --start-step 1907 --suffix _dose64
 e7_sample_train_02 .venv/bin/python -m tcelm.e7.candidates sample train 2
 e7_sample_train_03 .venv/bin/python -m tcelm.e7.candidates sample train 3
 e7_sample_train_04 .venv/bin/python -m tcelm.e7.candidates sample train 4

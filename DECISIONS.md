@@ -920,3 +920,29 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
     (`choom`). The kernel then kills analysis jobs before the services.
   - With +100, a small service can still be chosen before a large process at 0. -900 needs the owner to add a root
     drop-in for `user@1000.service` (`[Service] OOMScoreAdjust=-900`); the runner already raises its jobs to +300.
+- **Amendment 2 to D-053 (2026-12-04 17:30): measured, deviation WITHDRAWN.** Logged before run 3's decayed eval
+  exists: its decay branch is at step ≈ 2,030 of 2,384.
+  - **Measurements:** backbone group, λ included, one global batch split into 64 micro-batches of 4 sequences
+    (`scripts/e2_lambda_calibration.py`; files `reports/e2_lambda_calibration/*_dose64.json`, `*_kcal64.json`):
+
+    | Measurement | Checkpoint, data | Global batch (256) | Median per 4-seq micro-batch | Global ÷ median |
+    |---|---|---|---|---|
+    | (i), (ii) run 3 | step 1,907 with its co-trained heads and μ; the batch of step 1,908 | **0.152** | **0.054** (10–90%: 0.050–0.066) | 2.79 |
+    | (iii) calibration point | `s0_2.0B_s` with calibration heads (400 steps), λ = λ_ref | 0.116 | 0.074 | **k_cal = 1.57** |
+
+    - Layers group: run 3 at 0.216 (global) / 0.069 (median per micro-batch).
+    - Run 3's global value agrees with the trainer's N1 log (0.139 at step 1,750, global, backbone, λ included).
+  - **Decision (the Amendment 1 rule):** run 3's dose in the calibration's convention (ii) is 0.054 ≤ 0.14.
+    - The deviation is withdrawn and the **pre-registered order stands**: 3, 1, 5, 2, [gate] 4, 6, [gate] 7, with
+      λ_ref for runs 6 and 7. The run 6 / 7 λ rule and the conditional-slot rules lapse.
+    - The H100 queue never left the pre-registered order (`configs/queues/e2_screen.queue`), so nothing changes on
+      the VM. `configs/queues/e2_screen_d053.queue` stays in the repo as the record of the withdrawn order.
+  - **Reading:**
+    - In the calibration's convention, run 3's dose is 0.78× the target, not above it.
+    - The high global-batch number is a batch-convention effect: global ÷ median is 2.79 in run 3 vs 1.57 at the
+      calibration point. Over the global batch the CE gradient's noise averages out while the aux gradient stays
+      coherent, so the global ratio grows as CE's per-micro-batch noise dominates. The within-run drift of the
+      global dose (D-054) reflects this.
+  - **Gradient conflict (decisions §2.5, optional item, done here):** cos(∇aux, ∇CE) on the global batch is
+    **−0.24** for run 3 at step 1,907, vs −0.07 at the calibration point. The aux gradient points partly against CE.
+  - **Round 2:** D* = 0.07 × k_cal = **0.110** (global batch, backbone, λ included); flag band [0.077, 0.154].
