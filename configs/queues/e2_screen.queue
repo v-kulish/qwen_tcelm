@@ -34,3 +34,10 @@ configs/train/e2/h3_r2a_d2p5B.yaml e2_h3_r2a_ctrl_d2p5B --resume-from runs/e2_h3
 @cmd eval_e2_h3_r2a_ctrl scripts/eval_h100.sh e2_h3_r2a_ctrl_d2p5B 0 e2h3
 @cmd prune_e2_h3_r2a_ctrl scripts/p6_prune.sh e2_h3_r2a_ctrl e2_h3_r2a_ctrl_d2p5B
 @cmd h3_verdict scripts/e2_gate.sh verdict e2h3
+# H4 (A-track prereg §3, master plan v2): A-1 context register, d2.5B single seed (D-057). Benchmarks run on the internal
+# path (export hf_complete: false; D-058) and are compared with the baseline seeds' internal-path benchmarks.
+configs/train/a_track/h4_a1.yaml a1_ctx_register train.stop_at_step=1907
+configs/train/a_track/h4_a1_d2p5B.yaml a1_ctx_register_d2p5B --resume-from runs/a1_ctx_register/checkpoints/step_001907
+@cmd eval_a1_ctx_register scripts/eval_h100.sh a1_ctx_register_d2p5B 0 ah4
+@cmd prune_a1_ctx_register scripts/p6_prune.sh a1_ctx_register a1_ctx_register_d2p5B
+@cmd h4_verdict scripts/e2_gate.sh verdict ah4
