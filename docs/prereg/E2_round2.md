@@ -42,3 +42,29 @@ seed 20261203), **before** L2 normalization:
 - **Trigger:** runs after the round-1 screen, whatever its outcome. That is what makes it a pre-planned test and not a
   rescue.
 - **Budget:** about 16 GPU-h, plus 8 if the own control is needed. The owner approves the hours when the screen ends.
+
+## Amendment 2026-12-04 16:55 (before any round-2 run; D-054): realized-dose controller
+This replaces §3's fixed λ. A fixed λ does not hold its dose under co-training: round 1's run 3 drifted from 0.11 to
+0.23 in the layers group over 1,000 steps (backbone group 0.066 → 0.140).
+
+**Controller**
+- **Measurement:** at every monitor step (at least every 100 steps in round 2), measure the realized dose
+  D̂ = λ · |∇aux| / |∇CE| on the global-batch mean gradients.
+  - The planning agent's text names the layers group.
+  - The round-1 target (0.07) is defined on the backbone group per micro-batch (D-053), so D̂ uses the **backbone
+    group**. The layers group and the per-micro-batch median are logged beside it.
+- **Smoothing:** D̄ ← 0.7 · D̄ + 0.3 · D̂.
+- **Update:** λ ← λ · clip((0.07 / D̄)^0.5, 0.8, 1.25).
+- **Start and bounds:** start at λ₀ = λ_ref / 4; keep λ within [λ_ref / 32, λ_ref]; log λ_t.
+- **Scope:** R2-A, R2-B and round 2's shuffled-target control.
+
+**Tests**
+- **Unit test** on synthetic dose sequences (a step change, a ramp, 20% noise): λ settles within 10 monitor steps,
+  with < 25% overshoot.
+- **In-run flag:** in the first round-2 run, flag it if D̂ stays outside [0.05, 0.10] on more than 10% of monitor
+  steps after step 300 (like N1).
+
+**Context (not a gate):** if N7 has reported when round 2 starts, its headline goes in §1: the share of state
+variance carried by document context at layers 16–28.
+
+Everything else (targets, comparisons, thresholds) is unchanged.

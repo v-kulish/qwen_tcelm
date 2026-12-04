@@ -813,3 +813,49 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **Restored at 10:30:** watchdog and queue runner restarted.
   - Memory risk on the Spark stays with the other processes. Our side is bounded by memguard and the start gate
     (D-049).
+
+### D-053 E2 screen order deviation: run 4 unconditional before run 5 (2026-12-04 16:55; planning agent + owner)
+- **Logged before run 3's decayed per-document eval exists.** Run 3 is still in its trunk at step ≈ 1,800 of 1,907;
+  its decay has not started. The decision rests on the N1 dose logs only (`TASK_decisions_2026-12-04_pm.md` §1).
+- **Rationale (planning agent): the manipulation check failed.**
+  - λ_ref was meant to give a realized dose of 0.07. Run 3 logs a layers-group ratio of 0.23 at step 1,500 (3.3×).
+  - Under the pre-registered ladder {¼, 1, 4} × λ_ref, run 5 would spend 7.8 GPU-h far above the intended dose,
+    leaving 4.5 GPU-h under the cap.
+  - The change does not depend on run 3's outcome. If run 3 promotes, run 4 is still the adjacent-dose check that
+    the promotion rule needs.
+- **Dose convention check (requested in the same decisions, §2.3), done before acting:**
+  - **Group:** the 0.07 target is defined on **all backbone parameters**: λ_ref = 0.07 / 0.7355, the median per
+    micro-batch of 4 sequences at `s0_2.0B_s`. The layers-group ratio at calibration was 0.9819, a layers-group
+    dose of 0.0935, not 0.07.
+  - **Batch:** the trainer's N1 dose uses global-batch mean gradients (256 sequences); the calibration used
+    per-micro-batch ratios (4 sequences).
+  - **Recomputed in the target's group:** run 3's backbone dose is 0.066 / 0.074 / 0.106 / 0.129 / 0.140 / 0.139 at
+    steps 500–1,750, i.e. **2.0× the target at the end of the trunk** (not 3.3×). The layers group (0.20–0.23 at
+    the end) is 2.2–2.5× its calibrated 0.0935.
+  - The batch convention is still unaligned. From run 1 on the monitor also logs the per-micro-batch median ratio
+    (8-sequence micro-batches, see D-055).
+  - **Effect on the rationale:** the realized backbone doses of the ladder are ≈ {0.035, 0.14, 0.56}, if the ratio
+    scales with λ. The intended 0.07 sits between run 4 and run 3, a factor of 2 from each; run 5 would be ≈ 8× the
+    intended dose. The qualitative case for the change holds, and it is adopted as decided.
+- **New order: 3 → 1 → 4 → 2 → 6 → [conditional slot].**
+  - λ values, metrics, thresholds (T = 0.00110 / 0.00130), and the promotion and kill rules are unchanged.
+  - Run 4 is unconditional; it replaces the gate "run 5 worse than run 3".
+  - **Runs 6 and 7** use the λ of whichever of run 3 and run 4 has the lower decayed per-document `val_fwe_clean`
+    bpb. If the two are within T (0.00110) of each other, they use λ_ref, as pre-registered. Run 6 is compared
+    pairwise with the arm whose λ it uses.
+  - **Conditional slot:** 12.3 GPU-h remain after the unconditional path (42.7 incl. the pilot), room for one run.
+    The first matching rule applies:
+    - (a) the better arm is run 4 and meets promotion rule 3(a): a shuffled-target control at λ_ref / 4;
+    - (b) the better arm meets rules 3(a)–(b): run 7 (k = 1) at that arm's λ;
+    - (c) otherwise: no run; the hours stay unspent.
+  - Run 5 runs only on the owner's request. Anything beyond the cap needs approval.
+  - **Analysis:** the pre-registered comparisons stay primary. One exploratory table is added: each arm's mean
+    realized dose over the trunk (layers and backbone groups) beside its Δ bpb vs the baseline. Run 1's (MTP)
+    realized dose is compared with both arms.
+
+### D-054 Round-2 dose rule: realized-dose controller (2026-12-04 16:55; planning agent + owner)
+- **Why:** a fixed λ does not hold its dose under co-training. Run 3's layers-group ratio drifted from 0.11 to 0.23
+  over 1,000 steps (backbone group: 0.066 to 0.140).
+- **Rule:** round 2 controls the realized dose directly. Details are in the dated amendment to
+  `docs/prereg/E2_round2.md` (2026-12-04 16:55).
+- **Logged before run 3's decayed eval exists**, together with D-053.

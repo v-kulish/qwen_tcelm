@@ -357,3 +357,17 @@ the n = 5 rule applies: T_S = 2 × SD_S. The values below are fixed for the scre
 - The queue is `configs/queues/e2_screen.queue`, in the order 3, 1, 5, 2, [gate] 4, 6, [gate] 7, under the 55 GPU-h
   cap (≈ 2.2 used by the pilot).
 - No rule above changes.
+
+### 2026-12-04 16:55 (run 3 still in its trunk; no decayed eval exists): order deviation, D-053
+- **New order:** 3 → 1 → 4 → 2 → 6 → [conditional slot]. Run 4 is unconditional; run 5 runs only on the owner's
+  request.
+- **Runs 6 and 7:** they take the λ of the better of runs 3 and 4 (lower decayed per-document `val_fwe_clean` bpb),
+  or λ_ref if the two are within T. Run 6 is compared pairwise with the arm whose λ it uses.
+- **Conditional slot:** (a) shuffled-target control at λ_ref / 4 if the better arm is run 4 and meets rule 3(a);
+  else (b) run 7 at the better arm's λ if that arm meets rules 3(a)–(b); else (c) no run.
+- **Unchanged:** λ values, metrics, thresholds and the promotion and kill rules.
+- **Added:** an exploratory table of each arm's mean realized dose over the trunk beside its Δ bpb.
+- **Dose convention correction** (D-053):
+  - The 0.07 target is an all-backbone, per-micro-batch quantity.
+  - Run 3's realized backbone dose is 0.14 at the end of the trunk (2.0×). Its layers group is 0.20–0.23 vs a
+    calibrated 0.0935 (2.2–2.5×).
