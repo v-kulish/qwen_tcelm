@@ -118,6 +118,8 @@ e2cal4_groups_mtp_lean_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py
 n10_smoke scripts/n10_smoke.sh
 # E7 phase B GPU test (frozen layers stay frozen; the original model untouched); phase B stages are queued after the phase A report
 test_e7_gpu .venv/bin/python -m pytest tests/test_e7.py -q
+# N10 split stages (states fit/per set, resumable X5, N8 per set): code-path test on ours_2.5B_d
+n10_smoke2 scripts/n10_smoke2.sh
 # E7 phase A sampling (9 min per 1,000 contexts x 8 samples; test adds 4 held-out s1_5B_d samples)
 e7_sample_test_00 .venv/bin/python -m tcelm.e7.candidates sample test 0
 e7_sample_test_01 .venv/bin/python -m tcelm.e7.candidates sample test 1
@@ -173,43 +175,70 @@ n9_influence_pt_s0_10B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analy
 n8_s0_10B_d .venv/bin/python -m tcelm.analysis.anchoring s0_10B_d
 n8_s0_2.5B_d .venv/bin/python -m tcelm.analysis.anchoring s0_2.5B_d
 # A1 track N10: cross-model replication (tcelm.analysis.cross_model; probe_ood primary). Our models go through the
-# same HF path; ours_10B_d first as the reference. Each stage < 1 h (check the smoke timings).
+# same HF path; ours_10B_d first as the reference. Stages < 1 h from the smoke timings: the 1.7B/2B states in three
+# parts, X5 resumable over several entries (extra entries are no-ops), N8 one set per entry.
 n10_check_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model check ours_2.5B_d
 n10_states_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model states ours_10B_d
 n10_n7_probe_ood_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model n7 ours_10B_d probe_ood
 n10_n7_probe_id_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model n7 ours_10B_d probe_id
-n10_x5_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model x5 ours_10B_d
-n10_n8_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model n8 ours_10B_d
+n10_x5_ours_10B_d_p1 .venv/bin/python -m tcelm.analysis.cross_model x5 ours_10B_d
+n10_x5_ours_10B_d_p2 .venv/bin/python -m tcelm.analysis.cross_model x5 ours_10B_d
+n10_x5_ours_10B_d_p3 .venv/bin/python -m tcelm.analysis.cross_model x5 ours_10B_d
+n10_n8_probe_ood_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model n8 ours_10B_d probe_ood
+n10_n8_probe_id_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model n8 ours_10B_d probe_id
 n10_x4_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model x4 ours_10B_d
 n10_states_smollm2_360m .venv/bin/python -m tcelm.analysis.cross_model states smollm2_360m
 n10_n7_probe_ood_smollm2_360m .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_360m probe_ood
 n10_n7_probe_id_smollm2_360m .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_360m probe_id
-n10_x5_smollm2_360m .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_360m
-n10_n8_smollm2_360m .venv/bin/python -m tcelm.analysis.cross_model n8 smollm2_360m
+n10_x5_smollm2_360m_p1 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_360m
+n10_x5_smollm2_360m_p2 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_360m
+n10_n8_probe_ood_smollm2_360m .venv/bin/python -m tcelm.analysis.cross_model n8 smollm2_360m probe_ood
+n10_n8_probe_id_smollm2_360m .venv/bin/python -m tcelm.analysis.cross_model n8 smollm2_360m probe_id
 n10_states_qwen35_0.8b .venv/bin/python -m tcelm.analysis.cross_model states qwen35_0.8b
 n10_n7_probe_ood_qwen35_0.8b .venv/bin/python -m tcelm.analysis.cross_model n7 qwen35_0.8b probe_ood
 n10_n7_probe_id_qwen35_0.8b .venv/bin/python -m tcelm.analysis.cross_model n7 qwen35_0.8b probe_id
-n10_x5_qwen35_0.8b .venv/bin/python -m tcelm.analysis.cross_model x5 qwen35_0.8b
-n10_n8_qwen35_0.8b .venv/bin/python -m tcelm.analysis.cross_model n8 qwen35_0.8b
+n10_x5_qwen35_0.8b_p1 .venv/bin/python -m tcelm.analysis.cross_model x5 qwen35_0.8b
+n10_x5_qwen35_0.8b_p2 .venv/bin/python -m tcelm.analysis.cross_model x5 qwen35_0.8b
+n10_x5_qwen35_0.8b_p3 .venv/bin/python -m tcelm.analysis.cross_model x5 qwen35_0.8b
+n10_n8_probe_ood_qwen35_0.8b .venv/bin/python -m tcelm.analysis.cross_model n8 qwen35_0.8b probe_ood
+n10_n8_probe_id_qwen35_0.8b .venv/bin/python -m tcelm.analysis.cross_model n8 qwen35_0.8b probe_id
 n10_x4_qwen35_0.8b .venv/bin/python -m tcelm.analysis.cross_model x4 qwen35_0.8b
 n10_states_smollm2_135m .venv/bin/python -m tcelm.analysis.cross_model states smollm2_135m
 n10_n7_probe_ood_smollm2_135m .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_135m probe_ood
 n10_n7_probe_id_smollm2_135m .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_135m probe_id
-n10_x5_smollm2_135m .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_135m
-n10_n8_smollm2_135m .venv/bin/python -m tcelm.analysis.cross_model n8 smollm2_135m
-n10_states_smollm2_1.7b .venv/bin/python -m tcelm.analysis.cross_model states smollm2_1.7b
+n10_x5_smollm2_135m_p1 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_135m
+n10_x5_smollm2_135m_p2 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_135m
+n10_n8_probe_ood_smollm2_135m .venv/bin/python -m tcelm.analysis.cross_model n8 smollm2_135m probe_ood
+n10_n8_probe_id_smollm2_135m .venv/bin/python -m tcelm.analysis.cross_model n8 smollm2_135m probe_id
+n10_states_fit_smollm2_1.7b .venv/bin/python -m tcelm.analysis.cross_model states smollm2_1.7b fit
+n10_states_probe_id_smollm2_1.7b .venv/bin/python -m tcelm.analysis.cross_model states smollm2_1.7b probe_id
+n10_states_probe_ood_smollm2_1.7b .venv/bin/python -m tcelm.analysis.cross_model states smollm2_1.7b probe_ood
 n10_n7_probe_ood_smollm2_1.7b .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_1.7b probe_ood
 n10_n7_probe_id_smollm2_1.7b .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_1.7b probe_id
-n10_x5_smollm2_1.7b .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_1.7b
-n10_n8_smollm2_1.7b .venv/bin/python -m tcelm.analysis.cross_model n8 smollm2_1.7b
-n10_states_qwen35_2b .venv/bin/python -m tcelm.analysis.cross_model states qwen35_2b
+n10_x5_smollm2_1.7b_p1 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_1.7b
+n10_x5_smollm2_1.7b_p2 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_1.7b
+n10_x5_smollm2_1.7b_p3 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_1.7b
+n10_x5_smollm2_1.7b_p4 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_1.7b
+n10_n8_probe_ood_smollm2_1.7b .venv/bin/python -m tcelm.analysis.cross_model n8 smollm2_1.7b probe_ood
+n10_n8_probe_id_smollm2_1.7b .venv/bin/python -m tcelm.analysis.cross_model n8 smollm2_1.7b probe_id
+n10_states_fit_qwen35_2b .venv/bin/python -m tcelm.analysis.cross_model states qwen35_2b fit
+n10_states_probe_id_qwen35_2b .venv/bin/python -m tcelm.analysis.cross_model states qwen35_2b probe_id
+n10_states_probe_ood_qwen35_2b .venv/bin/python -m tcelm.analysis.cross_model states qwen35_2b probe_ood
 n10_n7_probe_ood_qwen35_2b .venv/bin/python -m tcelm.analysis.cross_model n7 qwen35_2b probe_ood
 n10_n7_probe_id_qwen35_2b .venv/bin/python -m tcelm.analysis.cross_model n7 qwen35_2b probe_id
-n10_x5_qwen35_2b .venv/bin/python -m tcelm.analysis.cross_model x5 qwen35_2b
-n10_n8_qwen35_2b .venv/bin/python -m tcelm.analysis.cross_model n8 qwen35_2b
+n10_x5_qwen35_2b_p1 .venv/bin/python -m tcelm.analysis.cross_model x5 qwen35_2b
+n10_x5_qwen35_2b_p2 .venv/bin/python -m tcelm.analysis.cross_model x5 qwen35_2b
+n10_x5_qwen35_2b_p3 .venv/bin/python -m tcelm.analysis.cross_model x5 qwen35_2b
+n10_x5_qwen35_2b_p4 .venv/bin/python -m tcelm.analysis.cross_model x5 qwen35_2b
+n10_x5_qwen35_2b_p5 .venv/bin/python -m tcelm.analysis.cross_model x5 qwen35_2b
+n10_n8_probe_ood_qwen35_2b .venv/bin/python -m tcelm.analysis.cross_model n8 qwen35_2b probe_ood
+n10_n8_probe_id_qwen35_2b .venv/bin/python -m tcelm.analysis.cross_model n8 qwen35_2b probe_id
 n10_x4_qwen35_2b .venv/bin/python -m tcelm.analysis.cross_model x4 qwen35_2b
 n10_states_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model states ours_2.5B_d
 n10_n7_probe_ood_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model n7 ours_2.5B_d probe_ood
 n10_n7_probe_id_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model n7 ours_2.5B_d probe_id
-n10_x5_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model x5 ours_2.5B_d
-n10_n8_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model n8 ours_2.5B_d
+n10_x5_ours_2.5B_d_p1 .venv/bin/python -m tcelm.analysis.cross_model x5 ours_2.5B_d
+n10_x5_ours_2.5B_d_p2 .venv/bin/python -m tcelm.analysis.cross_model x5 ours_2.5B_d
+n10_x5_ours_2.5B_d_p3 .venv/bin/python -m tcelm.analysis.cross_model x5 ours_2.5B_d
+n10_n8_probe_ood_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model n8 ours_2.5B_d probe_ood
+n10_n8_probe_id_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model n8 ours_2.5B_d probe_id

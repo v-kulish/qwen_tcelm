@@ -60,6 +60,10 @@ def main():
             v = load(N10 / m / f"{k}.json")
             if v:
                 ent[k] = v
+        for k in ("probe_id", "probe_ood"):  # N8 runs one set per stage
+            v = load(N10 / m / f"n8_{k}.json")
+            if v:
+                ent.setdefault("n8", {"model": m, "late_layers": v["late_layers"], "sets": {}})["sets"][k] = v["sets"][k]
         if ent:
             out["n10"][m] = ent
     Path("reports/A1_metrics.json").write_text(json.dumps(out, indent=1, default=str))

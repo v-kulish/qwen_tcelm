@@ -201,29 +201,43 @@ def docs(mid: str) -> dict:
 
 # ===================================================================================== states and R4
 @torch.no_grad()
-def stage_states(mid: str, batch: int = 16):
+def stage_states(mid: str, part: str | None = None, batch: int = 16):
+    """part None: everything; "fit": the R4 fit only; "probe_id" / "probe_ood": that set's coordinates (after "fit").
+    The large models run as three queue stages to stay under an hour each."""
     from tcelm.analysis.representations import affine, fit_layer
     from tcelm.analysis.stats import Moments
 
     t0 = time.time()
+    out = ROOT / mid
+    if part not in (None, "fit") and (out / "transforms.pt").exists() and all(
+            (out / f"z_{part}_L{l}.npy").exists() for l in layer_meta(mid)["layers"]) and (out / f"z_{part}.done").exists():
+        return print(f"skip {mid} {part}")
     S = Subject(mid)
     D = docs(mid)
     seed = X.load_cfg()["e1_seed"]
-    pid = D["probe_id"]
-    fit = np.flatnonzero(pid["fit_eval"] == "fit")
-    mom = {l: Moments(S.d) for l in S.layers}
-    for s in range(0, len(fit), batch):
-        st, _ = S.forward(torch.from_numpy(pid["tokens"][fit[s:s + batch]].astype(np.int64)), S.layers)
-        for l in S.layers:
-            mom[l].add(st[l].float().reshape(-1, S.d))
-    tfs = {l: fit_layer(mom[l], rand_seed=seed * 100 + l) for l in S.layers}
-    del mom
-    out = ROOT / mid
-    torch.save({"layers": S.layers, "rel": REL, "n_layers": S.n, "d": S.d, "layer_types": S.layer_types,
-                "transforms": {l: {k: tfs[l][k] for k in ("mean", "eigvals", "eigvecs")} for l in S.layers}},
-               out / "transforms.pt")
+    if part in (None, "fit"):
+        pid = D["probe_id"]
+        fit = np.flatnonzero(pid["fit_eval"] == "fit")
+        mom = {l: Moments(S.d) for l in S.layers}
+        for s in range(0, len(fit), batch):
+            st, _ = S.forward(torch.from_numpy(pid["tokens"][fit[s:s + batch]].astype(np.int64)), S.layers)
+            for l in S.layers:
+                mom[l].add(st[l].float().reshape(-1, S.d))
+        tfs = {l: fit_layer(mom[l], rand_seed=seed * 100 + l) for l in S.layers}
+        del mom
+        torch.save({"layers": S.layers, "rel": REL, "n_layers": S.n, "d": S.d, "layer_types": S.layer_types,
+                    "transforms": {l: {k: tfs[l][k] for k in ("mean", "eigvals", "eigvecs")} for l in S.layers}},
+                   out / "transforms.pt")
+        meta = {"model": mid, "layers": S.layers, "n_layers": S.n, "d": S.d, "seconds_fit": round(time.time() - t0, 1),
+                "eigvals_top5": {str(l): tfs[l]["eigvals"][:5].tolist() for l in S.layers}}
+        (out / "states.json").write_text(json.dumps(meta, indent=1))
+        if part == "fit":
+            return print(json.dumps(meta))
+    tfs = layer_meta(mid)["transforms"]
     r4 = {l: [t.to("cuda", torch.float32) for t in affine(tfs[l], "R4", "cuda")] for l in S.layers}
     for name, s in D.items():
+        if part not in (None, name):
+            continue
         n = len(s["tokens"])
         mm = {l: np.lib.format.open_memmap(out / f"z_{name}_L{l}.npy", mode="w+", dtype=np.float16, shape=(n, L, 256))
               for l in S.layers}
@@ -234,8 +248,9 @@ def stage_states(mid: str, batch: int = 16):
                 mm[l][b:b + batch] = ((st[l].float() - shift) @ T).half().cpu().numpy()
         for m in mm.values():
             m.flush()
-    meta = {"model": mid, "layers": S.layers, "n_layers": S.n, "d": S.d, "seconds": round(time.time() - t0, 1),
-            "eigvals_top5": {str(l): tfs[l]["eigvals"][:5].tolist() for l in S.layers}}
+        (out / f"z_{name}.done").write_text(f"{time.time() - t0:.1f} s\n")
+    meta = json.loads((out / "states.json").read_text())
+    meta[f"seconds_{part or 'all'}"] = round(time.time() - t0, 1)
     (out / "states.json").write_text(json.dumps(meta, indent=1))
     print(json.dumps(meta))
 
@@ -280,10 +295,15 @@ def n9_summary(curve: list, distances) -> dict:
             "far_uptick_ratio": float(far / max(mid, 1e-12))}
 
 
-def stage_x5(mid: str, n_id: int = 64, n_ood: int = 32, R: int = 8):
+def stage_x5(mid: str, n_id: int = 64, n_ood: int = 32, R: int = 8, budget_s: float | None = None):
+    """Per-document curves are kept in x5_parts/ (deterministic seeds per document), so the stage resumes across
+    queue entries; it returns None while documents remain (budget E7-style: N10_BUDGET_MIN, default 50 min)."""
     from tcelm.analysis.jacobians import DISTANCES, TARGETS, influence_from_fn, summarize_curves
 
     t0 = time.time()
+    budget_s = budget_s or 60 * float(os.environ.get("N10_BUDGET_MIN", 50))
+    parts = ROOT / mid / "x5_parts"
+    parts.mkdir(parents=True, exist_ok=True)
     S = Subject(mid)
     for p in S.m.parameters():  # gradients only with respect to the input embeddings
         p.requires_grad_(False)
@@ -295,9 +315,16 @@ def stage_x5(mid: str, n_id: int = 64, n_ood: int = 32, R: int = 8):
             "probe_ood": np.sort(rng.choice(len(D["probe_ood"]["tokens"]), n_ood, replace=False))}
     res = {"model": mid, "distances": DISTANCES, "targets": TARGETS, "R": R, "layers": meta_layers, "sets": {},
            "sets_by_target": {}, "n9": {}, "n9_by_target": {}}
+    done_now = 0
     for name, idx in sets.items():
-        acc = {l: [] for l in meta_layers}
         for di in idx:
+            f = parts / f"{name}_{int(di)}.npy"
+            if f.exists():
+                continue
+            if done_now and time.time() - t0 > budget_s:  # at least one document per stage
+                n_done = len(list(parts.glob("*.npy")))
+                print(f"{mid} x5: {n_done} of {sum(len(v) for v in sets.values())} documents done; resume in the next stage")
+                return None
             tok = torch.from_numpy(D[name]["tokens"][di].astype(np.int64)).cuda()
             with torch.no_grad():
                 e0 = S.base.embed_tokens(tok).float()
@@ -308,8 +335,11 @@ def stage_x5(mid: str, n_id: int = 64, n_ood: int = 32, R: int = 8):
                     return st
 
                 per_t.append(influence_from_fn(fn, e0, [t], DISTANCES, R, seed=int(di) * 10 + j, layers=meta_layers))
-            for l in meta_layers:
-                acc[l].append(np.concatenate([p[l] for p in per_t]))  # [3, K]
+            np.save(f, np.stack([np.concatenate([p[l] for p in per_t]) for l in meta_layers]))  # [layers, 3, K]
+            done_now += 1
+    for name, idx in sets.items():
+        arr = [np.load(parts / f"{name}_{int(di)}.npy") for di in idx]
+        acc = {l: [a[i] for a in arr] for i, l in enumerate(meta_layers)}
         res["sets"][name] = {str(l): summarize_curves(np.concatenate(acc[l]), DISTANCES) for l in meta_layers}
         res["sets_by_target"][name] = {str(l): {str(t): summarize_curves(np.stack(acc[l])[:, j], DISTANCES)
                                                 for j, t in enumerate(TARGETS)} for l in meta_layers}
@@ -345,7 +375,7 @@ def attention_weights(S: Subject):
 
 
 @torch.no_grad()
-def stage_n8(mid: str, n_id: int = 500, n_ood: int = 300, batch: int = 25):
+def stage_n8(mid: str, only: str | None = None, n_id: int = 500, n_ood: int = 300, batch: int = 25):
     from tcelm.analysis.representations import affine
 
     t0 = time.time()
@@ -362,6 +392,9 @@ def stage_n8(mid: str, n_id: int = 500, n_ood: int = 300, batch: int = 25):
             "probe_ood": D["probe_ood"]["tokens"][np.sort(rng.choice(len(D["probe_ood"]["tokens"]),
                                                                      min(n_ood, len(D["probe_ood"]["tokens"])), replace=False))]}
     res = {"model": mid, "late_layers": late, "m511_layer": l86, "sets": {}}
+    donors = {}
+    for name, toks in sets.items():  # all donor draws first, in set order, so a one-set stage gets the same donors
+        donors[name] = (np.arange(len(toks)) + 1 + rng.integers(0, len(toks) - 1, len(toks))) % len(toks)
 
     def run(toks):
         st, last = S.forward(toks, late)
@@ -375,8 +408,10 @@ def stage_n8(mid: str, n_id: int = 500, n_ood: int = 300, batch: int = 25):
         return m
 
     for name, toks in sets.items():
+        if only not in (None, name):
+            continue
         toks = toks.astype(np.int64)
-        donor = (np.arange(len(toks)) + 1 + rng.integers(0, len(toks) - 1, len(toks))) % len(toks)
+        donor = donors[name]
         acc = {p: {"cos_dist": {l: [] for l in late}, "m511_rel": [], "dnll": [], "absdnll": []} for p in PERT}
         mass = {}
         for s in range(0, len(toks), batch):
@@ -535,13 +570,14 @@ def stage_check(mid: str, n: int = 4) -> dict:
 
 if __name__ == "__main__":
     st, mid = sys.argv[1], sys.argv[2]
+    arg = sys.argv[3] if len(sys.argv) > 3 else None
     (ROOT / mid).mkdir(parents=True, exist_ok=True)
-    outs = {"n7": f"n7_{sys.argv[3] if len(sys.argv) > 3 else ''}.json", "x5": "x5.json", "n8": "n8.json",
-            "x4": "x4.json", "check": "check.json"}
+    outs = {"n7": f"n7_{arg}.json", "x5": "x5.json", "n8": f"n8_{arg}.json" if arg else "n8.json", "x4": "x4.json",
+            "check": "check.json"}
     if st == "tokens":
         stage_tokens(mid)
     elif st == "states":
-        stage_states(mid)
+        stage_states(mid, arg)
     else:
         out = ROOT / mid / outs[st]
         if out.exists():
@@ -551,8 +587,10 @@ if __name__ == "__main__":
 
         sm = {"x5": dict(n_id=3, n_ood=2), "n8": dict(n_id=10, n_ood=10, batch=5), "x4": dict(n_id=10, n_ood=5)}
         kw = lambda k: sm.get(k, {}) if SMOKE else {}
-        r = {"n7": lambda: stage_n7(mid, sys.argv[3]), "x5": lambda: stage_x5(mid, **kw("x5")),
-             "n8": lambda: stage_n8(mid, **kw("n8")), "x4": lambda: stage_x4(mid, **kw("x4")),
+        r = {"n7": lambda: stage_n7(mid, arg), "x5": lambda: stage_x5(mid, **kw("x5")),
+             "n8": lambda: stage_n8(mid, arg, **kw("n8")), "x4": lambda: stage_x4(mid, **kw("x4")),
              "check": lambda: stage_check(mid)}[st]()
+        if r is None:  # a resumable stage with work left (x5)
+            sys.exit(0)
         r["provenance"] = env_fingerprint()
         out.write_text(json.dumps(r, indent=1))
