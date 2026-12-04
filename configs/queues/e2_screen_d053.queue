@@ -1,4 +1,4 @@
-# WITHDRAWN 2026-12-04 17:30 (D-053 Amendment 2): run 3's dose in the calibration's convention was 0.054 <= 0.14,
+# WITHDRAWN 2026-12-04 17:23 (D-053 Amendment 2): run 3's dose in the calibration's convention was 0.054 <= 0.14,
 # so the pre-registered order (configs/queues/e2_screen.queue) stands. Kept as the record of the proposed order.
 # E2 screen on tcelm-a (docs/prereg/E2_screen.md + amendments). Launched 2026-12-04 11:05 on the owner's go;
 # order changed by D-053 (2026-12-04 16:55, before run 3's decayed eval existed): 3, 1, 4, 2, [select] 6 or 6q,

@@ -920,7 +920,7 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
     (`choom`). The kernel then kills analysis jobs before the services.
   - With +100, a small service can still be chosen before a large process at 0. -900 needs the owner to add a root
     drop-in for `user@1000.service` (`[Service] OOMScoreAdjust=-900`); the runner already raises its jobs to +300.
-- **Amendment 2 to D-053 (2026-12-04 17:30): measured, deviation WITHDRAWN.** Logged before run 3's decayed eval
+- **Amendment 2 to D-053 (2026-12-04 17:23): measured, deviation WITHDRAWN.** Logged before run 3's decayed eval
   exists: its decay branch is at step ≈ 2,030 of 2,384.
   - **Measurements:** backbone group, λ included, one global batch split into 64 micro-batches of 4 sequences
     (`scripts/e2_lambda_calibration.py`; files `reports/e2_lambda_calibration/*_dose64.json`, `*_kcal64.json`):

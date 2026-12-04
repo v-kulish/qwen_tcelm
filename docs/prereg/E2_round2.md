@@ -77,7 +77,7 @@ Everything else (targets, comparisons, thresholds) is unchanged.
 - **In-run flag band:** [0.7 · D*, 1.4 · D*] instead of [0.05, 0.10].
 - The rest of the controller section is unchanged.
 
-## Note 2026-12-04 17:30: k_cal measured (D-053 Amendment 2)
+## Note 2026-12-04 17:23: k_cal measured (D-053 Amendment 2)
 - k_cal = 1.57 at `s0_2.0B_s`: global-batch ratio 1.222, median per 4-sequence micro-batch 0.778, backbone group,
   calibration heads.
 - So the controller's target is D* = 0.07 × 1.57 = **0.110** (global batch, backbone, λ included), with flag band
