@@ -1,0 +1,126 @@
+# Pre-registration: A-track, architectural slow-context and early-layer changes (H4, H5, H6)
+
+**Status:** written 2026-12-04 (evening), before any A-track run, implementation or result. Sources:
+- `docs/TASK_roadmap_2026-12-04.md` §4.1;
+- `TASK_master_plan_2026-12-04_v2.md` §1, §4, §8 (approved: H4–H6, ≈ 24 GPU-h).
+
+**Amendments:** add a dated section at the end; never edit the rules above it.
+
+## 1. Motivation (from E1 and the A1 analyses)
+
+- **Context dominates late states.** Late-layer states spend most of their variance on document context: X2's running
+  mean predicts k ≥ 4 futures better than the state does.
+- **DeltaNet layers forget fast.** Most heads have half-lives of 3–20 tokens, layers 1–3 one token, and the long
+  writes of layers 5, 15 and 17 are cut short by overwriting, not decay (X4).
+- **So:**
+  - a cheap explicit slow-context channel (A-1) may free residual capacity;
+  - memoryless early layers (A-3) may be replaceable by cheaper mixers;
+  - protected slow heads (A-2) may keep context that overwriting now destroys.
+
+## 2. Policy (D-057, owner decision 2026-12-04 17:33)
+
+One run per arm: the d2.5B protocol (trunk to step 1,907, 477-step decay), seed 0 init and data order, LR and every
+other setting as the baseline.
+
+**Comparator:** the 5-seed baseline mean at d2.5B, per-document bpb on `val_fwe_clean` and `val_web_raw`; T = 0.00110
+and 0.00130.
+
+**Verdicts:**
+- **candidate:** Δ ≤ −T on at least one primary metric and Δ < +T on the other;
+- **negative:** Δ ≥ +T on at least one metric and not a candidate;
+- **neutral:** otherwise;
+- **efficiency candidate** (H5 only): neutral, and training throughput ≥ +3% at equal parameters (same H100,
+  steps 100–1,900 median tokens/s vs the baseline seed 0 run on the same VM type).
+
+**Candidates get:**
+- seeds 1 and 2 (init seeds as baseline seeds 1 and 2, same data order) plus the arm's control (H7);
+- promotion if the 3-seed mean beats the baseline mean by > T on the triggering metric, all three seeds are below it,
+  and the arm beats its control by > T.
+
+**Every arm reports:**
+- Δ vs the baseline mean and vs seed 0 (paired documents), and its place in the 5-seed range;
+- per-position bpb (bins [0, 32), [32, 128), [128, 512), [512, end));
+- the arm-specific measures below;
+- benchmarks as no-regression only.
+
+## 3. H4: A-1 context register
+
+**Read:** the layer-14 output (pre-final-norm residual stream), RMS-normalized without parameters, projected by
+`W_in: 1024 → 6 × 64 = 384`.
+
+**Memory:** 6 parameter-free causal EMAs, one per 64-dim group, with fixed half-lives {16, 32, 64, 128, 256, 512}
+tokens (γ = 2^(−1/h)).
+- m_t = γ m_{t−1} + (1 − γ) r_t, with m = r at each document start (the X2 convention).
+- Implemented with the parallel document-reset scan of `tcelm.e2.residual_target.linear_scan`, tested against a naive
+  loop.
+
+**Write:** `W_out: 384 → 1024`, times a scalar sigmoid gate per token, g_t = σ(w_g · RMSNorm(x_t) + b_g), computed from
+the current residual state x_t. The product is added once to the residual stream at the input of layer 15.
+- `W_out` is zero-initialized, so the module starts as a no-op. The gate bias b_g starts at 0.
+- **Parameters:** 384·1024 + 1024·384 + 1024 + 1 ≈ 0.79M. The baseline has 476.7M; this is reported, not matched.
+
+**Control (A-1c, only if H4 is a candidate):** the identical module with all γ = 0 (no memory; the register holds the
+current projected state).
+
+**Measures:**
+- bpb and per-position bpb;
+- X2 at layers 20–28 (does the gap between the state and the running mean shrink?);
+- X5 influence by distance;
+- attention mass at distances ≥ 128 by layer;
+- gate statistics (mean, by position);
+- W_out norms per group (which half-lives are used).
+
+**Pre-registered signature** (secondary, not gating):
+- the gain lies mainly at positions ≥ 128 (bins [128, 512) and [512, end) carry most of the Δ);
+- the X2 gap shrinks at layers 20–28.
+
+## 4. H5: A-3 gated short-conv mixer in layers 1–3, iso-parameter
+
+**Pre-check S-b** (Spark, before implementation), on `s0_2.5B_d` and `s0_10B_d`, first 4,000 `val_fwe_clean`
+documents:
+- force the DeltaNet decay to zero in layers 1–3 (the state holds only the current token's write);
+- control: the same in layers 5, 15, 17;
+- **pass:** layers 1–3 cost < 0.005 bpb and < 1/5 of the control's cost. If S-b fails, H5 is not run.
+
+**Design:**
+- In layers 1–3 the Gated DeltaNet mixer is replaced by: a value projection `d → 1024`, a depthwise causal conv with
+  kernel 4 (document-masked), a sigmoid gate from the input (`d → 1024`), and an output projection `1024 → d`.
+- Those three layers' SwiGLU width is increased so that the model's total parameter count matches the baseline
+  within 0.5% (the exact width is recorded).
+
+**Verdicts:** as §2, including the efficiency candidate.
+- Throughput is measured on the same H100 VM type as baseline seed 0's trunk, steps 100–1,900, compile on.
+
+**Measures:**
+- bpb, per-position bpb, throughput and MFU;
+- X4 is not applicable to the replaced layers. X4 of layers 5–28 is reported vs the baseline.
+
+## 5. H6: A-2 protected slow DeltaNet heads
+
+**Design:** in every Gated DeltaNet layer (21 layers), heads 6 and 7 (0-based, of 8):
+- **Decay:** constant and input-independent, with half-life exactly 256 tokens: g = −ln 2 / 256 per token. The
+  heads' `A_log`, `dt_bias` and the `a` projection rows are unused, so frozen.
+- **Write strength:** β = 0.1 · σ(b), so β ≤ 0.1.
+- **No extra heads,** and everything else unchanged (keys, values, gates, output norm).
+
+**Check before the verdict:** X4 on the H6 model's decayed checkpoint. The constrained heads' key-side median
+half-life must be ≥ 64 tokens at t0 ∈ {16, 64, 128}, i.e. overwriting must not undo the protection. If it is lower,
+that is reported as "protection failed", and the bpb verdict is reported alongside but does not count as a test of the
+idea.
+
+**Measures:**
+- bpb, per-position bpb;
+- X4 of all heads;
+- X2 at layers 20–28;
+- X5 influence by distance.
+
+## 6. Order, budget, stopping
+
+- **Implementation order** (master plan v2 §4): H3 (E2 round 2) first, then H4, then H5 (after S-b), then H6. On the
+  H100 an arm runs as soon as it is ready.
+- **Budget:** H4 ≈ 8.0, H5 ≈ 7.8, H6 ≈ 7.8 GPU-h (≈ 24). Controls and replications only for candidates (H7, ≤ 31
+  GPU-h, pre-approved for the first candidate in any track).
+- **Every implementation gets, before launch:**
+  - a unit test against a naive reference (A-1 scan, A-3 conv masking, A-2 constants);
+  - a parameter count;
+  - a 100-step smoke on the Spark: finite losses, throughput recorded.
