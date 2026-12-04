@@ -114,6 +114,10 @@ test_n1_dose4 .venv/bin/python -m pytest tests/test_e2.py -q -k 'realized_dose o
 r1_forward_test scripts/r1_forward_test.sh
 # N2 confirmation before run 1 (P0 for the screen): full 16 micro-batches, memory-lean
 e2cal4_groups_mtp_lean_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp --suffix _groups --no-mean-grads
+# E7 phase A sampling (9 min per 1,000 contexts x 8 samples; test adds 4 held-out s1_5B_d samples)
+e7_sample_test_00 .venv/bin/python -m tcelm.e7.candidates sample test 0
+e7_sample_test_01 .venv/bin/python -m tcelm.e7.candidates sample test 1
+e7_sample_ood_00 .venv/bin/python -m tcelm.e7.candidates sample ood 0
 # E4 (P1; docs/prereg/E4.md): features per model, then probes per (model, family) — each stage < 1 h
 e4_feats_s0_10B_d .venv/bin/python -m tcelm.e4.features s0_10B_d
 e4_probes_s0_10B_d_wic .venv/bin/python -m tcelm.e4.probes s0_10B_d wic
@@ -139,6 +143,19 @@ e4_probes_s0_init_syntax .venv/bin/python -m tcelm.e4.probes s0_init syntax
 e4_probes_s0_init_coref .venv/bin/python -m tcelm.e4.probes s0_init coref
 e4_probes_s0_init_discourse .venv/bin/python -m tcelm.e4.probes s0_init discourse
 e4_probes_s0_init_ooc .venv/bin/python -m tcelm.e4.probes s0_init ooc
+# E7 phase A: train sampling (8 chunks x 4,000 contexts, ~36 min each), then candidates and log-probs
+e7_sample_train_00 .venv/bin/python -m tcelm.e7.candidates sample train 0
+e7_sample_train_01 .venv/bin/python -m tcelm.e7.candidates sample train 1
+e7_sample_train_02 .venv/bin/python -m tcelm.e7.candidates sample train 2
+e7_sample_train_03 .venv/bin/python -m tcelm.e7.candidates sample train 3
+e7_sample_train_04 .venv/bin/python -m tcelm.e7.candidates sample train 4
+e7_sample_train_05 .venv/bin/python -m tcelm.e7.candidates sample train 5
+e7_sample_train_06 .venv/bin/python -m tcelm.e7.candidates sample train 6
+e7_sample_train_07 .venv/bin/python -m tcelm.e7.candidates sample train 7
+e7_build .venv/bin/python -m tcelm.e7.candidates build
+e7_logprob_val .venv/bin/python -m tcelm.e7.candidates logprob val
+e7_logprob_test .venv/bin/python -m tcelm.e7.candidates logprob test
+e7_logprob_ood .venv/bin/python -m tcelm.e7.candidates logprob ood
 # A1 track (TASK_roadmap_2026-12-04): N7 two-timescale test per model (< 1 h each)
 n7_s0_10B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_10B_d
 n7_s0_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_2.5B_d

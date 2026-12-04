@@ -175,6 +175,7 @@ def stage_logprob(split: str):
     cfg = X.load_cfg()
     model = X.load_model(cfg, "s0_10B_d")
     blocks, owner, kinds = [], [], []
+    n_t4_gold = [0]
     for i in idx:
         for k in ("gold", "t1", "t2", "t3", "t5", "t6"):
             b = c[k][i]
@@ -182,6 +183,9 @@ def stage_logprob(split: str):
                 blocks.append(b); owner.append(i); kinds.append(k)
         if i in t4:
             for b in t4[i][0]:
+                if (b == c["gold"][i]).all():  # a sample identical to the gold is not a negative (phase A check)
+                    n_t4_gold[0] += 1
+                    continue
                 blocks.append(b); owner.append(i); kinds.append("t4")
             if t4[i][1] is not None:
                 for b in t4[i][1]:
@@ -202,7 +206,8 @@ def stage_logprob(split: str):
             nll, _, _ = token_logprobs(out.hidden, model.output_weight, labels, bias=model.logit_bias())
             nll = nll.view(len(seq), L)
         lp[s:s + 64] = (-nll[:, CTX - 1:CTX - 1 + BLK].sum(1)).float().cpu().numpy()
-    np.savez(D / f"logprob_{split}.npz", owner=np.asarray(owner), kind=np.asarray(kinds), logprob=lp)
+    np.savez(D / f"logprob_{split}.npz", owner=np.asarray(owner), kind=np.asarray(kinds), logprob=lp,
+             n_t4_equal_gold_dropped=n_t4_gold[0])
     print(split, {k: float(np.mean(lp[np.asarray(kinds) == k])) for k in sorted(set(kinds))})
 
 
