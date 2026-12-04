@@ -152,6 +152,21 @@ def main():
         if not cand:
             for n in ("3s1", "3s2", 1, 2):
                 skip(n, {"gate": "h1", "time": t, "verdict": verdict})
+    elif which == "verdict":  # D-057: single-seed verdict of any arm by its eval tag (e.g. e2r4, e2h3); recorded only.
+        # A candidate's replication (H7, pre-approved for the first candidate) is queued by the agent, who notifies the owner.
+        tag = sys.argv[2]
+        p = E / "s0" / f"docval_{tag}.json"
+        if not p.exists():
+            raise SystemExit(f"gate verdict: {p} missing")
+        v = bpb(p)
+        d = {s: v[s] - base[s]["mean"] for s in SETS}
+        T = {s: base[s]["threshold"] for s in SETS}
+        cand = any(d[s] <= -T[s] for s in SETS) and all(d[s] < T[s] for s in SETS)
+        verdict = "candidate" if cand else ("negative" if any(d[s] >= T[s] for s in SETS) else "neutral")
+        s0 = bpb(E / "s0" / "docval_2p5B.json")
+        record({"time": t, "gate": "verdict", "tag": tag, "rule": "D-057 single-seed verdict", "arm": v,
+                "delta_vs_baseline_mean": d, "threshold": T, "delta_vs_seed0": {s: v[s] - s0[s] for s in SETS},
+                "baseline": base, "verdict": verdict})
     elif which == "select6":  # D-053: run 6 at the better arm's lambda (lambda_ref on a tie within T)
         arm = better_arm(base)
         keep, drop = (6, "6q") if arm["lambda_for_6_7"] == "lref" else ("6q", 6)

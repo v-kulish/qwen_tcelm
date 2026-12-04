@@ -141,3 +141,13 @@ def test_h1_neutral_skips_replication(tmp_path):
 def test_h1_mixed_is_not_a_candidate(tmp_path):
     _setup(tmp_path, {3: (BMEAN[0] - 0.0015, BMEAN[1] + 0.0020)})  # better on one, worse beyond +T on the other
     assert _gate(tmp_path, "h1")["verdict"] == "negative"
+
+
+def test_generic_verdict_by_tag(tmp_path):
+    _setup(tmp_path, {})
+    _write(tmp_path, 0, "e2h3", BMEAN[0] - 0.0020, BMEAN[1] - 0.0001)
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/e2_gate.py"), "verdict", "e2h3"], cwd=tmp_path,
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    e = [json.loads(x) for x in (tmp_path / "reports/e2_screen/decisions.jsonl").read_text().splitlines()][-1]
+    assert e["tag"] == "e2h3" and e["verdict"] == "candidate"

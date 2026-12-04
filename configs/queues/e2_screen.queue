@@ -27,3 +27,10 @@ configs/train/e2/run4.yaml e2_r4_main_low train.stop_at_step=1907
 configs/train/e2/run4_d2p5B.yaml e2_r4_main_low_d2p5B --resume-from runs/e2_r4_main_low/checkpoints/step_001907
 @cmd eval_e2_r4_main_low scripts/eval_h100.sh e2_r4_main_low_d2p5B 0 e2r4
 @cmd prune_e2_r4_main_low scripts/p6_prune.sh e2_r4_main_low e2_r4_main_low_d2p5B
+@cmd h2_verdict scripts/e2_gate.sh verdict e2r4
+# H3 (master plan v2): E2 round 2 R2-A with the realized-dose controller (round-2 prereg amendments of 2026-12-04)
+configs/train/e2/h3_r2a.yaml e2_h3_r2a_ctrl train.stop_at_step=1907
+configs/train/e2/h3_r2a_d2p5B.yaml e2_h3_r2a_ctrl_d2p5B --resume-from runs/e2_h3_r2a_ctrl/checkpoints/step_001907
+@cmd eval_e2_h3_r2a_ctrl scripts/eval_h100.sh e2_h3_r2a_ctrl_d2p5B 0 e2h3
+@cmd prune_e2_h3_r2a_ctrl scripts/p6_prune.sh e2_h3_r2a_ctrl e2_h3_r2a_ctrl_d2p5B
+@cmd h3_verdict scripts/e2_gate.sh verdict e2h3
