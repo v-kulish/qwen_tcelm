@@ -284,7 +284,14 @@ def test_realized_dose_logging(tmp_path):
     dose = [r for r in a if "dose/ratio_backbone" in r]
     assert [r["step"] for r in dose] == [2, 4, 6] and all(0 < r["dose/ratio_backbone"] < 100 for r in dose)
     assert all(k in dose[0] for k in ("dose/ratio_layers", "dose/ratio_embedding"))
+    # 2026-12-04 pm additions: separate norms, cosine, per-micro-batch median ratio; the norms reproduce the ratio
+    for r in dose:
+        for g in ("backbone", "layers"):
+            assert abs(r[f"dose/aux_norm_{g}"] / r[f"dose/ce_norm_{g}"] - r[f"dose/ratio_{g}"]) < 1e-6 * r[f"dose/ratio_{g}"]
+            assert -1.0 <= r[f"dose/cos_{g}"] <= 1.0
+            assert 0 < r[f"dose/mb_median_ratio_{g}"] < 100
     m = run("mtp_dose", ["model.mtp.enabled=true", "model.mtp.loss_weight=0.1", "train.e2_monitor_every=3"])
     md = [r for r in m if "dose/ratio_backbone" in r]
     # the MTP head itself gets no CE gradient, so its ratio is undefined and not logged; the backbone ratio excludes it
     assert [r["step"] for r in md] == [3, 6] and "dose/ratio_layers" in md[0] and "dose/ratio_mtp_head" not in md[0]
+    assert all(k in md[0] for k in ("dose/cos_backbone", "dose/aux_norm_layers", "dose/mb_median_ratio_backbone"))

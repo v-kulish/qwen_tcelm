@@ -212,6 +212,23 @@ def batch_sha256(source: SequenceSource, plan: BatchPlan, step: int) -> str:
     return h.hexdigest()
 
 
+def _group_sq_mb(params, ga, prev, groups) -> dict:
+    """One micro-batch's squared gradient norms per group: {group: (ce_sq, aux_sq)}, from the aux gradient ga of this
+    micro-batch and .grad before (prev) and after its backward (logging only; the 1/len(mbs) scale cancels in ratios)."""
+    acc: dict = {}
+    for p, gg, pv, g in zip(params, ga, prev, groups):
+        if p.grad is None:
+            continue
+        tot = p.grad.float() - (pv.float() if pv is not None else 0.0)
+        a = gg.float() if gg is not None else torch.zeros_like(tot)
+        ce = tot - a
+        for k in ((g,) if g == "mtp_head" else (g, "backbone")):
+            s = acc.setdefault(k, [[], []])
+            s[0].append(ce.pow(2).sum())
+            s[1].append(a.pow(2).sum())
+    return {k: (float(torch.stack(v[0]).sum()), float(torch.stack(v[1]).sum())) for k, v in acc.items()}
+
+
 def train(cfg: Config) -> dict:
     rank, world, local = setup_dist()
     device = torch.device("cuda", local)
@@ -447,6 +464,7 @@ def train(cfg: Config) -> dict:
                      and update % cfg.train.e2_monitor_every == 0)
         dose_acc = [torch.zeros_like(p, dtype=torch.float32) for p in shared_params] if dose_step else None
         dose_rec: dict = {}
+        dose_mb: list = []  # per micro-batch {group: (ce_sq, aux_sq)} on dose steps
         for i, mb in enumerate(mbs):
             aux_total = None
             if aborted or (world == 1 and _STOP["flag"]):
@@ -479,6 +497,7 @@ def train(cfg: Config) -> dict:
                     aux_part = aux_total
                     if out.mtp_loss is not None:
                         aux_part = out.mtp_loss if aux_part is None else aux_part + out.mtp_loss
+                ga, prev = None, None
                 if aux_part is not None and aux_part.requires_grad:
                     # logging only: the auxiliary gradient at the backbone (does not touch .grad); the update below is
                     # the normal full backward, so dose steps train exactly like other steps
@@ -486,8 +505,12 @@ def train(cfg: Config) -> dict:
                     for acc, gg in zip(dose_acc, ga):
                         if gg is not None:
                             acc += gg.float()
-                    del ga
+                    # per-micro-batch ratio (the calibration's convention, D-053): .grad before this backward
+                    prev = [p.grad.detach().clone() if p.grad is not None else None for p in shared_params]
                 (loss / len(mbs)).backward()
+                if ga is not None:
+                    dose_mb.append(_group_sq_mb(shared_params, ga, prev, dose_group_of))
+                    del ga, prev
             ce_acc += out.ce.detach() / len(mbs)
             z_acc += out.z.detach() / len(mbs)
             if out.mtp_ce is not None:
@@ -517,16 +540,27 @@ def train(cfg: Config) -> dict:
             for t in (ce_acc, z_acc, mtp_acc):
                 dist.all_reduce(t, op=dist.ReduceOp.AVG)
         if dose_step:
-            sq = {g: [0.0, 0.0] for g in ("embedding", "layers", "other", "backbone", "mtp_head")}
+            # global-batch mean gradients: |grad aux|, |grad CE|, their ratio and cosine per group (planning-agent
+            # decisions 2026-12-04 pm §2; logging only)
+            sq = {g: [0.0, 0.0, 0.0] for g in ("embedding", "layers", "other", "backbone", "mtp_head")}
             for p, acc, gname in zip(shared_params, dose_acc, dose_group_of):
                 # .grad holds CE + aux (the normal update); the CE part is .grad - aux (logging only)
-                c2 = float((p.grad.float() - acc).pow(2).sum()) if p.grad is not None else 0.0
-                a2 = float(acc.pow(2).sum())
+                ce = (p.grad.float() - acc) if p.grad is not None else torch.zeros_like(acc)
+                c2, a2, dt = float(ce.pow(2).sum()), float(acc.pow(2).sum()), float((ce * acc).sum())
                 for k in ((gname,) if gname == "mtp_head" else (gname, "backbone")):
                     sq[k][0] += c2
                     sq[k][1] += a2
+                    sq[k][2] += dt
             dose_rec = {f"dose/ratio_{g}": (v[1] ** 0.5) / max(v[0] ** 0.5, 1e-30) for g, v in sq.items() if v[0] > 0}
-            dose_acc = None
+            dose_rec.update({f"dose/aux_norm_{g}": v[1] ** 0.5 for g, v in sq.items() if v[0] > 0})
+            dose_rec.update({f"dose/ce_norm_{g}": v[0] ** 0.5 for g, v in sq.items() if v[0] > 0})
+            dose_rec.update({f"dose/cos_{g}": v[2] / max((v[0] * v[1]) ** 0.5, 1e-30) for g, v in sq.items()
+                             if v[0] > 0 and v[1] > 0})
+            for g in ("embedding", "layers", "other", "backbone"):
+                r = [m[g][1] ** 0.5 / max(m[g][0] ** 0.5, 1e-30) for m in dose_mb if m.get(g, (0.0, 0.0))[0] > 0]
+                if r:
+                    dose_rec[f"dose/mb_median_ratio_{g}"] = float(np.median(r))
+            dose_acc, dose_mb = None, []
         model.release_weights()
         grad_norm = torch.nn.utils.clip_grad_norm_(shared_params, cfg.train.grad_clip)
         optimizer.step()
