@@ -72,11 +72,33 @@ class ResidualBlockLoss(FutureStateLoss):
 
     name = "residual_block"
 
-    def __init__(self, model_cfg=None, block: int = 16, gamma: float = 0.95, **kw):
+    def __init__(self, model_cfg=None, block: int = 16, gamma: float = 0.95, controller: dict | None = None, **kw):
         kw["horizons"], kw["horizon_weights"] = [block], [1.0]
         kw.setdefault("weight_sum_norm", False)
         super().__init__(model_cfg, **kw)
         self.block, self.gamma = int(block), float(gamma)
+        # realized-dose controller (D-054, amendments of 2026-12-04): its state lives in buffers, so it is saved in every
+        # checkpoint with the aux module and restored on resume; the trainer reads ctrl_lam as this loss's weight
+        self.controller = dict(controller) if controller else None
+        if self.controller:
+            lref = float(self.controller["lambda_ref"])
+            self.register_buffer("ctrl_lam", torch.tensor(lref / 4, dtype=torch.float64))
+            self.register_buffer("ctrl_rbar", torch.tensor(float("nan"), dtype=torch.float64))
+
+    def dose_update(self, d_hat: float) -> dict:
+        """One monitor step: the realized global-batch backbone dose (lambda included) -> the next lambda."""
+        from tcelm.e2.dose_controller import DoseController
+
+        c = DoseController(float(self.controller["lambda_ref"]), target=float(self.controller["target"]),
+                           lam=float(self.ctrl_lam), smooth_ratio=True)
+        rb = float(self.ctrl_rbar)
+        c.r_bar = None if rb != rb else rb
+        lam = c.update(float(d_hat))
+        self.ctrl_lam.fill_(lam)
+        self.ctrl_rbar.fill_(c.r_bar)
+        lo, hi = 0.7 * c.target, 1.4 * c.target
+        return {"ctrl/lambda": lam, "ctrl/d_bar": c.d_bar, "ctrl/d_hat": float(d_hat),
+                "ctrl/outside_band": float(not lo <= d_hat <= hi)}
 
     def forward(self, out, batch, step: int) -> torch.Tensor:
         h_raw = out.hidden_layers[self.source_layer]

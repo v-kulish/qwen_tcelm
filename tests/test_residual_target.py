@@ -52,3 +52,22 @@ def test_block_targets_and_masks():
     assert idx.tolist() == want  # the whole block t+1..t+16 lies in t's document
     ref = torch.stack([F.normalize(y[t + 1:t + B + 1].mean(0) - rm[t], dim=0) for t in want])
     assert torch.allclose(tgt, ref, atol=1e-4)
+
+
+def test_controller_state_in_module_and_checkpoint():
+    from types import SimpleNamespace
+
+    from tcelm.e2.residual_target import ResidualBlockLoss
+
+    kw = dict(source_layer=2, proj_dim=16, predictor_width=32, source_norm=True, center=True, proj_init="orthonormal",
+              proj_trainable=False, controller={"lambda_ref": 0.0952, "target": 0.110})
+    cfg = SimpleNamespace(d_model=64, n_layers=4)
+    m = ResidualBlockLoss(cfg, **kw)
+    assert abs(float(m.ctrl_lam) - 0.0952 / 4) < 1e-12
+    r = 1.6  # dose per unit lambda (run 3's global backbone ratio at step 1,907)
+    for _ in range(15):
+        rec = m.dose_update(float(m.ctrl_lam) * r)
+    assert abs(float(m.ctrl_lam) * r / 0.110 - 1) < 0.1 and rec["ctrl/outside_band"] == 0.0
+    m2 = ResidualBlockLoss(cfg, **kw)
+    m2.load_state_dict(m.state_dict())  # checkpoint round trip
+    assert float(m2.ctrl_lam) == float(m.ctrl_lam) and float(m2.ctrl_rbar) == float(m.ctrl_rbar)

@@ -185,6 +185,8 @@ e7_logprob_ood .venv/bin/python -m tcelm.e7.candidates logprob ood
 s_b_s0_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sb s0_2.5B_d
 s_b_s0_10B_d .venv/bin/python -m tcelm.analysis.doc_bpb sb s0_10B_d
 s_f_run3_1907 .venv/bin/python scripts/e2_token_conflict.py --checkpoint runs/e2_r3_main_lref/checkpoints/step_001907 --run-config runs/e2_r3_main_lref/config.resolved.yaml --start-step 1907
+# P5: H3 smoke (~15 min), moved ahead of N7 so that H3 can follow run 4 on the H100 without an idle gap
+s_p5_h3_smoke bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/e2/h3_smoke.yaml && .venv/bin/python scripts/h3_smoke_check.py runs/e2_h3_smoke/metrics.jsonl'
 n7_s0_10B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_10B_d
 n7_s0_2.5B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_2.5B_d
 n7_s0_5B_d .venv/bin/python -m tcelm.analysis.two_timescale s0_5B_d

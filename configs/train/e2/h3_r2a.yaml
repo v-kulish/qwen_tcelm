@@ -1,0 +1,38 @@
+# E2 H3 (master plan v2): round-2 R2-A, next-block residual targets with the realized-dose
+# controller (ratio smoothing; D* = 0.110 global-batch backbone dose, lambda included; start lambda_ref / 4; active after
+# the 500-step warmup; monitor every 100 steps). 'weight' is unused: the controller's lambda is the weight.
+include:
+- ../baseline.yaml
+run:
+  name: e2_h3_r2a_ctrl
+train:
+  export_every_tokens: 0.0
+  e2_monitor_every: 100
+aux:
+- name: residual_block
+  module: tcelm.e2.residual_target:ResidualBlockLoss
+  weight: 0.0238
+  warmup_steps: 500
+  kwargs:
+    source_layer: 24
+    proj_dim: 256
+    l2norm: true
+    predictor_width: 1024
+    predictor_input: final
+    target: self
+    ema_decay: 0.999
+    source_norm: true
+    center: true
+    center_decay: 0.99
+    proj_init: orthonormal
+    proj_seed: 20261203
+    proj_trainable: false
+    weight_sum_norm: false
+    vicreg_var: 0.0
+    vicreg_cov: 0.0
+    shuffle_targets: false
+    block: 16
+    gamma: 0.95
+    controller:
+      lambda_ref: 0.0952
+      target: 0.11

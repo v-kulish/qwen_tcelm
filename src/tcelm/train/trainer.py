@@ -212,6 +212,17 @@ def batch_sha256(source: SequenceSource, plan: BatchPlan, step: int) -> str:
     return h.hexdigest()
 
 
+class ControlledSchedule:
+    """Coefficient of an aux loss with a realized-dose controller: warmup factor x the module's current ctrl_lam."""
+
+    def __init__(self, module, warmup_steps: int):
+        self.module, self.warmup_steps = module, int(warmup_steps)
+
+    def __call__(self, step: int) -> float:
+        f = 1.0 if self.warmup_steps <= 0 else min(1.0, step / self.warmup_steps)
+        return f * float(self.module.ctrl_lam)
+
+
 def _group_sq_mb(params, ga, prev, groups) -> dict:
     """One micro-batch's squared gradient norms per group: {group: (ce_sq, aux_sq)}, from the aux gradient ga of this
     micro-batch and .grad before (prev) and after its backward (logging only; the 1/len(mbs) scale cancels in ratios)."""
@@ -273,6 +284,9 @@ def train(cfg: Config) -> dict:
         model.load_unigram_prior(torch.from_numpy(counts))
     model.activation_checkpointing = cfg.train.activation_checkpointing
     aux = AuxLossRegistry(cfg.aux, cfg.model).to(device)
+    for _name, _m in aux.losses.items():  # round-2 dose controller: the weight is the module's ctrl_lam (D-054)
+        if getattr(_m, "controller", None):
+            aux.schedules[_name] = ControlledSchedule(_m, aux.schedules[_name].warmup_steps)
     if cfg.train.init_from and resume_path is None:  # step-0 weights from an HF export (E2 smoke tests)
         from tcelm.eval.run import export_state_dict
 
@@ -561,6 +575,10 @@ def train(cfg: Config) -> dict:
                 if r:
                     dose_rec[f"dose/mb_median_ratio_{g}"] = float(np.median(r))
             dose_acc, dose_mb = None, []
+            for _name, _m in aux.losses.items():  # D-054: the controller acts on the global-batch backbone dose
+                if getattr(_m, "controller", None) and "dose/ratio_backbone" in dose_rec \
+                        and update >= aux.schedules[_name].warmup_steps:
+                    dose_rec.update(_m.dose_update(dose_rec["dose/ratio_backbone"]))
         model.release_weights()
         grad_norm = torch.nn.utils.clip_grad_norm_(shared_params, cfg.train.grad_clip)
         optimizer.step()

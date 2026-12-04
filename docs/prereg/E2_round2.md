@@ -92,3 +92,17 @@ Everything else (targets, comparisons, thresholds) is unchanged.
 - **Kept:** D* = 0.110 (global batch, backbone, λ included), the flag band [0.077, 0.154] and the test criteria.
 - **Round 2 under the single-seed policy (D-057):** R2-A runs once (H3), with this controller. R2-B and its shuffled
   control run only if R2-A is a candidate (H11).
+
+## Amendment 2026-12-04 18:20 (before any round-2 run; master plan v2 P4): H3 = R2-A, run settings
+- **One run** (H3): R2-A with the controller (ratio smoothing; D* = 0.110, global batch, backbone, λ included).
+  - d2.5B protocol, seed 0; configs `configs/train/e2/h3_r2a.yaml` and `h3_r2a_d2p5B.yaml`.
+  - Judged by the single-seed policy (D-057). R2-B and the shuffled control run only if R2-A is a candidate.
+- **Warmup and controller:**
+  - λ ramps linearly over the first 500 steps to λ₀ = λ_ref / 4 (the round-1 warmup).
+  - The controller acts from the first monitor step after the warmup.
+  - Monitor (and dose measurement) every 100 steps. λ_t and D̂ are logged at every monitor step (`ctrl/*`).
+- **Code:**
+  - `tcelm.e2.residual_target`: the targets use a parallel document-reset scan, tested against naive loops.
+  - The controller state lives in the aux module's buffers, so it is saved and restored with checkpoints.
+- **Smoke test (P5)** on the Spark before launch: `configs/train/e2/h3_smoke.yaml`, checked by
+  `scripts/h3_smoke_check.py`.
