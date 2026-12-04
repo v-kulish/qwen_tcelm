@@ -994,3 +994,12 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   passed at 2.5B (0.07×).
 - **Owner's decision:** keep H5 dropped, as the pre-registered rule says. Its ≈ 7.8 GPU-h are not spent.
 - **The finding stands as a result:** early-layer memory use grows with training, ×3.6 from 2.5B to 10B tokens.
+- **Validation result (2026-12-04 20:10):** the internal path did not meet the pre-set tolerance.
+  - With BF16 logits (as the HF path; lm-eval's log_softmax runs in the logits' dtype), on the first 200 items per
+    task of baseline seed 0's 2.5B export: 6 of 8 tasks agree within 1 item, LAMBADA within 2, and WinoGrande
+    differs by +4 (0.020; a near-tie task).
+  - With FP32 logits it was +5.
+  - The remaining difference is kernel numerics (our model code vs HF's Qwen3.5), not a request-handling difference.
+- **Consequence:** the tolerance is not relaxed after the fact. A-track arms' benchmarks (internal path) are compared
+  with the **five baseline seeds' benchmarks recomputed on the same internal path** (queued on the Spark, full task
+  sets), never with the HF-path numbers.

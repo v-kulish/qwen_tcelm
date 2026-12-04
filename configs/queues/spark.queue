@@ -212,6 +212,12 @@ s_c_s3_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sc s3_2.5B_d
 s_c_s4_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sc s4_2.5B_d
 # H1 (run 3) post-run: per-position bpb and per-document totals (paired delta vs seed 0)
 s_c_e2r3_d2p5B .venv/bin/python -m tcelm.analysis.doc_bpb sc e2_r3_d2p5B runs/e2_r3_main_lref_d2p5B/exports/final_2.49981B_decayed_step002384
+# D-058: baseline benchmarks on the internal path (A-track arms are compared with these, not with the HF path)
+s_bench_internal_s0 bash -c 'mkdir -p reports/eval/s0/internal && .venv/bin/python -m tcelm.eval.run bench-internal --model runs/baseline_s0_d2p5B/exports/final_2.49981B_decayed_step002384 --config reports/baseline_s0/branch_d2p5B/config.resolved.yaml --batch-size 16 --out reports/eval/s0/internal/bench_2p5B.json'
+s_bench_internal_s1 bash -c 'mkdir -p reports/eval/s1/internal && .venv/bin/python -m tcelm.eval.run bench-internal --model runs/baseline_s1_d2p5B/exports/final_2.49981B_decayed_step002384 --config reports/baseline_s1/branch_d2p5B/config.resolved.yaml --batch-size 16 --out reports/eval/s1/internal/bench_2p5B.json'
+s_bench_internal_s2 bash -c 'mkdir -p reports/eval/s2/internal && .venv/bin/python -m tcelm.eval.run bench-internal --model runs/baseline_s2_d2p5B/exports/final_2.49981B_decayed_step002384 --config reports/baseline_s2/branch_d2p5B/config.resolved.yaml --batch-size 16 --out reports/eval/s2/internal/bench_2p5B.json'
+s_bench_internal_s3 bash -c 'mkdir -p reports/eval/s3/internal && .venv/bin/python -m tcelm.eval.run bench-internal --model runs/baseline_s3_d2p5B/exports/final_2.49981B_decayed_step002384 --config reports/baseline_s3/branch_d2p5B/config.resolved.yaml --batch-size 16 --out reports/eval/s3/internal/bench_2p5B.json'
+s_bench_internal_s4 bash -c 'mkdir -p reports/eval/s4/internal && .venv/bin/python -m tcelm.eval.run bench-internal --model runs/baseline_s4_d2p5B/exports/final_2.49981B_decayed_step002384 --config reports/baseline_s4/branch_d2p5B/config.resolved.yaml --batch-size 16 --out reports/eval/s4/internal/bench_2p5B.json'
 # A1 track N10: cross-model replication (tcelm.analysis.cross_model; probe_ood primary). Our models go through the
 # same HF path; ours_10B_d first as the reference. Stages < 1 h from the smoke timings: the 1.7B/2B states in three
 # parts, X5 resumable over several entries (extra entries are no-ops), N8 one set per entry.
