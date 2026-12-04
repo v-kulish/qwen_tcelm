@@ -68,3 +68,43 @@ def test_gate_refuses_to_guess_without_evals(tmp_path):
     r = subprocess.run([sys.executable, str(ROOT / "scripts/e2_gate.py"), "run4"], cwd=tmp_path, capture_output=True,
                        text=True)
     assert r.returncode != 0
+
+
+# D-053 (2026-12-04): run 6's lambda from the better of runs 3 / 4, and the conditional slot
+def test_select6_tie_keeps_lambda_ref(tmp_path):
+    _setup(tmp_path, {3: (0.8780, 0.9190), 4: (0.8785, 0.9192)})  # 0.0005 apart < T
+    e = _gate(tmp_path, "select6")
+    assert e["within_T"] and e["decision"] == "run 6"
+    assert (tmp_path / "runs/e2_r6q_ema_teacher_lq/DONE").exists() and not (tmp_path / "runs/e2_r6_ema_teacher/DONE").exists()
+
+
+def test_select6_run4_better_takes_quarter_lambda(tmp_path):
+    _setup(tmp_path, {3: (0.8790, 0.9195), 4: (0.8770, 0.9180)})  # run 4 lower by 0.002 > T
+    e = _gate(tmp_path, "select6")
+    assert e["better_arm"] == 4 and e["decision"] == "run 6q"
+    assert (tmp_path / "runs/e2_r6_ema_teacher/DONE").exists() and not (tmp_path / "runs/e2_r6q_ema_teacher_lq/DONE").exists()
+
+
+def test_slot_a_shuffled_control_at_quarter_lambda(tmp_path):
+    _setup(tmp_path, {3: (0.8780, 0.9190), 4: (0.8755, 0.9165), 1: (0.8775, 0.9188), 2: (0.8775, 0.9188)})
+    e = _gate(tmp_path, "slot")
+    assert e["decision"] == "run 2q"
+    for n in ("e2_r7_next_state_k1", "e2_r7q_next_state_k1_lq"):
+        assert (tmp_path / f"runs/{n}/DONE").exists()
+    assert not (tmp_path / "runs/e2_r2q_shuffled_target_lq/DONE").exists()
+
+
+def test_slot_b_run7_at_run3_lambda(tmp_path):
+    _setup(tmp_path, {3: (0.8755, 0.9165), 4: (0.8778, 0.9190), 1: (0.8775, 0.9188), 2: (0.8775, 0.9188)})
+    e = _gate(tmp_path, "slot")
+    assert e["decision"] == "run 7" and e["better_arm_rules"] == {"3a": True, "3b": True}
+    assert (tmp_path / "runs/e2_r2q_shuffled_target_lq/DONE").exists() and (tmp_path / "runs/e2_r7q_next_state_k1_lq/DONE").exists()
+
+
+def test_slot_c_no_run(tmp_path):
+    _setup(tmp_path, {3: (0.8780, 0.9190), 4: (0.8779, 0.9189), 1: (0.8775, 0.9188), 2: (0.8775, 0.9188)})
+    e = _gate(tmp_path, "slot")
+    assert e["decision"] == "no run"
+    for n in ("e2_r2q_shuffled_target_lq", "e2_r7_next_state_k1", "e2_r7q_next_state_k1_lq"):
+        assert (tmp_path / f"runs/{n}/DONE").exists() and (tmp_path / f"runs/{n}_d2p5B/DONE").exists()
+    assert (tmp_path / "runs/_queues/e2_screen.eval_e2_r7_next_state_k1.DONE").exists()

@@ -1,6 +1,7 @@
-# E2 screen on tcelm-a (docs/prereg/E2_screen.md + amendment 2026-12-03). LAUNCHED 2026-12-04 ~11:15 CET on the
-# owner's go after the pilot report (reports/e2_screen/pilot.md, readiness.md). Order 3, 1, 5, 2, [gate] 4, 6, [gate] 7. d2.5B protocol per run, seed 0.
-# lambda_ref = 0.0952 (dose 0.07 at s0_2.0B_s), MTP weight = 0.0682. Estimate: ~40.5 GPU-h unconditional, +7.6 per conditional run; cap 55 GPU-h (owner).
+# E2 screen on tcelm-a (docs/prereg/E2_screen.md + amendments). Launched 2026-12-04 11:05 on the owner's go;
+# order changed by D-053 (2026-12-04 16:55, before run 3's decayed eval existed): 3, 1, 4, 2, [select] 6 or 6q,
+# [slot] 2q or 7 or 7q or none. Run 5 only on the owner's request. d2.5B protocol per run, seed 0.
+# lambda_ref = 0.0952, MTP weight = 0.0682. Estimate: ~42.7 GPU-h incl. the pilot, +7.6 for the slot; cap 55 GPU-h (owner).
 configs/train/e2/run3.yaml e2_r3_main_lref train.stop_at_step=1907
 configs/train/e2/run3_d2p5B.yaml e2_r3_main_lref_d2p5B --resume-from runs/e2_r3_main_lref/checkpoints/step_001907
 @cmd eval_e2_r3_main_lref scripts/eval_h100.sh e2_r3_main_lref_d2p5B 0 e2r3
@@ -9,25 +10,33 @@ configs/train/e2/run1.yaml e2_r1_mtp_matched train.stop_at_step=1907
 configs/train/e2/run1_d2p5B.yaml e2_r1_mtp_matched_d2p5B --resume-from runs/e2_r1_mtp_matched/checkpoints/step_001907
 @cmd eval_e2_r1_mtp_matched scripts/eval_h100.sh e2_r1_mtp_matched_d2p5B 0 e2r1
 @cmd prune_e2_r1_mtp_matched scripts/p6_prune.sh e2_r1_mtp_matched e2_r1_mtp_matched_d2p5B
-configs/train/e2/run5.yaml e2_r5_main_high train.stop_at_step=1907
-configs/train/e2/run5_d2p5B.yaml e2_r5_main_high_d2p5B --resume-from runs/e2_r5_main_high/checkpoints/step_001907
-@cmd eval_e2_r5_main_high scripts/eval_h100.sh e2_r5_main_high_d2p5B 0 e2r5
-@cmd prune_e2_r5_main_high scripts/p6_prune.sh e2_r5_main_high e2_r5_main_high_d2p5B
-configs/train/e2/run2.yaml e2_r2_shuffled_target train.stop_at_step=1907
-configs/train/e2/run2_d2p5B.yaml e2_r2_shuffled_target_d2p5B --resume-from runs/e2_r2_shuffled_target/checkpoints/step_001907
-@cmd eval_e2_r2_shuffled_target scripts/eval_h100.sh e2_r2_shuffled_target_d2p5B 0 e2r2
-@cmd prune_e2_r2_shuffled_target scripts/p6_prune.sh e2_r2_shuffled_target e2_r2_shuffled_target_d2p5B
-@cmd gate_run4 scripts/e2_gate.sh run4
 configs/train/e2/run4.yaml e2_r4_main_low train.stop_at_step=1907
 configs/train/e2/run4_d2p5B.yaml e2_r4_main_low_d2p5B --resume-from runs/e2_r4_main_low/checkpoints/step_001907
 @cmd eval_e2_r4_main_low scripts/eval_h100.sh e2_r4_main_low_d2p5B 0 e2r4
 @cmd prune_e2_r4_main_low scripts/p6_prune.sh e2_r4_main_low e2_r4_main_low_d2p5B
+configs/train/e2/run2.yaml e2_r2_shuffled_target train.stop_at_step=1907
+configs/train/e2/run2_d2p5B.yaml e2_r2_shuffled_target_d2p5B --resume-from runs/e2_r2_shuffled_target/checkpoints/step_001907
+@cmd eval_e2_r2_shuffled_target scripts/eval_h100.sh e2_r2_shuffled_target_d2p5B 0 e2r2
+@cmd prune_e2_r2_shuffled_target scripts/p6_prune.sh e2_r2_shuffled_target e2_r2_shuffled_target_d2p5B
+@cmd select_run6 scripts/e2_gate.sh select6
 configs/train/e2/run6.yaml e2_r6_ema_teacher train.stop_at_step=1907
 configs/train/e2/run6_d2p5B.yaml e2_r6_ema_teacher_d2p5B --resume-from runs/e2_r6_ema_teacher/checkpoints/step_001907
 @cmd eval_e2_r6_ema_teacher scripts/eval_h100.sh e2_r6_ema_teacher_d2p5B 0 e2r6
 @cmd prune_e2_r6_ema_teacher scripts/p6_prune.sh e2_r6_ema_teacher e2_r6_ema_teacher_d2p5B
-@cmd gate_run7 scripts/e2_gate.sh run7
+configs/train/e2/run6q.yaml e2_r6q_ema_teacher_lq train.stop_at_step=1907
+configs/train/e2/run6q_d2p5B.yaml e2_r6q_ema_teacher_lq_d2p5B --resume-from runs/e2_r6q_ema_teacher_lq/checkpoints/step_001907
+@cmd eval_e2_r6q_ema_teacher_lq scripts/eval_h100.sh e2_r6q_ema_teacher_lq_d2p5B 0 e2r6q
+@cmd prune_e2_r6q_ema_teacher_lq scripts/p6_prune.sh e2_r6q_ema_teacher_lq e2_r6q_ema_teacher_lq_d2p5B
+@cmd select_slot scripts/e2_gate.sh slot
+configs/train/e2/run2q.yaml e2_r2q_shuffled_target_lq train.stop_at_step=1907
+configs/train/e2/run2q_d2p5B.yaml e2_r2q_shuffled_target_lq_d2p5B --resume-from runs/e2_r2q_shuffled_target_lq/checkpoints/step_001907
+@cmd eval_e2_r2q_shuffled_target_lq scripts/eval_h100.sh e2_r2q_shuffled_target_lq_d2p5B 0 e2r2q
+@cmd prune_e2_r2q_shuffled_target_lq scripts/p6_prune.sh e2_r2q_shuffled_target_lq e2_r2q_shuffled_target_lq_d2p5B
 configs/train/e2/run7.yaml e2_r7_next_state_k1 train.stop_at_step=1907
 configs/train/e2/run7_d2p5B.yaml e2_r7_next_state_k1_d2p5B --resume-from runs/e2_r7_next_state_k1/checkpoints/step_001907
 @cmd eval_e2_r7_next_state_k1 scripts/eval_h100.sh e2_r7_next_state_k1_d2p5B 0 e2r7
 @cmd prune_e2_r7_next_state_k1 scripts/p6_prune.sh e2_r7_next_state_k1 e2_r7_next_state_k1_d2p5B
+configs/train/e2/run7q.yaml e2_r7q_next_state_k1_lq train.stop_at_step=1907
+configs/train/e2/run7q_d2p5B.yaml e2_r7q_next_state_k1_lq_d2p5B --resume-from runs/e2_r7q_next_state_k1_lq/checkpoints/step_001907
+@cmd eval_e2_r7q_next_state_k1_lq scripts/eval_h100.sh e2_r7q_next_state_k1_lq_d2p5B 0 e2r7q
+@cmd prune_e2_r7q_next_state_k1_lq scripts/p6_prune.sh e2_r7q_next_state_k1_lq e2_r7q_next_state_k1_lq_d2p5B

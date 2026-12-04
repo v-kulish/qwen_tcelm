@@ -61,15 +61,19 @@ def main():
         4: ("main_low", {"aux": fs_aux(L / 4, a.warmup)}, "self"),
         6: ("ema_teacher", {"aux": fs_aux(L, a.warmup, target="ema")}, "ema"),
         7: ("next_state_k1", {"aux": fs_aux(L, a.warmup, horizons=[1], weights=[1.0])}, "self"),
+        # D-053 (2026-12-04): variants at lambda_ref / 4 for runs 6 / 7 and the conditional slot's shuffled control
+        "6q": ("ema_teacher_lq", {"aux": fs_aux(L / 4, a.warmup, target="ema")}, "ema"),
+        "2q": ("shuffled_target_lq", {"aux": fs_aux(L / 4, a.warmup, shuffle=True)}, "self"),
+        "7q": ("next_state_k1_lq", {"aux": fs_aux(L / 4, a.warmup, horizons=[1], weights=[1.0])}, "self"),
     }
-    uncond = sum(EST[k] for n, (_, _, k) in runs.items() if n not in (4, 7))
-    q = ["# E2 screen on tcelm-a (docs/prereg/E2_screen.md + amendment 2026-12-03). PREPARED, NOT LAUNCHED: needs the",
-         "# owner's go after the pilot report. Order 3, 1, 5, 2, [gate] 4, 6, [gate] 7. d2.5B protocol per run, seed 0.",
-         f"# lambda_ref = {L:.4g} (dose 0.07 at s0_2.0B_s), MTP weight = {a.mtp_weight:.4g}. Estimate: ~{uncond:.1f} GPU-h"
-         f" unconditional, +{EST['self']} per conditional run; cap 55 GPU-h (owner)."]
+    uncond = 2.2 + sum(EST[runs[n][2]] for n in (3, 1, 4, 2, 6))  # pilot (actual) + the unconditional runs
+    q = ["# E2 screen on tcelm-a (docs/prereg/E2_screen.md + amendments). Launched 2026-12-04 11:05 on the owner's go;",
+         "# order changed by D-053 (2026-12-04 16:55, before run 3's decayed eval existed): 3, 1, 4, 2, [select] 6 or 6q,",
+         "# [slot] 2q or 7 or 7q or none. Run 5 only on the owner's request. d2.5B protocol per run, seed 0.",
+         f"# lambda_ref = {L:.4g}, MTP weight = {a.mtp_weight:.4g}. Estimate: ~{uncond:.1f} GPU-h incl. the pilot, +{EST['self']}"
+         " for the slot; cap 55 GPU-h (owner)."]
+    blocks = {}
     for n, (tag, body, _) in runs.items():
-        if n in (4, 7):
-            q.append(f"@cmd gate_run{n} scripts/e2_gate.sh run{n}")
         name = f"e2_r{n}_{tag}"
         trunk = {"include": ["../baseline.yaml"], "run": {"name": name},
                  "train": {"export_every_tokens": 0.0, "e2_monitor_every": 250}, **body}
@@ -80,10 +84,14 @@ def main():
                             "export_every_tokens": 0.0}}
         (out / f"run{n}_d2p5B.yaml").write_text(f"# E2 screen run {n}, d2.5B decay branch from step 1,907\n"
                                                 + yaml.safe_dump(branch, sort_keys=False))
-        q += [f"configs/train/e2/run{n}.yaml {name} train.stop_at_step=1907",
-              f"configs/train/e2/run{n}_d2p5B.yaml {name}_d2p5B --resume-from runs/{name}/checkpoints/step_001907",
-              f"@cmd eval_{name} scripts/eval_h100.sh {name}_d2p5B 0 e2r{n}",
-              f"@cmd prune_{name} scripts/p6_prune.sh {name} {name}_d2p5B"]
+        blocks[n] = [f"configs/train/e2/run{n}.yaml {name} train.stop_at_step=1907",
+                     f"configs/train/e2/run{n}_d2p5B.yaml {name}_d2p5B --resume-from runs/{name}/checkpoints/step_001907",
+                     f"@cmd eval_{name} scripts/eval_h100.sh {name}_d2p5B 0 e2r{n}",
+                     f"@cmd prune_{name} scripts/p6_prune.sh {name} {name}_d2p5B"]
+    for n in (3, 1, 4, 2):
+        q += blocks[n]
+    q += ["@cmd select_run6 scripts/e2_gate.sh select6"] + blocks[6] + blocks["6q"]
+    q += ["@cmd select_slot scripts/e2_gate.sh slot"] + blocks["2q"] + blocks[7] + blocks["7q"]
     Path("configs/queues/e2_screen.queue").write_text("\n".join(q) + "\n")
     pilot = {"include": ["run3.yaml"], "run": {"name": "e2_pilot"},
              "train": {"stop_after_steps": 300, "e2_monitor_every": 50, "diag_every": 50, "ckpt_milestones": [],

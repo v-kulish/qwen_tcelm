@@ -163,6 +163,8 @@ e4_jshare_s0_2.5B_d_p3 .venv/bin/python -m tcelm.e4.jacobian_share s0_2.5B_d
 # E7 phase A: train sampling (8 chunks x 4,000 contexts, ~36 min each), then candidates and log-probs
 e7_sample_train_00 .venv/bin/python -m tcelm.e7.candidates sample train 0
 e7_sample_train_01 .venv/bin/python -m tcelm.e7.candidates sample train 1
+# E2 monitor additions (decisions 2026-12-04 pm §2): must pass before run 1 starts on the H100 (~19:00)
+test_dose_monitor2 .venv/bin/python -m pytest tests/test_e2.py -q -k 'realized_dose or bit_identical'
 e7_sample_train_02 .venv/bin/python -m tcelm.e7.candidates sample train 2
 e7_sample_train_03 .venv/bin/python -m tcelm.e7.candidates sample train 3
 e7_sample_train_04 .venv/bin/python -m tcelm.e7.candidates sample train 4
