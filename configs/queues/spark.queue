@@ -182,6 +182,7 @@ e7_logprob_ood .venv/bin/python -m tcelm.e7.candidates logprob ood
 # A1 track (TASK_roadmap_2026-12-04): N7 two-timescale test per model (< 1 h each)
 # master plan v2 §5: S-b (H5 pre-check: DeltaNet memory ablation, layers 1-3 vs 5/15/17) and S-f (E2-PC pre-check:
 # per-token aux/CE conflict at h_final on run 3's step-1,907 checkpoint), before N7
+test_e2_ctrl .venv/bin/python -m pytest tests/test_e2.py -q -k 'realized_dose or bit_identical'
 s_b_s0_2.5B_d .venv/bin/python -m tcelm.analysis.doc_bpb sb s0_2.5B_d
 s_b_s0_10B_d .venv/bin/python -m tcelm.analysis.doc_bpb sb s0_10B_d
 s_f_run3_1907 .venv/bin/python scripts/e2_token_conflict.py --checkpoint runs/e2_r3_main_lref/checkpoints/step_001907 --run-config runs/e2_r3_main_lref/config.resolved.yaml --start-step 1907
