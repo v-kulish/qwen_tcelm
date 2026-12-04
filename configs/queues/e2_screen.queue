@@ -17,7 +17,7 @@ configs/train/e2/run2.yaml e2_r2_shuffled_target train.stop_at_step=1907
 configs/train/e2/run2_d2p5B.yaml e2_r2_shuffled_target_d2p5B --resume-from runs/e2_r2_shuffled_target/checkpoints/step_001907
 @cmd eval_e2_r2_shuffled_target scripts/eval_h100.sh e2_r2_shuffled_target_d2p5B 0 e2r2
 @cmd prune_e2_r2_shuffled_target scripts/p6_prune.sh e2_r2_shuffled_target e2_r2_shuffled_target_d2p5B
-@cmd gate_run4 "$PYTHON" scripts/e2_gate.py run4
+@cmd gate_run4 scripts/e2_gate.sh run4
 configs/train/e2/run4.yaml e2_r4_main_low train.stop_at_step=1907
 configs/train/e2/run4_d2p5B.yaml e2_r4_main_low_d2p5B --resume-from runs/e2_r4_main_low/checkpoints/step_001907
 @cmd eval_e2_r4_main_low scripts/eval_h100.sh e2_r4_main_low_d2p5B 0 e2r4
@@ -26,7 +26,7 @@ configs/train/e2/run6.yaml e2_r6_ema_teacher train.stop_at_step=1907
 configs/train/e2/run6_d2p5B.yaml e2_r6_ema_teacher_d2p5B --resume-from runs/e2_r6_ema_teacher/checkpoints/step_001907
 @cmd eval_e2_r6_ema_teacher scripts/eval_h100.sh e2_r6_ema_teacher_d2p5B 0 e2r6
 @cmd prune_e2_r6_ema_teacher scripts/p6_prune.sh e2_r6_ema_teacher e2_r6_ema_teacher_d2p5B
-@cmd gate_run7 "$PYTHON" scripts/e2_gate.py run7
+@cmd gate_run7 scripts/e2_gate.sh run7
 configs/train/e2/run7.yaml e2_r7_next_state_k1 train.stop_at_step=1907
 configs/train/e2/run7_d2p5B.yaml e2_r7_next_state_k1_d2p5B --resume-from runs/e2_r7_next_state_k1/checkpoints/step_001907
 @cmd eval_e2_r7_next_state_k1 scripts/eval_h100.sh e2_r7_next_state_k1_d2p5B 0 e2r7

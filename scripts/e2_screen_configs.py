@@ -69,7 +69,7 @@ def main():
          f" unconditional, +{EST['self']} per conditional run; cap 55 GPU-h (owner)."]
     for n, (tag, body, _) in runs.items():
         if n in (4, 7):
-            q.append(f"@cmd gate_run{n} \"$PYTHON\" scripts/e2_gate.py run{n}")
+            q.append(f"@cmd gate_run{n} scripts/e2_gate.sh run{n}")
         name = f"e2_r{n}_{tag}"
         trunk = {"include": ["../baseline.yaml"], "run": {"name": name},
                  "train": {"export_every_tokens": 0.0, "e2_monitor_every": 250}, **body}
