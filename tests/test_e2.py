@@ -286,4 +286,5 @@ def test_realized_dose_logging(tmp_path):
     assert all(k in dose[0] for k in ("dose/ratio_layers", "dose/ratio_embedding"))
     m = run("mtp_dose", ["model.mtp.enabled=true", "model.mtp.loss_weight=0.1", "train.e2_monitor_every=3"])
     md = [r for r in m if "dose/ratio_backbone" in r]
-    assert [r["step"] for r in md] == [3, 6] and "dose/ratio_mtp_head" in md[0]
+    # the MTP head itself gets no CE gradient, so its ratio is undefined and not logged; the backbone ratio excludes it
+    assert [r["step"] for r in md] == [3, 6] and "dose/ratio_layers" in md[0] and "dose/ratio_mtp_head" not in md[0]

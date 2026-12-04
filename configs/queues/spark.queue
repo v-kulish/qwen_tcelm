@@ -110,6 +110,7 @@ test_n1_dose2 .venv/bin/python -m pytest tests/test_e2.py -q -k 'realized_dose o
 e7_states .venv/bin/python -m tcelm.e7.candidates states
 test_n1_dose3 .venv/bin/python -m pytest tests/test_e2.py -q -k 'realized_dose or bit_identical'
 e7_sample_val_00 .venv/bin/python -m tcelm.e7.candidates sample val 0
+test_n1_dose4 .venv/bin/python -m pytest tests/test_e2.py -q -k 'realized_dose or bit_identical'
 r1_forward_test scripts/r1_forward_test.sh
 # N2 confirmation before run 1 (P0 for the screen): full 16 micro-batches, memory-lean
 e2cal4_groups_mtp_lean_s0_2.0B .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp --suffix _groups --no-mean-grads
