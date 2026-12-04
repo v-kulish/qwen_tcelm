@@ -1,0 +1,12 @@
+# E2 H1 replication (D-057): run 3 at init seed 1, d2.5B decay branch from step 1,907
+include:
+- run3s1.yaml
+run:
+  name: e2_r3s1_main_lref_d2p5B
+  branch_of: e2_r3s1_main_lref@1907
+train:
+  total_steps: 2384
+  decay_start: 1907
+  ckpt_milestones: []
+  ckpt_every: 250
+  export_every_tokens: 0.0

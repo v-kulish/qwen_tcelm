@@ -5,6 +5,7 @@
                                    # by more than 2 x SD (baseline seeds) on either primary metric
   python scripts/e2_gate.py run7   # run 7 (k = 1) only if the main variant meets promotion rule 3(a)-(b) at some dose,
                                    # and only within the 55 GPU-h cap (not if run 4 also ran: then the owner decides)
+  python scripts/e2_gate.py h1        # D-057: run 3's single-seed verdict; replication only for a candidate
   python scripts/e2_gate.py select6   # D-053: run 6 at the better of runs 3 / 4's lambda (lambda_ref if within T)
   python scripts/e2_gate.py slot      # D-053: conditional slot: (a) shuffled control at lambda_ref / 4, (b) run 7, (c) none
 (run4 / run7 are the pre-D-053 gates, kept for the record; the queue now uses select6 and slot.)
@@ -26,7 +27,8 @@ SETS = ["val_fwe_clean", "val_web_raw"]
 QUEUE = "e2_screen"
 RUNS = {3: "e2_r3_main_lref", 1: "e2_r1_mtp_matched", 5: "e2_r5_main_high", 2: "e2_r2_shuffled_target",
         4: "e2_r4_main_low", 6: "e2_r6_ema_teacher", 7: "e2_r7_next_state_k1",
-        "6q": "e2_r6q_ema_teacher_lq", "2q": "e2_r2q_shuffled_target_lq", "7q": "e2_r7q_next_state_k1_lq"}
+        "6q": "e2_r6q_ema_teacher_lq", "2q": "e2_r2q_shuffled_target_lq", "7q": "e2_r7q_next_state_k1_lq",
+        "3s1": "e2_r3s1_main_lref", "3s2": "e2_r3s2_main_lref"}
 
 
 def bpb(path: Path) -> dict:
@@ -129,6 +131,27 @@ def main():
         record(entry)
         if decision != "run":
             skip(7, {"gate": "run7", "time": t, "decision": decision})
+    elif which == "h1":  # D-057: run 3's single-seed verdict; its replication (seeds 1-2, MTP and shuffled) only if
+        # it is a candidate
+        v = run_bpb(3)
+        if v is None:
+            raise SystemExit("gate h1: run 3 eval missing")
+        seeds = [bpb(p) for p in sorted(E.glob("s[0-9]/docval_2p5B.json"))]
+        d = {s: v[s] - base[s]["mean"] for s in SETS}
+        T = {s: base[s]["threshold"] for s in SETS}
+        cand = any(d[s] <= -T[s] for s in SETS) and all(d[s] < T[s] for s in SETS)
+        verdict = "candidate" if cand else ("negative" if any(d[s] >= T[s] for s in SETS) else "neutral")
+        s0 = bpb(E / "s0" / "docval_2p5B.json")
+        entry = {"time": t, "gate": "h1", "rule": "D-057 single-seed verdict (candidate: delta <= -T on one primary "
+                 "metric and < +T on the other; negative: >= +T on one; else neutral)", "run3": v,
+                 "delta_vs_baseline_mean": d, "threshold": T, "delta_vs_seed0": {s: v[s] - s0[s] for s in SETS},
+                 "baseline_range": {s: [min(x[s] for x in seeds), max(x[s] for x in seeds)] for s in SETS},
+                 "baseline": base, "verdict": verdict,
+                 "decision": "replicate (seeds 1-2, MTP, shuffled), then run 4" if cand else "run 4 next"}
+        record(entry)
+        if not cand:
+            for n in ("3s1", "3s2", 1, 2):
+                skip(n, {"gate": "h1", "time": t, "verdict": verdict})
     elif which == "select6":  # D-053: run 6 at the better arm's lambda (lambda_ref on a tie within T)
         arm = better_arm(base)
         keep, drop = (6, "6q") if arm["lambda_for_6_7"] == "lref" else ("6q", 6)

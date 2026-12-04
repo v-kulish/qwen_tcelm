@@ -108,3 +108,36 @@ def test_slot_c_no_run(tmp_path):
     for n in ("e2_r2q_shuffled_target_lq", "e2_r7_next_state_k1", "e2_r7q_next_state_k1_lq"):
         assert (tmp_path / f"runs/{n}/DONE").exists() and (tmp_path / f"runs/{n}_d2p5B/DONE").exists()
     assert (tmp_path / "runs/_queues/e2_screen.eval_e2_r7_next_state_k1.DONE").exists()
+
+
+# D-057 (2026-12-04): run 3's single-seed verdict
+BMEAN = (sum(b[0] for b in BASE) / 5, sum(b[1] for b in BASE) / 5)
+
+
+def _rep_skipped(tmp):
+    return all((tmp / f"runs/{n}/DONE").exists() for n in ("e2_r3s1_main_lref", "e2_r3s2_main_lref",
+                                                           "e2_r1_mtp_matched", "e2_r2_shuffled_target"))
+
+
+def test_h1_candidate_keeps_replication(tmp_path):
+    _setup(tmp_path, {3: (BMEAN[0] - 0.0015, BMEAN[1] + 0.0005)})  # beyond -T on fwe_clean, < +T on web_raw
+    e = _gate(tmp_path, "h1")
+    assert e["verdict"] == "candidate" and not _rep_skipped(tmp_path)
+
+
+def test_h1_negative_skips_replication(tmp_path):
+    _setup(tmp_path, {3: (BMEAN[0] + 0.0030, BMEAN[1] + 0.0035)})
+    e = _gate(tmp_path, "h1")
+    assert e["verdict"] == "negative" and _rep_skipped(tmp_path)
+    assert (tmp_path / "runs/_queues/e2_screen.eval_e2_r3s1_main_lref.DONE").exists()
+
+
+def test_h1_neutral_skips_replication(tmp_path):
+    _setup(tmp_path, {3: (BMEAN[0] - 0.0005, BMEAN[1] + 0.0005)})
+    e = _gate(tmp_path, "h1")
+    assert e["verdict"] == "neutral" and _rep_skipped(tmp_path)
+
+
+def test_h1_mixed_is_not_a_candidate(tmp_path):
+    _setup(tmp_path, {3: (BMEAN[0] - 0.0015, BMEAN[1] + 0.0020)})  # better on one, worse beyond +T on the other
+    assert _gate(tmp_path, "h1")["verdict"] == "negative"

@@ -1,0 +1,7 @@
+# E2 H1 replication (D-057): run 3 (main, lambda_ref) at init seed 2, same data order as baseline seed 2
+include:
+- run3.yaml
+run:
+  name: e2_r3s2_main_lref
+train:
+  init_seed: 2
