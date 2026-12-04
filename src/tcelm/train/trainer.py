@@ -480,17 +480,14 @@ def train(cfg: Config) -> dict:
                     if out.mtp_loss is not None:
                         aux_part = out.mtp_loss if aux_part is None else aux_part + out.mtp_loss
                 if aux_part is not None and aux_part.requires_grad:
+                    # logging only: the auxiliary gradient at the backbone (does not touch .grad); the update below is
+                    # the normal full backward, so dose steps train exactly like other steps
                     ga = torch.autograd.grad(aux_part / len(mbs), shared_params, retain_graph=True, allow_unused=True)
                     for acc, gg in zip(dose_acc, ga):
                         if gg is not None:
                             acc += gg.float()
                     del ga
-                    # main part: out.loss directly (no subtraction of the aux term, which would leave rounding noise
-                    # that Adam amplifies); only the MTP term lives inside out.loss and has to be taken out
-                    ce_part = out.loss - out.mtp_loss if out.mtp_loss is not None else out.loss
-                    (ce_part / len(mbs)).backward()
-                else:
-                    (loss / len(mbs)).backward()
+                (loss / len(mbs)).backward()
             ce_acc += out.ce.detach() / len(mbs)
             z_acc += out.z.detach() / len(mbs)
             if out.mtp_ce is not None:
@@ -522,15 +519,12 @@ def train(cfg: Config) -> dict:
         if dose_step:
             sq = {g: [0.0, 0.0] for g in ("embedding", "layers", "other", "backbone", "mtp_head")}
             for p, acc, gname in zip(shared_params, dose_acc, dose_group_of):
-                c2 = float(p.grad.float().pow(2).sum()) if p.grad is not None else 0.0
+                # .grad holds CE + aux (the normal update); the CE part is .grad - aux (logging only)
+                c2 = float((p.grad.float() - acc).pow(2).sum()) if p.grad is not None else 0.0
                 a2 = float(acc.pow(2).sum())
                 for k in ((gname,) if gname == "mtp_head" else (gname, "backbone")):
                     sq[k][0] += c2
                     sq[k][1] += a2
-                if p.grad is not None:
-                    p.grad.add_(acc.to(p.grad.dtype))
-                elif a2 > 0:
-                    p.grad = acc.to(p.dtype)
             dose_rec = {f"dose/ratio_{g}": (v[1] ** 0.5) / max(v[0] ** 0.5, 1e-30) for g, v in sq.items() if v[0] > 0}
             dose_acc = None
         model.release_weights()
