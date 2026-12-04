@@ -1,5 +1,5 @@
-# E2 screen on tcelm-a (docs/prereg/E2_screen.md + amendment 2026-12-03). PREPARED, NOT LAUNCHED: needs the
-# owner's go after the pilot report. Order 3, 1, 5, 2, [gate] 4, 6, [gate] 7. d2.5B protocol per run, seed 0.
+# E2 screen on tcelm-a (docs/prereg/E2_screen.md + amendment 2026-12-03). LAUNCHED 2026-12-04 ~11:15 CET on the
+# owner's go after the pilot report (reports/e2_screen/pilot.md, readiness.md). Order 3, 1, 5, 2, [gate] 4, 6, [gate] 7. d2.5B protocol per run, seed 0.
 # lambda_ref = 0.0952 (dose 0.07 at s0_2.0B_s), MTP weight = 0.0682. Estimate: ~40.5 GPU-h unconditional, +7.6 per conditional run; cap 55 GPU-h (owner).
 configs/train/e2/run3.yaml e2_r3_main_lref train.stop_at_step=1907
 configs/train/e2/run3_d2p5B.yaml e2_r3_main_lref_d2p5B --resume-from runs/e2_r3_main_lref/checkpoints/step_001907

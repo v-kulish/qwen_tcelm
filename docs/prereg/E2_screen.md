@@ -350,3 +350,10 @@ the n = 5 rule applies: T_S = 2 × SD_S. The values below are fixed for the scre
 
 - The run-4 gate (run 5 worse than run 3 by > 2 × SD on either primary metric) uses the same 2 × SD values.
 - The rules are unchanged; only the numbers are filled in.
+
+### 2026-12-04 11:15: screen launched
+- The owner gave the go after the pilot report (`reports/e2_screen/pilot.md`) and the readiness note
+  (`reports/e2_screen/readiness.md`).
+- The queue is `configs/queues/e2_screen.queue`, in the order 3, 1, 5, 2, [gate] 4, 6, [gate] 7, under the 55 GPU-h
+  cap (≈ 2.2 used by the pilot).
+- No rule above changes.
