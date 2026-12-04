@@ -55,6 +55,8 @@ def per_doc_bpb(model, set_name: str, max_docs: int = 0, batch_tokens: int = 655
     wins = list(_doc_windows(vs, 4096, max_docs))
     nb = len(BINS)
     tot, n, nbytes = np.zeros(nb), np.zeros(nb, dtype=np.int64), np.zeros(nb, dtype=np.int64)
+    ndocs = int(min(max_docs, len(starts) - 1) if max_docs else len(starts) - 1)
+    doc_nll, doc_bytes = np.zeros(ndocs), np.zeros(ndocs, dtype=np.int64)  # per document (paired comparisons)
     i = 0
     while i < len(wins):
         batch, ntok = [], 0
@@ -78,8 +80,11 @@ def per_doc_bpb(model, set_name: str, max_docs: int = 0, batch_tokens: int = 655
         for k in range(nb):
             mk = m & (b == k)
             tot[k] += nll[mk].sum(); n[k] += int(mk.sum()); nbytes[k] += int(tb[lab[mk]].sum())
+        dd = np.concatenate([np.full(e - s, d) for d, s, e in batch])
+        np.add.at(doc_nll, dd[m], nll[m]); np.add.at(doc_bytes, dd[m], tb[lab[m]])
     labels = [f"[{BINS[k]}, {BINS[k + 1] if k + 1 < nb else 'end'})" for k in range(nb)]
-    return {"set": set_name, "docs": int(min(max_docs, len(starts) - 1) if max_docs else len(starts) - 1),
+    per_doc_bpb.last = {"nll": doc_nll, "bytes": doc_bytes}  # read by stage_sc (saved as npz)
+    return {"set": set_name, "docs": ndocs,
             "loss": float(tot.sum() / n.sum()), "bpb": float(tot.sum() / LN2 / nbytes.sum()),
             "tokens": int(n.sum()), "bytes": int(nbytes.sum()),
             "bins": {labels[k]: {"bpb": float(tot[k] / LN2 / max(1, nbytes[k])), "loss": float(tot[k] / max(1, n[k])),
@@ -140,12 +145,31 @@ def stage_sc(model_id: str, export: str | None = None) -> dict:
         model = X.load_model(X.load_cfg(), model_id)
     tb = tok_bytes()
     res = {"model": model_id, "export": export, "sets": {}}
+    arrays = {}
     for s in ("val_fwe_clean", "val_web_raw"):
         res["sets"][s] = per_doc_bpb(model, s, 0, tb=tb)
+        arrays[f"{s}__nll"], arrays[f"{s}__bytes"] = per_doc_bpb.last["nll"], per_doc_bpb.last["bytes"]
         print(model_id, s, round(res["sets"][s]["bpb"], 5), {k: round(v["bpb"], 4) for k, v in res["sets"][s]["bins"].items()},
               flush=True)
     res["seconds"] = round(time.time() - t0, 1)
+    Path("analysis_cache/sc").mkdir(parents=True, exist_ok=True)
+    np.savez(Path("analysis_cache/sc") / f"{model_id}_per_doc.npz", **arrays)  # per-document NLL and bytes (paired deltas)
     return res
+
+
+def paired_delta(arm: str, ref: str = "s0_2.5B_d", n_boot: int = 1000) -> dict:
+    """Arm - reference bpb on paired documents (per-document totals from stage_sc), with a document bootstrap CI."""
+    a, r = np.load(f"analysis_cache/sc/{arm}_per_doc.npz"), np.load(f"analysis_cache/sc/{ref}_per_doc.npz")
+    rng = np.random.default_rng(0)
+    out = {}
+    for s in ("val_fwe_clean", "val_web_raw"):
+        na, nr, by = a[f"{s}__nll"], r[f"{s}__nll"], r[f"{s}__bytes"]
+        assert (a[f"{s}__bytes"] == by).all()
+        d = (na.sum() - nr.sum()) / LN2 / by.sum()
+        idx = rng.integers(0, len(by), (n_boot, len(by)))
+        bs = ((na[idx].sum(1) - nr[idx].sum(1)) / LN2 / by[idx].sum(1))
+        out[s] = {"delta_bpb": float(d), "ci95": [float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))]}
+    return out
 
 
 if __name__ == "__main__":
