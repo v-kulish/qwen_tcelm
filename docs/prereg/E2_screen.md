@@ -336,3 +336,17 @@ The parameter-matched MLP control is removed.
 - **Result:** MTP layer ratio median 1.343 (range 1.05–1.46). Pooled with the first 4: n = 12, median 1.345, which
   implies w = 0.0695. That is a +2% change against the adopted 0.0682, below the 10% threshold.
 - **Decision:** **w_MTP = 0.0682 is kept.** File: `reports/e2_lambda_calibration/s0_2.0B_s_mtp_L24_groups_confirmation.json`.
+
+### 2026-12-04 04:45 (before any screen run; the pilot is running): final noise floor, thresholds fixed
+P6 finished with **n = 5** baseline seeds at d2.5B (s0–s4; `reports/E0_stats.json`, `reports/E0_baseline.md`). So
+the n = 5 rule applies: T_S = 2 × SD_S. The values below are fixed for the screen.
+
+| Set | Role | Baseline mean (bpb) | SD (n = 5) [95% CI] | Threshold |
+|---|---|---|---|---|
+| `val_fwe_clean` | primary | 0.87757 | 0.00055 [0.00033, 0.00158] | **T = 0.00110** |
+| `val_web_raw` | primary | 0.91875 | 0.00065 [0.00039, 0.00187] | **T = 0.00130** |
+| `val_fwe` | no-regression (rule 3) | 0.86849 | 0.00058 | 2 × SD = 0.00115 |
+| `val_cosmo` | no-regression (rule 3) | 0.51434 | 0.00095 | 2 × SD = 0.00189 |
+
+- The run-4 gate (run 5 worse than run 3 by > 2 × SD on either primary metric) uses the same 2 × SD values.
+- The rules are unchanged; only the numbers are filled in.
