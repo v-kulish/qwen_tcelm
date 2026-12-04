@@ -3,11 +3,12 @@
 At each monitor step the trainer measures the realized dose D_hat = lambda * |grad aux| / |grad CE| (backbone group,
 global-batch mean gradients, lambda included; D-053). The controller smooths it and moves lambda toward the target dose
 D* = 0.07 * k_cal (D-053 Amendment 1):
-  D_bar <- 0.7 * D_bar + 0.3 * D_hat          (D_bar starts at the first measurement)
+  r_bar <- 0.7 * r_bar + 0.3 * D_hat / lambda   (the dose per unit lambda; r_bar starts at the first measurement)
+  D_bar = lambda * r_bar
   lambda <- lambda * clip((D* / D_bar) ** 0.5, 0.8, 1.25), kept within [lambda_ref / 32, lambda_ref]
-Start: lambda_0 = lambda_ref / 4.
-smooth_ratio=True is the variant proposed after the unit test (not adopted): it smooths the dose per unit lambda,
-r = D_hat / lambda, and predicts D_bar = lambda * r_bar, so the average does not mix doses measured at different lambdas.
+Start: lambda_0 = lambda_ref / 4. This ratio-smoothing form is the adopted specification (master plan v2 §2.3, round-2
+prereg amendment 2026-12-04 18:00). smooth_ratio=False is the earlier rule (smoothing D_hat itself), which missed the unit
+test's criteria and is kept for the record only.
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ class DoseController:
     step_hi: float = 1.25
     lam: float | None = None
     d_bar: float | None = None
-    smooth_ratio: bool = False
+    smooth_ratio: bool = True
     r_bar: float | None = None
     history: list = field(default_factory=list)
 

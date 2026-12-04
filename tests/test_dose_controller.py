@@ -16,7 +16,7 @@ from tcelm.e2.dose_controller import DoseController
 LREF, DSTAR = 0.0952, 0.07
 
 
-def run(r, lam0=None, noise=0.0, seed=0, smooth_ratio=False):
+def run(r, lam0=None, noise=0.0, seed=0, smooth_ratio=True):
     rng = np.random.default_rng(seed)
     c = DoseController(LREF, target=DSTAR, smooth_ratio=smooth_ratio)
     if lam0 is not None:
@@ -45,27 +45,27 @@ CASES = {
 }
 
 
-@pytest.mark.parametrize("smooth_ratio", [False, True], ids=["spec", "ratio-smoothing"])
+@pytest.mark.parametrize("smooth_ratio", [False, True], ids=["original-rule", "adopted-ratio-smoothing"])
 @pytest.mark.parametrize("case", list(CASES))
 def test_step_and_startup(case, smooth_ratio, request):
     r, lam0, t0 = CASES[case]
     over, settle = metrics(run(r, lam0, smooth_ratio=smooth_ratio), r, t0)
     if not smooth_ratio and case in ("startup_r1.0", "startup_r1.47", "step_x2"):
-        # found 2026-12-04: the specified controller misses the criteria here (overshoot 27-30% from start-up at
-        # lambda* = 0.5-0.74 lambda_ref; settles in 11 steps after a doubling); reported to the planning agent
-        request.node.add_marker(pytest.mark.xfail(reason=f"spec controller: overshoot {over:.2f}, settle {settle}",
+        # the original rule (smoothing D_hat) misses the criteria here (overshoot 27-30% from start-up at lambda* =
+        # 0.5-0.74 lambda_ref; settles in 11 steps after a doubling); replaced by ratio smoothing (master plan v2 §2.3)
+        request.node.add_marker(pytest.mark.xfail(reason=f"original rule: overshoot {over:.2f}, settle {settle}",
                                                   strict=True))
     assert over < 0.25 and settle <= 10, (over, settle)
 
 
-@pytest.mark.parametrize("smooth_ratio", [False, True], ids=["spec", "ratio-smoothing"])
+@pytest.mark.parametrize("smooth_ratio", [False, True], ids=["original-rule", "adopted-ratio-smoothing"])
 def test_ramp_tracks(smooth_ratio):
     r = np.linspace(0.69, 1.47, 100)  # the gradient ratio doubles over 100 monitor steps (like run 3's drift)
     lam = run(r, DSTAR / 0.69, smooth_ratio=smooth_ratio)
     assert np.abs(lam[10:] * r[10:] / DSTAR - 1).max() < 0.10
 
 
-@pytest.mark.parametrize("smooth_ratio", [False, True], ids=["spec", "ratio-smoothing"])
+@pytest.mark.parametrize("smooth_ratio", [False, True], ids=["original-rule", "adopted-ratio-smoothing"])
 def test_noise_20pct(smooth_ratio):
     for seed in range(5):
         lam = run(np.full(100, 1.47), noise=0.2, seed=seed, smooth_ratio=smooth_ratio)
@@ -73,9 +73,10 @@ def test_noise_20pct(smooth_ratio):
         assert abs(d.mean() - 1) < 0.05 and d.std() < 0.15 and d.min() > 0.7 and d.max() < 1.4
 
 
-def test_bounds_and_start():
-    c = DoseController(LREF, target=DSTAR)
-    assert c.lam == LREF / 4
+@pytest.mark.parametrize("smooth_ratio", [False, True], ids=["original-rule", "adopted-ratio-smoothing"])
+def test_bounds_and_start(smooth_ratio):
+    c = DoseController(LREF, target=DSTAR, smooth_ratio=smooth_ratio)
+    assert c.lam == LREF / 4 and DoseController(LREF).smooth_ratio  # the adopted rule is the default
     for _ in range(50):
         c.update(1e-6)  # dose far below target: lambda rises to the upper bound and stays
     assert c.lam == LREF

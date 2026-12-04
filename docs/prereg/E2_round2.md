@@ -82,3 +82,13 @@ Everything else (targets, comparisons, thresholds) is unchanged.
   calibration heads.
 - So the controller's target is D* = 0.07 × 1.57 = **0.110** (global batch, backbone, λ included), with flag band
   [0.077, 0.154].
+
+## Amendment 2026-12-04 18:00 (before any round-2 run; master plan v2 §2.3 / §8): controller specification
+- **Adopted:** the ratio-smoothing rule. r̄ ← 0.7 · r̄ + 0.3 · D̂ / λ (the dose per unit λ); D̄ = λ · r̄;
+  λ ← λ · clip((D* / D̄)^0.5, 0.8, 1.25) within [λ_ref / 32, λ_ref]; start at λ_ref / 4.
+  - It passes the unit test's criteria (settle ≤ 10 monitor steps, overshoot < 25%) on start-up, step, ramp and 20%
+    noise cases.
+  - The earlier rule (smoothing D̂) failed 3 cases (`tests/test_dose_controller.py`).
+- **Kept:** D* = 0.110 (global batch, backbone, λ included), the flag band [0.077, 0.154] and the test criteria.
+- **Round 2 under the single-seed policy (D-057):** R2-A runs once (H3), with this controller. R2-B and its shuffled
+  control run only if R2-A is a candidate (H11).
