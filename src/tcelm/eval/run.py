@@ -339,7 +339,9 @@ class _OurModelForLmEval(torch.nn.Module):
             b = self.inner.logit_bias()
             if b is not None:
                 logits = logits + b
-        return SimpleNamespace(logits=logits.float().view(B, L, -1))
+        # BF16 logits like the HF path (bf16 model): lm-eval's log_softmax then runs in the same dtype (softmax_dtype
+        # unset), so near-tie items (WinoGrande) resolve as they do for the baseline's HF-path benchmarks
+        return SimpleNamespace(logits=logits.to(torch.bfloat16).view(B, L, -1))
 
 
 def run_bench_internal(args) -> dict:
