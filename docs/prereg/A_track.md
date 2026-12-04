@@ -124,3 +124,17 @@ idea.
   - a unit test against a naive reference (A-1 scan, A-3 conv masking, A-2 constants);
   - a parameter count;
   - a 100-step smoke on the Spark: finite losses, throughput recorded.
+
+## Note 2026-12-04 19:40: S-b outcome, H5 not run under §4
+- **Data:** first 4,000 `val_fwe_clean` documents, per-document bpb (`analysis_cache/sb/*.json`).
+
+  | Model | Baseline | Layers 1–3 zero decay | Control 5 / 15 / 17 | Cost 1–3 / cost control |
+  |---|---|---|---|---|
+  | `s0_2.5B_d` | 0.87932 | +0.00099 | +0.01335 | 0.07 (pass) |
+  | `s0_10B_d` | 0.81434 | +0.00362 | +0.01363 | **0.27 (fails < 1/5)** |
+
+- **Result:** both models are under 0.005, but `s0_10B_d` fails the 1/5 criterion, so **S-b fails** and H5 is not run,
+  as §4 states.
+- **Reading:** the early layers' memory use grows with training (layers 1–3 ablation cost ×3.6 from 2.5B to 10B
+  tokens). At the 2.5B screening scale it is small.
+- Any change to this rule is the planning agent's / owner's call.
