@@ -41,3 +41,29 @@ run 4's 20+ monitor steps will be more telling than single steps.
 - Run 4 (H2), ≈ 7.8 GPU-h, ends ≈ 03:00 Sat. Then H3 (R2-A with the controller): code and tests are done; its smoke
   test (P5) is queued on the Spark.
 - S-f (per-token conflict) runs on the Spark before N7.
+
+## Addendum 2026-12-04 20:45: token-equivalent (TE) readout (descriptive; changes no verdict)
+
+**Trunk shape: below the band at every point, flat (TE 0.961 at step 500 → 0.956 at 1,907): cost.** Run 3 needs
+about 3–5% more tokens than the baseline mean throughout the trunk, and the lag does not shrink.
+
+| Point | `val_fwe_small` / `val_fwe_clean` | `val_web_raw_small` / `val_web_raw` | Baseline seeds, leave-one-out range |
+|---|---|---|---|
+| Trunk, step 500 | 0.961 | 0.963 | 0.962–1.026 / 0.961–1.032 |
+| Trunk, step 1,000 | 0.967 | 0.958 | 0.990–1.019 / 0.989–1.021 |
+| Trunk, step 1,500 | 0.967 | 0.960 | 0.996–1.014 / 0.992–1.018 |
+| Trunk, step 1,907 (n = 4 seeds) | 0.956 | 0.953 | 0.986–1.010 / 0.990–1.012 |
+| Decayed, 2.5B tokens (extrapolated) | 0.944 (−5.6% tokens) | 0.941 (−5.9%) | 0.985–1.020 / 0.986–1.026 |
+
+- **Why TE stays flat although the bpb gap shrinks.** The gap does halve (vs seed 0: +0.0071 at step 500 → +0.0031 at
+  1,500 on `val_fwe_small`; vs the 5-seed mean: +0.0093 → +0.0034). But the baseline curve flattens at the same rate:
+  its slope per unit of log tokens falls from 0.24 bpb (steps 250–500) to 0.10 (1,250–1,500) and 0.08 (1,750–1,907).
+  A constant lag in log tokens therefore shows up as a shrinking bpb gap. Run 3 is not catching up.
+- **Band:** run 3 is below the leave-one-out range at every trunk step from 750 on; at step 500 it sits at the range's
+  lower edge, where the range is wide.
+- **Decayed point:** run 3 is worse than the decayed 2.5B baseline, so its TE is extrapolated with the 2.5B → 5B slope.
+- **Details:**
+  - Step 250 has no TE, because the baseline curve starts there and run 3 is worse than its first point.
+  - Step 1,907 has 4 seeds, because seed 0's 10B run has no eval there. Filling seed 0 by log-token interpolation
+    leaves TE unchanged at three decimals.
+- **Files:** `reports/h1_run3/te_readout.json`, `reports/h1_run3/te_h1_run3.png`, row in `reports/te_summary.md`.

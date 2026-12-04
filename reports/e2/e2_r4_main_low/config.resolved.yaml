@@ -43,6 +43,18 @@ model:
     counts_key: all
     smoothing: 1.0
   extra_mlp_params: 0
+  context_register:
+    enabled: false
+    read_layer: 14
+    half_lives:
+    - 16
+    - 32
+    - 64
+    - 128
+    - 256
+    - 512
+    group_dim: 64
+    no_memory: false
 data:
   train_dir: data/train
   val_dir: data/val
@@ -134,5 +146,5 @@ aux:
 run:
   name: e2_r4_main_low
   out_dir: runs
-  resume: ''
+  resume: auto
   branch_of: ''

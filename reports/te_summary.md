@@ -1,0 +1,9 @@
+# Token-equivalent (TE) readout: running summary
+
+Descriptive only (dated prereg amendments of 2026-12-04 20:15); verdicts follow the single-seed policy (D-057).
+TE > 1 = the arm reaches its loss with fewer tokens than the baseline. Trunk columns: `val_fwe_small`; decayed:
+per-document bpb, % = tokens saved (+) or lost (−); * = extrapolated below the 2.5B baseline.
+
+| Arm | Trunk TE @500 | @1,000 | @1,500 | @1,907 | Decayed `val_fwe_clean` | Decayed `val_web_raw` | Trunk shape |
+|---|---|---|---|---|---|---|---|
+| h1_run3 | 0.961 | 0.967 | 0.967 | 0.956 | 0.944 (-6%)* | 0.941 (-6%)* | below the band at every point, flat (TE 0.961 at step 500 → 0.956 at 1,907): cost |
