@@ -1025,3 +1025,27 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
 - **Reading:** on full sets the two paths agree within a fraction of one seed SD. The 200-item validation's +4
   WinoGrande items were mostly near-tie flips on a small subset.
 - **Use:** A-track arms are compared with these internal-path numbers, as D-058 says.
+
+### D-061 A1 report (N7–N10): choices the roadmap leaves open (2026-12-05)
+The report, its metrics and figures were drafted by a subagent from the stage outputs and checked by the agent
+(`reports/A1_two_timescale.md`, `reports/A1_metrics.json`, `scripts/a1_report.py`).
+
+- **Figures:** `reports/figures/A1_*.png`, as for E4.
+- **R1 isolation:** per-head N8 attention masses and per-head X4 half-lives are not in the committed JSON, only
+  per-layer summaries. They are close to the R1 reader's ground truth (attention sinks, DeltaNet heads).
+- **N7(e):** measured as ridge R² (an X2-type comparison), not F3's cosine.
+- **N7 models:** `s4_2.5B_d` added to the roadmap's list.
+- **Decorrelation length:** the first lag at which the residual autocorrelation falls below 1/e or 0.1,
+  interpolated in log₂(lag).
+- **N9 additions:**
+  - probe_ood summaries;
+  - the far uptick split by grid point (k = 128 vs k = 256; source position = target − k).
+- **N8 uncertainty:** no per-document values were stored, so no paired CIs.
+  - A rough unpaired SE is used: (p97.5 − p2.5) / 3.92 / √n.
+  - Future anchoring runs should store per-document values.
+- **N10:** layer 0 is skipped in the N7 and X5 stages, although the roadmap lists depth 0.
+- **`reports/A1_x5_summary.json`:** kept unchanged; `A1_metrics.json` supersedes it.
+- **Open, for the planning agent:**
+  - queue X1 on the SmolLM2 intermediate checkpoints (conditional on N10, owner decisions of 2026-12-04), or drop it;
+  - N10 outputs record `dirty: true` because of an untracked calibration JSON at run time; no source under
+    `src/tcelm` changed (commit 3a764bc).
