@@ -67,3 +67,32 @@ about 3–5% more tokens than the baseline mean throughout the trunk, and the la
   - Step 1,907 has 4 seeds, because seed 0's 10B run has no eval there. Filling seed 0 by log-token interpolation
     leaves TE unchanged at three decimals.
 - **Files:** `reports/h1_run3/te_readout.json`, `reports/h1_run3/te_h1_run3.png`, row in `reports/te_summary.md`.
+
+## Addendum 2026-12-05 02:45: S-c, paired documents and per-position bpb (prereg "every arm reports")
+
+**Paired documents vs seed 0** (same init and data order; per-document totals; 1,000-sample document bootstrap):
+
+| Set | Δ vs seed 0 | 95% CI (documents) | Δ vs seeds 1–4 (same documents) |
+|---|---|---|---|
+| `val_fwe_clean` (23,148 docs) | **+0.00309** | +0.00299 … +0.00319 | +0.00391, +0.00304, +0.00241, +0.00282 |
+| `val_web_raw` (32,412 docs) | **+0.00323** | +0.00314 … +0.00332 | +0.00435, +0.00314, +0.00264, +0.00293 |
+
+The CI covers document sampling only, not seed-to-seed variation; the seed-to-seed spread is in the last column.
+
+**Per-position bpb vs the 5-seed baseline:**
+
+| Position bin | `val_fwe_clean` Δ (share of total) | `val_web_raw` Δ (share of total) |
+|---|---|---|
+| [0, 32) | +0.00232 (2%) | +0.00229 (3%) |
+| [32, 128) | +0.00261 (8%) | +0.00295 (11%) |
+| [128, 512) | +0.00298 (29%) | +0.00321 (33%) |
+| [512, end) | +0.00321 (60%) | +0.00344 (54%) |
+| all | +0.00305 | +0.00326 |
+
+**Reading:**
+- In every bin on both sets, run 3 is above all five seeds.
+- The cost grows slightly with position, from +0.0023 near the document start to +0.0032–0.0034 after 512 tokens.
+- Most of the total comes from later positions because they hold most of the bytes.
+- No bin is unaffected, so the cost is spread across the document rather than tied to the document start.
+
+**File:** `reports/e2_screen/h1_sc_per_position.json`.
