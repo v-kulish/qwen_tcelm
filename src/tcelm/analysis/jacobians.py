@@ -124,6 +124,10 @@ def influence(cfg: dict, model_id: str, n_id: int = 64, n_ood: int = 32, R: int 
         # per target position (256 / 384 / 511): does the far uptick track the distance to the document start? (N9)
         res.setdefault("sets_by_target", {})[name] = {
             l: {str(t): summarize_curves(np.stack(acc[l])[:, j], DISTANCES) for j, t in enumerate(TARGETS)} for l in layers}
+        # raw per-document curves [docs, layers, targets, distances] (run_stage saves them as <stage>_per_doc.npz)
+        per_doc = res.setdefault("_per_doc", {"layers": np.asarray(layers)})
+        per_doc[f"{name}__curves"] = np.stack([np.stack(acc[l]) for l in layers], 1).astype(np.float32)
+        per_doc[f"{name}__docs"] = np.asarray(idx)
     # BF16 vs FP32 check on a few documents (normalized curves within 5%)
     ref = to_fp32_reference(X.load_model(cfg, model_id))
     diffs = []

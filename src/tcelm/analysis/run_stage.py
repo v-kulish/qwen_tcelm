@@ -167,6 +167,12 @@ def main(argv=None):
         from tcelm.analysis import jacobians
 
         res = jacobians.influence(cfg, m) if stage in ("influence", "influence_pt") else jacobians.depth_jacobian(cfg, m)
+        per_doc = res.pop("_per_doc", None)
+        if per_doc is not None:  # raw per-document curves (bootstrap CIs over documents)
+            import numpy as np
+
+            np.savez(out.with_name(f"{stage}_per_doc.npz"), **per_doc)
+            res["per_doc_file"] = f"{stage}_per_doc.npz"
         res["provenance"] = env_fingerprint()
         atomic_write_json(out, res)
     elif stage == "probes_f2":  # recompute F2 + its context gain only (FP32 fix, D-036), keeping F1/F3

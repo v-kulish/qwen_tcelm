@@ -1137,3 +1137,33 @@ Implements D-062 Q4 (code prepared by a subagent, agent-reviewed; nothing run on
      published.
 - **Queue:** 30 lines in the priority-4 section of `configs/queues/spark.queue`: download, then 4 stages per id, then
   the report. About 1.5 h wall clock, about 25 min of compute; each job < 10 GB.
+
+### D-065 A-track arm measures: tooling and the H6 protection-check reading (2026-12-05, before any H6 measure)
+Code: `tcelm.analysis.a_track` (stages weights, fit, attn, gate, x4) and `scripts/a_track_report.py`; drafted by a
+subagent and reviewed by the agent.
+- **Review:**
+  - The 19 CPU tests pass.
+  - W_out group norms match an independent recomputation from `tcelm_extra.safetensors`.
+  - Far-mass and sink statistics match an independent naive loop to 1e-6.
+  - The protection-check logic was confirmed on synthetic cases.
+  - `fit` equals `core.run`'s pass 1, and the X4 stage reproduces `retention.run`'s documents, batching and pooling.
+  - A crash in `scripts/e1_tables.py` on non-E1 ids in the cache was fixed.
+- **H6 protection check (prereg §5), fixed now, before H6's export exists:**
+  - **Primary:** each constrained head (6, 7) in each of the 21 Gated DeltaNet layers must have X4's key-side median
+    half-life ≥ 64 tokens. The median is X4's own statistic: pooled over the writes at t0 ∈ {16, 64, 128}, on
+    probe_id (200 documents, X4's draw). "Protection held" if all 42 heads pass; otherwise "protection failed", with
+    the failing heads listed.
+  - **Reported alongside:** the strict reading (the median at each t0 ≥ 64), the median of the 42 heads' medians,
+    and probe_ood. If the primary and strict readings disagree, the report says so for the owner.
+  - Censoring cannot flip the check: a censored write is > 383 tokens.
+- **H4 measures and their comparators:**
+  - X2 at layers 20–28 via N7's lookahead on residual targets, against the 5 seeds' existing `two_timescale.json`.
+    The literal E1 X2 is reported against `s0_2.5B_d` only.
+  - X5 (per-target influence) against `s0_2.5B_d`'s summary.
+  - Attention mass at distance ≥ 128, per attention layer and including the sink key (also shown without it):
+    queries t ≥ 128, the 5 seeds as comparators.
+  - Gate statistics on probe documents, plus the first 2,000 documents (≤ 4,096 tokens) of `val_fwe_clean` and
+    `val_web_raw` for the [512, end) bin.
+  - W_out norms per half-life group (weights only).
+- **R1 isolation:** committed outputs hold per-layer summaries. The exception is H6's constrained heads, which the
+  protection check needs.

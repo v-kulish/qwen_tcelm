@@ -4,9 +4,11 @@ analysis_cache/e1/<model>/ (dynamics.json, retention.json, influence.json, depth
 The narrative and the verdicts are in reports/E1_geometry.md; this file holds the numbers it cites.
 """
 import json
+import re
 from pathlib import Path
 
 CACHE = Path("analysis_cache/e1")
+E1_ID = re.compile(r"s\d+_")  # E1 model ids; A-track arms (a1_h4_2.5B_d, ...) share the cache but not the tables
 TL = [4, 8, 12, 14, 16, 18, 20, 22, 24, 26, 28]
 ATTN = {4, 8, 12, 16, 20, 24, 28}
 MAIN = ["s0_2.5B_d", "s0_10B_d"]
@@ -200,7 +202,7 @@ def main():
     dyn = {m: load(CACHE / m / "dynamics.json") for m in order}
     dyn = {m: d for m, d in dyn.items() if d and d.get("x3_linear_dynamics")}  # models with X3 (X2 tables skip others)
     S += ["### X1: F3 gain over training (k = 8, input = target layer)", ""]
-    xm = sorted([p.name for p in CACHE.iterdir() if (p / "dynamics.json").exists()],
+    xm = sorted([p.name for p in CACHE.iterdir() if (p / "dynamics.json").exists() and E1_ID.match(p.name)],
                 key=lambda s: (s != "s0_init", float(s.split("_")[1][:-1]) if s != "s0_init" else 0, s))
     xd = {m: load(CACHE / m / "dynamics.json") for m in xm}
     rows = [[lt(l)] + [f(g(xd[m], "x1_f3", l, "inself", "8", "gain", "est")) for m in xm] for l in TL]

@@ -17,11 +17,13 @@ G1 (TASK_P6_E1 §10), per (layer, representation in R1, R2-k, R3, R4), on s0_2.5
 """
 import itertools
 import json
+import re
 from pathlib import Path
 
 import numpy as np
 
 CACHE = Path("analysis_cache/e1")
+E1_ID = re.compile(r"s\d+_")  # E1 model ids (not "pairs", not the A-track arms that share the cache)
 OUT = Path("reports")
 FIGS = OUT / "E1_figs"
 GATE_REPS = ["R1", "R2-128", "R2-256", "R2-512", "R3", "R4"]
@@ -39,7 +41,7 @@ def load(p):
 
 def collect():
     models = {}
-    for d in sorted(p for p in CACHE.iterdir() if p.is_dir() and p.name != "pairs") if CACHE.exists() else []:
+    for d in sorted(p for p in CACHE.iterdir() if p.is_dir() and E1_ID.match(p.name)) if CACHE.exists() else []:
         m = {k: load(d / f"{k}.json") for k in ("core", "post", "formatting", "probes", "controls")}
         for v in m.values():
             if isinstance(v, dict):
