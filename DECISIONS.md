@@ -1016,3 +1016,12 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   - The code sync ran over SSH with the cached IP.
   - H4 was added to the H100 queue (`set-queue` with the service account).
   - Run 4 stopped at step 1,383 and resumed there (resume check: LR, data position and optimizer match).
+
+### D-058 follow-up: baseline benchmarks on the internal path (2026-12-05 03:50)
+- **Data:** all five baseline seeds at d2.5B, full task sets, internal path (`reports/eval/s<k>/internal/bench_2p5B.json`).
+- **Agreement with the HF path:**
+  - per-task 5-seed mean differences are −0.0012 … +0.0021 (WinoGrande +0.0021, OpenBookQA and SciQ −0.0012);
+  - the 8-task mean is 0.4624 ± 0.0040 internal vs 0.4626 ± 0.0038 HF.
+- **Reading:** on full sets the two paths agree within a fraction of one seed SD. The 200-item validation's +4
+  WinoGrande items were mostly near-tie flips on a small subset.
+- **Use:** A-track arms are compared with these internal-path numbers, as D-058 says.

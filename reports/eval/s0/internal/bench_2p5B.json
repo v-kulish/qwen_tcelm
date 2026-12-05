@@ -1,0 +1,154 @@
+{
+  "model": "runs/baseline_s0_d2p5B/exports/final_2.49981B_decayed_step002384",
+  "path": "internal (our model code via HFLM)",
+  "limit": 0,
+  "tasks": {
+    "hellaswag": {
+      "metric": "acc_norm",
+      "value": 0.3710416251742681,
+      "stderr": 0.00482096285574976,
+      "all": {
+        "sample_len": 10042,
+        "acc,none": 0.3174666401115316,
+        "acc_stderr,none": 0.0046453934776805005,
+        "acc_norm,none": 0.3710416251742681,
+        "acc_norm_stderr,none": 0.00482096285574976
+      }
+    },
+    "arc_easy": {
+      "metric": "acc_norm",
+      "value": 0.5029461279461279,
+      "stderr": 0.010259605416237738,
+      "all": {
+        "sample_len": 2376,
+        "acc,none": 0.5816498316498316,
+        "acc_stderr,none": 0.010122061470742828,
+        "acc_norm,none": 0.5029461279461279,
+        "acc_norm_stderr,none": 0.010259605416237738
+      }
+    },
+    "arc_challenge": {
+      "metric": "acc_norm",
+      "value": 0.2627986348122867,
+      "stderr": 0.012862523175351397,
+      "all": {
+        "sample_len": 1172,
+        "acc,none": 0.24061433447098976,
+        "acc_stderr,none": 0.012491468532390682,
+        "acc_norm,none": 0.2627986348122867,
+        "acc_norm_stderr,none": 0.012862523175351397
+      }
+    },
+    "piqa": {
+      "metric": "acc_norm",
+      "value": 0.6556039173014145,
+      "stderr": 0.011086521237125654,
+      "all": {
+        "sample_len": 1838,
+        "acc,none": 0.6594124047878128,
+        "acc_stderr,none": 0.011057027540404728,
+        "acc_norm,none": 0.6556039173014145,
+        "acc_norm_stderr,none": 0.011086521237125654
+      }
+    },
+    "winogrande": {
+      "metric": "acc",
+      "value": 0.5067087608524072,
+      "stderr": 0.014051220692330247,
+      "all": {
+        "sample_len": 1267,
+        "acc,none": 0.5067087608524072,
+        "acc_stderr,none": 0.014051220692330247
+      }
+    },
+    "openbookqa": {
+      "metric": "acc_norm",
+      "value": 0.322,
+      "stderr": 0.020916668330019865,
+      "all": {
+        "sample_len": 500,
+        "acc,none": 0.224,
+        "acc_stderr,none": 0.01866399446471086,
+        "acc_norm,none": 0.322,
+        "acc_norm_stderr,none": 0.020916668330019865
+      }
+    },
+    "lambada_openai": {
+      "metric": "acc",
+      "value": 0.30428876382689696,
+      "stderr": 0.006410169885207389,
+      "all": {
+        "sample_len": 5153,
+        "perplexity,none": 49.638006202297696,
+        "perplexity_stderr,none": 2.0277226016971466,
+        "acc,none": 0.30428876382689696,
+        "acc_stderr,none": 0.006410169885207389
+      }
+    },
+    "sciq": {
+      "metric": "acc_norm",
+      "value": 0.718,
+      "stderr": 0.01423652621529138,
+      "all": {
+        "sample_len": 1000,
+        "acc,none": 0.809,
+        "acc_stderr,none": 0.012436787112179482,
+        "acc_norm,none": 0.718,
+        "acc_norm_stderr,none": 0.01423652621529138
+      }
+    }
+  },
+  "versions": {
+    "lm_eval": "0.4.13"
+  },
+  "seconds": 1262.9,
+  "peak_gpu_mem_gb": 4.53,
+  "provenance": {
+    "git": {
+      "commit": "c16bba8984b6012959f4261332ff65dcfd318300",
+      "dirty": true
+    },
+    "container_digest": null,
+    "libraries": {
+      "python": "3.12.3",
+      "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+      "machine": "aarch64",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0",
+      "fla": "0.6.0",
+      "transformers": "5.23.0",
+      "flash_attn": null,
+      "lm_eval": "0.4.13",
+      "numpy": "2.5.5",
+      "tokenizers": "0.23.3",
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device_name": "NVIDIA GB10",
+      "device_capability": [
+        12,
+        1
+      ],
+      "device_count": 1
+    },
+    "hostname": "spark-e63b",
+    "driver": "580.173.02",
+    "torch_build": {
+      "version": "2.14.0+cu130",
+      "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+      "cuda": "13.0"
+    },
+    "argv": [
+      "/home/dianegative/qwen_tcelm/src/tcelm/eval/run.py",
+      "bench-internal",
+      "--model",
+      "runs/baseline_s0_d2p5B/exports/final_2.49981B_decayed_step002384",
+      "--config",
+      "reports/baseline_s0/branch_d2p5B/config.resolved.yaml",
+      "--batch-size",
+      "16",
+      "--out",
+      "reports/eval/s0/internal/bench_2p5B.json"
+    ],
+    "finished_at": "2026-12-05T02:56:08"
+  }
+}
