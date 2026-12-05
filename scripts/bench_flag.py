@@ -7,12 +7,15 @@
 - Per-task rule (kept): a task with z < -2 against the seeds is a regression.
 - Mean-based flag (D-062): flag if the 8-task mean has z < -2, or z < -1.5 with at least 7 of 8 tasks below the
   baseline mean.
+- Per task also t on 4 df = z / sqrt(1.2) (a new observation against a 5-seed mean and SD) and its one-sided p
+  (D-066); the report states the number of task x arm comparisons made so far.
 """
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.stats import t as student_t
 
 
 def check(arm_path: str, internal: bool = False) -> dict:
@@ -23,8 +26,10 @@ def check(arm_path: str, internal: bool = False) -> dict:
     per = {}
     for t in tasks:
         v = np.array([b[t]["value"] for b in base])
-        per[t] = {"arm": arm[t]["value"], "base_mean": float(v.mean()), "base_sd": float(v.std(ddof=1)),
-                  "z": float((arm[t]["value"] - v.mean()) / v.std(ddof=1))}
+        z = float((arm[t]["value"] - v.mean()) / v.std(ddof=1))
+        tt = z / np.sqrt(1.0 + 1.0 / len(v))
+        per[t] = {"arm": arm[t]["value"], "base_mean": float(v.mean()), "base_sd": float(v.std(ddof=1)), "z": z,
+                  "t_df4": float(tt), "p_one_sided": float(student_t.cdf(-abs(tt), len(v) - 1))}
     means = np.array([np.mean([b[t]["value"] for t in tasks]) for b in base])
     am = float(np.mean([arm[t]["value"] for t in tasks]))
     z = float((am - means.mean()) / means.std(ddof=1))

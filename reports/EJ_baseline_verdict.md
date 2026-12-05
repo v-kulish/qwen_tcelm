@@ -1,6 +1,8 @@
 # EJ: is the baseline sequence dynamics conservative? Baseline verdict (2026-12-05)
 
 > **Status: complete for the baseline half. Verdict: CONSERVATIVE** (`docs/prereg/EJ_conservative_dynamics.md` §5).
+> - **Scope of the call (D-066):** conservative (gradient-like) in whitened coordinates. In raw coordinates layer 28
+>   reads "mixed" (ρ 0.41–0.43), so the claim depends on the coordinates.
 > - Every X3 layer (4–28) of all 9 trained checkpoints is gradient-like. ρ(A₁ − I) is 0.088–0.294, and every 95% CI
 >   excludes the shuffled control (0.029–0.030).
 > - The interpretation rule never overturns the call: ρ(A₁) ≤ 0.560. The rule needs ≥ 0.6.

@@ -102,3 +102,19 @@ position. They will be added as an addendum (`scripts/a_track_report.py h4`).
 
 **Files:** `reports/h4_a1/h4_sc_per_position.json`, `reports/h4_a1/te_readout.json`, `reports/h4_a1/te_h4_a1.png`,
 `reports/eval/a_track/*_ah4.json`.
+
+## Reading for the record (planning agent's answers of 2026-12-05 evening; D-066)
+- **The register is used but redundant.**
+  - The gate opens with position, and every half-life group is used, with the short ones (16–32 tokens) dominating
+    the write.
+  - The layer-24 document share rises but is back to baseline by layer 28.
+  - The X2 gap and the far-distance attention are unchanged.
+  - That is consistent with A1: the model already carries the slow context, so an explicit lane mostly duplicates it.
+- **The early-position gain is within noise.** No per-position bin exceeds its 2 SD threshold; [0, 32) is −0.00059
+  against 0.00083. The gate-vs-gain pattern is unexplained and inside noise; no interpretation is built on it.
+- **The LAMBADA regression is weak evidence.**
+  - z −3.45 is t −3.15 on 4 df (one-sided p ≈ 0.017).
+  - Across the ≈ 32 task × arm comparisons so far (H1–H4 × 8 tasks), a value this extreme appears by chance about 43%
+    of the time. It stays on record as a flag and is not acted on.
+- **No direct follow-up.** The open question H4 leaves is whether the register freed capacity that training did not
+  reuse, or was purely redundant. Capacity checks C-1 and C-2 answer it (A-track amendment of 2026-12-05 evening).

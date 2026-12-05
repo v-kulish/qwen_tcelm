@@ -37,7 +37,8 @@ when they are decided; never weaken one without a recorded decision.
 - **TE readout** with its seed band and the frozen shape descriptor (`scripts/te_readout.py`). A shrinking bpb gap
   across training stages is not catching up; read gaps in token terms.
 - **Benchmarks:**
-  - per-task rule (z < −2 = regression);
+  - per-task rule (z < −2 = regression), with each task also reported as t on 4 df (z / √1.2) and its one-sided p,
+    and the cumulative number of task × arm comparisons stated [D-066];
   - the **mean-based flag**: 8-task mean z < −2, or z < −1.5 with ≥ 7 of 8 tasks below the mean
     (`scripts/bench_flag.py`, `--internal` for D-058 exports). A flag, not a gate.
 - **Pairing check:** the decay-branch gradient spike at step 2,045.
