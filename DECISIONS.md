@@ -1204,3 +1204,26 @@ Source: the planning agent's answers (owner decisions).
     disk stays free. After P6, P9 and P11, delete all but `post-anneal` and the checkpoints the report names.
 - **H5:** stays dropped (D-059).
 - **Budget:** H1–H4 + H6 ≈ 40 GPU-h of the ≈ 39 committed. Nothing more is committed until the next-round plan.
+
+### D-067 Capacity checks C-1/C-2: implementation review, and a numerical note on linear_scan (2026-12-05)
+- **Code:** `tcelm.analysis.capacity` and `scripts/capacity_report.py`, drafted by a subagent and reviewed by the
+  agent against the A-track amendment of 2026-12-05 evening.
+  - **Ablation and substitution:** the mean ablation replaces the `o_proj` input; the substitution replaces the
+    attention output before the gate.
+  - **GQA:** query head h uses KV head h // 4. With q = 0, the attention kernel reproduces the uniform substitution
+    exactly.
+  - **Speed:** a prefix cache, bitwise-equal to the full forward on CPU, with the register recomputed for conditions
+    below layer 15.
+  - **Readout:** the rules are implemented as written.
+  - **Tests:** 20 CPU tests pass. The GPU BF16 prefix-cache test runs as its own queue job, and every C-1/C-2 job
+    requires it to pass.
+  - **Budget cut** (within the amendment): head-level conditions use 200 documents per set. That gives ≈ 111 min in
+    total, against ≈ 158 min at 500.
+  - **Extra diagnostic:** an identity condition (the unmodified suffix, stacked) measures the numerical noise floor.
+  - Per-head values stay in `analysis_cache`; the committed report holds per-layer summaries (R1 isolation).
+- **Numerical note (no design change):** `tcelm.e2.residual_target.linear_scan` computes the decay products in
+  float32, but under autocast its `bmm` and output run in BF16.
+  - So H4's register EMAs (and H3's R2-A running mean) carry ≈ 0.2–0.4% relative rounding, identically in training
+    and inference.
+  - The half-lives are not distorted: γ is never rounded.
+  - The C-2 averages turn autocast off.
