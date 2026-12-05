@@ -1,0 +1,99 @@
+{
+  "ckpt": "runs/e2_h3_r2a_ctrl_d2p5B/exports/final_2.49981B_decayed_step002384",
+  "protocol": "packed",
+  "sets": {
+    "val_fwe_small": {
+      "loss": 2.7946584796383864,
+      "bpb": 0.8799851709513449,
+      "tokens": 10005037,
+      "bytes": 45840213.0
+    },
+    "val_cosmo_small": {
+      "loss": 1.8768032748615744,
+      "bpb": 0.5212908599647806,
+      "tokens": 10000408,
+      "bytes": 51943463.0
+    },
+    "val_web_raw_small": {
+      "loss": 2.9883109385504336,
+      "bpb": 0.9310687396661508,
+      "tokens": 10001102,
+      "bytes": 46309110.0
+    }
+  },
+  "seconds": 161.2,
+  "peak_gpu_mem_gb": 5.3,
+  "provenance": {
+    "git": {
+      "commit": "6c570c6398e2e1706c2f727faf96236c7b05a34b",
+      "dirty": true
+    },
+    "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+    "libraries": {
+      "python": "3.12.3",
+      "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+      "machine": "x86_64",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0",
+      "fla": "0.6.0",
+      "transformers": "5.23.0",
+      "flash_attn": null,
+      "lm_eval": "0.4.13",
+      "numpy": "2.5.5",
+      "tokenizers": "0.23.3",
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device_name": "NVIDIA H100 80GB HBM3",
+      "device_capability": [
+        9,
+        0
+      ],
+      "device_count": 1
+    },
+    "hostname": "tcelm-a",
+    "driver": "580.196.07",
+    "torch_build": {
+      "version": "2.14.0+cu130",
+      "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+      "cuda": "13.0"
+    },
+    "argv": [
+      "/mnt/tcelm/repo/src/tcelm/eval/run.py",
+      "internal",
+      "--ckpt",
+      "runs/e2_h3_r2a_ctrl_d2p5B/exports/final_2.49981B_decayed_step002384",
+      "--sets",
+      "val_fwe_small",
+      "val_cosmo_small",
+      "val_web_raw_small",
+      "--no-long",
+      "--no-ece",
+      "--no-freq",
+      "--compile",
+      "--out",
+      "runs/_eval_h100/s0/loadercheck_e2h3.json"
+    ],
+    "finished_at": "2026-12-05T09:34:07"
+  },
+  "vs_trainer_last_val": {
+    "step": 2384,
+    "sets": {
+      "val_fwe_small": {
+        "export": 2.7946584796383864,
+        "trainer": 2.7946542400203325,
+        "diff": 4.239618053958338e-06
+      },
+      "val_cosmo_small": {
+        "export": 1.8768032748615744,
+        "trainer": 1.876791503091328,
+        "diff": 1.1771770246360447e-05
+      },
+      "val_web_raw_small": {
+        "export": 2.9883109385504336,
+        "trainer": 2.9883219556908913,
+        "diff": -1.1017140457703078e-05
+      }
+    },
+    "max_abs_diff": 1.1771770246360447e-05
+  }
+}
