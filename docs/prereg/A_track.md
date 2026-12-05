@@ -160,3 +160,66 @@ idea.
   - one descriptive line on the curve's shape: head start / durable / late bloomer / cost;
   - a row in `reports/te_summary.md`.
 - **Timing:** no A-track arm (H4, H6) has results yet.
+
+## Amendment 2026-12-05 12:59: late-bloomer extension for H4 and H6; TE shape descriptors frozen (owner)
+**Source:** the planning agent's answers of 2026-12-05 (§1, Q8), owner decisions.
+
+**Timing:** committed while H4 was at trunk step ≈ 661. Its step-1,000 trunk eval was not yet logged, so H4 uses
+both criteria (a) and (b), as does H6. No H4 metric was inspected before this commit.
+
+### Late-bloomer extension
+
+**Trigger:** the arm's D-057 verdict is neutral, and at least one of (a) or (b) holds.
+
+**(a) Trunk trend.**
+- Definitions:
+  - d(s) = arm bpb − baseline mean on `val_fwe_small` at trunk step s;
+  - improvement I = d(1,000) − d(1,907).
+- Seeds: for each seed k, c_k = d_k(1,000) − d_k(1,907), with d_k against the 5-seed mean.
+  - Seed 0 at step 1,907 is interpolated linearly in log tokens between its evals at steps 1,750 and 2,000 (its 10B
+    run has no eval at 1,907). The value is 0.92705.
+- **Trigger:** I > 2 · SD(c_k).
+- Computed now from baseline data only: c_k = +0.00001, −0.00077, +0.00033, −0.00036, +0.00079; SD 0.00060, so the
+  **threshold is I > 0.00121 bpb**.
+
+**(b) Late-position gain.**
+- On at least one primary set, the arm's per-position bpb (S-c bins) is below the 5-seed mean by more than 2 × the
+  seeds' per-bin SD in [128, 512) or [512, end).
+- On the same set, [0, 32) must show no gain of that size.
+- Thresholds (2 × per-bin SD, 5 seeds at d2.5B):
+
+  | Set | [0, 32) | [128, 512) | [512, end) |
+  |---|---|---|---|
+  | `val_fwe_clean` | 0.00083 | 0.00108 | 0.00115 |
+  | `val_web_raw` | 0.00156 | 0.00123 | 0.00132 |
+
+**Action:** continue the arm from its step-1,907 trunk checkpoint with the baseline's d5B protocol.
+- The checkpoint is a stop-step milestone, which the prune step never deletes (verified for runs 4 and H3).
+- Trunk to step 3,815, then decay from 3,815 to step 4,769 (`configs/train/branches/decay_5B.yaml`: 954 decay
+  steps, the "final 20%" rule). That is ≈ 3.0B more tokens, ≈ 8 GPU-h.
+- **Comparator:** the 3 baseline seeds at d5B, per-document bpb.
+  - Means: 0.84066 (`val_fwe_clean`), 0.88187 (`val_web_raw`).
+  - T₅ = 2 × SD = **0.00061** and **0.00099**.
+  - The D-057 verdict rules apply at 5B with these thresholds.
+- The TE readout is reported for the extended run.
+
+**Budget:** counts against the H7 reserve. One extension is pre-approved; the owner is notified at launch.
+
+### TE shape descriptors (Q8)
+
+`shape()` in `scripts/te_readout.py` is frozen as committed in a2124c6, before H4's TE is computed. It stays
+descriptive.
+- **Inputs:** the arm's trunk points on `val_fwe_small` that have both a TE and a band; at least 3 are needed.
+- **Summaries:**
+  - early = the mean TE of the first two points; late = the mean of the last two;
+  - trend = the change in a linear fit of TE on log tokens across the trunk. "Rising" if > +0.01, "falling" if
+    < −0.01, else "flat".
+- **Shapes, checked in order:**
+  1. "below the band at every point: cost" — every TE is below the band's lower edge;
+  2. "head start" — early > the band's upper edge (mean of the first two), and late < early and ≤ the upper edge
+     (mean of the last two);
+  3. "late bloomer" — late > the upper edge (last two) and early ≤ the upper edge (first two);
+  4. "durable" — late ≥ early and late > the upper edge (last two);
+  5. "ends below the band: cost" — late < the lower edge (last two);
+  6. otherwise "inside the band: no clear effect at trunk resolution".
+- The baseline at step 1,907 stays the 4-seed mean.
