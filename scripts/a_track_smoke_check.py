@@ -25,7 +25,7 @@ cfg = load_config(str(run / "config.resolved.yaml"))
 m = TCELM(cfg.model, init_seed=None)
 C.load_checkpoint(ck, m, optimizer=None, restore_rng=False)
 w_out = float(m.ctx_register.w_out.weight.norm()) if m.ctx_register is not None else None
-slow_ok = None
+slow_ok, slow_detail = None, None
 if cfg.model.slow_heads.enabled:  # H6: the trained model's constrained heads still get exactly the constants
     from tcelm.model.model import GatedDeltaNet
 
@@ -47,10 +47,18 @@ with tempfile.TemporaryDirectory() as td:
     cos = float(torch.nn.functional.cosine_similarity(a, b, dim=-1).mean())
     if cfg.model.slow_heads.enabled:
         hs = list(sh.heads)
-        slow_ok = bool(torch.all(seen["g"][:, hs] == -math.log(2.0) / sh.half_life)
-                       and float(seen["beta"][:, hs].max()) <= sh.beta_scale)
+        g_hs, b_hs = seen["g"][:, hs], seen["beta"][:, hs]
+        g_ref = torch.tensor(-math.log(2.0) / sh.half_life, dtype=g_hs.dtype, device=g_hs.device)
+        # compare in the tensors' own precision (fp32): beta = beta_scale * sigmoid(b) equals fp32(0.1) when sigmoid
+        # rounds to 1, which is a hair above the Python float 0.1
+        b_ref = torch.tensor(sh.beta_scale, dtype=b_hs.dtype, device=b_hs.device)
+        slow_detail = {"g_unique": sorted({float(x) for x in g_hs.unique()[:4]}), "g_ref_fp32": float(g_ref),
+                       "beta_max": float(b_hs.max()), "beta_min": float(b_hs.min()), "beta_ref_fp32": float(b_ref),
+                       "other_heads_beta_max": float(seen["beta"][:, [h for h in range(seen["beta"].shape[1])
+                                                                       if h not in hs]].max())}
+        slow_ok = bool(torch.all(g_hs == g_ref) and bool(b_hs.max() <= b_ref))
 res = {"steps": len(T), "finite": finite, "first_loss": T[0]["loss"], "last_loss": T[-1]["loss"], "checkpoint": str(ck),
-       "ctx_register_w_out_norm": w_out, "slow_heads_constants_ok": slow_ok, "export_hf_complete": meta.get("hf_complete"), "export_reload_cos": cos,
+       "ctx_register_w_out_norm": w_out, "slow_heads_constants_ok": slow_ok, "slow_heads_detail": slow_detail, "export_hf_complete": meta.get("hf_complete"), "export_reload_cos": cos,
        "median_tok_s": sorted(r["tokens_per_s"] for r in T[2:])[len(T[2:]) // 2] if len(T) > 3 else None}
 res["pass"] = bool(finite and (w_out is None or w_out > 0) and slow_ok is not False and cos > 0.999
                    and T[-1]["loss"] < T[0]["loss"])

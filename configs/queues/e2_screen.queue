@@ -41,3 +41,11 @@ configs/train/a_track/h4_a1_d2p5B.yaml a1_ctx_register_d2p5B --resume-from runs/
 @cmd eval_a1_ctx_register scripts/eval_h100.sh a1_ctx_register_d2p5B 0 ah4
 @cmd prune_a1_ctx_register scripts/p6_prune.sh a1_ctx_register a1_ctx_register_d2p5B
 @cmd h4_verdict scripts/e2_gate.sh verdict ah4
+# H6 (A-track prereg §5): A-2 protected slow DeltaNet heads (heads 6-7: half-life 256, beta <= 0.1), d2.5B single seed
+# (D-057). Benchmarks on the internal path (hf_complete false). Before its verdict is read as a test of the idea, the X4
+# "protection held" check runs on the decayed checkpoint (Spark).
+configs/train/a_track/h6_a2.yaml a2_slow_heads train.stop_at_step=1907
+configs/train/a_track/h6_a2_d2p5B.yaml a2_slow_heads_d2p5B --resume-from runs/a2_slow_heads/checkpoints/step_001907
+@cmd eval_a2_slow_heads scripts/eval_h100.sh a2_slow_heads_d2p5B 0 ah6
+@cmd prune_a2_slow_heads scripts/p6_prune.sh a2_slow_heads a2_slow_heads_d2p5B
+@cmd h6_verdict scripts/e2_gate.sh verdict ah6
