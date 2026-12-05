@@ -582,8 +582,8 @@ and in `reports/E2_final.md`.
      0.20–0.24 at the last layer in all 7 models.
    - In raw coordinates the document component looks larger: E1's within-document cosine of late states is 0.41–0.46,
      against ≤ 0.004 across documents.
-   - Both views describe the same states; whitening removes the few high-variance directions that dominate the raw
-     cosine.
+   - Both views describe the same states. A plausible reading, not tested here, is that a few high-variance directions
+     carry most of the raw cosine and lose that weight after whitening.
 2. **The residual is not closer to first-order Markov, and the slow real eigenvalues do not vanish** (§2.7). Only the
    near-persistent tail (|λ| > 0.9) vanishes.
 3. **The opening does not anchor context in our models** (§3).
