@@ -77,7 +77,8 @@ noise.
 | ARC-Challenge | 0.2722 | 0.2725 ± 0.0123 | −0.03 |
 | **8-task mean** | 0.4596 | 0.4624 ± 0.0040 | −0.71 (5 of 8 tasks below the mean; no mean flag) |
 
-- **LAMBADA fails the per-task rule:** about 85 fewer of 5,153 final words predicted, and its perplexity is 52.4.
+- **LAMBADA fails the per-task rule:** about 85 fewer of 5,153 final words predicted. Its perplexity is 52.4, above
+  all five seeds (46.9–51.6 on the internal path).
   LAMBADA asks for the last word of a passage that only its broad context determines. That is the kind of prediction a
   context register might help or hurt, and here it hurts.
 - The internal path agrees with the HF path on LAMBADA for the baseline seeds (mean difference −0.0001), so the drop
