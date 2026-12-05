@@ -1049,3 +1049,42 @@ The report, its metrics and figures were drafted by a subagent from the stage ou
   - queue X1 on the SmolLM2 intermediate checkpoints (conditional on N10, owner decisions of 2026-12-04), or drop it;
   - N10 outputs record `dirty: true` because of an untracked calibration JSON at run time; no source under
     `src/tcelm` changed (commit 3a764bc).
+
+### D-062 Owner answers to the 2026-12-05 handout (2026-12-05 13:15)
+Source: the planning agent's answers of 2026-12-05 (owner decisions).
+- **Q1, round 2:** closed (E2_round2 note of 13:15). The R2-A k_cal job was dropped before it started.
+- **Q2, E2:** stopped; H9 not approved.
+  - Write `reports/E2_final.md`.
+  - Write EJ's baseline-dynamics verdict from the existing E1 and A1 numbers. EJ's learned-field half is dropped. CPU
+    only.
+- **Q3, H100:** the VM stops after H6. The only exceptions are a triggered H7 (a candidate) or a triggered
+  late-bloomer extension.
+- **Q4, X1:** reduced, on the Spark after E7 phase B, priority 4.
+  - Model: SmolLM2-360M intermediate checkpoints.
+  - Measures: last-layer μ_doc share, lookahead at k = 1, last-layer mean influence distance.
+  - Question: do lookahead and influence distance grow with training tokens, or only with model size?
+- **Q5, H6:** proceed after H4. The X4 "protection held" check stays required before H6's verdict is read as a test of
+  the idea.
+- **Q6, standing rule for any dose-controlled auxiliary target:**
+  1. Calibrate the target's own λ_ref (frozen-baseline method, median per 4-sequence micro-batch, all backbone
+     parameters, dose 0.07).
+  2. Measure its own k_cal (256-sequence global ÷ median) at the calibration checkpoint.
+  3. Set D* = 0.07 × that k_cal.
+  4. Cap λ at 4 × its own λ_ref, never another target's.
+  5. Run a 300-step controller check before the main run.
+- **Q7, R1 reader:** waiting for the owner to start it.
+- **Q8, TE shape descriptors:** frozen (A-track amendment of 12:59), descriptive. The 4-seed baseline at step 1,907
+  stays.
+- **Q9, benchmark no-regression flag** for later arms. It is a flag, not a gate.
+  - Flag if the 8-task mean has z < −2 against the baseline seeds, or z < −1.5 with at least 7 of 8 tasks below the
+    baseline mean.
+  - H3 is flagged retroactively (z −1.65, 7 of 8); its verdict stays neutral. The per-task rule is kept.
+- **Q10:** store per-document values in N8-type runs; parallel streams for the pre-stop fetch.
+- **Late-bloomer extension for H4 and H6:** A-track amendment of 12:59. One extension is pre-approved from the H7
+  reserve, with the owner notified at launch.
+- **Spark sharing with the Prelude 9B study (another agent session):**
+  - one GPU job at a time across both projects;
+  - Prelude jobs go through this queue runner, or take its lock file;
+  - start only after ≥ 45 GB has been free for 3 minutes, at OOM score +300;
+  - priority: (1) H100-gating jobs, (2) E7 phase B, (3) Prelude, (4) X1-SmolLM2;
+  - Prelude keeps at most 3 checkpoints on disk.

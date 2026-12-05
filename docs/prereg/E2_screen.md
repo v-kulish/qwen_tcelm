@@ -456,3 +456,15 @@ rest on the owner's delegation. This supersedes:
   - one descriptive line on the curve's shape: head start / durable / late bloomer / cost;
   - a row in `reports/te_summary.md`.
 - **Timing:** run 3 (H1) is evaluated retroactively. Run 4 (H2) was **in progress** when this was added (trunk at step ≈ 355 of 1,907); it gets the readout when it lands. H3 has no results yet.
+
+### 2026-12-05 13:15: E2 closed (owner)
+- **Verdicts:** H1 (run 3) negative; H2 (run 4) and H3 (round 2, R2-A) neutral. All three are above all five baseline
+  seeds on both primary sets, and the cost tracks the realized dose.
+- **Closed:** E2 stops. H9 (E2-PC) is not approved, and no further E2 run is planned. The final report is
+  `reports/E2_final.md`.
+- **TE methods note:**
+  - Run 3's trunk bpb gap against seed 0 halved from step 500 to 1,500 (+0.0071 → +0.0031), while its trunk TE stayed
+    flat at ≈ 0.96.
+  - The baseline's slope per unit log tokens fell at the same rate (0.24 → 0.10 bpb). A shrinking bpb gap is not
+    catching up.
+  - A gap between arms is read in token-equivalent terms, not in raw bpb across training stages.

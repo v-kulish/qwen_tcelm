@@ -137,3 +137,18 @@ Everything else (targets, comparisons, thresholds) is unchanged.
   R2-A is queued on the Spark (`e2cal_r2a_kcal64`).
 - **Unaffected:** R2-A's median per-micro-batch ratio (0.151) and its λ_ref = 0.463 are per-micro-batch quantities
   and stand.
+
+## Note 2026-12-05 13:15: round 2 closed (owner)
+**R2-A at its preregistered trunk dose was not tested:** the H3 controller was capped at round 1's λ_ref. Round 2
+closed on three grounds:
+- **(i) No lookahead to add.** A1 finds no predictable lookahead beyond the running mean at k ≥ 4, in 7 models up to
+  2B parameters. R2-A's target is exactly that residual.
+- **(ii) Cost follows dose.** Cost tracks the realized dose across H1–H3, with no gain in any position bin.
+- **(iii) No gain at D*.** H3's decay at D* moved its decayed TE to the band's lower edge, not above it.
+
+**Kept in the record:**
+- the R2-A calibration (λ_ref = 0.463; `s0_2.0B_s_r2a-block16_L24.json`);
+- the correction of 13:10.
+
+The 256-sequence k_cal measurement had not started, so it was dropped. R2-B, the round-2 shuffled control and H9
+(E2-PC) do not run.
