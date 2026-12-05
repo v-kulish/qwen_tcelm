@@ -1088,3 +1088,20 @@ Source: the planning agent's answers of 2026-12-05 (owner decisions).
   - start only after ≥ 45 GB has been free for 3 minutes, at OOM score +300;
   - priority: (1) H100-gating jobs, (2) E7 phase B, (3) Prelude, (4) X1-SmolLM2;
   - Prelude keeps at most 3 checkpoints on disk.
+
+### D-063 EJ baseline verdict: choices the prereg leaves open (2026-12-05)
+`reports/EJ_baseline_verdict.md` (drafted by a subagent from the existing X3 / N7 / N10 numbers; agent-checked against
+`analysis_cache/e1/<model>/dynamics.json`). **Verdict: CONSERVATIVE**: 99 of 99 layer × checkpoint cells are
+gradient-like, and every CI excludes the shuffled control.
+- **Decision layers:** 24 (E2's layer, E1's primary) and 26 (E1's alternate). All 11 X3 layers are reported.
+- **Learned-field half dropped (D-062):** §5's fallback applies, so the decision rests on the baseline object alone.
+  The prereg lists that fallback for "no h = 1 head" or "screen not run"; it is applied here to the owner's drop.
+- **Rule mechanics:** bands are read from the CI bounds; the interpretation rule uses the point value of ρ(A₁). No
+  cell changes either way.
+- **Scope:**
+  - `s0_init` is reported as "mixed", by the literal rule (ρ(A₁) 0.67–0.68 with A₁ ≈ 0).
+  - Seeds beyond the prereg's list are robustness checks. N10 counts as replication without band calls (no CI, no
+    shuffled control).
+  - D = ‖A₁‖/‖J‖ was derived as ρ(J)/ρ(A₁), which is exact; it has no CI.
+- **Not computed** (would need Spark time; not queued): eigenvalue-split ranges and the N7 residual decomposition at
+  layers 14, 18, 22, 26; N7 for `s1_5B_d`, `s2_5B_d`; CIs for the secondary operator statistics.

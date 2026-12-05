@@ -426,3 +426,14 @@ per target:
   (7–11×) but not on probe_ood (0.8–1.0).
 - Mean influence distance grows with model size: SmolLM2 5.2 → 10.8 → 14.4 tokens, Qwen3.5 4.9 → 6.6 (probe_ood).
   Ours is the most local (3.1–3.3).
+
+## Erratum 2026-12-05 (found while writing the EJ verdict; numbers unchanged, text ranges corrected)
+- **"X3 is the same in seeds 1–4 to ±0.01":** this holds at layers 4–8 and 20–28 only. At layers 12–18 the 2.5B seeds
+  spread up to 0.055 in ρ(J) and 0.078 in ρ(A₁).
+- **Stated ranges narrower than the tables:**
+  - ρ(A₁) at layers 14–18 is 0.367–0.460 (the text said 0.39–0.42);
+  - at layers 4–8 it is 0.447–0.560 (text: 0.49–0.56);
+  - the complex eigenvalue share is 11–57% depending on the layer (text: 30–55%).
+- **Raw coordinates:** in raw (unwhitened) PCA-256 coordinates, layer 28's ρ is 0.41–0.43, inside EJ's "mixed" range.
+  The "gradient-like" call at layer 28 holds in whitened coordinates. There is no raw CI or shuffled control.
+- Details: `reports/EJ_baseline_verdict.md`.
