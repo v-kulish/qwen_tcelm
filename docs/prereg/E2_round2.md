@@ -106,3 +106,22 @@ Everything else (targets, comparisons, thresholds) is unchanged.
   - The controller state lives in the aux module's buffers, so it is saved and restored with checkpoints.
 - **Smoke test (P5)** on the Spark before launch: `configs/train/e2/h3_smoke.yaml`, checked by
   `scripts/h3_smoke_check.py`.
+
+## Note 2026-12-05 05:40: R2-A's own λ calibration (§3), measured while H3 runs (no H3 result inspected)
+- **Why now:** H3 runs with round 1's λ_ref = 0.0952 as its controller's upper bound. §3's per-variant calibration
+  for R2-A had not been run (agent's omission).
+- **Measurement:** frozen-baseline method at `s0_2.0B_s`, R2-A head from `configs/train/e2/h3_r2a.yaml` without the
+  controller, 400 head steps, 16 micro-batches of 4 sequences
+  (`reports/e2_lambda_calibration/s0_2.0B_s_r2a-block16_L24.json`):
+  - median per-micro-batch ratio (all backbone parameters): **0.151** (round 1's design: 0.736);
+  - ratio of the mean gradients (64 sequences): 0.100;
+  - global ÷ median: **0.66** (round 1's k_cal: 1.57);
+  - cos of the mean gradients: +0.03.
+- **So:**
+  - R2-A's own λ_ref = 0.07 / 0.151 = **0.463**, 4.9× round 1's.
+  - With R2-A's own global ÷ median ratio, the global-batch equivalent of 0.07 is 0.07 × 0.66 ≈ **0.046**, not 0.110.
+- **H3 so far:** its logged dose per unit λ (global batch, backbone) is 0.10–0.20 over steps 100–500.
+  - Its λ reaches the cap 0.0952 near step 1,100, and its dose stays ≈ 0.01–0.02.
+  - The preregistered flag will trigger.
+- **Decision:** whether to continue H3 or relaunch it with R2-A's own λ_ref (and which D*) is the owner's /
+  planning agent's.
