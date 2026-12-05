@@ -35,7 +35,8 @@ DEC_POINTS = {"2p5B": (2384, [0, 1, 2, 3, 4]), "5B": (4769, [0, 1, 2]), "10B": (
 ARMS = {"h1_run3": ("reports/e2/e2_r3_main_lref/metrics.jsonl", "reports/eval/e2/docval_e2r3.json"),
         "h2_run4": ("reports/e2/e2_r4_main_low/metrics.jsonl", "reports/eval/e2/docval_e2r4.json"),
         "h3_r2a": ("reports/e2/e2_h3_r2a_ctrl/metrics.jsonl", "reports/eval/e2/docval_e2h3.json"),
-        "h4_a1": ("reports/a_track/a1_ctx_register/metrics.jsonl", "reports/eval/a_track/docval_ah4.json")}
+        "h4_a1": ("reports/a_track/a1_ctx_register/metrics.jsonl", "reports/eval/a_track/docval_ah4.json"),
+        "h6_a2": ("reports/a_track/a2_slow_heads/metrics.jsonl", "reports/eval/a_track/docval_ah6.json")}
 
 
 def trunk_evals(path: str, max_step: int = 10 ** 9) -> dict:

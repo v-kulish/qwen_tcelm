@@ -230,6 +230,9 @@ s_c_e2r4_d2p5B .venv/bin/python -m tcelm.analysis.doc_bpb sc e2_r4_d2p5B runs/e2
 e2cal_r2a .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux residual_block --run-config configs/train/e2/h3_r2a.yaml
 # H3 post-run: per-position bpb and paired documents vs seed 0 (priority over E7 phase B, master plan v2 §4)
 s_c_e2h3_d2p5B .venv/bin/python -m tcelm.analysis.doc_bpb sc e2_h3_d2p5B runs/e2_h3_r2a_ctrl_d2p5B/exports/final_2.49981B_decayed_step002384
+# H6 (A-2 protected slow heads) prerequisites (A-track prereg §6): GPU tests of the slow heads, then a 100-step smoke
+test_slow_heads_gpu .venv/bin/python -m pytest tests/test_slow_heads.py -q
+s_h6_smoke bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/a_track/h6_smoke.yaml && .venv/bin/python scripts/a_track_smoke_check.py runs/a2_smoke'
 n10_check_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model check ours_2.5B_d
 n10_states_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model states ours_10B_d
 n10_n7_probe_ood_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model n7 ours_10B_d probe_ood

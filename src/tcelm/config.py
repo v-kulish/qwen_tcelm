@@ -37,6 +37,18 @@ class ContextRegisterConfig:
 
 
 @dataclass
+class SlowHeadsConfig:
+    """A-track A-2 (H6, docs/prereg/A_track.md §5): protected slow Gated DeltaNet heads. In every Gated DeltaNet layer
+    the listed value heads (0-based) get a constant, input-independent decay g = -ln 2 / half_life per token (their
+    A_log, dt_bias and in_proj_a rows are then unused) and a capped write strength beta = beta_scale * sigmoid(b).
+    Everything else (keys, values, output gate and norm) is unchanged. Disabled for the baseline."""
+    enabled: bool = False
+    heads: list = field(default_factory=lambda: [6, 7])
+    half_life: float = 256.0
+    beta_scale: float = 0.1
+
+
+@dataclass
 class LogitPriorConfig:
     """E5 hook: logits += beta * log p0(w); p0 from unigram counts. Disabled for the baseline."""
     enabled: bool = False
@@ -89,6 +101,8 @@ class ModelConfig:
     extra_mlp_params: int = 0
     # A-track A-1 context register (H4); off for the baseline (no module is built)
     context_register: ContextRegisterConfig = field(default_factory=ContextRegisterConfig)
+    # A-track A-2 protected slow DeltaNet heads (H6); off for the baseline
+    slow_heads: SlowHeadsConfig = field(default_factory=SlowHeadsConfig)
 
     def layer_types(self) -> list[str]:
         p = self.layer_pattern

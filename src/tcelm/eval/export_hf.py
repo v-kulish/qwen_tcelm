@@ -97,7 +97,8 @@ def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bf
         from safetensors.torch import save_file
 
         save_file(extras, str(out / "tcelm_extra.safetensors"))
-    hf_complete = not any(k.startswith(FORWARD_EXTRAS) for k in extras)
+    # H6 slow heads change the DeltaNet gates, which HF's Qwen3.5 code computes itself: not reproducible in HF either
+    hf_complete = not any(k.startswith(FORWARD_EXTRAS) for k in extras) and not mc.slow_heads.enabled
     (out / "tcelm_export.json").write_text(json.dumps({"dtype": str(dtype), "hf_complete": hf_complete,
                                                        "extra_keys": len(extras), **(meta or {})}, indent=2))
     return out

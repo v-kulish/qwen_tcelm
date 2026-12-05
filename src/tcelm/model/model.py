@@ -152,6 +152,11 @@ def dn_gates_f(a, b, A_log, dt_bias):
     return g, beta
 
 
+def slow_heads_f(g, beta, mask, g_const: float, beta_scale: float):
+    """H6 (A-2): constant decay and capped write strength on the masked value heads; g, beta: (n, Hv) fp32."""
+    return torch.where(mask, torch.full_like(g, g_const), g), torch.where(mask, beta * beta_scale, beta)
+
+
 def set_compile(on: bool):
     _COMPILE["on"] = on
     if on:
@@ -267,6 +272,14 @@ class GatedDeltaNet(nn.Module):
         self.in_proj_zba = FusedProjection(self, ["in_proj_z", "in_proj_b", "in_proj_a"])
         self.gdr = K.GDR_BACKENDS[cfg.dn_backend]
         self.conv = K.CONV_BACKENDS[cfg.conv_backend]
+        sh = cfg.slow_heads
+        self.slow = None
+        if sh.enabled:  # H6: non-persistent mask (rebuilt from the config), so checkpoints and exports are unchanged
+            assert all(0 <= h < self.Hv for h in sh.heads), sh.heads
+            m = torch.zeros(self.Hv, dtype=torch.bool)
+            m[list(sh.heads)] = True
+            self.register_buffer("slow_mask", m, persistent=False)
+            self.slow = (-math.log(2.0) / float(sh.half_life), float(sh.beta_scale))
 
     def forward(self, x, ctx: "SeqContext", diag: dict | None = None):
         n = x.shape[0]
@@ -278,6 +291,8 @@ class GatedDeltaNet(nn.Module):
         k = k.reshape(n, self.Hk, self.Dk)
         v = v.reshape(n, self.Hv, self.Dv)
         g, beta = dn_gates_f(a, b, self.A_log, self.dt_bias)
+        if self.slow is not None:
+            g, beta = slow_heads_f(g, beta, self.slow_mask, *self.slow)
         o = self.gdr(q, k, v, g, beta, ctx.cu_seqlens)
         if diag is not None:
             diag["alpha_mean"] = g.exp().mean().detach()          # per-step decay factor alpha = exp(g)

@@ -1,0 +1,17 @@
+# H6 (docs/prereg/A_track.md §5): A-2 protected slow Gated DeltaNet heads, d2.5B protocol, seed 0. In every Gated
+# DeltaNet layer, value heads 6 and 7 (0-based, of 8): constant decay g = -ln 2 / 256 per token, write strength
+# beta = 0.1 * sigmoid(b). No extra parameters (the heads' A_log / dt_bias / in_proj_a rows are unused).
+include:
+- ../baseline.yaml
+run:
+  name: a2_slow_heads
+train:
+  export_every_tokens: 0.0
+model:
+  slow_heads:
+    enabled: true
+    heads:
+    - 6
+    - 7
+    half_life: 256.0
+    beta_scale: 0.1
