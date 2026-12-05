@@ -1167,3 +1167,40 @@ subagent and reviewed by the agent.
   - W_out norms per half-life group (weights only).
 - **R1 isolation:** committed outputs hold per-layer summaries. The exception is H6's constrained heads, which the
   protection check needs.
+
+### D-066 Owner answers to the 2026-12-05 evening handout (20:51)
+Source: the planning agent's answers (owner decisions).
+- **Q1, H4:** no direct follow-up. Reading for the record:
+  - the register is used but redundant;
+  - the early-position gain is within noise (no bin beyond 2 SD); the gate-vs-gain pattern is unexplained, inside
+    noise;
+  - LAMBADA z −3.45 ≈ t −3.15 on 4 df (one-sided p ≈ 0.017). Across about 32 task × arm comparisons so far, a value
+    this extreme appears by chance about 43% of the time. It is flagged, not acted on.
+  - **Method change:** per-task benchmarks are reported as t on 4 df (z / √1.2) beside z, with the number of
+    comparisons stated.
+- **Q2, H6 protection check:** the primary reading is confirmed (A-track amendment of 20:51).
+- **Q3, next H100 round:** the agent lists options after H6, with H100 cost, implementation effort and readiness:
+  - (a) a triggered H7 or late-bloomer extension;
+  - (b) head-start screens at ≈ 1B tokens (trunk to step 1,000 against the seed band 0.990–1.019 on
+    `val_fwe_small`; above the band's upper edge earns a 2.5B confirmation): HS-2, HS-12, HS-13;
+  - (c) E5 (H10), after S-e;
+  - (d) a soft version of the better A-track idea (HS-14 or HS-12);
+  - (e) stop.
+- **New Spark/CPU jobs,** after H6's post-run jobs and before the rest of E7 phase B:
+  - the HS-12 pre-check: per layer and head, the initial and final decay half-life and write-strength bias, for the 5
+    seeds and Qwen3.5 if readable;
+  - S-e, the E5 pre-checks (loss by frequency decile, ECE, mean final state through the unembedding vs log unigram
+    frequency, rare-token embedding geometry).
+- **Capacity checks C-1 and C-2:** after H4's remaining measures, ahead of E7 phase B, without delaying H6's post-run
+  jobs. Rules in the A-track amendment of 20:51.
+- **Q4, EJ:** the verdict stands. One line is added: conservative in whitened coordinates; layer 28 is "mixed" in raw
+  coordinates. The ≈ 20 min of secondary measures run only if the Spark is idle (priority 6).
+- **Q5, X1:** SmolLM2-135M's intermediate series is added at priority 4, after the 360M series, with the same
+  measures and checks.
+- **Q6:**
+  - The R1 reader is parked if it has not started by Monday.
+  - Prelude full runs are approved at priority 3, after E7 phase B; anything that gates H100 time goes first.
+  - Prelude disk: keep all 15 checkpoints (273 GB), replacing the 3-checkpoint rule, on condition that ≥ 500 GB of
+    disk stays free. After P6, P9 and P11, delete all but `post-anneal` and the checkpoints the report names.
+- **H5:** stays dropped (D-059).
+- **Budget:** H1–H4 + H6 ≈ 40 GPU-h of the ≈ 39 committed. Nothing more is committed until the next-round plan.

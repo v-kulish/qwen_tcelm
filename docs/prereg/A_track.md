@@ -223,3 +223,72 @@ descriptive.
   5. "ends below the band: cost" — late < the lower edge (last two);
   6. otherwise "inside the band: no clear effect at trunk resolution".
 - The baseline at step 1,907 stays the 4-seed mean.
+
+## Amendment 2026-12-05 20:51: capacity checks C-1 and C-2 (planning agent's answers of 2026-12-05 evening), readout rules committed before running
+**Question:** H4's register was used but changed nothing measurable. Did it free attention capacity that training did
+not reuse (ii), or is it redundant (i)? And which attention layers mostly average?
+
+**Both checks are inference-only.** Attention layers: 4, 8, 12, 16, 20, 24, 28. The register writes into layer 15's
+input, so it could relieve layers 16–28.
+
+**Common definitions:**
+- **Scored documents:** the first 500 documents of `val_fwe_clean` and of `val_web_raw`, each truncated at 2,048
+  tokens. Per-document bpb uses S-c's bytes and bins. The same documents are used for every model and condition, so
+  comparisons are paired.
+- **Cost of a condition:** bpb(condition) − bpb(intact model), same model and documents, pooled over a set's bytes,
+  with a paired document-bootstrap 95% CI.
+- **Mean ablation of a unit** (one head, or all 8 heads of a layer): replace the unit's slice of the attention output
+  after the sigmoid output gate, before `o_proj` (`o` in `GatedAttention.forward`), with its mean.
+  - The mean is taken over all token positions of a reference set: documents 500–599 of the same validation set,
+    truncated at 2,048 tokens, disjoint from the scored ones.
+  - It is one vector per head.
+- **Budget:** ≤ 2 h of Spark. If the estimate is larger, cut documents, never conditions: head-level conditions first,
+  down to no fewer than 150 documents per set. The resulting noise (CI half-width) is stated.
+
+### C-1: head and layer ablation, H4 against the baseline seeds
+- **Models:** H4 (decayed, loaded with the register) and the 5 baseline seeds at d2.5B.
+- **Layer level:** all 8 heads of each attention layer, for all 7 layers and all 6 models.
+- **Head level:** each of the 56 heads for H4 and seeds 0, 1 and 2. This is descriptive: the sorted cost
+  distribution per layer, plus H4 against seed 0 head by head (they share init and data order).
+- **Readout (layer level):**
+  - **"Freed":** at ≥ 2 of layers {16, 20, 24, 28}, H4's cost is below the minimum of the 5 seeds' costs on both
+    validation sets. This supports (ii).
+  - **"Not freed":** at all of layers 16, 20, 24 and 28, H4's cost lies within the seeds' [min, max] on both sets.
+    This supports (i).
+  - **"Mixed":** anything else.
+
+### C-2: attention replaced by averaging
+- **Models:** baseline seed 0 at d2.5B and at d10B (both scales, as the standing rule asks), plus H4.
+- **Substitution, one attention layer at a time:** keep the value projection, the output gate and `o_proj`; replace
+  the attention output (before the gate) with a causal average of the values.
+  - Each KV head's averaged values are repeated across the 4 query heads of its group (GQA), as attention does.
+  - **Variants:**
+    - uniform over positions s ≤ t in the document;
+    - causal EMAs with half-lives 16, 64 and 256 tokens (m_t = γ m_{t−1} + (1 − γ) v_t, with m = v at the
+      document start).
+  - Each variant is applied to all heads of the layer.
+- **Measures per layer:**
+  - the substitution cost of each variant, and the best variant;
+  - the layer's mean-ablation cost (from C-1 for `s0_2.5B_d` and H4; run for `s0_10B_d`);
+  - the **averaging share** = 1 − (best substitution cost / ablation cost).
+- **Readout:**
+  - **"Averaging layer":** averaging share ≥ 0.75 for `s0_2.5B_d` and for `s0_10B_d`, on both validation sets.
+  - Every layer's share is reported. A share computed from an ablation cost < 0.001 bpb is marked unstable; it still
+    counts under the rule.
+
+### Use of the outcome (next-round options, planning agent)
+- **C-1 "freed" plus ≥ 1 averaging layer:** propose an iso-parameter swap: the register in, the averaging layer's
+  attention out, the saved parameters into the MLPs.
+- **"Not freed" and no averaging layer:** close the register line at this scale.
+- **Mixed:** report it; the planner decides with H6.
+
+### Add-on after H6
+After H6's required post-run jobs, C-1's layer-level ablation runs on H6 with the same rules and documents (H6 in
+H4's place).
+
+**Report:** `reports/a_track/capacity_checks.md` and the handout after H6.
+
+### Also recorded from the same answers
+**H6 protection check:** the primary reading of D-065 is confirmed.
+- If it fails, H6's verdict is not a test of the idea.
+- If it passes and H6 is neutral, the result is recorded as "protection held, no benefit".
