@@ -572,3 +572,23 @@ measure).
   a DONE marker. The one memguard kill, in the N10 smoke test, was requeued.
 - `reports/A1_x5_summary.json` (probe_id only, 2026-12-04) is kept unchanged. The E1 report cites it, and
   `A1_metrics.json` supersedes it with both sets.
+
+## Addendum 2026-12-05 13:40: corrections to the planning picture (planning agent's answers, D-062)
+
+The planning agent's answers of 2026-12-05 list three working assumptions that A1 corrects. They are recorded here
+and in `reports/E2_final.md`.
+1. **"Late states are context-dominated" does not hold in whitened coordinates.**
+   - The document mean is a large and growing minority of the state variance: 0.18 at layer 28 (5 seeds) and
+     0.20–0.24 at the last layer in all 7 models.
+   - In raw coordinates the document component looks larger: E1's within-document cosine of late states is 0.41–0.46,
+     against ≤ 0.004 across documents.
+   - Both views describe the same states; whitening removes the few high-variance directions that dominate the raw
+     cosine.
+2. **The residual is not closer to first-order Markov, and the slow real eigenvalues do not vanish** (§2.7). Only the
+   near-persistent tail (|λ| > 0.9) vanishes.
+3. **The opening does not anchor context in our models** (§3).
+   - The far-distance influence uptick is a first-token effect on probe_id.
+   - It appears in all external models, which have attention sinks (SmolLM2 strongly).
+
+**Consequence for E2** (`reports/E2_final.md` §3): lookahead beyond a running mean is one token deep in all 7 models,
+so future-state auxiliaries at k ≥ 4 have no predictable signal to add.
