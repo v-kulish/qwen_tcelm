@@ -1,7 +1,7 @@
 {
  "arm": "h4_a1",
  "trunk_metrics": "reports/a_track/a1_ctx_register/metrics.jsonl",
- "decayed_docval": null,
+ "decayed_docval": "reports/eval/a_track/docval_ah4.json",
  "tokens_per_step": 1048576,
  "trunk": {
   "val_fwe_small": [
@@ -219,7 +219,40 @@
    }
   ]
  },
- "decayed": {},
+ "decayed": {
+  "val_fwe_clean": {
+   "tokens": 2499805184,
+   "arm_bpb": 0.8773691264270624,
+   "te": 1.0038381288580553,
+   "pct_tokens": 0.3838128858055345,
+   "flag": "",
+   "band_loo_5_seeds": [
+    0.9849632783738427,
+    1.020300807931967
+   ],
+   "baseline_points": {
+    "2p5B": 0.8775730515769634,
+    "5B": 0.840663379742553,
+    "10B": 0.8128928867541836
+   }
+  },
+  "val_web_raw": {
+   "tokens": 2499805184,
+   "arm_bpb": 0.9185043068673335,
+   "te": 1.0046120666905458,
+   "pct_tokens": 0.4612066690545813,
+   "flag": "",
+   "band_loo_5_seeds": [
+    0.9856012397894311,
+    1.0260497407675147
+   ],
+   "baseline_points": {
+    "2p5B": 0.9187490344506308,
+    "5B": 0.881873038646375,
+    "10B": 0.8541900532711291
+   }
+  }
+ },
  "descriptive_only": true,
  "shape": "inside the band, rising (TE 0.955 at step 500 \u2192 0.999 at 1,907): no clear effect at trunk resolution"
 }
