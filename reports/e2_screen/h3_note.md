@@ -40,7 +40,8 @@ Every dose is the backbone group's global-batch ratio, λ included. The target w
   that calibration was not run before launch (agent's omission).
 - **R2-A's own calibration** (`s0_2.0B_s`, measured during the run, dated prereg note):
   - median per-micro-batch ratio 0.151 → λ_ref = **0.463**, 4.9× round 1's;
-  - global ÷ median 0.66 (round 1: 1.57).
+  - global ÷ median 0.66 over a 64-sequence batch; round 1 at the same batch size: 0.75. *Corrected 13:10: this note
+    first compared it with k_cal = 1.57, which was measured over 256 sequences.*
 - **What H3 tests:** R2-A at about a quarter of the intended dose over the trunk, reaching it only in the decay.
   - The neutral verdict holds for that schedule, not for R2-A at D*.
   - The agent raised continue-or-relaunch with the owner at step ≈ 620. No decision arrived, so H3 ran to completion
@@ -83,8 +84,9 @@ resolution.** H3 is the first E2 arm whose trunk TE stays inside the seed range.
 
 - **Is round 2 finished?** R2-A at D* was not tested.
   - A rerun with λ_ref = 0.463 (≈ 7.8 GPU-h) would test it.
-  - Choices for that rerun: keep the preregistered D* = 0.110, or use R2-A's own global ÷ median conversion
-    (0.07 × 0.66 ≈ 0.046).
+  - For that rerun, D* = 0.110 stays the preregistered target. The "≈ 0.046" alternative given here earlier is
+    withdrawn (wrong batch-size comparison; prereg correction of 13:10). R2-A's ratio over 256 sequences is being
+    measured (`e2cal_r2a_kcal64`).
 - Under D-057, a neutral arm does not trigger anything, so this is a decision, not an automatic step.
 
 ## Addendum 2026-12-05 11:40: S-c, paired documents and per-position bpb

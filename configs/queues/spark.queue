@@ -233,6 +233,9 @@ s_c_e2h3_d2p5B .venv/bin/python -m tcelm.analysis.doc_bpb sc e2_h3_d2p5B runs/e2
 # H6 (A-2 protected slow heads) prerequisites (A-track prereg §6): GPU tests of the slow heads, then a 100-step smoke
 test_slow_heads_gpu .venv/bin/python -m pytest tests/test_slow_heads.py -q
 s_h6_smoke bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/a_track/h6_smoke.yaml && .venv/bin/python scripts/a_track_smoke_check.py runs/a2_smoke'
+# R2-A global/median at the 256-sequence global batch (like round 1's k_cal, e2dose_kcal_s0_2.0B): the 0.66 of
+# e2cal_r2a was measured over 64 sequences and is not comparable to k_cal = 1.57 (round 1 at 64 sequences: 0.75)
+e2cal_r2a_kcal64 .venv/bin/python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux residual_block --run-config configs/train/e2/h3_r2a.yaml --measure 64 --suffix _kcal64
 n10_check_ours_2.5B_d .venv/bin/python -m tcelm.analysis.cross_model check ours_2.5B_d
 n10_states_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model states ours_10B_d
 n10_n7_probe_ood_ours_10B_d .venv/bin/python -m tcelm.analysis.cross_model n7 ours_10B_d probe_ood

@@ -125,3 +125,15 @@ Everything else (targets, comparisons, thresholds) is unchanged.
   - The preregistered flag will trigger.
 - **Decision:** whether to continue H3 or relaunch it with R2-A's own λ_ref (and which D*) is the owner's /
   planning agent's.
+
+## Correction 2026-12-05 13:10 to the note of 05:40 (agent)
+- **The error:** the note compared R2-A's global ÷ median ratio (0.66) with round 1's k_cal (1.57). These are not
+  comparable:
+  - 0.66 was measured over a 64-sequence global batch (16 micro-batches of 4);
+  - k_cal was measured over 256 sequences (64 micro-batches of 4, `s0_2.0B_s_fs-final_L24_kcal64.json`).
+- **Like for like at 64 sequences:** round 1's ratio is 0.551 / 0.736 = **0.75** (`s0_2.0B_s_fs-final_L24.json`),
+  against R2-A's 0.66.
+- **So the "≈ 0.046" global-batch equivalent in that note is withdrawn.** The matching 256-sequence measurement for
+  R2-A is queued on the Spark (`e2cal_r2a_kcal64`).
+- **Unaffected:** R2-A's median per-micro-batch ratio (0.151) and its λ_ref = 0.463 are per-micro-batch quantities
+  and stand.
