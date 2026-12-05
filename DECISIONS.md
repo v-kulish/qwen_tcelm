@@ -1105,3 +1105,35 @@ gradient-like, and every CI excludes the shuffled control.
   - D = ‖A₁‖/‖J‖ was derived as ρ(J)/ρ(A₁), which is exact; it has no CI.
 - **Not computed** (would need Spark time; not queued): eigenvalue-split ranges and the N7 residual decomposition at
   layers 14, 18, 22, 26; N7 for `s1_5B_d`, `s2_5B_d`; CIs for the secondary operator statistics.
+
+### D-064 X1 (reduced) on SmolLM2-360M intermediate checkpoints: setup and caveats (2026-12-05)
+Implements D-062 Q4 (code prepared by a subagent, agent-reviewed; nothing run on the GPU yet).
+- **Checkpoints:** `HuggingFaceTB/SmolLM2-360M-intermediate-checkpoints`, Apache-2.0. Branches pinned by commit, with
+  tokens = step × 1,572,864:
+
+  | Branch | Tokens |
+  |---|---|
+  | step-160000 (the earliest that exists) | 0.25T |
+  | step-320000 | 0.50T |
+  | step-640000 | 1.01T |
+  | step-1280000 | 2.01T |
+  | step-1920000 | 3.02T |
+  | step-2560000 (the last branch) | 4.03T |
+
+  - `@final` is N10's final model, run through the reduced path as a consistency check.
+  - ≈ 0.73 GB each, 4.4 GB in total; step-160000 is already downloaded.
+- **Measures:** last layer only, on probe_ood: the μ_doc share, the k = 1 residual lookahead and the X5 mean influence
+  distance, with the same documents and probes as N10. Per-document values are stored.
+  - All X1 behavior is gated by `is_x1()`. N10's code path only gained device and layer substitutions that equal the
+    old behavior.
+  - CPU tests reproduce N10's 360M numbers: the μ_doc share is bit-identical, and the k = 1 gain agrees to 1e-7.
+- **Caveats for the reading:**
+  1. **The released finals are not the end of this trajectory.** Every intermediate branch uses RoPE θ 1e4 and 2,048
+     positions; the finals use θ 1e5 and 8,192 positions, after a long-context stage. Trends within the checkpoints
+     are clean; comparisons with the finals (and the 135M / 1.7B size references) include that stage.
+  2. **X5 resolves only changes of a few tokens** with N10's 96 documents. The 360M final's mean distance is 10.8
+     [7.0, 15.9] on probe_ood. The k = 1 gain is much tighter: 0.0187 [0.0180, 0.0195].
+  3. That step-1920000 is the last checkpoint before the WSD decay is inferred from the paper's 20% decay, not
+     published.
+- **Queue:** 30 lines in the priority-4 section of `configs/queues/spark.queue`: download, then 4 stages per id, then
+  the report. About 1.5 h wall clock, about 25 min of compute; each job < 10 GB.

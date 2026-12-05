@@ -25,6 +25,16 @@ fit half, as in E1.
 X5 differs from E1 in one detail: Hutchinson probes are drawn per target position (batch of R = 8 per call instead of
 3 x 8), to bound memory for the 2B models; the estimator is the same.
 Output: analysis_cache/n10/<model>/ (states are float16 .npy, one file per set and layer).
+
+X1, reduced (D-062 Q4): model ids "smollm2_360m@step-<N>" are SmolLM2-360M intermediate checkpoints (branch step-<N>
+of HuggingFaceTB/SmolLM2-360M-intermediate-checkpoints, pinned by commit; N x 1,572,864 training tokens, the global
+batch in the repo README), and "smollm2_360m@final" is N10's final SmolLM2-360M run through the reduced path (a
+code-path check against N10). For these ids the stages tokens / states / n7 / x5 run reduced, with N10's documents,
+seeds and settings: states fit R4 for the last layer only and write probe_ood only (another set on request);
+n7 computes the last layer's mu_doc share and the k = 1 residual-target lookahead only
+(two_timescale.layer_metrics_x1, the same numbers as layer_metrics) and stores per-document / per-position values;
+x5 computes the last layer only (same documents and Hutchinson probes as N10) and stores the per-document curves.
+Every X1 stage appends its runtime and peak memory to x1_runs.jsonl. N10 ids are unaffected.
 """
 from __future__ import annotations
 
@@ -55,6 +65,33 @@ MODELS = {
     "ours_2.5B_d": {"e1": "s0_2.5B_d", "tok": "ours"},
 }
 
+# X1 (reduced, D-062 Q4): every branch of the intermediate-checkpoints repo, pinned by commit (list_repo_refs,
+# 2026-12-05). All share the final model's tokenizer files (vocab, merges, tokenizer.json) and architecture; their
+# config has RoPE theta 1e4 and 2,048 positions, the final release 1e5 and 8,192 (long-context stage after these).
+X1_REPO = "HuggingFaceTB/SmolLM2-360M-intermediate-checkpoints"
+X1_GBS_TOKENS = 1_572_864  # global batch in tokens (repo README): tokens = step x GBS
+X1_BRANCHES = {
+    "step-160000": "0c922937fdb52bd5a68d9505e98492a57d930a75", "step-320000": "24f9f6ba2ae2a79fe893df62646dffe67a794f50",
+    "step-480000": "dec14b4f5093fff3e528cc7adda81a8113422c8d", "step-640000": "f834a2cc301459b1b27ccbff78e8f67404a4aacd",
+    "step-800000": "e1871f370b015aecd2a7bcdde726faf4e4778261", "step-960000": "9b2b7a1735e5029271b9d5cfc0d377d7199049ad",
+    "step-1120000": "35f75f09e8cd23f9099632ec723f552db4289eab", "step-1280000": "ed07699cbec92fa63564cd46abdf52e262080bc3",
+    "step-1440000": "54fe40b902a8c379b8478a1ce3d4c676a10d3ad6", "step-1600000": "4237a21dced2e30f357406e092c5960980a4c848",
+    "step-1760000": "54e6c8efd5832d2608d7985d6ca25e85983ee533", "step-1920000": "af134f51feb3a2bfcbc06b3e37f3337d0f3281ae",
+    "step-2080000": "94c6cef4a924c2c2edbf0da3b9d082010c1f2629", "step-2240000": "8f5f6865f1d1d368a03a55a9a3a90b458ab7b513",
+    "step-2400000": "94a4fe6b676f6a84980793194d34798aabd24e48", "step-2560000": "6587c7a7b6179794ee17a43d3e0376d560a49183"}
+# the reduced X1 grid: doubling in tokens from the earliest branch (0.25T) to the last (4.03T), plus step-1920000
+# (3.02T), the last branch before the 20% WSD decay (SmolLM2 paper; decay start inferred at ~step 2.05M)
+X1_GRID = ["step-160000", "step-320000", "step-640000", "step-1280000", "step-1920000", "step-2560000"]
+for _b, _sha in X1_BRANCHES.items():
+    MODELS[f"smollm2_360m@{_b}"] = {"repo": X1_REPO, "rev": _sha, "branch": _b, "tok": "ours", "x1": True,
+                                    "train_tokens": int(_b.split("-")[1]) * X1_GBS_TOKENS}
+MODELS["smollm2_360m@final"] = dict(MODELS["smollm2_360m"], branch="final release (N10)", x1=True, train_tokens=None)
+X1_SETS = ("probe_ood",)  # sets the reduced states stage writes by default (N10's primary set)
+
+
+def is_x1(mid: str) -> bool:
+    return bool(MODELS[mid].get("x1"))
+
 
 def model_path(mid: str) -> str:
     spec = MODELS[mid]
@@ -63,7 +100,8 @@ def model_path(mid: str) -> str:
     from huggingface_hub.constants import HF_HUB_CACHE
 
     path = Path(HF_HUB_CACHE) / f"models--{spec['repo'].replace('/', '--')}" / "snapshots" / spec["rev"]
-    assert (path / "config.json").exists(), f"{spec['repo']}@{spec['rev']} not downloaded (scripts/download_n10.py)"
+    script = "scripts/download_x1.py" if spec.get("x1") else "scripts/download_n10.py"
+    assert (path / "config.json").exists(), f"{spec['repo']}@{spec['rev']} not downloaded ({script})"
     return str(path)
 
 
@@ -89,7 +127,7 @@ class Subject:
     """An HF causal LM seen through layer-output hooks."""
 
     def __init__(self, mid: str, device="cuda"):
-        self.mid = mid
+        self.mid, self.device = mid, device
         self.m, self.base, self.lm_head, self.cfg = load_hf(mid, device)
         self.blocks = self.base.layers
         self.n = len(self.blocks)
@@ -116,7 +154,8 @@ class Subject:
     def forward(self, toks: torch.Tensor | None, layers, inputs_embeds=None):
         """toks [B, L] (each row one document from position 0) -> ({layer: [B, L, d]}, final-normed last hidden)."""
         with self.hooks(layers) as st:
-            out = self.base(input_ids=None if toks is None else toks.cuda(), inputs_embeds=inputs_embeds, use_cache=False)
+            out = self.base(input_ids=None if toks is None else toks.to(self.device), inputs_embeds=inputs_embeds,
+                            use_cache=False)
         return dict(st), out.last_hidden_state
 
     @torch.no_grad()
@@ -124,12 +163,12 @@ class Subject:
         """[B, L] per-token NLL of the next token (last position NaN), one document at a time (large vocabularies)."""
         W = self.lm_head.weight
         b = getattr(self.lm_head, "bias", None)
-        out = torch.full(toks.shape, float("nan"), device="cuda")
+        out = torch.full(toks.shape, float("nan"), device=last.device)
         for i in range(len(toks)):
             lg = (last[i, :-1] @ W.T).float()
             if b is not None:
                 lg = lg + b.float()
-            out[i, :-1] = F.cross_entropy(lg, toks[i, 1:].cuda(), reduction="none")
+            out[i, :-1] = F.cross_entropy(lg, toks[i, 1:].to(last.device), reduction="none")
         return out
 
 
@@ -215,35 +254,37 @@ def stage_states(mid: str, part: str | None = None, batch: int = 16):
     S = Subject(mid)
     D = docs(mid)
     seed = X.load_cfg()["e1_seed"]
+    # X1 (reduced): the last layer only (its R4 fit is N10's: per-layer moments and seed); N10: every layer of REL
+    layers, rel = (S.layers[-1:], REL[-1:]) if is_x1(mid) else (S.layers, REL)
     if part in (None, "fit"):
         pid = D["probe_id"]
         fit = np.flatnonzero(pid["fit_eval"] == "fit")
-        mom = {l: Moments(S.d) for l in S.layers}
+        mom = {l: Moments(S.d) for l in layers}
         for s in range(0, len(fit), batch):
-            st, _ = S.forward(torch.from_numpy(pid["tokens"][fit[s:s + batch]].astype(np.int64)), S.layers)
-            for l in S.layers:
+            st, _ = S.forward(torch.from_numpy(pid["tokens"][fit[s:s + batch]].astype(np.int64)), layers)
+            for l in layers:
                 mom[l].add(st[l].float().reshape(-1, S.d))
-        tfs = {l: fit_layer(mom[l], rand_seed=seed * 100 + l) for l in S.layers}
+        tfs = {l: fit_layer(mom[l], rand_seed=seed * 100 + l) for l in layers}
         del mom
-        torch.save({"layers": S.layers, "rel": REL, "n_layers": S.n, "d": S.d, "layer_types": S.layer_types,
-                    "transforms": {l: {k: tfs[l][k] for k in ("mean", "eigvals", "eigvecs")} for l in S.layers}},
+        torch.save({"layers": layers, "rel": rel, "n_layers": S.n, "d": S.d, "layer_types": S.layer_types,
+                    "transforms": {l: {k: tfs[l][k] for k in ("mean", "eigvals", "eigvecs")} for l in layers}},
                    out / "transforms.pt")
-        meta = {"model": mid, "layers": S.layers, "n_layers": S.n, "d": S.d, "seconds_fit": round(time.time() - t0, 1),
-                "eigvals_top5": {str(l): tfs[l]["eigvals"][:5].tolist() for l in S.layers}}
+        meta = {"model": mid, "layers": layers, "n_layers": S.n, "d": S.d, "seconds_fit": round(time.time() - t0, 1),
+                "eigvals_top5": {str(l): tfs[l]["eigvals"][:5].tolist() for l in layers}}
         (out / "states.json").write_text(json.dumps(meta, indent=1))
         if part == "fit":
             return print(json.dumps(meta))
     tfs = layer_meta(mid)["transforms"]
-    r4 = {l: [t.to("cuda", torch.float32) for t in affine(tfs[l], "R4", "cuda")] for l in S.layers}
+    r4 = {l: [t.to("cuda", torch.float32) for t in affine(tfs[l], "R4", "cuda")] for l in layers}
     for name, s in D.items():
-        if part not in (None, name):
+        if part not in (None, name) or (part is None and is_x1(mid) and name not in X1_SETS):
             continue
         n = len(s["tokens"])
         mm = {l: np.lib.format.open_memmap(out / f"z_{name}_L{l}.npy", mode="w+", dtype=np.float16, shape=(n, L, 256))
-              for l in S.layers}
+              for l in layers}
         for b in range(0, n, batch):
-            st, _ = S.forward(torch.from_numpy(s["tokens"][b:b + batch].astype(np.int64)), S.layers)
-            for l in S.layers:
+            st, _ = S.forward(torch.from_numpy(s["tokens"][b:b + batch].astype(np.int64)), layers)
+            for l in layers:
                 shift, T = r4[l]
                 mm[l][b:b + batch] = ((st[l].float() - shift) @ T).half().cpu().numpy()
         for m in mm.values():
@@ -262,13 +303,25 @@ def layer_meta(mid: str) -> dict:
 # ===================================================================================== N7 / X3 / X2
 @torch.no_grad()
 def stage_n7(mid: str, name: str):
-    from tcelm.analysis.two_timescale import layer_metrics
+    from tcelm.analysis.two_timescale import layer_metrics, layer_metrics_x1
 
     t0 = time.time()
     meta = layer_meta(mid)
     sp = docs(mid)[name]["split"]
     idx = {s: torch.as_tensor(np.flatnonzero(sp == s), device="cuda") for s in ("train", "val", "test")}
     res = {"model": mid, "set": name, "n_docs": {s: int(len(v)) for s, v in idx.items()}, "layers": {}}
+    if is_x1(mid):  # reduced: last layer, mu_doc share + k = 1 residual lookahead, per-document values
+        r, l = meta["rel"][-1], meta["layers"][-1]
+        z = torch.from_numpy(np.load(ROOT / mid / f"z_{name}_L{l}.npy")).cuda().float()
+        ent, pd = layer_metrics_x1(z, idx)
+        ent["rel_depth"] = r
+        res["layers"][str(l)] = ent
+        res["_per_doc"] = dict({f"L{l}__{k}": v for k, v in pd.items()},
+                               **{f"split__{s}": v.cpu().numpy() for s, v in idx.items()})
+        print(mid, name, l, round(ent["variance_share_context"], 4),
+              round(ent["lookahead_residual_R2"]["1"]["increment_state_beyond_mean"], 5), flush=True)
+        res["seconds"] = round(time.time() - t0, 1)
+        return res
     for r, l in zip(REL, meta["layers"]):
         if l == 0:
             continue
@@ -308,6 +361,8 @@ def stage_x5(mid: str, n_id: int = 64, n_ood: int = 32, R: int = 8, budget_s: fl
     for p in S.m.parameters():  # gradients only with respect to the input embeddings
         p.requires_grad_(False)
     meta_layers = [l for l in S.layers if l > 0]
+    if is_x1(mid):  # reduced: the last layer only (the probes do not depend on the layers, so its curves are N10's)
+        meta_layers = meta_layers[-1:]
     D = docs(mid)
     rng = X.rng_for(X.load_cfg()["e1_seed"], "x5/docs")  # E1's draw (same documents for our tokenizer)
     ev = np.flatnonzero(D["probe_id"]["fit_eval"] == "eval")
@@ -339,6 +394,9 @@ def stage_x5(mid: str, n_id: int = 64, n_ood: int = 32, R: int = 8, budget_s: fl
             done_now += 1
     for name, idx in sets.items():
         arr = [np.load(parts / f"{name}_{int(di)}.npy") for di in idx]
+        if is_x1(mid):  # raw E|J|^2 per document: [docs, layers, targets, distances], and the document indices
+            res.setdefault("_per_doc", {}).update({f"{name}__curves": np.stack(arr).astype(np.float32),
+                                                   f"{name}__docs": np.asarray(idx)})
         acc = {l: [a[i] for a in arr] for i, l in enumerate(meta_layers)}
         res["sets"][name] = {str(l): summarize_curves(np.concatenate(acc[l]), DISTANCES) for l in meta_layers}
         res["sets_by_target"][name] = {str(l): {str(t): summarize_curves(np.stack(acc[l])[:, j], DISTANCES)
@@ -580,6 +638,22 @@ if __name__ == "__main__":
     st, mid = sys.argv[1], sys.argv[2]
     arg = sys.argv[3] if len(sys.argv) > 3 else None
     (ROOT / mid).mkdir(parents=True, exist_ok=True)
+    if is_x1(mid):  # runtime and peak memory of every X1 stage, for queue planning on the shared Spark (D-062)
+        import atexit
+        import resource
+
+        _t0 = time.time()
+
+        def _x1_log():
+            cuda = torch.cuda.is_initialized()
+            rec = {"stage": st, "arg": arg, "seconds": round(time.time() - _t0, 1), "date": time.strftime("%F %T"),
+                   "peak_rss_gb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2 ** 20, 2),
+                   "peak_cuda_allocated_gb": round(torch.cuda.max_memory_allocated() / 2 ** 30, 2) if cuda else None,
+                   "peak_cuda_reserved_gb": round(torch.cuda.max_memory_reserved() / 2 ** 30, 2) if cuda else None}
+            with (ROOT / mid / "x1_runs.jsonl").open("a") as f:
+                f.write(json.dumps(rec) + "\n")
+
+        atexit.register(_x1_log)
     outs = {"n7": f"n7_{arg}.json", "x5": "x5.json", "n8": f"n8_{arg}.json" if arg else "n8.json", "x4": "x4.json",
             "check": "check.json"}
     if st == "tokens":
@@ -604,5 +678,7 @@ if __name__ == "__main__":
         if pd:
             np.savez(out.with_name(out.stem + "_per_doc.npz"), **pd)
             r["per_doc_file"] = out.stem + "_per_doc.npz"
+        if is_x1(mid):
+            r["x1_checkpoint"] = {k: MODELS[mid].get(k) for k in ("repo", "rev", "branch", "train_tokens")}
         r["provenance"] = env_fingerprint()
         out.write_text(json.dumps(r, indent=1))

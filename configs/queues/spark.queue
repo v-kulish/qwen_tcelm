@@ -377,4 +377,34 @@ e7b_report .venv/bin/python -m tcelm.e7.energy report
 # === end of Prelude section
 
 # === Priority 4 (D-062): X1 on SmolLM2-360M intermediate checkpoints (reduced), after the Prelude section
+x1_download .venv/bin/python scripts/download_x1.py
+x1_tokens_smollm2_360m@final .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_360m@final
+x1_states_smollm2_360m@final .venv/bin/python -m tcelm.analysis.cross_model states smollm2_360m@final
+x1_n7_probe_ood_smollm2_360m@final .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_360m@final probe_ood
+x1_x5_smollm2_360m@final .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_360m@final
+x1_tokens_smollm2_360m@step-160000 .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_360m@step-160000
+x1_states_smollm2_360m@step-160000 .venv/bin/python -m tcelm.analysis.cross_model states smollm2_360m@step-160000
+x1_n7_probe_ood_smollm2_360m@step-160000 .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_360m@step-160000 probe_ood
+x1_x5_smollm2_360m@step-160000 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_360m@step-160000
+x1_tokens_smollm2_360m@step-320000 .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_360m@step-320000
+x1_states_smollm2_360m@step-320000 .venv/bin/python -m tcelm.analysis.cross_model states smollm2_360m@step-320000
+x1_n7_probe_ood_smollm2_360m@step-320000 .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_360m@step-320000 probe_ood
+x1_x5_smollm2_360m@step-320000 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_360m@step-320000
+x1_tokens_smollm2_360m@step-640000 .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_360m@step-640000
+x1_states_smollm2_360m@step-640000 .venv/bin/python -m tcelm.analysis.cross_model states smollm2_360m@step-640000
+x1_n7_probe_ood_smollm2_360m@step-640000 .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_360m@step-640000 probe_ood
+x1_x5_smollm2_360m@step-640000 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_360m@step-640000
+x1_tokens_smollm2_360m@step-1280000 .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_360m@step-1280000
+x1_states_smollm2_360m@step-1280000 .venv/bin/python -m tcelm.analysis.cross_model states smollm2_360m@step-1280000
+x1_n7_probe_ood_smollm2_360m@step-1280000 .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_360m@step-1280000 probe_ood
+x1_x5_smollm2_360m@step-1280000 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_360m@step-1280000
+x1_tokens_smollm2_360m@step-1920000 .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_360m@step-1920000
+x1_states_smollm2_360m@step-1920000 .venv/bin/python -m tcelm.analysis.cross_model states smollm2_360m@step-1920000
+x1_n7_probe_ood_smollm2_360m@step-1920000 .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_360m@step-1920000 probe_ood
+x1_x5_smollm2_360m@step-1920000 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_360m@step-1920000
+x1_tokens_smollm2_360m@step-2560000 .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_360m@step-2560000
+x1_states_smollm2_360m@step-2560000 .venv/bin/python -m tcelm.analysis.cross_model states smollm2_360m@step-2560000
+x1_n7_probe_ood_smollm2_360m@step-2560000 .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_360m@step-2560000 probe_ood
+x1_x5_smollm2_360m@step-2560000 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_360m@step-2560000
+x1_report .venv/bin/python scripts/x1_smollm2_report.py
 # === end of X1 section

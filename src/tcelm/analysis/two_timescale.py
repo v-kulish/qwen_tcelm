@@ -135,6 +135,49 @@ def layer_metrics(z: torch.Tensor, idx: dict, x2_raw: bool = False) -> dict:
     return ent
 
 
+def layer_metrics_x1(z: torch.Tensor, idx: dict) -> tuple[dict, dict]:
+    """X1 (reduced, D-062 Q4): (a) the mu_doc variance share and (e) the k = 1 lookahead on the residual target only,
+    computed exactly as layer_metrics computes them (same operations in the same order, so the same numbers; checked in
+    tests/analysis/test_x1_cross_model.py), plus per-document values for paired / bootstrap intervals:
+      between [D], within [D]: per-document terms of the variance share (share = sum between / sum (between + within));
+      sse_state / sse_mean / sse_both / sst [n_test, L - 33]: per test document and position t (32 <= t < L - 1) the
+      squared error of each ridge prediction of e_{t+1} and |e_{t+1} - mean|^2 (pooled test mean), summed over
+      coordinates; R^2 = 1 - sum sse / sum sst, increment = (sum sse_mean - sum sse_both) / sum sst.
+    Returns (entry with layer_metrics' keys variance_share_context, lookahead_residual_R2 {"1": ...}, gamma {"1": ...},
+    per-document arrays as float32 numpy)."""
+    mu = z.mean(1, keepdim=True)
+    e = z - mu
+    between = float(((mu - z.mean((0, 1), keepdim=True)) ** 2).sum() * z.shape[1])
+    within = float((e ** 2).sum())
+    ent = {"variance_share_context": between / (between + within)}
+    pd = {"between": (((mu - z.mean((0, 1), keepdim=True)) ** 2).sum((1, 2)) * z.shape[1]).double(),
+          "within": (e ** 2).sum((1, 2)).double()}
+    k = 1
+    out_k = {}
+    ytr, yva, yte = (pairs(e[idx[s]], e[idx[s]], k, 32)[1] for s in ("train", "val", "test"))
+    xs = {s: pairs(z[idx[s]], z[idx[s]], k, 32)[0] for s in ("train", "val", "test")}
+    Bz, _ = ridge(xs["train"], ytr, xs["val"], yva)
+    out_k["from_state"] = r2(Bz, xs["test"], yte)
+    best = None
+    for g in GAMMAS:
+        m = {s: pairs(running_mean(z[idx[s]], g), z[idx[s]], k, 32)[0] for s in ("train", "val", "test")}
+        Bm, sc = ridge(m["train"], ytr, m["val"], yva)
+        if best is None or sc > best[1]:
+            best = (g, sc, Bm, m)
+    g, _, Bm, m = best
+    out_k["from_running_mean"] = r2(Bm, m["test"], yte)
+    xc = {s: torch.cat([xs[s], m[s]], 1) for s in ("train", "val", "test")}
+    Bc, _ = ridge(xc["train"], ytr, xc["val"], yva)
+    out_k["from_state_and_mean"] = r2(Bc, xc["test"], yte)
+    out_k["increment_state_beyond_mean"] = out_k["from_state_and_mean"] - out_k["from_running_mean"]
+    ent["lookahead_residual_R2"], ent["gamma"] = {"1": out_k}, {"1": g}
+    shape = (len(idx["test"]), -1)  # pairs() flattens document-major
+    sse = lambda B, x: ((yte - x @ B) ** 2).sum(-1).reshape(shape).double()
+    pd.update({"sse_state": sse(Bz, xs["test"]), "sse_mean": sse(Bm, m["test"]), "sse_both": sse(Bc, xc["test"]),
+               "sst": ((yte - yte.mean(0)) ** 2).sum(-1).reshape(shape).double()})
+    return ent, {k: v.float().cpu().numpy() for k, v in pd.items()}
+
+
 def _logreg_acc(xtr, ytr, xva, yva, xte, yte, lams=(1e-3, 1e-2, 1e-1, 1.0)) -> float:
     """L2 logistic regression on standardized features (train stats), lambda by val accuracy; test accuracy."""
     mu, sd = xtr.mean(0, keepdim=True), xtr.std(0, keepdim=True).clamp(min=1e-6)
