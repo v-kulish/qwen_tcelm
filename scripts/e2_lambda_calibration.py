@@ -20,6 +20,9 @@ Not an E2 run: no backbone update, no comparison.
 
   python scripts/e2_lambda_calibration.py --model s0_2.0B_s --design final
   python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux mtp
+  python scripts/e2_lambda_calibration.py --model s0_2.0B_s --aux residual_block --run-config configs/train/e2/h3_r2a.yaml
+    (round 2, docs/prereg/E2_round2.md §3: R2-A's own lambda_ref = 0.07 / ratio_median_per_micro_batch; the run config's
+     residual_block head with its controller removed)
   -> reports/e2_lambda_calibration/<model>_<aux/design>_L<layer>.json
 """
 import argparse
@@ -49,7 +52,7 @@ DESIGNS = {
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="s0_2.0B_s")
-    ap.add_argument("--aux", choices=["future_state", "mtp"], default="future_state")
+    ap.add_argument("--aux", choices=["future_state", "mtp", "residual_block"], default="future_state")
     ap.add_argument("--design", choices=list(DESIGNS), default="final")
     ap.add_argument("--layer", type=int, default=24)
     ap.add_argument("--steps", type=int, default=400)
@@ -61,7 +64,8 @@ def main():
     ap.add_argument("--no-mean-grads", action="store_true", help="skip the mean-gradient sums (saves ~3.8 GB)")
     ap.add_argument("--from-checkpoint", default="", help="D-053 Amendment 1: a trainer checkpoint dir of an E2 run; its "
                     "weights and co-trained heads / running mean are loaded, no head phase (--steps 0)")
-    ap.add_argument("--run-config", default="", help="with --from-checkpoint: the run's config.resolved.yaml")
+    ap.add_argument("--run-config", default="", help="with --from-checkpoint: the run's config.resolved.yaml; with --aux "
+                    "residual_block: the run config whose residual_block head is calibrated")
     a = ap.parse_args()
     t0 = time.time()
     e1 = X.load_cfg()
@@ -93,6 +97,15 @@ def main():
         lam = float(spec["weight"])
         head_params = [p for p in aux.parameters() if p.requires_grad]
         tag = f"ckpt-{Path(a.from_checkpoint).parent.parent.name}-{Path(a.from_checkpoint).name}"
+    elif a.aux == "residual_block":  # round 2 (E2_round2.md §3): the run config's head, controller removed
+        from tcelm.e2.residual_target import ResidualBlockLoss
+
+        specs = [s if isinstance(s, dict) else vars(s) for s in tc.aux]
+        spec = next(s for s in specs if s["name"] == "residual_block")
+        kw = {k: v for k, v in spec["kwargs"].items() if k != "controller"}
+        aux = ResidualBlockLoss(tc.model, **kw).cuda()
+        head_params = [p for p in aux.parameters() if p.requires_grad]
+        tag = f"r2a-block{kw.get('block', 16)}"
     elif a.aux == "future_state":
         aux = FutureStateLoss(tc.model, source_layer=a.layer, proj_dim=256, l2norm=True, horizons=[1, 2, 4, 8, 16],
                               predictor_width=1024, predictor_input="final", target="self",
