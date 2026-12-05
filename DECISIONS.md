@@ -1250,3 +1250,19 @@ unchanged; 12 CPU tests pass.
   - At 2.01T the 135M is past its (inferred) decay while the 360M is mid-stable. Both decay placements are inferred.
 - **Queue:** 26 lines at priority 4, after the 360M series, with the stages gated on the 135M download. About 15 min of
   compute.
+
+### D-069 S-e (E5 pre-checks) result (2026-12-05)
+`reports/E5_precheck_Se.md` / `.json`, from `scripts/e5_precheck_se.py`. CPU only; drafted by a subagent.
+Agent-checked: check 1 against the eval file (decile 0 = 4.590 nats, deciles 0–2 = 45.1% of the loss, ECE 0.0086);
+check 3 recomputed from the weights (rarest decile: norm 4.58, cosine to the vocabulary mean 0.48; most frequent:
+4.49 / 0.26; 85 never-seen types).
+- **Where the loss is:** the rarest 30% of target mass carries 45% of the loss at 2.5B, a share unchanged at 10B.
+  ECE is 0.0086 and falls to 0.0066 at 10B.
+- **A unigram prior is already present:** the mean final state through the LM head correlates with E5's log p0 at
+  Pearson 0.84, slope 1.11 (5 seeds, range 1.08–1.15). The slope rises to 1.18 at 10B; the untrained model gives
+  0.007. A fixed β · log p0 with β ≈ 1 would add a prior the model already has.
+- **Rare embeddings:** they align more with the vocabulary mean and cluster with each other. The 85 never-seen types
+  are not at init: they carry a shared shift against the mean state.
+- **Implication for the next round (option c, E5/H10):** a frequency prior could still change the early trajectory,
+  or free the share of the final state (≈ 0.77 of its norm) the model spends on the prior. E5 should be read per
+  frequency decile and by whether that share and slope drop. It is not expected to add a missing prior.
