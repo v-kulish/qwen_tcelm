@@ -58,6 +58,7 @@ def run(cfg: dict, model_id: str) -> dict:
     sets = {"probe_id": ps["pid_tokens"][np.sort(rng.choice(ev, 500, replace=False))],
             "probe_ood": ps["ood_tokens"][np.sort(rng.choice(len(ps["ood_tokens"]), 300, replace=False))]}
     res = {"model": model_id, "sets": {}}
+    per_doc = {}
     for name, toks in sets.items():
         toks = toks.astype(np.int64)
         donor = (np.arange(len(toks)) + 1 + rng.integers(0, len(toks) - 1, len(toks))) % len(toks)
@@ -96,6 +97,12 @@ def run(cfg: dict, model_id: str) -> dict:
                 for bi in range(base.shape[0]):
                     P = attn_probs(st["q"], st["k"], st["H"], st["KV"], bi * 512, 512, model.cfg.head_dim ** -0.5)
                     attn_mass.setdefault(l, []).append(P[:, 300:512, :32].sum(-1).mean(1).cpu().numpy())
+        for p, v in acc.items():  # per-document values (D-062 Q10: paired CIs need them), saved next to the JSON
+            per_doc[f"{name}__{p}__m511_rel"] = np.asarray(v["m511_rel"], dtype=np.float32)
+            per_doc[f"{name}__{p}__dnll"] = np.asarray(v["dnll"], dtype=np.float32)
+            per_doc[f"{name}__{p}__absdnll"] = np.asarray(v["absdnll"], dtype=np.float32)
+            for l in LATE:
+                per_doc[f"{name}__{p}__cos_dist_L{l}"] = np.asarray(v["cos_dist"][l], dtype=np.float32)
         summ = {}
         for p, v in acc.items():
             ci = lambda x: [float(np.mean(x)), float(np.percentile(x, 2.5)), float(np.percentile(x, 97.5))]
@@ -105,6 +112,7 @@ def run(cfg: dict, model_id: str) -> dict:
                              "attention_mass_300_511_on_0_31": {str(l): np.mean(v, 0).tolist() for l, v in attn_mass.items()}}
         print(model_id, name, {p: round(summ[p]["cos_dist"]["28"][0], 4) for p in PERT}, flush=True)
     res["seconds"] = round(time.time() - t0, 1)
+    res["_per_doc"] = per_doc
     return res
 
 
@@ -118,5 +126,7 @@ if __name__ == "__main__":
         from tcelm.utils import env_fingerprint
 
         r = run(cfg, m)
+        np.savez(out.with_name("anchoring_per_doc.npz"), **r.pop("_per_doc"))
         r["provenance"] = env_fingerprint()
+        r["per_doc_file"] = "anchoring_per_doc.npz"
         out.write_text(json.dumps(r, indent=1))

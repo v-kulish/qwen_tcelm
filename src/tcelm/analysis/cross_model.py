@@ -392,6 +392,7 @@ def stage_n8(mid: str, only: str | None = None, n_id: int = 500, n_ood: int = 30
             "probe_ood": D["probe_ood"]["tokens"][np.sort(rng.choice(len(D["probe_ood"]["tokens"]),
                                                                      min(n_ood, len(D["probe_ood"]["tokens"])), replace=False))]}
     res = {"model": mid, "late_layers": late, "m511_layer": l86, "sets": {}}
+    per_doc = {}
     donors = {}
     for name, toks in sets.items():  # all donor draws first, in set order, so a one-set stage gets the same donors
         donors[name] = (np.arange(len(toks)) + 1 + rng.integers(0, len(toks) - 1, len(toks))) % len(toks)
@@ -434,6 +435,12 @@ def stage_n8(mid: str, only: str | None = None, n_id: int = 500, n_ood: int = 30
                     S.forward(base[c:c + 5], [])
                 for l, P in aw.items():
                     mass.setdefault(l, []).append(P.cpu().numpy())
+        for p, v in acc.items():  # per-document values (D-062 Q10: paired CIs need them)
+            per_doc[f"{name}__{p}__m511_rel"] = np.asarray(v["m511_rel"], dtype=np.float32)
+            per_doc[f"{name}__{p}__dnll"] = np.asarray(v["dnll"], dtype=np.float32)
+            per_doc[f"{name}__{p}__absdnll"] = np.asarray(v["absdnll"], dtype=np.float32)
+            for l in late:
+                per_doc[f"{name}__{p}__cos_dist_L{l}"] = np.asarray(v["cos_dist"][l], dtype=np.float32)
         ci = lambda x: [float(np.mean(x)), float(np.percentile(x, 2.5)), float(np.percentile(x, 97.5))]
         summ = {p: {"cos_dist": {str(l): ci(v["cos_dist"][l]) for l in late}, "m511_rel_change": ci(v["m511_rel"]),
                     "dnll_mean": ci(v["dnll"]), "absdnll_mean": ci(v["absdnll"])} for p, v in acc.items()}
@@ -442,6 +449,7 @@ def stage_n8(mid: str, only: str | None = None, n_id: int = 500, n_ood: int = 30
                                                                 for l, v in mass.items()}}
         print(mid, name, {p: round(summ[p]["cos_dist"][str(late[-1])][0], 4) for p in PERT}, flush=True)
     res["seconds"] = round(time.time() - t0, 1)
+    res["_per_doc"] = per_doc
     return res
 
 
@@ -592,5 +600,9 @@ if __name__ == "__main__":
              "check": lambda: stage_check(mid)}[st]()
         if r is None:  # a resumable stage with work left (x5)
             sys.exit(0)
+        pd = r.pop("_per_doc", None)
+        if pd:
+            np.savez(out.with_name(out.stem + "_per_doc.npz"), **pd)
+            r["per_doc_file"] = out.stem + "_per_doc.npz"
         r["provenance"] = env_fingerprint()
         out.write_text(json.dumps(r, indent=1))

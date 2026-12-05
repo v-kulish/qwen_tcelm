@@ -117,3 +117,7 @@
 {"test": "T4", "time": "2026-12-05T12:32:01", "device": "cpu", "module": 476720592, "total": 476720592, "embedding": 50331648, "attention_layer": 16779776, "deltanet_layer": 14710928, "body": 426388944}
 {"test": "T5", "time": "2026-12-05T12:32:01", "device": "cpu", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
 {"test": "T6", "time": "2026-12-05T12:32:02", "device": "cpu", "n_windows": 105, "worst_abs_dev_pp": 0.19580599999999837, "min_fwe": 0.84993907, "max_fwe": 0.85195806}
+{"test": "hooks_schedule", "time": "2026-12-05T13:04:52", "device": "cpu", "decay_start": 7630, "n_decay": 217, "n_no_decay": 156}
+{"test": "T4", "time": "2026-12-05T13:04:55", "device": "cpu", "module": 476720592, "total": 476720592, "embedding": 50331648, "attention_layer": 16779776, "deltanet_layer": 14710928, "body": 426388944}
+{"test": "T5", "time": "2026-12-05T13:04:55", "device": "cpu", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T6", "time": "2026-12-05T13:04:56", "device": "cpu", "n_windows": 105, "worst_abs_dev_pp": 0.19580599999999837, "min_fwe": 0.84993907, "max_fwe": 0.85195806}
