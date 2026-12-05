@@ -118,3 +118,49 @@ position. They will be added as an addendum (`scripts/a_track_report.py h4`).
     of the time. It stays on record as a flag and is not acted on.
 - **No direct follow-up.** The open question H4 leaves is whether the register freed capacity that training did not
   reuse, or was purely redundant. Capacity checks C-1 and C-2 answer it (A-track amendment of 2026-12-05 evening).
+
+## Addendum 2026-12-05 21:50: arm-specific measures complete (`reports/h4_a1/a_track_measures.md`; D-065)
+Every number below was spot-checked against the raw outputs. The X5 comparison was confirmed to use the same
+function, distances, targets, probes and documents as seed 0's X5.
+
+**X2 at layers 20–28: unchanged.** The second half of the signature (the X2 gap shrinks) is not met.
+- N7 (residual targets): the state's increment over the running mean at k = 1, 4, 8, 16 lies inside the 5 seeds'
+  range at layers 20, 24 and 28. Example: layer 24, k = 1, H4 0.0245 against the seeds' 0.0239–0.0248.
+- Literal E1 X2 (cosine, against `s0_2.5B_d`):
+  - the increments at layers 20–28 match seed 0 within 0.0005;
+  - the gaps (F3 − running mean, negative at k ≥ 4) match within 0.003, slightly more negative at layer 24.
+- μ_doc variance share: 0.172 at layer 24, above all 5 seeds (0.151–0.164); unchanged at layers 20 and 28.
+
+**X5 influence by distance: H4's backbone is more local, but seed variation is unknown.**
+
+| Layer | Mean distance, H4 [doc CI] | Seed 0 | Far influence (k = 128, 256), H4 | Seed 0 |
+|---|---|---|---|---|
+| 12ᴬ (before the register) | 0.83 [0.71, 0.96] | 1.26 | 0.0005 | 0.0010 |
+| 20ᴬ | 2.56 [1.91, 3.37] | 3.22 | 0.0053 | 0.0090 |
+| 24ᴬ | 3.57 [2.44, 4.97] | 3.89 | 0.0103 | 0.0162 |
+| 28ᴬ | 3.98 [2.50, 6.01] | 4.64 | 0.0127 | 0.0279 |
+
+- Over layers 15–28, far influence is ≈ 0.5× seed 0's (attention layers 0.55, DeltaNet layers 0.50). Mean distance is
+  15–35% lower.
+- The shift starts **before** the register (layers 12–14). So it is a property of the trained backbone, not just the
+  register path.
+- **Caveats:**
+  - Unpaired (seed 0's X5 has no per-document curves).
+  - Seeds 1–4 have no X5, so the seed spread is unknown.
+  - For the mean distance, seed 0's value lies inside H4's document CI at most layers.
+  - The path check on these runs (BF16 vs FP32) is ≤ 4%.
+- **Not interpreted until a seed band exists.** If it holds, it would fit capacity hypothesis (ii): the register took
+  over some long-range work and the backbone became more local. Capacity checks C-1 / C-2 (queued now) test that
+  directly.
+- **Optional, owner's call:** X5 for seeds 1–4 (≈ 50 min each) would give the band; seed 0 with per-document curves
+  (≈ 50 min) would give paired differences.
+
+**Attention mass at distance ≥ 128, per attention layer: no systematic change.**
+- Layers 16 and 20 are slightly above the seed range (probe_id: 0.429 against 0.399–0.427; 0.433 against
+  0.381–0.427). The other layers are inside it.
+- Paired against seed 0, the differences go both ways (−0.021 … +0.040).
+
+**Gate and W_out:** see the earlier sections.
+- The gate opens with position (0.12 → 0.31).
+- The short half-lives dominate the write.
+- |δ|/|x| ≈ 3%.
