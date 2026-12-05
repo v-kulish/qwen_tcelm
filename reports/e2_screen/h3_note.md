@@ -79,11 +79,6 @@ resolution.** H3 is the first E2 arm whose trunk TE stays inside the seed range.
 - **Caution:** this is one run. The trunk-vs-decay contrast follows the dose schedule but is not a test of it.
 - **Files:** `reports/h3_r2a/te_readout.json`, `reports/h3_r2a/te_h3_r2a.png`, row in `reports/te_summary.md`.
 
-## Still to come
-
-**S-c** (paired documents vs seed 0, per-position bpb) is running on the Spark and will be added as an addendum. The
-export was fetched by parallel chunks; sha256 verified.
-
 ## For the planning agent
 
 - **Is round 2 finished?** R2-A at D* was not tested.
@@ -91,3 +86,35 @@ export was fetched by parallel chunks; sha256 verified.
   - Choices for that rerun: keep the preregistered D* = 0.110, or use R2-A's own global ÷ median conversion
     (0.07 × 0.66 ≈ 0.046).
 - Under D-057, a neutral arm does not trigger anything, so this is a decision, not an automatic step.
+
+## Addendum 2026-12-05 11:40: S-c, paired documents and per-position bpb
+
+**Paired documents** (per-document totals; 1,000-sample document bootstrap; the CI covers document sampling only):
+
+| Set | Δ vs seed 0 (95% CI) | Δ vs seeds 1–4 | Δ vs run 4 (95% CI) |
+|---|---|---|---|
+| `val_fwe_clean` | **+0.00073** (+0.00064 … +0.00083) | +0.00155, +0.00068, +0.00005, +0.00046 | −0.00019 (−0.00028 … −0.00009) |
+| `val_web_raw` | **+0.00078** (+0.00068 … +0.00087) | +0.00190, +0.00069, +0.00019, +0.00048 | −0.00014 (−0.00023 … −0.00005) |
+
+- **Against the seeds:** H3 is worse than every seed, but on `val_fwe_clean` only by +0.00005 against seed 3.
+- **Against run 4:** H3 is slightly better on the same documents. Run 4 is the round-1 target at a similar trunk dose.
+
+**Per-position bpb vs the 5-seed baseline** (Δ, share of the total Δ; run 4's Δ in the same bin):
+
+| Position bin | `val_fwe_clean` | `val_web_raw` |
+|---|---|---|
+| [0, 32) | +0.00048 (2%); run 4 +0.00035 | +0.00130 (6%); run 4 +0.00076 |
+| [32, 128) | +0.00063 (9%); run 4 +0.00093 | +0.00103 (16%); run 4 +0.00097 |
+| [128, 512) | +0.00062 (27%); run 4 +0.00095 | +0.00085 (35%); run 4 +0.00095 |
+| [512, end) | +0.00076 (63%); run 4 +0.00087 | +0.00069 (43%); run 4 +0.00094 |
+| all | +0.00070 | +0.00081 |
+
+**Reading:**
+- No position bin shows a gain.
+- On `val_web_raw` the cost is largest at the document start (+0.0013) and smallest after 512 tokens (+0.0007).
+- On `val_fwe_clean` the cost is roughly flat (+0.0005 to +0.0008).
+- Against run 4, H3 costs less at positions ≥ 32 on `val_fwe_clean` and ≥ 128 on `val_web_raw`, and more near the
+  document start on both sets.
+- **R2-A's lookahead target** shows no position-specific benefit at the doses it ran at.
+
+**File:** `reports/e2_screen/h3_sc_per_position.json`.
