@@ -437,4 +437,32 @@ x1_states_smollm2_360m@step-2560000 .venv/bin/python -m tcelm.analysis.cross_mod
 x1_n7_probe_ood_smollm2_360m@step-2560000 .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_360m@step-2560000 probe_ood
 x1_x5_smollm2_360m@step-2560000 .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_360m@step-2560000
 x1_report .venv/bin/python scripts/x1_smollm2_report.py
+# X1, SmolLM2-135M series (D-066 Q5; same regime as the 360M branches: RoPE 1e4, 2,048 positions; priority 4, after
+# the 360M series). Stages run only after the 135M download is DONE.
+x1_download_135m .venv/bin/python scripts/download_x1.py --only 135m
+x1_tokens_smollm2_135m@final .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_135m@final
+x1_states_smollm2_135m@final bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model states smollm2_135m@final'
+x1_n7_probe_ood_smollm2_135m@final bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_135m@final probe_ood'
+x1_x5_smollm2_135m@final bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_135m@final'
+x1_tokens_smollm2_135m@step-240000 .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_135m@step-240000
+x1_states_smollm2_135m@step-240000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model states smollm2_135m@step-240000'
+x1_n7_probe_ood_smollm2_135m@step-240000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_135m@step-240000 probe_ood'
+x1_x5_smollm2_135m@step-240000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_135m@step-240000'
+x1_tokens_smollm2_135m@step-480000 .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_135m@step-480000
+x1_states_smollm2_135m@step-480000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model states smollm2_135m@step-480000'
+x1_n7_probe_ood_smollm2_135m@step-480000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_135m@step-480000 probe_ood'
+x1_x5_smollm2_135m@step-480000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_135m@step-480000'
+x1_tokens_smollm2_135m@step-960000 .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_135m@step-960000
+x1_states_smollm2_135m@step-960000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model states smollm2_135m@step-960000'
+x1_n7_probe_ood_smollm2_135m@step-960000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_135m@step-960000 probe_ood'
+x1_x5_smollm2_135m@step-960000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_135m@step-960000'
+x1_tokens_smollm2_135m@step-1440000 .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_135m@step-1440000
+x1_states_smollm2_135m@step-1440000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model states smollm2_135m@step-1440000'
+x1_n7_probe_ood_smollm2_135m@step-1440000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_135m@step-1440000 probe_ood'
+x1_x5_smollm2_135m@step-1440000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_135m@step-1440000'
+x1_tokens_smollm2_135m@step-1920000 .venv/bin/python -m tcelm.analysis.cross_model tokens smollm2_135m@step-1920000
+x1_states_smollm2_135m@step-1920000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model states smollm2_135m@step-1920000'
+x1_n7_probe_ood_smollm2_135m@step-1920000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model n7 smollm2_135m@step-1920000 probe_ood'
+x1_x5_smollm2_135m@step-1920000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_135m@step-1920000'
+x1_report_135m .venv/bin/python scripts/x1_smollm2_report.py
 # === end of X1 section

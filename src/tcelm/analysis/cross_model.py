@@ -35,6 +35,9 @@ n7 computes the last layer's mu_doc share and the k = 1 residual-target lookahea
 (two_timescale.layer_metrics_x1, the same numbers as layer_metrics) and stores per-document / per-position values;
 x5 computes the last layer only (same documents and Hutchinson probes as N10) and stores the per-document curves.
 Every X1 stage appends its runtime and peak memory to x1_runs.jsonl. N10 ids are unaffected.
+The 135M series (D-066 Q5) works the same way: "smollm2_135m@step-<N>" are branches of
+HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints (pinned by commit; N x 1,048,576 training tokens, the repo README's
+global batch), "smollm2_135m@final" is N10's final SmolLM2-135M through the reduced path. X1_SERIES lists both series.
 """
 from __future__ import annotations
 
@@ -86,6 +89,32 @@ for _b, _sha in X1_BRANCHES.items():
     MODELS[f"smollm2_360m@{_b}"] = {"repo": X1_REPO, "rev": _sha, "branch": _b, "tok": "ours", "x1": True,
                                     "train_tokens": int(_b.split("-")[1]) * X1_GBS_TOKENS}
 MODELS["smollm2_360m@final"] = dict(MODELS["smollm2_360m"], branch="final release (N10)", x1=True, train_tokens=None)
+
+# X1, 135M series (D-066 Q5; same measures and checks as the 360M series): every branch of
+# HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints (Apache-2.0, repository card), pinned by commit (list_repo_refs,
+# 2026-12-05). Same regime as the 360M branches: config RoPE theta 1e4 and 2,048 positions in every branch, and
+# tokenizer files blob-identical to the 360M branches' (vocab, merges, tokenizer.json, special tokens,
+# tokenizer_config); the 135M final release has 1e5 and 8,192 (long-context stage after these). BF16, 0.27 GB each.
+X1_135M_REPO = "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints"
+X1_135M_GBS_TOKENS = 1_048_576  # global batch in tokens (repo README): tokens = step x GBS
+X1_135M_BRANCHES = {
+    "step-240000": "cd6db122f2fe64994a4f97cfd63428aeb07701ca", "step-480000": "3190c70fdde0b895a1a2f7a2f5e6f452b0b7f596",
+    "step-720000": "4b66cd7322bd2fb9b263f9825821b221370664bf", "step-960000": "2d0ad661c9ea1dc2dfd01b54797fe4b097981cb4",
+    "step-1200000": "365e069c459ebfd503fa6e1b7a491ca23a0e1d2b", "step-1440000": "7d524e6e0203ec6caf26212aa04545791720a7f5",
+    "step-1680000": "0358168bedba488ef105b46bcab4fba876bc4d08", "step-1920000": "7b33576aa44871e16089e3eb7b108639f3cd6f7d"}
+# the reduced 135M grid: the 360M grid's token positions 0.25T / 0.50T / 1.01T / 2.01T (equal token counts: 240000 x
+# 1,048,576 = 160000 x 1,572,864) from the earliest branch to the last, plus step-1440000 (1.51T), the last branch
+# before the 20% WSD decay (inferred as for the 360M: decay from step 1.536M; not published)
+X1_135M_GRID = ["step-240000", "step-480000", "step-960000", "step-1440000", "step-1920000"]
+for _b, _sha in X1_135M_BRANCHES.items():
+    MODELS[f"smollm2_135m@{_b}"] = {"repo": X1_135M_REPO, "rev": _sha, "branch": _b, "tok": "ours", "x1": True,
+                                    "train_tokens": int(_b.split("-")[1]) * X1_135M_GBS_TOKENS}
+MODELS["smollm2_135m@final"] = dict(MODELS["smollm2_135m"], branch="final release (N10)", x1=True, train_tokens=None)
+# the X1 series by N10 base id: repository, tokens per step, pinned branches, reduced grid
+X1_SERIES = {
+    "smollm2_360m": {"repo": X1_REPO, "gbs_tokens": X1_GBS_TOKENS, "branches": X1_BRANCHES, "grid": X1_GRID},
+    "smollm2_135m": {"repo": X1_135M_REPO, "gbs_tokens": X1_135M_GBS_TOKENS, "branches": X1_135M_BRANCHES,
+                     "grid": X1_135M_GRID}}
 X1_SETS = ("probe_ood",)  # sets the reduced states stage writes by default (N10's primary set)
 
 
@@ -101,6 +130,8 @@ def model_path(mid: str) -> str:
 
     path = Path(HF_HUB_CACHE) / f"models--{spec['repo'].replace('/', '--')}" / "snapshots" / spec["rev"]
     script = "scripts/download_x1.py" if spec.get("x1") else "scripts/download_n10.py"
+    if spec["repo"] == X1_135M_REPO:
+        script += " --only 135m"
     assert (path / "config.json").exists(), f"{spec['repo']}@{spec['rev']} not downloaded ({script})"
     return str(path)
 

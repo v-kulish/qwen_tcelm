@@ -1227,3 +1227,26 @@ Source: the planning agent's answers (owner decisions).
     and inference.
   - The half-lives are not distorted: γ is never rounded.
   - The C-2 averages turn autocast off.
+
+### D-068 X1 extended to SmolLM2-135M intermediate checkpoints (D-066 Q5; 2026-12-05)
+Code drafted by a subagent and reviewed by the agent: additions only in `cross_model.py`; the 360M default is
+unchanged; 12 CPU tests pass.
+- **Repo:** `HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints`, Apache-2.0 (repository card), 8 branches, with
+  tokens = step × 1,048,576.
+- **Grid** (pinned by commit; 0.27 GB each, 1.35 GB in total):
+
+  | Branch | Tokens | Matches |
+  |---|---|---|
+  | step-240000 | 0.25T | equals 360M step-160000 |
+  | step-480000 | 0.50T | |
+  | step-960000 | 1.01T | |
+  | step-1440000 | 1.51T | last before the inferred decay |
+  | step-1920000 | 2.01T | |
+  | `@final` | released model | consistency check |
+
+- **Regime:** every 135M branch has RoPE θ 1e4 and 2,048 positions, as the 360M branches do, with the same tokenizer.
+  So the 135M vs 360M comparison at equal tokens is same-regime.
+  - The clean points are 0.25T, 0.5T and 1T.
+  - At 2.01T the 135M is past its (inferred) decay while the 360M is mid-stable. Both decay placements are inferred.
+- **Queue:** 26 lines at priority 4, after the 360M series, with the stages gated on the 135M download. About 15 min of
+  compute.
