@@ -58,12 +58,6 @@ tokens than the baseline mean throughout the trunk. It sits at or just below the
   the LR warmup (steps 240–270; train CE 4.11 vs seed 0's 3.98 at step 250). It was back on the baseline by step 280.
 - **Files:** `reports/h2_run4/te_readout.json`, `reports/h2_run4/te_h2_run4.png`, row in `reports/te_summary.md`.
 
-## Not yet in this note
-
-**Paired documents and per-position bpb (S-c)** are queued on the Spark once run 4's decayed export arrives.
-- The link from the H100 to the Spark currently runs at ≈ 70 KB/s, against 1.5 MB/s from the Spark to the internet.
-- At that rate the 950 MB export takes ≈ 3.7 h. The figures will be added as an addendum.
-
 ## Next
 
 - **H3** (E2 round 2, R2-A with the realized-dose controller): step 131 at 03:18 (10.5 s/step). The trunk ends ≈ 08:30,
@@ -72,3 +66,33 @@ tokens than the baseline mean throughout the trunk. It sits at or just below the
   trunk dose (0.109). H3 uses a different target (next-block residuals), so run 3's cost at that dose does not carry
   over directly.
 - **H4** (A-1 context register) follows H3 automatically: GPU test, smoke and queue entry are done.
+
+## Addendum 2026-12-05 05:30: S-c, paired documents and per-position bpb
+
+**Paired documents vs seed 0** (same init and data order; per-document totals; 1,000-sample document bootstrap):
+
+| Set | Δ vs seed 0 | 95% CI (documents) | Δ vs seeds 1–4 (same documents) | Δ vs run 3 |
+|---|---|---|---|---|
+| `val_fwe_clean` | **+0.00092** | +0.00082 … +0.00101 | +0.00174, +0.00087, +0.00024, +0.00065 | −0.00217 |
+| `val_web_raw` | **+0.00091** | +0.00082 … +0.00101 | +0.00204, +0.00082, +0.00033, +0.00061 | −0.00232 |
+
+- The CI covers document sampling only. Against the individual seeds, run 4 is worse than all five on both sets, by
+  +0.0002 to +0.0020.
+
+**Per-position bpb vs the 5-seed baseline** (Δ, share of the total Δ; run 3's Δ in the same bin for comparison):
+
+| Position bin | `val_fwe_clean` | `val_web_raw` |
+|---|---|---|
+| [0, 32) | +0.00035 (1%); run 3 +0.00232 | +0.00076 (3%); run 3 +0.00229 |
+| [32, 128) | +0.00093 (10%); run 3 +0.00261 | +0.00097 (12%); run 3 +0.00295 |
+| [128, 512) | +0.00095 (32%); run 3 +0.00298 | +0.00095 (34%); run 3 +0.00321 |
+| [512, end) | +0.00087 (56%); run 3 +0.00321 | +0.00094 (51%); run 3 +0.00344 |
+| all | +0.00088 | +0.00094 |
+
+**Reading:**
+- Above 32 tokens, run 4's cost is flat at ≈ +0.0009 and is above all five seeds in every bin.
+- At positions 0–32 on `val_fwe_clean` it is inside the seed range (+0.00035).
+- Run 3's cost is 2.8–3.7× run 4's in each bin above 32 tokens, close to the 3.4× of the totals. Halving the dose
+  twice shrinks the cost about evenly across positions.
+
+**File:** `reports/e2_screen/h2_sc_per_position.json`.
