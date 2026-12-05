@@ -92,7 +92,7 @@ tokens than the baseline mean throughout the trunk. It sits at or just below the
 **Reading:**
 - Above 32 tokens, run 4's cost is flat at ≈ +0.0009 and is above all five seeds in every bin.
 - At positions 0–32 on `val_fwe_clean` it is inside the seed range (+0.00035).
-- Run 3's cost is 2.8–3.7× run 4's in each bin above 32 tokens, close to the 3.4× of the totals. Halving the dose
-  twice shrinks the cost about evenly across positions.
+- Run 3's cost is 2.8–3.7× run 4's in each bin above 32 tokens, close to the 3.4× of the totals. Cutting λ
+  to a quarter (a 4.6× lower realized dose) shrinks the cost about evenly across positions.
 
 **File:** `reports/e2_screen/h2_sc_per_position.json`.
