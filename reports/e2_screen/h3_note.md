@@ -20,6 +20,8 @@ H4 (A-1 context register) started automatically at 10:55.
   - No task is below 2 SD. Lowest: HellaSwag −1.9 SD, LAMBADA −1.4, OpenBookQA −1.25.
   - The 8-task mean is 0.4563 vs the baseline's 0.4626 ± 0.0038 (−1.65 SD).
   - 7 of the 8 tasks are below the baseline mean. That passes the rule, but the tilt is consistently downward.
+  - **Flagged** under the mean-based benchmark flag adopted afterward (D-062 Q9: z < −1.5 with ≥ 7 of 8 tasks below
+    the mean; `scripts/bench_flag.py`). The flag does not change the neutral verdict.
 - **Pairing check: yes.** The decay branch's largest gradient norm is at step 2,045 (0.238), the same step as runs 3, 4
   and the baseline seeds.
 

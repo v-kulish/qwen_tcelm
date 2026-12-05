@@ -1,0 +1,76 @@
+# Agent checklist and standing rules (TCELM)
+
+Collected from DECISIONS.md and the owner / planning-agent decisions. A rule's source is in brackets. Add new rules here
+when they are decided; never weaken one without a recorded decision.
+
+## Before launching any H100 arm
+- [ ] **Prereg committed** before implementation and before any result. Changes go in as dated amendments, never as
+      edits to earlier rules.
+- [ ] **Unit test against a naive reference** for every new mechanism; the **parameter count** recorded. [A-track §6]
+- [ ] **100-step Spark smoke:** finite losses, throughput recorded, the export reloads (cosine > 0.999).
+  - The new mechanism must be visibly active: weights move, or constants hold. [A-track §6]
+- [ ] **GPU tests as their own queue job,** never chained after a job that may fail first. [2026-12-04: H4's GPU test
+      was skipped that way]
+- [ ] **Exports:** modules outside the HF layout go to `tcelm_extra.safetensors`.
+  - Anything HF cannot reproduce sets `hf_complete: false`, and those benchmarks use the internal path. [D-058]
+- [ ] **Queue entries:** trunk with absolute `train.stop_at_step`, never the relative `stop_after_steps` [D-052]; the
+      decay branch; eval with its tag; prune; the verdict gate.
+  - Fetch patterns and `scripts/te_readout.py`'s `ARMS` must cover the new run and eval names.
+- [ ] **Dose-controlled auxiliary targets** [D-062 Q6]:
+  1. calibrate the target's own λ_ref (frozen-baseline method, median per 4-sequence micro-batch, all backbone
+     parameters, dose 0.07);
+  2. measure its own k_cal (256-sequence global ÷ median) at the calibration checkpoint;
+  3. set D* = 0.07 × that k_cal;
+  4. cap λ at 4 × the target's own λ_ref, never another target's;
+  5. run a 300-step controller check before the main run.
+
+## Every dose number
+- Name its **parameter group**, its **batch convention** (per micro-batch of n sequences, median; or the global batch
+  of n sequences) and whether **λ is included**. [D-053 standing rule]
+- Compare ratios only at the **same batch size**: the global ÷ median ratio grows with the batch size. [2026-12-05
+  correction]
+
+## Every arm report [D-057, A-track §2, TE amendments, D-062]
+- **Verdict** under D-057: Δ vs the 5-seed mean, vs seed 0, and the place in the seed range.
+- **Paired documents vs seed 0** and **per-position bpb** (S-c on the Spark; fetch the export first, by parallel
+  chunks).
+- **TE readout** with its seed band and the frozen shape descriptor (`scripts/te_readout.py`). A shrinking bpb gap
+  across training stages is not catching up; read gaps in token terms.
+- **Benchmarks:**
+  - per-task rule (z < −2 = regression);
+  - the **mean-based flag**: 8-task mean z < −2, or z < −1.5 with ≥ 7 of 8 tasks below the mean
+    (`scripts/bench_flag.py`, `--internal` for D-058 exports). A flag, not a gate.
+- **Pairing check:** the decay-branch gradient spike at step 2,045.
+- **Arm-specific measures** from the prereg.
+- **Late-bloomer check** for memory arms (H4, H6): criteria (a) and (b) of the A-track amendment of 2026-12-05 12:59.
+
+## Spark
+- **One GPU job at a time, across projects.** Every job runs through `scripts/spark_queue.sh` / `scripts/memguard.sh`,
+  which hold `~/.spark_gpu.lock`. [D-024, D-062]
+- **Memory:** start only with ≥ 45 GB free for 3 minutes. memguard kills a job below 20 GB available. Jobs run at OOM
+  score +300. [owner 2026-12-03, D-049, D-056]
+- **Priority:**
+  1. anything that gates H100 time (smokes, post-run S-c and TE, the X4 protection check);
+  2. E7 phase B;
+  3. Prelude jobs;
+  4. X1-SmolLM2. [D-062]
+- **Never `pkill -f`** with patterns from your own command line.
+- **Never edit a running bash script in place:** stage `.new`, then stop, `mv`, restart. A script run fresh per job
+  (memguard) can be replaced by `mv` between jobs.
+- **Killing the only tmux session kills the server.** The services run as systemd user services. [D-056]
+- **After any Spark crash,** check the H100 VM's state first.
+
+## H100 / cloud
+- **Never create or rent cloud resources** without the owner's explicit approval. `tcelm-a` is authorized.
+- **The kit's CLI profile** is the service account. If a login expires, say so and wait; never open browser sign-in
+  tabs. [D-060]
+- **Queue switches** (`gpu_vm.sh set-queue`) restart the job service, which resumes exactly from a stop checkpoint.
+  Sync the repo first, and never sync a changed queue file you don't intend to activate.
+- **The H100 → Spark link** can be slow per connection. Pull model exports in parallel chunks with sha256 checks
+  (`scripts/pfetch.sh`, also used by the fetch) before the watchdog's final fetch.
+
+## Data and records
+- **Deleting data** needs explicit owner approval each time. Set failed-job markers and logs aside by renaming them.
+- **Commits:** `git -c user.name=tcelm -c user.email=tcelm@localhost`, with the co-author trailer. Push to `origin
+  e0-baseline`. No secrets in git.
+- **Store per-document values** in N8-type analyses, so paired CIs are possible. [D-062 Q10]
