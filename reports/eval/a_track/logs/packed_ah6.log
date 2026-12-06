@@ -1,0 +1,7 @@
+val_fwe: {'loss': 2.7889388916315783, 'bpb': 0.8783427114669105, 'tokens': 25000283, 'bytes': 114523460.0}
+val_fwe_clean: {'loss': 2.817219260713264, 'bpb': 0.8872603297751472, 'tokens': 23605552, 'bytes': 108133008.0}
+val_cosmo: {'loss': 1.8868614678441142, 'bpb': 0.5239465529252028, 'tokens': 25000715, 'bytes': 129891280.0}
+val_web_raw: {'loss': 2.9871805301987284, 'bpb': 0.9301352200140791, 'tokens': 25001105, 'bytes': 115837486.0}
+ECE 0.0087
+val_long mean 3.3364
+wrote runs/_eval_h100/s0/packed_ah6.json

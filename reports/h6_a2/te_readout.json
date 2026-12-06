@@ -1,7 +1,7 @@
 {
  "arm": "h6_a2",
  "trunk_metrics": "reports/a_track/a2_slow_heads/metrics.jsonl",
- "decayed_docval": null,
+ "decayed_docval": "reports/eval/a_track/docval_ah6.json",
  "tokens_per_step": 1048576,
  "trunk": {
   "val_fwe_small": [
@@ -249,7 +249,40 @@
    }
   ]
  },
- "decayed": {},
+ "decayed": {
+  "val_fwe_clean": {
+   "tokens": 2499805184,
+   "arm_bpb": 0.8798696059334993,
+   "te": 0.9577760321894115,
+   "pct_tokens": -4.222396781058846,
+   "flag": "extrapolated below 2.5B (2.5B -> 5B slope)",
+   "band_loo_5_seeds": [
+    0.9849632783738427,
+    1.020300807931967
+   ],
+   "baseline_points": {
+    "2p5B": 0.8775730515769634,
+    "5B": 0.840663379742553,
+    "10B": 0.8128928867541836
+   }
+  },
+  "val_web_raw": {
+   "tokens": 2499805184,
+   "arm_bpb": 0.9210534426488117,
+   "te": 0.9575968790594394,
+   "pct_tokens": -4.240312094056065,
+   "flag": "extrapolated below 2.5B (2.5B -> 5B slope)",
+   "band_loo_5_seeds": [
+    0.9856012397894311,
+    1.0260497407675147
+   ],
+   "baseline_points": {
+    "2p5B": 0.9187490344506308,
+    "5B": 0.881873038646375,
+    "10B": 0.8541900532711291
+   }
+  }
+ },
  "descriptive_only": true,
  "shape": "ends below the band, falling (TE 0.983 at step 500 \u2192 0.965 at 1,907): cost"
 }

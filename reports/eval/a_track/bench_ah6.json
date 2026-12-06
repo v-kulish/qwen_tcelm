@@ -1,0 +1,152 @@
+{
+  "model": "runs/a2_slow_heads_d2p5B/exports/final_2.49981B_decayed_step002384",
+  "path": "internal (our model code via HFLM)",
+  "limit": 0,
+  "tasks": {
+    "hellaswag": {
+      "metric": "acc_norm",
+      "value": 0.37044413463453496,
+      "stderr": 0.004819367172686199,
+      "all": {
+        "sample_len": 10042,
+        "acc,none": 0.3194582752439753,
+        "acc_stderr,none": 0.00465313836094811,
+        "acc_norm,none": 0.37044413463453496,
+        "acc_norm_stderr,none": 0.004819367172686199
+      }
+    },
+    "arc_easy": {
+      "metric": "acc_norm",
+      "value": 0.5058922558922558,
+      "stderr": 0.010259071083844213,
+      "all": {
+        "sample_len": 2376,
+        "acc,none": 0.5711279461279462,
+        "acc_stderr,none": 0.01015544065290014,
+        "acc_norm,none": 0.5058922558922558,
+        "acc_norm_stderr,none": 0.010259071083844213
+      }
+    },
+    "arc_challenge": {
+      "metric": "acc_norm",
+      "value": 0.2687713310580205,
+      "stderr": 0.012955065963710852,
+      "all": {
+        "sample_len": 1172,
+        "acc,none": 0.24829351535836178,
+        "acc_stderr,none": 0.012624912868089679,
+        "acc_norm,none": 0.2687713310580205,
+        "acc_norm_stderr,none": 0.012955065963710852
+      }
+    },
+    "piqa": {
+      "metric": "acc_norm",
+      "value": 0.6447225244831338,
+      "stderr": 0.011166464269528218,
+      "all": {
+        "sample_len": 1838,
+        "acc,none": 0.6512513601741022,
+        "acc_stderr,none": 0.011119263056159621,
+        "acc_norm,none": 0.6447225244831338,
+        "acc_norm_stderr,none": 0.011166464269528218
+      }
+    },
+    "winogrande": {
+      "metric": "acc",
+      "value": 0.5256511444356748,
+      "stderr": 0.014033980956108428,
+      "all": {
+        "sample_len": 1267,
+        "acc,none": 0.5256511444356748,
+        "acc_stderr,none": 0.014033980956108428
+      }
+    },
+    "openbookqa": {
+      "metric": "acc_norm",
+      "value": 0.32,
+      "stderr": 0.02088234048876172,
+      "all": {
+        "sample_len": 500,
+        "acc,none": 0.224,
+        "acc_stderr,none": 0.01866399446471086,
+        "acc_norm,none": 0.32,
+        "acc_norm_stderr,none": 0.02088234048876172
+      }
+    },
+    "lambada_openai": {
+      "metric": "acc",
+      "value": 0.3015718998641568,
+      "stderr": 0.006393937119331304,
+      "all": {
+        "sample_len": 5153,
+        "perplexity,none": 52.6269732615314,
+        "perplexity_stderr,none": 2.137526478296877,
+        "acc,none": 0.3015718998641568,
+        "acc_stderr,none": 0.006393937119331304
+      }
+    },
+    "sciq": {
+      "metric": "acc_norm",
+      "value": 0.736,
+      "stderr": 0.01394627184944057,
+      "all": {
+        "sample_len": 1000,
+        "acc,none": 0.836,
+        "acc_stderr,none": 0.011715000693181425,
+        "acc_norm,none": 0.736,
+        "acc_norm_stderr,none": 0.01394627184944057
+      }
+    }
+  },
+  "versions": {
+    "lm_eval": "0.4.13"
+  },
+  "seconds": 388.0,
+  "peak_gpu_mem_gb": 4.53,
+  "provenance": {
+    "git": {
+      "commit": "860f98eba0bc9d5b404392cc045ad2141b75d0bd",
+      "dirty": true
+    },
+    "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+    "libraries": {
+      "python": "3.12.3",
+      "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+      "machine": "x86_64",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0",
+      "fla": "0.6.0",
+      "transformers": "5.23.0",
+      "flash_attn": null,
+      "lm_eval": "0.4.13",
+      "numpy": "2.5.5",
+      "tokenizers": "0.23.3",
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device_name": "NVIDIA H100 80GB HBM3",
+      "device_capability": [
+        9,
+        0
+      ],
+      "device_count": 1
+    },
+    "hostname": "tcelm-a",
+    "driver": "580.196.07",
+    "torch_build": {
+      "version": "2.14.0+cu130",
+      "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+      "cuda": "13.0"
+    },
+    "argv": [
+      "/mnt/tcelm/repo/src/tcelm/eval/run.py",
+      "bench-internal",
+      "--model",
+      "runs/a2_slow_heads_d2p5B/exports/final_2.49981B_decayed_step002384",
+      "--batch-size",
+      "16",
+      "--out",
+      "runs/_eval_h100/s0/bench_ah6.json"
+    ],
+    "finished_at": "2026-12-06T01:38:57"
+  }
+}

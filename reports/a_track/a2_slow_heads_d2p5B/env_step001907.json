@@ -1,0 +1,89 @@
+{
+  "git": {
+    "commit": "860f98eba0bc9d5b404392cc045ad2141b75d0bd",
+    "dirty": true
+  },
+  "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+  "libraries": {
+    "python": "3.12.3",
+    "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "fla": "0.6.0",
+    "transformers": "5.23.0",
+    "flash_attn": null,
+    "lm_eval": "0.4.13",
+    "numpy": "2.5.5",
+    "tokenizers": "0.23.3",
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "device_capability": [
+      9,
+      0
+    ],
+    "device_count": 1
+  },
+  "world_size": 1,
+  "micro_batch_seqs": 8,
+  "grad_accum": 32,
+  "data_manifest_hash": "ff66050c7a15d1597e3780a5052deace0f67c7eaca53e0f4a2ee8263e77e163a",
+  "accounting": {
+    "total_params": 476720592,
+    "backbone_params": 476720592,
+    "embedding_params": 50331648,
+    "aux_params": 0,
+    "train_flops_per_token_backbone": 3293368320.0,
+    "train_flops_per_token_aux": 0.0,
+    "flops_per_token_teacher": 0.0,
+    "train_flops_per_token_total": 3293368320.0,
+    "detail": {
+      "matmul_params": 476397568,
+      "fwd_flops_per_token": 1097789440.0,
+      "train_flops_per_token": 3293368320.0,
+      "attn_mean_ctx": 2048.5,
+      "attention_share": 0.10700520493255974,
+      "deltanet_share": 0.025073223513609313
+    }
+  },
+  "peak_bf16_flops_total": 989000000000000.0,
+  "argv": [
+    "/mnt/tcelm/repo/src/tcelm/train/trainer.py",
+    "--config",
+    "configs/train/a_track/h6_a2_d2p5B.yaml",
+    "run.resume=runs/a2_slow_heads/checkpoints/step_001907",
+    "run.name=a2_slow_heads_d2p5B",
+    "train.ckpt_every_minutes=20"
+  ],
+  "resume_from": "runs/a2_slow_heads/checkpoints/step_001907",
+  "hostname": "tcelm-a",
+  "start_step": 1907,
+  "end_step": 2384,
+  "decay_start": 1907,
+  "lineage": [
+    "runs/a2_slow_heads/checkpoints/step_001907"
+  ],
+  "branch_of": "a2_slow_heads@1907",
+  "stop_at_step": 0,
+  "init_seed": 0,
+  "init_param_fingerprint": null,
+  "resume_check": {
+    "checkpoint": "runs/a2_slow_heads/checkpoints/step_001907",
+    "step": 1907,
+    "ckpt_step": 1907,
+    "ckpt_lr": 0.004,
+    "schedule_lr_at_step": 0.004,
+    "lr_match": true,
+    "ckpt_next_logical_seq": 488192,
+    "data_position_match": true,
+    "ckpt_optim_fingerprint": "2c2bda5b6385e17ce56943e09757432c23d0d741147ab1b33e1c01d33bc87097",
+    "loaded_optim_fingerprint": "2c2bda5b6385e17ce56943e09757432c23d0d741147ab1b33e1c01d33bc87097",
+    "optim_match": true,
+    "model_fingerprint": "c3da469316e2c5f9d56f4601e2ff2528c3261bc089e30cd3650b55346530e18a"
+  },
+  "data_check": {
+    "step0_batch_sha256": "5fd6c716fb4716261771381a55eda50e5d214852473007107dcc6628c7013bfb",
+    "start_step_batch_sha256": "f639c11460abdeaea05c7f51859b5e5cb7812e07fe805dfd3002e056ef837344"
+  }
+}

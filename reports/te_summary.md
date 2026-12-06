@@ -10,4 +10,4 @@ per-document bpb, % = tokens saved (+) or lost (−); * = extrapolated below the
 | h2_run4 | 0.990 | 0.988 | 0.989 | 0.990 | 0.984 (-2%)* | 0.982 (-2%)* | ends below the band, flat (TE 0.990 at step 500 → 0.990 at 1,907): cost |
 | h3_r2a | 0.990 | 0.994 | 0.996 | 0.998 | 0.987 (-1%)* | 0.985 (-2%)* | inside the band, falling (TE 1.008 at step 250 → 0.998 at 1,907): no clear effect at trunk resolution |
 | h4_a1 | 0.955 | 0.999 | 1.003 | 0.999 | 1.004 (+0%) | 1.005 (+0%) | inside the band, rising (TE 0.955 at step 500 → 0.999 at 1,907): no clear effect at trunk resolution |
-| h6_a2 | 0.983 | 0.970 | 0.968 | 0.965 | — | — | ends below the band, falling (TE 0.983 at step 500 → 0.965 at 1,907): cost |
+| h6_a2 | 0.983 | 0.970 | 0.968 | 0.965 | 0.958 (-4%)* | 0.958 (-4%)* | ends below the band, falling (TE 0.983 at step 500 → 0.965 at 1,907): cost |
