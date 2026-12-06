@@ -49,6 +49,18 @@ class SlowHeadsConfig:
 
 
 @dataclass
+class OutputBiasConfig:
+    """Head-start screen S1 (HS-2, D-071): a trainable per-token output (logit) bias, initialized to the mean-centred
+    log unigram probability log((c + smoothing) / sum(c + smoothing)) of the training counts. Initialization only: the
+    vector trains like any parameter (no weight decay, 1-D). Disabled for the baseline (no parameter is built)."""
+    enabled: bool = False
+    counts_path: str = "data/unigram_counts.npz"
+    counts_key: str = "all"
+    smoothing: float = 1.0       # add-one smoothing
+    center: bool = True          # subtract the mean over the vocabulary
+
+
+@dataclass
 class LogitPriorConfig:
     """E5 hook: logits += beta * log p0(w); p0 from unigram counts. Disabled for the baseline."""
     enabled: bool = False
@@ -103,6 +115,8 @@ class ModelConfig:
     context_register: ContextRegisterConfig = field(default_factory=ContextRegisterConfig)
     # A-track A-2 protected slow DeltaNet heads (H6); off for the baseline
     slow_heads: SlowHeadsConfig = field(default_factory=SlowHeadsConfig)
+    # head-start screen S1: trainable output bias initialized from log unigram frequency; off for the baseline
+    output_bias: OutputBiasConfig = field(default_factory=OutputBiasConfig)
 
     def layer_types(self) -> list[str]:
         p = self.layer_pattern

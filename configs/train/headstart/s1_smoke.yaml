@@ -1,0 +1,19 @@
+# S1 smoke on the Spark: 100 steps at a reduced batch; finite losses, the output bias trains and survives the export
+include:
+- s1_output_bias.yaml
+run:
+  name: hs_s1_smoke
+data:
+  global_batch_seqs: 16
+  micro_batch_seqs: 4
+train:
+  total_steps: 100
+  stop_after_steps: 100
+  warmup_steps: 20
+  diag_every: 0
+  val_every: 0
+  ckpt_every: 0
+  ckpt_milestones: []
+  ckpt_every_minutes: 0.0
+  export_final: false
+  compile: false

@@ -26,6 +26,16 @@ m = TCELM(cfg.model, init_seed=None)
 C.load_checkpoint(ck, m, optimizer=None, restore_rng=False)
 w_out = float(m.ctx_register.w_out.weight.norm()) if m.ctx_register is not None else None
 slow_ok, slow_detail = None, None
+bias_detail = None
+if cfg.model.output_bias.enabled:  # S1: the bias moved from its log-unigram init and still tracks it
+    import numpy as np
+
+    ref = TCELM(cfg.model, init_seed=None)
+    ref.init_output_bias(torch.from_numpy(np.load(cfg.model.output_bias.counts_path)[cfg.model.output_bias.counts_key]))
+    b0, b1 = ref.output_bias.detach().double(), m.output_bias.detach().double()
+    bias_detail = {"moved_l2": float((b1 - b0).norm()), "init_l2": float(b0.norm()),
+                   "corr_with_init": float(torch.corrcoef(torch.stack([b0, b1]))[0, 1])}
+    del ref
 if cfg.model.slow_heads.enabled:  # H6: the trained model's constrained heads still get exactly the constants
     from tcelm.model.model import GatedDeltaNet
 
@@ -58,9 +68,10 @@ with tempfile.TemporaryDirectory() as td:
                                                                        if h not in hs]].max())}
         slow_ok = bool(torch.all(g_hs == g_ref) and bool(b_hs.max() <= b_ref))
 res = {"steps": len(T), "finite": finite, "first_loss": T[0]["loss"], "last_loss": T[-1]["loss"], "checkpoint": str(ck),
-       "ctx_register_w_out_norm": w_out, "slow_heads_constants_ok": slow_ok, "slow_heads_detail": slow_detail, "export_hf_complete": meta.get("hf_complete"), "export_reload_cos": cos,
+       "ctx_register_w_out_norm": w_out, "slow_heads_constants_ok": slow_ok, "slow_heads_detail": slow_detail, "output_bias": bias_detail, "export_hf_complete": meta.get("hf_complete"), "export_reload_cos": cos,
        "median_tok_s": sorted(r["tokens_per_s"] for r in T[2:])[len(T[2:]) // 2] if len(T) > 3 else None}
 res["pass"] = bool(finite and (w_out is None or w_out > 0) and slow_ok is not False and cos > 0.999
+                   and (bias_detail is None or (bias_detail["moved_l2"] > 0 and bias_detail["corr_with_init"] > 0.5))
                    and T[-1]["loss"] < T[0]["loss"])
 print(json.dumps(res, indent=1))
 sys.exit(0 if res["pass"] else 1)

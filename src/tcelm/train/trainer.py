@@ -282,6 +282,9 @@ def train(cfg: Config) -> dict:
     if cfg.model.logit_prior.enabled:
         counts = np.load(cfg.model.logit_prior.counts_path)[cfg.model.logit_prior.counts_key]
         model.load_unigram_prior(torch.from_numpy(counts))
+    if cfg.model.output_bias.enabled:  # S1: init from log unigram frequency (a resume then restores the trained values)
+        counts = np.load(cfg.model.output_bias.counts_path)[cfg.model.output_bias.counts_key]
+        model.init_output_bias(torch.from_numpy(counts))
     model.activation_checkpointing = cfg.train.activation_checkpointing
     aux = AuxLossRegistry(cfg.aux, cfg.model).to(device)
     for _name, _m in aux.losses.items():  # round-2 dose controller: the weight is the module's ctrl_lam (D-054)

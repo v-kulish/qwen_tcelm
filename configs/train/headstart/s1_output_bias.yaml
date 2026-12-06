@@ -1,0 +1,13 @@
+# Head-start screen S1 (HS-2; D-071; docs/prereg/headstart_screens.md): a trainable output bias initialized to the
+# mean-centred log unigram probability (add-one smoothed, data/unigram_counts.npz `all`). Seed 0, the baseline recipe,
+# trunk to step 1,000 (queue override train.stop_at_step=1000), no decay. Keeps the step-1,000 checkpoint; the
+# baseline's 1B-token export (step 954) gives the fingerprint model at the same step as seed 0's s0_1.0B_s.
+include:
+- ../baseline.yaml
+run:
+  name: hs_s1_output_bias
+train:
+  ckpt_milestones: [1000]
+model:
+  output_bias:
+    enabled: true

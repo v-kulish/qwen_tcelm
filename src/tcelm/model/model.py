@@ -507,6 +507,9 @@ class TCELM(nn.Module):
                 self.logit_prior_beta = nn.Parameter(beta)
             else:
                 self.register_buffer("logit_prior_beta_buf", beta, persistent=True)
+        self.output_bias = None
+        if cfg.output_bias.enabled:  # S1 (HS-2): trainable per-token logit bias; set by init_output_bias(counts)
+            self.output_bias = nn.Parameter(torch.zeros(cfg.vocab_size))
         self.activation_checkpointing = False
         self._out_w_lp = None
 
@@ -570,10 +573,23 @@ class TCELM(nn.Module):
         return self.embed_tokens.weight
 
     def logit_bias(self):
-        if not self.cfg.logit_prior.enabled:
-            return None
-        beta = self.logit_prior_beta if self.logit_prior_beta is not None else self.logit_prior_beta_buf
-        return beta * self.log_p0
+        b = None
+        if self.cfg.logit_prior.enabled:
+            beta = self.logit_prior_beta if self.logit_prior_beta is not None else self.logit_prior_beta_buf
+            b = beta * self.log_p0
+        if self.output_bias is not None:
+            b = self.output_bias if b is None else b + self.output_bias
+        return b
+
+    @torch.no_grad()
+    def init_output_bias(self, counts: torch.Tensor):
+        """S1: output bias = log((c + k) / sum(c + k)), mean-centred if configured (deterministic; no RNG)."""
+        ob = self.cfg.output_bias
+        c = counts.double() + ob.smoothing
+        lp = (c / c.sum()).log()
+        if ob.center:
+            lp = lp - lp.mean()
+        self.output_bias.copy_(lp.float().to(self.output_bias.device))
 
     @torch.no_grad()
     def load_unigram_prior(self, counts: torch.Tensor):
