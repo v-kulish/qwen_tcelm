@@ -284,6 +284,8 @@ s2_step0_B bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/hea
 s2_step0_C bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/headstart/s2_step0_C.json model.mimetic_attn.alpha2=1.0 model.mimetic_attn.beta2=0.025 model.mimetic_attn.o_scale=1.0 > /dev/null; echo exit=$?; tail -c 400 reports/headstart/s2_step0_C.json'
 s2_step0_D033 bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/headstart/s2_step0_D033.json model.mimetic_attn.o_scale=0.033 > /dev/null; echo exit=$?; tail -c 400 reports/headstart/s2_step0_D033.json'
 s2_step0_D066 bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/headstart/s2_step0_D066.json model.mimetic_attn.o_scale=0.066 > /dev/null; echo exit=$?; tail -c 400 reports/headstart/s2_step0_D066.json'
+s2_step0_D20 bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/headstart/s2_step0_D20.json model.mimetic_attn.o_scale=0.20 > /dev/null; echo exit=$?; tail -c 400 reports/headstart/s2_step0_D20.json'
+s2_step0_D27 bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/headstart/s2_step0_D27.json model.mimetic_attn.o_scale=0.27 > /dev/null; echo exit=$?; tail -c 400 reports/headstart/s2_step0_D27.json'
 # C-1 add-on on H6 (A-track amendment of 2026-12-05 evening)
 cap_h6 .venv/bin/python -m tcelm.analysis.capacity c1 a2_h6_2.5B_d
 hs_fp_s2_s0_1B .venv/bin/python scripts/hs_fingerprints.py s2 s0_1.0B_s
