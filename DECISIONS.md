@@ -1393,7 +1393,7 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   shape is "inside the band, flat". **Does not qualify;** nothing follows. No abort: the largest excess over the seeds'
   maximum was +0.047 nats. Details in `reports/headstart/notes.md`.
 - **The step-0 gradient excess left no trace.** On the full batch, S2's gradient norm was *below* seed 0's for the first
-  ≈ 100 steps (step 1: 4.16 against 4.93), and the update ratios by group stayed within the seeds' range. The
+  ≈ 100 steps (step 1: 4.16 against 4.93), and the update ratios by group stayed close to the seeds' range (small exceedances both ways). The
   8-sequence step-0 check (+7.2%) did not predict the full-batch sign.
 - **Fingerprint:** S2's induction heads are at layers 16, 20 and 24, against seed 0's 12 and 16. Both screens lost seed
   0's layer-12 head, so its placement is fragile (descriptive).

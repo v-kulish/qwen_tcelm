@@ -208,8 +208,11 @@ A 2% rule on 8 sequences is noisier than its tolerance.
 
 - The step-0 gradient shift (DeltaNet +17%, MLPs and embedding +7%, on 8 sequences) **does not become an update
   redistribution**.
-- The update ratios equal seed 0's at step 1 and stay inside the seeds' range at steps 100 and 200.
-- Small exceedances in both directions appear at 300 and 500, and everything is back within the range at 1,000.
+- The update ratios equal seed 0's at step 1 and stay close to the seeds' range throughout.
+- Small exceedances in both directions appear at steps 100–500:
+  - DeltaNet 0.00710 against a minimum of 0.00722 at step 100, and DeltaNet decay slightly below at 200;
+  - attention, DeltaNet and MLP slightly above at 300, below at 500.
+- Everything is back within the range at 1,000.
 - Adam normalizes each parameter's update, so the gradient scale barely moves the updates.
 
 **Fingerprints at step 954** (against `s0_1.0B_s`):

@@ -582,7 +582,8 @@ The pre-registration requires loss and global gradient norm within 2% of the bas
   - Paired with seed 0 at step 1,000: +0.0001 / −0.0010 bpb.
   - No abort: the largest 10-step excess over the seeds' maximum was +0.047 nats.
 - **The step-0 gradient excess left no trace.** The full-batch gradient norm was *below* seed 0's for ≈ 100 steps, and
-  the update ratios by group stayed within the seeds' range. The 8-sequence check did not predict the full-batch sign.
+  the update ratios by group stayed close to the seeds' range (small exceedances both ways). The 8-sequence check did
+  not predict the full-batch sign.
 - **Fingerprint:** induction heads at layers 16, 20 and 24 (head max 0.93, 0.54, 0.46), against seed 0's 12 and 16.
   Both screens lost seed 0's layer-12 head, so its placement is fragile. Descriptive only.
 
