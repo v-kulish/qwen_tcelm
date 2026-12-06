@@ -28,12 +28,14 @@ the evidence and the open items. Section 6 points to the detailed reports.
 3. **Gated DeltaNet memory is limited by overwriting, not by decay.** This holds in our model and in two Qwen3.5
    models, and an intervention (H6) that fixed the decay exactly still lost writes to overwriting
    (`reports/A1_two_timescale.md` §5.5; `reports/h6_a2/h6_note.md`).
-4. **No intervention improved the model at the 2.5B-token scale.** Six training arms were screened, one seed each:
+4. **No intervention improved the model at the 2.5B-token scale.** Seven training arms were screened, one seed each:
    - three future-state auxiliary losses (E2): one negative, two neutral, all above the highest baseline seed;
    - a context register (H4): neutral, used but redundant;
    - protected slow DeltaNet heads (H6): negative, and not a valid test of the idea because the protection failed;
    - a log-unigram output bias at initialization (S1): a real head start that lasted about 75 steps, then a small
-     cost at 1B tokens; it does not qualify.
+     cost at 1B tokens; it does not qualify;
+   - mimetic attention initialization (S2, as specified): neutral at 1B tokens (TE 1.003); it moves induction heads
+     deeper but does not change loss; it does not qualify.
 
    Sources: `reports/E2_final.md` §2.1; `reports/h4_a1/h4_note.md`; `reports/h6_a2/h6_note.md`;
    `reports/headstart/notes.md`.
@@ -42,11 +44,12 @@ the evidence and the open items. Section 6 points to the detailed reports.
    (`reports/E4_displacement.md` §4; `reports/E7_phaseB.md`).
 6. **Methods lessons:** per-target dose calibration with a named batch convention; a token-equivalent (TE) readout
    instead of raw bpb gaps; single-seed screening against a 5-seed band, with stated error rates; and manipulation
-   checks and pre-checks at two scales, which kept two arms (H5, and S2 as specified) from launching (§4).
+   checks and pre-checks at two scales, which kept one arm from running (H5) and sent S2's construction to the owner
+   before launch (§4).
 7. **X1 (SmolLM2 across training):** lookahead gain and influence distance grow with model size at equal tokens,
    not with training tokens, from 252B to 3T tokens (`reports/X1_note.md`).
-8. **Still pending:** the second head-start screen S2 (waiting for the owner's choice of variant) and the R1 blind
-   head-reading study (not started) (§5).
+8. **The intervention program at this scale is complete** (E2, A-track, head-start screens; `DECISIONS.md` D-076).
+   Still open: the R1 blind head-reading study (not started; it parks on Monday unless the owner starts it) (§5).
 
 ---
 
@@ -166,7 +169,7 @@ The model is "Qwen3.5-like": it follows the `qwen3_5_text` reference layout exac
 | E2 pilot | ≈ 2.2 | `docs/prereg/E2_screen.md`, amendment 2026-12-04 11:15 |
 | H1, H2, H3 | ≈ 7.9, 7.9, 8.0 (incl. evals) | `reports/E2_final.md` §2.1 |
 | H1–H4 and H6 together | ≈ 40 (of ≈ 39 committed) | `DECISIONS.md` D-066 |
-| S1 | ≈ 3.5 (of ≈ 6.1 committed for S1 and S2) | `DECISIONS.md` D-073 |
+| S1, S2 | ≈ 3.5, ≈ 3.1 (≈ 6.6 of ≈ 6.7 approved for the round) | `DECISIONS.md` D-073, D-074, D-076 |
 
 ---
 
@@ -376,7 +379,7 @@ better. TE "*" = extrapolated below the 2.5B baseline. Sources per row are in th
 | **H5** (A-3) | conv mixer in layers 1–3 | — | — | **not run** | — | pre-check S-b failed at 10B |
 | **H6** (A-2) | 2 heads per DeltaNet layer: decay fixed at 256 tokens, β ≤ 0.1 | +0.00230 (2.1) | +0.00230 (1.8) | **negative** | 0.965 / 0.958*, 0.958* | **not a test of A-2**: protection failed in 16 of 42 heads |
 | **S1** (HS-2) | trainable output bias initialized to log unigram frequency; trunk to step 1,000 only | trunk only: +0.0030 vs seed 0 (`val_fwe_small`) | +0.0018 vs seed 0 (`val_web_raw_small`) | **does not qualify** (TE 0.979 ≤ 1.019) | 0.979 at step 1,000 / — | one seed; no decay; T does not apply to trunk sets |
-| **S2** (HS-13) | mimetic attention init | — | — | **pending** owner's choice of variant | — | the construction as specified fails its step-0 check |
+| **S2** (HS-13) | mimetic attention init (as specified; the 2% step-0 rule waived for the VO half, D-074); trunk to step 1,000 only | trunk only: +0.0001 vs seed 0 (`val_fwe_small`) | −0.0010 vs seed 0 (`val_web_raw_small`) | **does not qualify** (TE 1.003 ≤ 1.019; neutral) | 1.003 at step 1,000 / — | one seed; no decay; induction heads relocated (layers 16/20/24 vs 12/16), no loss effect |
 
 Gated analysis experiments (not training arms):
 
@@ -522,7 +525,7 @@ the rule says, saving ≈ 7.8 GPU-h (`docs/prereg/A_track.md`, note 2026-12-04 1
 **Closed at this scale, with no redesign** (`DECISIONS.md` D-071 D4). Two findings stand: overwriting, not decay,
 limits DeltaNet memory; and partial protection cost bpb uniformly. Backlog: long context (32k).
 
-### 3.3 Head-start screens (S1 done, S2 pending)
+### 3.3 Head-start screens (S1, S2: neither qualifies)
 
 **Question** (`docs/prereg/headstart_screens.md` §1): does an initialization that hands the model something it would
 otherwise learn put it ahead at ≈ 1B tokens, by more than seed noise?
@@ -557,7 +560,7 @@ bias might take that job over (`reports/E5_precheck_Se.md`, summary; `DECISIONS.
   0's (layers 16 and 24 vs 12 and 16). Seed 0 is the only baseline with a 1B export, so seed variation in circuit
   placement is unknown (`reports/headstart/notes.md`, addendum 07:35; `reports/headstart/fingerprints.md`).
 
-#### S2 (HS-13): mimetic attention initialization. Pending the owner's choice of variant.
+#### S2 (HS-13): mimetic attention initialization. Does not qualify.
 
 The pre-registration requires loss and global gradient norm within 2% of the baseline at step 0
 (`docs/prereg/headstart_screens.md` §2). The construction as specified fails that check on the GPU
@@ -572,7 +575,16 @@ The pre-registration requires loss and global gradient norm within 2% of the bas
 
 - Why A fails: an output aligned with −I shrinks the small step-0 residual stream, and later RMSNorms scale the
   gradients up (DeltaNet +17%). The loss does not move.
-- The agent recommends D at o 0.27. S2 is not launched until the owner chooses (`DECISIONS.md` D-073).
+- The agent recommended D at o 0.27. **The owner chose A**, the construction as specified, with the 2% rule waived for the
+  VO half and an abort rule (`DECISIONS.md` D-074). D would have confounded scale with structure.
+- **Result** (`reports/headstart/notes.md`, entry 16:55; `DECISIONS.md` D-076): **does not qualify.**
+  - TE on `val_fwe_small` is 1.004 / 1.001 / **1.003** at steps 500 / 750 / 1,000: inside the band and flat.
+  - Paired with seed 0 at step 1,000: +0.0001 / −0.0010 bpb.
+  - No abort: the largest 10-step excess over the seeds' maximum was +0.047 nats.
+- **The step-0 gradient excess left no trace.** The full-batch gradient norm was *below* seed 0's for ≈ 100 steps, and
+  the update ratios by group stayed within the seeds' range. The 8-sequence check did not predict the full-batch sign.
+- **Fingerprint:** induction heads at layers 16, 20 and 24 (head max 0.93, 0.54, 0.46), against seed 0's 12 and 16.
+  Both screens lost seed 0's layer-12 head, so its placement is fragile. Descriptive only.
 
 #### Other head-start items
 
@@ -721,7 +733,7 @@ the sources and partly unknown.
 ### 4.4 Manipulation checks and pre-checks at both scales
 
 **Result.** Cheap checks run before or beside an arm decided whether its verdict tests the idea. They kept one arm
-from running (H5), changed what two verdicts mean (H3, H6), kept one construction from launching as specified (S2),
+from running (H5), changed what two verdicts mean (H3, H6), sent one construction to the owner before launch (S2),
 and informed the choice of the S1 screen over a full E5 screen (`reports/handout_2026-12-06.md` §9).
 
 | Check | When | Outcome | Source |
@@ -733,7 +745,7 @@ and informed the choice of the S1 screen over a full E5 screen (`reports/handout
 | **X1** on SmolLM2 intermediate checkpoints | to separate token-count from model-size effects | done: lookahead and influence distance grow with size at equal tokens, not with tokens | `reports/X1_note.md` |
 | In-run dose flag (realized vs intended dose) | during H3 | triggered (15 of 19 controller steps outside the band): H3 ran at ≈ 26% of D* in the trunk | `reports/E2_final.md` §4 |
 | Protection check | before reading H6 | failed in 16 of 42 heads: H6 not a test of A-2 | `reports/h6_a2/h6_note.md` |
-| Step-0 check (loss and gradient norm within 2%) | before S2 | construction as specified fails (+7.2%) | `reports/headstart/notes.md` |
+| Step-0 check (loss and gradient norm within 2%) | before S2 | construction as specified fails (+7.2% on 8 sequences); the owner waived it for the VO half; on the full batch the sign was opposite (−16% at step 1) | `reports/headstart/notes.md` |
 | Pairing check (decay-branch gradient peak at step 2,045) | every d2.5B arm | passed for every d2.5B arm | `reports/E2_final.md` §2.1; `reports/h4_a1/h4_note.md`; `reports/h6_a2/h6_note.md` |
 
 Running pre-checks at two token counts mattered once: S-b would have passed at the 2.5B screening scale alone.
@@ -746,7 +758,6 @@ Running pre-checks at two token counts mattered once: S-b would have passed at t
 
 | Item | State | Source |
 |---|---|---|
-| **S2 (HS-13) mimetic attention init** | waiting for the owner's choice among the passing variants (recommendation: D at o 0.27); ≈ 3 GPU-h | `reports/headstart/notes.md`; `DECISIONS.md` D-073 |
 | **R1** blind head-reading study | ground truth sealed; reader not started; parked if not started by Monday | `DECISIONS.md` D-048, D-066, D-071 D5 |
 | EJ secondary measures (N7 at layers 14 / 18 / 22 / 26; N7 for the 5B seeds 1–2) | the N7 parts are queued at priority 6 (end of the Spark queue); the eigenvalue-split ranges and operator-statistic CIs are not implemented; none of them changes the call | `DECISIONS.md` D-063, D-066 |
 | H6 paired X5 differences | need seed 0's per-document curves (optional, ≈ 50 min) | `reports/h6_a2/h6_note.md` |

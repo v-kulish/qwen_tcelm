@@ -227,7 +227,7 @@ A 2% rule on 8 sequences is noisier than its tolerance.
 - **Induction-type heads:** at step 954 S2 has them in three attention layers (16, 20, 24; head max ≥ 0.45), against
   two in seed 0 (12, 16). Its strongest head (0.93 at layer 16) is stronger than seed 0's strongest, but there is none
   at layer 12.
-- **Not "earlier":** the head-mean induction summed over layers is lower than seed 0's (0.83 against 1.00).
+- **Not "earlier":** the head-mean induction summed over layers is lower than seed 0's (0.85 against 1.03).
 - **The unigram-prior structure** is unchanged (as expected).
 - **Both screens lost seed 0's layer-12 induction head.** S1 and S2 both start from seed 0's init and data order with a
   small change, and neither has it:
