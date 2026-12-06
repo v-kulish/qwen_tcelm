@@ -73,32 +73,41 @@ H6 is worse than every seed on paired documents.
   - The μ_doc variance shares are inside the seeds' range at all three layers.
 - **Literal E1 X2** (against `s0_2.5B_d`): increments within 0.002, gaps within 0.004.
 
-## X5 influence by distance, against seeds 0–3
+## X5 influence by distance, against the 5 seeds
 
-Seed 4's X5 is still queued. Seed 0 is unpaired (it has no per-document curves).
+Seed 4's X5 finished at 05:43, so the band now covers seeds 0–4. Seed 0 is unpaired (it has no per-document curves).
 
 | Layer | Mean distance, H6 [seed range] | Far influence (k = 128, 256), H6 [seed range] | Far uptick, H6 [seed range] |
 |---|---|---|---|
-| 8ᴬ | 0.91 [0.51–0.75] ↑ | 0.0010 [0.0002–0.0005] ↑ | 4.61 [1.40–6.04] |
-| 12ᴬ | 1.77 [0.99–2.29] | 0.0022 [0.0005–0.0023] | **4.60 [1.47–3.22] ↑** |
+| 4ᴬ | 0.28 [0.14–0.25] ↑ | 0.0002 [0.0000–0.0002] | 2.64 [0.50–6.49] |
+| 8ᴬ | 0.91 [0.49–0.75] ↑ | 0.0010 [0.0002–0.0005] ↑ | 4.61 [1.40–6.04] |
+| 12ᴬ | 1.77 [0.91–2.29] | 0.0022 [0.0005–0.0023] | **4.60 [1.47–3.22] ↑** |
 | 16ᴬ | 2.24 [1.43–2.56] | 0.0033 [0.0014–0.0041] | **2.29 [1.03–1.97] ↑** |
-| 20ᴬ | 3.19 [2.38–3.66] | 0.0090 [0.0037–0.0090] | **2.42 [0.83–1.62] ↑** |
-| 24ᴬ | 4.03 [3.39–5.29] | 0.0212 [0.0101–0.0201] ↑ | 2.52 [0.69–2.53] |
+| 20ᴬ | 3.19 [2.16–3.66] | 0.0090 [0.0037–0.0090] ↑ | **2.42 [0.83–1.62] ↑** |
+| 24ᴬ | 4.03 [3.06–5.29] | 0.0212 [0.0093–0.0201] ↑ | 2.52 [0.69–2.53] |
 | 28ᴬ | 4.31 [3.88–5.04] | 0.0263 [0.0148–0.0279] | 2.39 [1.03–3.07] |
 
-- **Mean distance and far influence:** inside the seed range at most layers from 12 on.
-  - Over layers 15–28, H6's far influence is 1.33× the seed mean (attention layers) and 1.30× (DeltaNet layers).
-  - Each seed against the others spans 0.62–1.41, so H6 is inside the seed spread.
-- **The far uptick:** the rise of influence at 128–256 tokens relative to 16–64 is above every seed at layers 12–22 and
-  26. This is the one X5 signature of the protected heads: a little more influence from far back, consistent with
-  retention ≈ 8× longer in the constrained heads.
-- **Early layers:** at layers 4 and 8, where the constrained heads mostly failed protection, mean distance and far
-  influence are slightly above the seeds.
-- **For comparison, H4 against the same 4 seeds:**
-  - mean distance below the seed range at layers 8–15 and 25–26;
-  - far influence below at layers 4–14 and 25–28;
-  - both inside at 16–24. That replaces the seed-0-only reading in `reports/h4_a1/h4_note.md`. Seed 4
-  completes the band.
+**Above the 5-seed range, all 28 layers considered:**
+
+| Measure | Layers above the range |
+|---|---|
+| Mean distance | 3–9 |
+| Far influence | 6–11, 19, 20, 24 |
+| Far uptick | 1–3, 10–21, 23, 26 |
+
+**Below the range:** none.
+
+- **More influence from far back, mostly in the early and middle layers.** Layers 6–19 are where the constrained heads
+  held their protection (median half-life 66–132 tokens), and the effect is clearest there. At the late layers 25–28,
+  where protection failed, H6 is inside the seed range.
+- **Over layers 15–28,** far influence is 1.40× the seed mean (attention layers) and 1.39× (DeltaNet layers). Each seed
+  against the other four spans 0.67–1.47 and 0.69–1.64, so this aggregate stays inside the seed spread.
+- **Reading:** the longer retention is visible as a modest shift of influence toward the far past, yet bpb is worse at
+  every position (S-c above). The extra long-range reads did not pay at 4k context.
+- **For comparison, H4 against the same 5 seeds** (`reports/h4_a1/h4_note.md`, addendum of 06:00):
+  - mean distance below the range at layers 8–13;
+  - far influence below at layers 3–9, 12–14 and 26–28;
+  - inside at layers 15–25.
 
 ## C-1 layer ablation (add-on; `reports/a_track/capacity_checks.md`)
 

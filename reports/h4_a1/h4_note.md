@@ -164,3 +164,37 @@ function, distances, targets, probes and documents as seed 0's X5.
 - The gate opens with position (0.12 → 0.31).
 - The short half-lives dominate the write.
 - |δ|/|x| ≈ 3%.
+
+## Addendum 2026-12-06 06:00: X5 seed band complete (seeds 0–4)
+
+X5 ran on seeds 1–4 (Spark, 44 min each; owner's go-ahead of 2026-12-05 evening). The band now has all 5 seeds; seed 0
+is still unpaired. Same function, distances, targets, probe set and documents as seed 0's X5; BF16 vs FP32 within 5% for
+seed 4.
+
+| Layer | Mean distance, H4 [5 seeds] | Far influence (k = 128, 256), H4 [5 seeds] |
+|---|---|---|
+| 8ᴬ | 0.41 [0.49–0.75] ↓ | 0.0002 [0.0002–0.0005] ↓ |
+| 12ᴬ (before the register) | 0.83 [0.91–2.29] ↓ | 0.0005 [0.0005–0.0023] ↓ |
+| 16ᴬ | 1.65 [1.43–2.56] | 0.0022 [0.0014–0.0041] |
+| 20ᴬ | 2.56 [2.16–3.66] | 0.0053 [0.0037–0.0090] |
+| 24ᴬ | 3.57 [3.06–5.29] | 0.0103 [0.0093–0.0201] |
+| 28ᴬ | 3.98 [3.88–5.04] | 0.0127 [0.0148–0.0279] ↓ |
+
+**Outside the 5-seed range, all 28 layers considered:**
+
+| Measure | Below the range | Above the range |
+|---|---|---|
+| Mean distance | 8–13 | 1–2 (tiny values) |
+| Far influence | 3–9, 12–14, 26–28 | — |
+
+- **Inside the range at layers 15–25,** where the register is read and written (it reads layer 16).
+- **Over layers 15–28,** far influence is 0.72× the seed mean (attention layers) and 0.64× (DeltaNet layers). Each seed
+  against the other four spans 0.67–1.47 and 0.69–1.64. So the DeltaNet aggregate is just below every seed, and the
+  attention aggregate is inside.
+- **Reading:** the earlier "≈ 0.5× seed 0" overstated the shift, because seed 0 is the seed with the most far influence.
+  Against 5 seeds, H4's backbone is more local in the early-to-middle layers (8–14), before the register's read point,
+  and at the last three layers. It is not more local where the register operates.
+- **This does not change the H4 reading or D-071 D3** (closed at this scale). It is a modest locality shift with no bpb
+  consequence (H4 is neutral).
+- **The same band for H6:** H6 shifts the other way, toward more far influence at layers 3–21
+  (`reports/h6_a2/h6_note.md`).
