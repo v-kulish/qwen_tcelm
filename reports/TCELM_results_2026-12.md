@@ -43,8 +43,10 @@ the evidence and the open items. Section 6 points to the detailed reports.
 6. **Methods lessons:** per-target dose calibration with a named batch convention; a token-equivalent (TE) readout
    instead of raw bpb gaps; single-seed screening against a 5-seed band, with stated error rates; and manipulation
    checks and pre-checks at two scales, which kept two arms (H5, and S2 as specified) from launching (§4).
-7. **Still pending:** the second head-start screen S2 (waiting for the owner's choice of variant), X1 on SmolLM2
-   intermediate checkpoints (queued), and the R1 blind head-reading study (not started) (§5).
+7. **X1 (SmolLM2 across training):** lookahead gain and influence distance grow with model size at equal tokens,
+   not with training tokens, from 252B to 3T tokens (`reports/X1_note.md`).
+8. **Still pending:** the second head-start screen S2 (waiting for the owner's choice of variant) and the R1 blind
+   head-reading study (not started) (§5).
 
 ---
 
@@ -722,7 +724,7 @@ and informed the choice of the S1 screen over a full E5 screen (`reports/handout
 | **S-e**: is a unigram prior already learned? | before E5 | yes, at 2.5B (slope 1.11, r 0.84) and stronger at 10B (slope 1.18): E5's fixed prior would duplicate it; the early-speed question went to S1 instead | `reports/E5_precheck_Se.md`; `DECISIONS.md` D-069 |
 | **HS-12**: do trained decays converge to a per-layer target? | before an init screen | only layers 1–3, in every seed; HS-12 parked | `reports/hs12/hs12_precheck.md` |
 | **C-2** on seed 0 at **2.5B and 10B** | before a register-for-attention swap | no averaging layer at either scale | `reports/a_track/capacity_note.md` |
-| **X1** on SmolLM2 intermediate checkpoints | to separate token-count from model-size effects | queued, not run | `DECISIONS.md` D-064, D-068 |
+| **X1** on SmolLM2 intermediate checkpoints | to separate token-count from model-size effects | done: lookahead and influence distance grow with size at equal tokens, not with tokens | `reports/X1_note.md` |
 | In-run dose flag (realized vs intended dose) | during H3 | triggered (15 of 19 controller steps outside the band): H3 ran at ≈ 26% of D* in the trunk | `reports/E2_final.md` §4 |
 | Protection check | before reading H6 | failed in 16 of 42 heads: H6 not a test of A-2 | `reports/h6_a2/h6_note.md` |
 | Step-0 check (loss and gradient norm within 2%) | before S2 | construction as specified fails (+7.2%) | `reports/headstart/notes.md` |
@@ -739,15 +741,14 @@ Running pre-checks at two token counts mattered once: S-b would have passed at t
 | Item | State | Source |
 |---|---|---|
 | **S2 (HS-13) mimetic attention init** | waiting for the owner's choice among the passing variants (recommendation: D at o 0.27); ≈ 3 GPU-h | `reports/headstart/notes.md`; `DECISIONS.md` D-073 |
-| **X1** on SmolLM2-360M and -135M intermediate checkpoints (0.25T–4.0T tokens) | running on the Spark since 2026-12-06 10:31 at priority 4 (Prelude jobs go first once their owner resumes them); measures: last-layer μ_doc share, k = 1 lookahead, influence distance | `DECISIONS.md` D-064, D-068; `reports/handout_2026-12-06.md` §7 |
 | **R1** blind head-reading study | ground truth sealed; reader not started; parked if not started by Monday | `DECISIONS.md` D-048, D-066, D-071 D5 |
 | EJ secondary measures (N7 at layers 14 / 18 / 22 / 26; N7 for the 5B seeds 1–2) | the N7 parts are queued at priority 6 (end of the Spark queue); the eigenvalue-split ranges and operator-statistic CIs are not implemented; none of them changes the call | `DECISIONS.md` D-063, D-066 |
 | H6 paired X5 differences | need seed 0's per-document curves (optional, ≈ 50 min) | `reports/h6_a2/h6_note.md` |
 | Deletion of the E2 pilot's 3 rolling checkpoints | held for the owner's confirmation | `DECISIONS.md` D-072, D-073 |
 
-X1's caveat: the SmolLM2 intermediate branches use RoPE θ 1e4 and 2,048 positions, while the released final models
-used θ 1e5 and 8,192 positions after a long-context stage. Trends within a series are clean; comparisons with the
-finals include that stage (`DECISIONS.md` D-064).
+X1 (done, `reports/X1_note.md`): the SmolLM2 intermediate branches use RoPE θ 1e4 and 2,048 positions, while the
+released final models used θ 1e5 and 8,192 positions after a long-context stage. Trends within a series are clean;
+comparisons with the finals include that stage (`DECISIONS.md` D-064).
 
 ### 5.2 Not tested
 

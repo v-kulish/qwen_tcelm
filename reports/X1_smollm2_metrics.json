@@ -331,7 +331,43 @@
    "max_position_embeddings": 2048,
    "repo": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
    "revision": "cd6db122f2fe64994a4f97cfd63428aeb07701ca",
-   "branch": "step-240000"
+   "branch": "step-240000",
+   "layer": 30,
+   "mu_doc_share": 0.1887238496244928,
+   "lookahead_gain_k1": 0.018877804279327393,
+   "lookahead_k1": {
+    "from_state": 0.1550222635269165,
+    "from_running_mean": 0.14381349086761475,
+    "from_state_and_mean": 0.16269129514694214,
+    "increment_state_beyond_mean": 0.018877804279327393
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "mu_doc_share_ci": [
+    0.18554308214142926,
+    0.19174087509843982
+   ],
+   "lookahead_gain_k1_ci": [
+    0.0182670686818962,
+    0.01955209882908809
+   ],
+   "x5_layer": 30,
+   "influence_distance_probe_ood": 5.396284805320288,
+   "influence_distance_probe_id": 19.058116950826427,
+   "influence_distance_probe_ood_ci": [
+    4.136795778865662,
+    7.279689114878167
+   ],
+   "influence_distance_probe_ood_recomputed": 5.396285001292958,
+   "influence_distance_probe_id_ci": [
+    4.170256949724592,
+    43.25423130624643
+   ],
+   "influence_distance_probe_id_recomputed": 19.058125777597468
   },
   "smollm2_135m@step-480000": {
    "model": "smollm2_135m@step-480000",
@@ -343,7 +379,43 @@
    "max_position_embeddings": 2048,
    "repo": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
    "revision": "3190c70fdde0b895a1a2f7a2f5e6f452b0b7f596",
-   "branch": "step-480000"
+   "branch": "step-480000",
+   "layer": 30,
+   "mu_doc_share": 0.19036143585321047,
+   "lookahead_gain_k1": 0.018935739994049072,
+   "lookahead_k1": {
+    "from_state": 0.15561485290527344,
+    "from_running_mean": 0.14430230855941772,
+    "from_state_and_mean": 0.1632380485534668,
+    "increment_state_beyond_mean": 0.018935739994049072
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "mu_doc_share_ci": [
+    0.1870643737351239,
+    0.19352086639252994
+   ],
+   "lookahead_gain_k1_ci": [
+    0.01827840986004718,
+    0.019620920874244337
+   ],
+   "x5_layer": 30,
+   "influence_distance_probe_ood": 4.730230014511217,
+   "influence_distance_probe_id": 6.237103358883052,
+   "influence_distance_probe_ood_ci": [
+    3.4662535280160722,
+    6.483057493734269
+   ],
+   "influence_distance_probe_ood_recomputed": 4.730229534620855,
+   "influence_distance_probe_id_ci": [
+    4.372205239200556,
+    8.97003361555219
+   ],
+   "influence_distance_probe_id_recomputed": 6.237105044891594
   },
   "smollm2_135m@step-960000": {
    "model": "smollm2_135m@step-960000",
@@ -355,7 +427,43 @@
    "max_position_embeddings": 2048,
    "repo": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
    "revision": "2d0ad661c9ea1dc2dfd01b54797fe4b097981cb4",
-   "branch": "step-960000"
+   "branch": "step-960000",
+   "layer": 30,
+   "mu_doc_share": 0.19136533282610585,
+   "lookahead_gain_k1": 0.01883232593536377,
+   "lookahead_k1": {
+    "from_state": 0.1538623571395874,
+    "from_running_mean": 0.14265191555023193,
+    "from_state_and_mean": 0.1614842414855957,
+    "increment_state_beyond_mean": 0.01883232593536377
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "mu_doc_share_ci": [
+    0.18803880760610067,
+    0.194439732433972
+   ],
+   "lookahead_gain_k1_ci": [
+    0.018150414289519353,
+    0.019547687354882267
+   ],
+   "x5_layer": 30,
+   "influence_distance_probe_ood": 7.11870714154401,
+   "influence_distance_probe_id": 5.701672467047326,
+   "influence_distance_probe_ood_ci": [
+    3.747799926894085,
+    11.646381965181227
+   ],
+   "influence_distance_probe_ood_recomputed": 7.118708059608894,
+   "influence_distance_probe_id_ci": [
+    3.8765301059319635,
+    8.352209700150178
+   ],
+   "influence_distance_probe_id_recomputed": 5.701673226780935
   },
   "smollm2_135m@step-1440000": {
    "model": "smollm2_135m@step-1440000",
@@ -367,7 +475,43 @@
    "max_position_embeddings": 2048,
    "repo": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
    "revision": "7d524e6e0203ec6caf26212aa04545791720a7f5",
-   "branch": "step-1440000"
+   "branch": "step-1440000",
+   "layer": 30,
+   "mu_doc_share": 0.18691969992402419,
+   "lookahead_gain_k1": 0.018561065196990967,
+   "lookahead_k1": {
+    "from_state": 0.1551547646522522,
+    "from_running_mean": 0.1440766453742981,
+    "from_state_and_mean": 0.16263771057128906,
+    "increment_state_beyond_mean": 0.018561065196990967
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "mu_doc_share_ci": [
+    0.1836779628880403,
+    0.19000537682862634
+   ],
+   "lookahead_gain_k1_ci": [
+    0.017912255997205685,
+    0.01922417511363734
+   ],
+   "x5_layer": 30,
+   "influence_distance_probe_ood": 6.666752789142229,
+   "influence_distance_probe_id": 7.215418389671645,
+   "influence_distance_probe_ood_ci": [
+    4.293878293073729,
+    9.419182496758646
+   ],
+   "influence_distance_probe_ood_recomputed": 6.666752671516223,
+   "influence_distance_probe_id_ci": [
+    3.963840079121663,
+    12.563638261931976
+   ],
+   "influence_distance_probe_id_recomputed": 7.215419954012847
   },
   "smollm2_135m@step-1920000": {
    "model": "smollm2_135m@step-1920000",
@@ -379,7 +523,43 @@
    "max_position_embeddings": 2048,
    "repo": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
    "revision": "7b33576aa44871e16089e3eb7b108639f3cd6f7d",
-   "branch": "step-1920000"
+   "branch": "step-1920000",
+   "layer": 30,
+   "mu_doc_share": 0.2021601427344559,
+   "lookahead_gain_k1": 0.017778098583221436,
+   "lookahead_k1": {
+    "from_state": 0.1487884521484375,
+    "from_running_mean": 0.13811808824539185,
+    "from_state_and_mean": 0.15589618682861328,
+    "increment_state_beyond_mean": 0.017778098583221436
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "mu_doc_share_ci": [
+    0.19858147368664145,
+    0.2057127370131718
+   ],
+   "lookahead_gain_k1_ci": [
+    0.017150603170957443,
+    0.01842618858274757
+   ],
+   "x5_layer": 30,
+   "influence_distance_probe_ood": 5.891040818468251,
+   "influence_distance_probe_id": 5.781861543927641,
+   "influence_distance_probe_ood_ci": [
+    3.418957274874054,
+    9.43615912687951
+   ],
+   "influence_distance_probe_ood_recomputed": 5.891040027282723,
+   "influence_distance_probe_id_ci": [
+    3.757731850662388,
+    8.995545594960602
+   ],
+   "influence_distance_probe_id_recomputed": 5.781861027604281
   }
  },
  "finals": {
@@ -574,8 +754,76 @@
    "abs_diff": 0.0003098369394578526
   }
  },
- "final_135m_reduced_path": null,
- "check_reduced_vs_n10_final_135m": null,
+ "final_135m_reduced_path": {
+  "model": "smollm2_135m@final",
+  "series": "smollm2_135m",
+  "stage": "final",
+  "train_tokens": 2000000000000.0,
+  "lr_phase_inferred": null,
+  "rope_theta": 100000,
+  "max_position_embeddings": 8192,
+  "repo": "HuggingFaceTB/SmolLM2-135M",
+  "revision": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+  "branch": "final release (N10)",
+  "layer": 30,
+  "mu_doc_share": 0.21117603245983654,
+  "lookahead_gain_k1": 0.01751631498336792,
+  "lookahead_k1": {
+   "from_state": 0.1474962830543518,
+   "from_running_mean": 0.13691312074661255,
+   "from_state_and_mean": 0.15442943572998047,
+   "increment_state_beyond_mean": 0.01751631498336792
+  },
+  "gamma_k1": 0.5,
+  "n_docs_n7": {
+   "train": 600,
+   "val": 150,
+   "test": 250
+  },
+  "mu_doc_share_ci": [
+   0.20742996445398804,
+   0.2148308644941079
+  ],
+  "lookahead_gain_k1_ci": [
+   0.01689682155314303,
+   0.018168561638142955
+  ],
+  "x5_layer": 30,
+  "influence_distance_probe_ood": 5.21303056181465,
+  "influence_distance_probe_id": 6.421546977451913,
+  "influence_distance_probe_ood_ci": [
+   3.5592897329359694,
+   7.465165901410403
+  ],
+  "influence_distance_probe_ood_recomputed": 5.213030055497305,
+  "influence_distance_probe_id_ci": [
+   4.030351663779502,
+   10.405398856888691
+  ],
+  "influence_distance_probe_id_recomputed": 6.421546943158811
+ },
+ "check_reduced_vs_n10_final_135m": {
+  "mu_doc_share": {
+   "n10": 0.21117603245983654,
+   "reduced_path": 0.21117603245983654,
+   "abs_diff": 0.0
+  },
+  "lookahead_gain_k1": {
+   "n10": 0.01751631498336792,
+   "reduced_path": 0.01751631498336792,
+   "abs_diff": 0.0
+  },
+  "influence_distance_probe_ood": {
+   "n10": 5.212708320576317,
+   "reduced_path": 5.21303056181465,
+   "abs_diff": 0.0003222412383330209
+  },
+  "influence_distance_probe_id": {
+   "n10": 6.420802032921713,
+   "reduced_path": 6.421546977451913,
+   "abs_diff": 0.0007449445302007973
+  }
+ },
  "paired_differences": {
   "smollm2_360m@step-320000 - smollm2_360m@step-160000": {
    "mu_doc_share": [
@@ -727,14 +975,246 @@
     ]
    ]
   },
-  "smollm2_135m@step-480000 - smollm2_135m@step-240000": {},
-  "smollm2_135m@step-960000 - smollm2_135m@step-240000": {},
-  "smollm2_135m@step-1440000 - smollm2_135m@step-240000": {},
-  "smollm2_135m@step-1920000 - smollm2_135m@step-240000": {},
-  "smollm2_360m@step-160000 - smollm2_135m@step-240000 (size at 252B)": {},
-  "smollm2_360m@step-320000 - smollm2_135m@step-480000 (size at 503B)": {},
-  "smollm2_360m@step-640000 - smollm2_135m@step-960000 (size at 1.01T)": {},
-  "smollm2_360m@step-1280000 - smollm2_135m@step-1920000 (size at 2.01T)": {},
+  "smollm2_135m@step-480000 - smollm2_135m@step-240000": {
+   "mu_doc_share": [
+    0.001637583462382547,
+    [
+     0.0009743575990375758,
+     0.002281884600254246
+    ]
+   ],
+   "lookahead_gain_k1": [
+    5.7862515022932826e-05,
+    [
+     -9.340790839231887e-05,
+     0.000209477058628893
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    -0.6660554666721037,
+    [
+     -1.3270933741990596,
+     -0.022201942956928036
+    ]
+   ],
+   "influence_distance_probe_id": [
+    -12.821020732705874,
+    [
+     -36.56674662132132,
+     1.7897520871916013
+    ]
+   ]
+  },
+  "smollm2_135m@step-960000 - smollm2_135m@step-240000": {
+   "mu_doc_share": [
+    0.00264147723609498,
+    [
+     0.0018733407244006573,
+     0.0034193577890458335
+    ]
+   ],
+   "lookahead_gain_k1": [
+    -4.545437117999332e-05,
+    [
+     -0.0002169373012511487,
+     0.0001221693056042121
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    1.7224230583159352,
+    [
+     -0.8923714851787089,
+     4.965285866016402
+    ]
+   ],
+   "influence_distance_probe_id": [
+    -13.356452550816533,
+    [
+     -36.68614839930218,
+     0.8685158757020867
+    ]
+   ]
+  },
+  "smollm2_135m@step-1440000 - smollm2_135m@step-240000": {
+   "mu_doc_share": [
+    -0.0018041478219687768,
+    [
+     -0.0025058083972450905,
+     -0.001095177234961609
+    ]
+   ],
+   "lookahead_gain_k1": [
+    -0.0003167022246779484,
+    [
+     -0.00047898975950869707,
+     -0.00015575982374609022
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    1.2704676702232645,
+    [
+     -0.17500661616506846,
+     2.751846991993808
+    ]
+   ],
+   "influence_distance_probe_id": [
+    -11.84270582358462,
+    [
+     -36.47445942407473,
+     5.498641780189908
+    ]
+   ]
+  },
+  "smollm2_135m@step-1920000 - smollm2_135m@step-240000": {
+   "mu_doc_share": [
+    0.013436270570336167,
+    [
+     0.012484731352037719,
+     0.014474397167944767
+    ]
+   ],
+   "lookahead_gain_k1": [
+    -0.0010998766567248373,
+    [
+     -0.0012758645522560508,
+     -0.0009245673063330073
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    0.4947550259897646,
+    [
+     -2.1170427410399144,
+     3.2770442642099598
+    ]
+   ],
+   "influence_distance_probe_id": [
+    -13.276264749993187,
+    [
+     -36.83952492238463,
+     1.8274035246809481
+    ]
+   ]
+  },
+  "smollm2_360m@step-160000 - smollm2_135m@step-240000 (size at 252B)": {
+   "mu_doc_share": [
+    0.009840283994687837,
+    [
+     0.008861466820625014,
+     0.01085114795437001
+    ]
+   ],
+   "lookahead_gain_k1": [
+    0.0026697453292389116,
+    [
+     0.0024568095157805705,
+     0.0028789981072852616
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    12.456186143503615,
+    [
+     2.768368854216686,
+     23.46409777436996
+    ]
+   ],
+   "influence_distance_probe_id": [
+    -11.464264093389705,
+    [
+     -34.73770544790523,
+     3.9463722530722682
+    ]
+   ]
+  },
+  "smollm2_360m@step-320000 - smollm2_135m@step-480000 (size at 503B)": {
+   "mu_doc_share": [
+    0.0031479805524273763,
+    [
+     0.0021168761181220687,
+     0.004228079849480621
+    ]
+   ],
+   "lookahead_gain_k1": [
+    0.0019726112709002215,
+    [
+     0.001784429477130561,
+     0.00215434469655053
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    11.478900360620589,
+    [
+     4.072290155772478,
+     20.463868109252072
+    ]
+   ],
+   "influence_distance_probe_id": [
+    2.247851623507879,
+    [
+     0.5545345859452415,
+     4.969081351288366
+    ]
+   ]
+  },
+  "smollm2_360m@step-640000 - smollm2_135m@step-960000 (size at 1.01T)": {
+   "mu_doc_share": [
+    0.002603062342546647,
+    [
+     0.0014771521432811996,
+     0.003784748941200641
+    ]
+   ],
+   "lookahead_gain_k1": [
+    0.001889469135979642,
+    [
+     0.0016895029732268197,
+     0.0020897141485001817
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    8.956197925796372,
+    [
+     3.748161586654829,
+     17.765338156918
+    ]
+   ],
+   "influence_distance_probe_id": [
+    3.871596714464321,
+    [
+     0.7625576701174452,
+     8.166560928513867
+    ]
+   ]
+  },
+  "smollm2_360m@step-1280000 - smollm2_135m@step-1920000 (size at 2.01T)": {
+   "mu_doc_share": [
+    -0.00798995009495529,
+    [
+     -0.00925367035980774,
+     -0.006753817118127749
+    ]
+   ],
+   "lookahead_gain_k1": [
+    0.0029237903109987674,
+    [
+     0.002656478630338999,
+     0.0032317676835938165
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    7.341600526589473,
+    [
+     3.646602827112134,
+     12.125515298865098
+    ]
+   ],
+   "influence_distance_probe_id": [
+    2.6324959463918045,
+    [
+     0.5799639124464947,
+     4.943433224213701
+    ]
+   ]
+  },
   "final 360M - smollm2_360m@step-2560000 (long-context stage)": {
    "mu_doc_share": [
     0.006838301684387343,
@@ -765,20 +1245,63 @@
     ]
    ]
   },
-  "final 135M - smollm2_135m@step-1920000 (long-context stage)": {},
-  "final 360M - final 135M (size)": {
-   "influence_distance_probe_ood": [
-    5.5483943002743175,
+  "final 135M - smollm2_135m@step-1920000 (long-context stage)": {
+   "mu_doc_share": [
+    0.009015908551618906,
     [
-     2.2006494447408222,
-     10.434030872029169
+     0.008466669724727623,
+     0.009559499244301892
+    ]
+   ],
+   "lookahead_gain_k1": [
+    -0.00026174261569587853,
+    [
+     -0.0003381656743827651,
+     -0.00018327298925322854
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    -0.6780099717854178,
+    [
+     -2.134154605918626,
+     0.8369497281019294
     ]
    ],
    "influence_distance_probe_id": [
-    2.2969857843378483,
+    0.63968591555453,
     [
-     0.6308490694515817,
-     4.691617185696451
+     -0.12716942866704664,
+     1.7195910880986316
+    ]
+   ]
+  },
+  "final 360M - final 135M (size)": {
+   "mu_doc_share": [
+    0.01362552276054016,
+    [
+     0.012334769161847082,
+     0.014830807669548592
+    ]
+   ],
+   "lookahead_gain_k1": [
+    0.0012030288481870433,
+    [
+     0.0007403325826022795,
+     0.001654008220532406
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    5.5480723761268775,
+    [
+     2.2010822948744124,
+     10.434583285664575
+    ]
+   ],
+   "influence_distance_probe_id": [
+    2.2962410172415932,
+    [
+     0.6295922001447192,
+     4.691874269692521
     ]
    ]
   },
@@ -823,21 +1346,10 @@
  },
  "regime_mismatches": [],
  "meta": {
-  "generated": "2026-12-06 11:54",
+  "generated": "2026-12-06 12:49",
   "script": "scripts/x1_smollm2_report.py",
   "root": "analysis_cache/n10",
-  "missing": [
-   "analysis_cache/n10/smollm2_135m@step-240000/n7_probe_ood.json",
-   "analysis_cache/n10/smollm2_135m@step-240000/x5.json",
-   "analysis_cache/n10/smollm2_135m@step-480000/n7_probe_ood.json",
-   "analysis_cache/n10/smollm2_135m@step-480000/x5.json",
-   "analysis_cache/n10/smollm2_135m@step-960000/n7_probe_ood.json",
-   "analysis_cache/n10/smollm2_135m@step-960000/x5.json",
-   "analysis_cache/n10/smollm2_135m@step-1440000/n7_probe_ood.json",
-   "analysis_cache/n10/smollm2_135m@step-1440000/x5.json",
-   "analysis_cache/n10/smollm2_135m@step-1920000/n7_probe_ood.json",
-   "analysis_cache/n10/smollm2_135m@step-1920000/x5.json"
-  ],
+  "missing": [],
   "bootstrap_resamples": 2000,
   "notes": [
    "Training tokens of the checkpoints: step x global batch (repo READMEs: 1,048,576 for the 135M, 1,572,864 for the 360M), so the 135M's step-240000 / 480000 / 960000 / 1920000 match the 360M's step-160000 / 320000 / 640000 / 1280000 exactly; finals as on the model cards (135M 2T, 360M 4T, 1.7B 11T).",
