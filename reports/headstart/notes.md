@@ -138,5 +138,6 @@ VM stopped at 06:40. Fetched and verified (sha256 of the step-954 export).
 - **For the head-start list:** HS-2 tested, does not qualify, with a small cost at 1B. The fingerprint confirms the
   mechanism (the state drops the prior).
 
-**Budget:** S1 ≈ 3.15 GPU-h of the ≈ 6.1 committed. S2 remains (≈ 3 GPU-h), pending the owner's choice of variant.
+**Budget:** the VM ran 03:08–06:40, ≈ 3.5 GPU-h of the ≈ 6.1 committed. That includes ≈ 20 min before the launch for
+the start test, the export check and the sync. S2 remains (≈ 3 GPU-h), pending the owner's choice of variant.
 **Disk:** S1's rolling checkpoints were pruned on the VM; the step-1,000 checkpoint is kept.

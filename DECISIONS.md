@@ -1333,3 +1333,18 @@ Source: the planning agent's answers of 2026-12-06 (owner decisions).
   `config.py` / `model.py` and new S2 files). Fixed by restoring the committed versions of both files on the VM and
   removing the S2 files; the VM's `git status` was then clean at 65c3bac, and the run records `dirty: false`.
   - Rule from now on: sync only from a clean tree. While a background agent is editing, restore or exclude its files.
+
+### D-073 S1 (HS-2) screen: does not qualify; S2 waits for the owner's choice of variant (2026-12-06 06:55)
+- **S1 verdict:** TE on `val_fwe_small` at step 1,000 is 0.979, against the rule's > 1.019; the seeds' band is
+  [0.990, 1.019]. **Does not qualify;** nothing follows, and the pre-approved continuation is unused. Details in
+  `reports/headstart/notes.md`.
+  - The head start lasts ≈ 75 steps. A bump during warmup peaks at step ≈ 105; from step 750 on, S1 is slightly behind
+    every seed.
+  - **Fingerprint:** the bias keeps the prior, and the state drops it (state slope 0.02 against 1.02). The
+    mean-direction share is 0.571 against 0.661.
+- **H100 use:** the VM ran 03:08–06:40 (≈ 3.5 GPU-h, of ≈ 6.1 committed). It is stopped.
+- **S2:** the construction as specified fails the 2% step-0 check on the GPU (gradient norm +7.2%). Passing variants:
+  - QK only: −1.6%;
+  - the full structure at up to 41% of the baseline's attention output size: +1.4%.
+  - Not launched until the owner chooses (recommendation: D at o_scale 0.27).
+- **Pilot checkpoints:** still held for the owner's word (D-072).
