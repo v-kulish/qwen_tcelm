@@ -1,0 +1,42 @@
+# VM export check 2026-12-06T03:09:28+01:00 on tcelm-a; to be deleted: runs/e2_pilot/checkpoints/step_000512 runs/e2_pilot/checkpoints/step_000546 runs/e2_pilot/checkpoints/step_000551
+files under runs/*/exports on the VM: 163
+MISSING on the Spark: runs/sweep_lr1e-3/exports/final_1.00034B_decayed_step000954/config.json
+MISSING on the Spark: runs/sweep_lr1e-3/exports/final_1.00034B_decayed_step000954/generation_config.json
+MISSING on the Spark: runs/sweep_lr1e-3/exports/final_1.00034B_decayed_step000954/tokenizer_config.json
+MISSING on the Spark: runs/sweep_lr2e-3/exports/final_1.00034B_decayed_step000954/config.json
+MISSING on the Spark: runs/sweep_lr2e-3/exports/final_1.00034B_decayed_step000954/generation_config.json
+MISSING on the Spark: runs/sweep_lr2e-3/exports/final_1.00034B_decayed_step000954/tcelm_export.json
+MISSING on the Spark: runs/sweep_lr4e-3/exports/final_1.00034B_decayed_step000954/generation_config.json
+MISSING on the Spark: runs/sweep_lr4e-3/exports/final_1.00034B_decayed_step000954/tokenizer_config.json
+MISSING on the Spark: runs/sweep_lr8e-3/exports/final_1.00034B_decayed_step000954/tcelm_export.json
+MISSING on the Spark: runs/sweep_lr8e-3/exports/final_1.00034B_decayed_step000954/config.json
+MISSING on the Spark: runs/sweep_lr8e-3/exports/final_1.00034B_decayed_step000954/generation_config.json
+MISSING on the Spark: runs/sweep_lr2e-3/exports/final_1.00034B_decayed_step000954/tokenizer.json
+MISSING on the Spark: runs/sweep_lr8e-3/exports/final_1.00034B_decayed_step000954/tokenizer.json
+MISSING on the Spark: runs/sweep_lr8e-3/exports/final_1.00034B_decayed_step000954/tokenizer_config.json
+MISSING on the Spark: runs/sweep_lr2e-3/exports/final_1.00034B_decayed_step000954/tokenizer_config.json
+MISSING on the Spark: runs/sweep_lr4e-3/exports/final_1.00034B_decayed_step000954/config.json
+MISSING on the Spark: runs/sweep_lr1e-3/exports/final_1.00034B_decayed_step000954/model.safetensors
+MISSING on the Spark: runs/sweep_lr1e-3/exports/final_1.00034B_decayed_step000954/tcelm_export.json
+MISSING on the Spark: runs/sweep_lr1e-3/exports/final_1.00034B_decayed_step000954/tokenizer.json
+MISSING on the Spark: runs/sweep_lr2e-3/exports/final_1.00034B_decayed_step000954/model.safetensors
+MISSING on the Spark: runs/sweep_lr4e-3/exports/final_1.00034B_decayed_step000954/model.safetensors
+MISSING on the Spark: runs/sweep_lr4e-3/exports/final_1.00034B_decayed_step000954/tcelm_export.json
+MISSING on the Spark: runs/sweep_lr4e-3/exports/final_1.00034B_decayed_step000954/tokenizer.json
+MISSING on the Spark: runs/sweep_lr8e-3/exports/final_1.00034B_decayed_step000954/model.safetensors
+exports: 139 identical, 24 missing on the Spark, 0 differ
+REFERENCED: runs/e2_pilot/checkpoints/step_000512 in:
+  runs/_logs/pilot_20261204_043708.log
+runs/e2_pilot/checkpoints/step_000512 rolling step 512
+5.5G	runs/e2_pilot/checkpoints/step_000512
+REFERENCED: runs/e2_pilot/checkpoints/step_000546 in:
+  runs/_logs/pilot_20261204_043708.log
+  runs/_logs/pilot_20261204_093101.log
+runs/e2_pilot/checkpoints/step_000546 rolling step 546
+5.5G	runs/e2_pilot/checkpoints/step_000546
+REFERENCED: runs/e2_pilot/checkpoints/step_000551 in:
+  runs/_logs/pilot_20261204_093101.log
+runs/e2_pilot/checkpoints/step_000551 rolling step 551
+5.5G	runs/e2_pilot/checkpoints/step_000551
+references found: 3
+RESULT: NOT OK
