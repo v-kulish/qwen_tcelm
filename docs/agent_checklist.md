@@ -44,6 +44,10 @@ when they are decided; never weaken one without a recorded decision.
 - **Pairing check:** the decay-branch gradient spike at step 2,045.
 - **Arm-specific measures** from the prereg.
 - **Late-bloomer check** for memory arms (H4, H6): criteria (a) and (b) of the A-track amendment of 2026-12-05 12:59.
+- **Seed-range exceedances** [D-074]: with 5 seeds, a sixth model falls outside their [min, max] about one time in
+  three per layer by chance. Treat single-layer exceedances as weak evidence; report patterns across layers.
+- **Checkpoint comparisons** [D-074, X1]: compare checkpoints within the same LR phase (stable vs stable, decayed vs
+  decayed). The decay raises the μ_doc share and lowers the lookahead gain.
 
 ## Spark
 - **One GPU job at a time, across projects.** Every job runs through `scripts/spark_queue.sh` / `scripts/memguard.sh`,
@@ -67,6 +71,8 @@ when they are decided; never weaken one without a recorded decision.
   tabs. [D-060]
 - **Queue switches** (`gpu_vm.sh set-queue`) restart the job service, which resumes exactly from a stop checkpoint.
   Sync the repo first, and never sync a changed queue file you don't intend to activate.
+- **Sync only from a clean tree** [D-072]. If a background agent is editing files, restore or exclude its files on the
+  VM before setting a queue, and check that the run records `dirty: false`.
 - **The H100 → Spark link** can be slow per connection. Pull model exports in parallel chunks with sha256 checks
   (`scripts/pfetch.sh`, also used by the fetch) before the watchdog's final fetch.
 

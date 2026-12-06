@@ -1348,3 +1348,29 @@ Source: the planning agent's answers of 2026-12-06 (owner decisions).
   - the full structure at up to 41% of the baseline's attention output size: +1.4%.
   - Not launched until the owner chooses (recommendation: D at o_scale 0.27).
 - **Pilot checkpoints:** still held for the owner's word (D-072).
+
+### D-074 Owner answers to the 13:15 handout (2026-12-06 13:45)
+Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
+- **Q1 S2 variant:** **A**, the construction as specified, with the 2% gradient-norm rule waived for the VO half, plus
+  an abort rule. B is the fallback if the owner keeps the rule as written. Not D, which confounds scale with
+  structure. Recorded as an owner amendment in `docs/prereg/headstart_screens.md` (13:50).
+- **Q2:** the extra ≈ 0.6 GPU-h for S2 is approved. The round's cap of ≈ 11 is unchanged.
+- **Q3 disk:** (a) delete the pilot's 3 rolling checkpoints now. Use (b), `ckpt_keep 2`, only if S2 qualifies and
+  continues.
+- **Q4:** no 2.5B test of S1's cost.
+- **Q5:** E7 is closed, and its guidance goes to E8. E8 stays parked, because its trigger (G6 passes) was not met.
+  Wording: the energy head is a good detector of model-generated text (own samples 0.65 against log p's 0.43; the
+  held-out generator 0.71 against 0.58), not a consistency checker (swaps 0.78 against 0.94), with no reranking gain.
+- **Q6:** leave the Spark free. Run H6's paired X5 only if the Spark is idle for a long time.
+- **Q7:** R1 parks on Monday unless the owner starts it before then (condition A from the desktop app; the reader
+  takes the shared GPU lock, and the S2 smoke waits for it or goes first).
+- **Q8:** the planner reviews the D7 draft when the owner forwards it. Until then the draft stays as it is, except the
+  two additions requested in the same answers (the machine-text-detector wording, and the C-1 caution).
+- **Q9:** S1's attention fingerprint stays descriptive.
+- **Standing rules added:**
+  - compare checkpoints within the same LR phase (X1);
+  - with 5 seeds, a sixth model falls outside their [min, max] about one time in three per layer by chance, so treat
+    single-layer exceedances as weak evidence.
+- **After S2's verdict:** a short handout. If S2 does not qualify, the TCELM intervention program at this scale is
+  complete, and the handout lists, without costing them, the backlog directions (long context, capacity-starved
+  regimes, initialization timescales).

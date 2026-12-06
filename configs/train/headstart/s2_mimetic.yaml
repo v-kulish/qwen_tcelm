@@ -3,9 +3,9 @@
 # constants in docs/headstart_S2_construction.md. Seed 0, the baseline recipe, trunk to step 1,000 (queue override
 # train.stop_at_step=1000), no decay. Keeps the step-1,000 checkpoint; the baseline's 1B-token export (step 954) gives
 # the fingerprint model at the same step as seed 0's s0_1.0B_s.
-# NOT CLEARED TO LAUNCH: with these constants (the owner's construction, W_V W_O ~ -I at the baseline's per-layer output
-# variance) the CPU estimate of the step-0 global gradient norm is +15% (> 2%; construction doc §8). Prereg §2: the
-# step-0 check must pass first; the owner chooses among the options in §9.
+# CLEARED (owner amendment 2026-12-06 13:50, D-074): option A, the construction as specified. The 2% step-0
+# gradient-norm rule is waived for the VO half (GPU check: loss +0.04%, grad norm +7.2%; sublayer output RMS
+# 1.00-1.02x the baseline's). Abort rule: scripts/hs_abort_watch.py.
 include:
 - ../baseline.yaml
 run:

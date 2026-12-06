@@ -97,3 +97,52 @@ after the export check (D-071 D2).
   - **Baseline reference, measured now:** `s0_1.0B_s` has share 0.661 and state slope 1.022 (r 0.865).
   - **S2 measures:** attention entropy on 64 probe_id documents × 512, absolute and divided by log(t + 1); R1's
     induction, previous-token, sink and gate scores, by the same construction as `tcelm.analysis.r1_truth`.
+
+## Owner amendment 2026-12-06 13:50: S2's construction, the step-0 waiver, an abort rule, and S2's measures
+
+Source: the planning agent's answers of 2026-12-06 pm (owner decisions; D-074). Written before the S2 smoke and before
+any S2 training.
+
+**Construction** (`docs/headstart_S2_construction.md`; `MimeticAttnConfig`, `TCELM._init_mimetic_attn`, commit cf16733).
+S2 runs **option A, the construction as specified**:
+- QK: α₁ 0.9014, β₁ 0.4330 (normalized), a shared random key subspace per KV group; self-logit gap 6.93;
+- VO: α₂ = β₂ = 0.7071 (W_V,g W_O,h ∝ P′_g(a₂Z′ − b₂I));
+- v_scale 0.28, o_scale 0.66 (the attention sublayer's output RMS matches the baseline's, 1.00–1.02× at step 0);
+- its own RNG stream (init_seed + 4,000,003); everything else at the base init.
+
+The config is `configs/train/headstart/s2_mimetic.yaml`.
+
+**Step-0 check (§2):**
+- On the GPU (`reports/headstart/s2_step0_A.json`): loss +0.04%, global gradient norm **+7.2%**, init check ok.
+- **The 2% gradient-norm rule is waived for the VO half** (owner).
+- **Rationale:** the rule was meant to keep the comparison about structure, not scale.
+  - A preserves the sublayer's output variance.
+  - Its excess gradient norm *is* the mechanism under test: the −I term damps the small step-0 residual stream, and
+    the later RMSNorms scale the gradients up.
+  - Every early step is clipped (the baseline's step-1 norm ≈ 4.9, clip 1.0), so the excess changes the clip factor,
+    not the update size.
+  - What remains is a shift in update shares between parameter groups (at step 0: DeltaNet +17%, MLPs and embedding
+    +7%), which is reported with the result.
+- **Variants considered:**
+  - D (the full structure at o_scale 0.27) meets the rule's letter, but it shrinks the attention output to 0.41× and
+    so confounds scale with structure.
+  - B (the QK half) is the fallback if the rule is kept as written, and the dissection if A qualifies.
+
+**Abort rule.** Stop the run and report if either holds:
+- any training loss is non-finite;
+- after step 50, the 10-step-window training loss stays more than 0.5 nats above the 5 seeds' maximum for 100
+  consecutive steps. The window mean is over steps s − 9 … s, and the seeds' maximum is of their own 10-step windows
+  at the same step.
+
+Shorter bumps are reported, as S1's at step ≈ 105 was. The check runs on the Spark during the run
+(`scripts/hs_abort_watch.py`). On abort, it stops the watchdog, the job and the VM, after fetching the records.
+
+**Measures** (unchanged from §5, plus the update shares):
+- TE at steps 250, 500, 750 and 1,000 on both small sets against the seed bands; the decision is at step 1,000 (§4).
+- Training loss against the 5 seeds.
+- Fingerprints at step 954 against `s0_1.0B_s`: attention entropy, induction, previous-token and sink scores per
+  attention layer.
+- **The update shares by parameter group:** the trainer's existing diagnostic `diag/update_ratio/<group>`
+  (‖ΔW‖ / ‖W‖ per group, for embedding, attention, DeltaNet, DeltaNet decay, MLP and norms), logged at steps 1, 100,
+  200, …, against seed 0 and the 5 seeds' range at the same steps. No new logging; the diagnostic cadence stays the
+  baseline's (every 100 steps).

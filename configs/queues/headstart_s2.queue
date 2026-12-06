@@ -1,0 +1,7 @@
+# Head-start screen S2 (HS-13; D-071 D1, D-074; docs/prereg/headstart_screens.md, owner amendment 2026-12-06 13:50):
+# mimetic attention init, option A (the construction as specified; the 2% step-0 rule waived for the VO half). Seed 0,
+# trunk to step 1,000, no decay; the step-1,000 checkpoint is a milestone (stop step) and the 1B-token export (step 954)
+# is the fingerprint model. Decision: TE on val_fwe_small at step 1,000 > 1.019. Abort rule: scripts/hs_abort_watch.py
+# (runs on the Spark during the run).
+configs/train/headstart/s2_mimetic.yaml hs_s2_mimetic train.stop_at_step=1000
+@cmd prune_hs_s2_mimetic scripts/p6_prune.sh hs_s2_mimetic
