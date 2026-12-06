@@ -1266,3 +1266,23 @@ check 3 recomputed from the weights (rarest decile: norm 4.58, cosine to the voc
 - **Implication for the next round (option c, E5/H10):** a frequency prior could still change the early trajectory,
   or free the share of the final state (≈ 0.77 of its norm) the model spends on the prior. E5 should be read per
   frequency decile and by whether that share and slope drop. It is not expected to add a missing prior.
+
+### D-070 H100 shared filesystem full at H6's eval; the queued prune run early (2026-12-06 02:10)
+- **What happened:**
+  - At 02:09 the VM's shared filesystem (`tcelm`, 256 GB) reached 100%. The job service failed as it started
+    `eval_a2_slow_heads` ("No space left on device").
+  - H6's training had finished, and its export had already been written and fetched (sha256-verified).
+- **Fix** (the agent; the owner was not reachable at 02:10, and the VM sat idle):
+  - The queue's own next deletion, `prune_a2_slow_heads` (`scripts/p6_prune.sh a2_slow_heads a2_slow_heads_d2p5B`),
+    was run a few minutes ahead of its slot.
+  - It deleted only H6's 6 rolling, non-milestone checkpoints (trunk 1738 / 1750 / 1869; decay 2239 / 2250 / 2370),
+    exactly what the queue would have deleted right after the eval.
+  - The milestones are kept: trunk 1907 (for a possible late-bloomer extension) and the final 2384.
+  - No other data was touched. Free space is now 32 GB; the job service was restarted at 02:12 and the eval is running.
+- **For the owner:** the shared filesystem is near capacity (225 of 256 GB used). The largest items are:
+  - `baseline_s0` 31 GB;
+  - `e2_pilot` 17 GB (never pruned: its rolling checkpoints 512 / 546 / 551);
+  - the baseline seeds' trunks and branches, 6–11 GB each;
+  - the arms' kept milestones, ≈ 6 GB each.
+
+  Any further H100 run needs either a cleanup decision (e.g. the pilot's checkpoints) or a larger filesystem.
