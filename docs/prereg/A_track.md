@@ -292,3 +292,11 @@ H4's place).
 **H6 protection check:** the primary reading of D-065 is confirmed.
 - If it fails, H6's verdict is not a test of the idea.
 - If it passes and H6 is neutral, the result is recorded as "protection held, no benefit".
+
+## Closing note 2026-12-06 02:53 (owner, D-071)
+- **A-1 (H4): closed at this scale.** Neutral; the register is used but redundant. Capacity checks: C-1 mixed (work
+  shifts from attention layer 20 to 16), C-2 found no averaging layer.
+- **A-2 (H6): closed at this scale; not validly tested.** The protection check failed in 16 of 42 heads. Findings:
+  overwriting, not decay, limits memory; partial protection cost bpb (+0.0023, TE ≈ 0.958).
+- **A-3 (H5):** not run (S-b failed at 10B, D-059).
+- **Backlog:** long context (32k); capacity-starved regimes (small models trained on many tokens per parameter).

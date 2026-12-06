@@ -1286,3 +1286,29 @@ check 3 recomputed from the weights (rarest decile: norm 4.58, cosine to the voc
   - the arms' kept milestones, ≈ 6 GB each.
 
   Any further H100 run needs either a cleanup decision (e.g. the pilot's checkpoints) or a larger filesystem.
+
+### D-071 Owner answers to the post-H6 handout (2026-12-06 02:53)
+Source: the planning agent's answers of 2026-12-06 (owner decisions).
+- **D1: next H100 round,** two head-start screens, one at a time:
+  - **S1 (HS-2):** a trainable output bias initialized to log p0, add-one smoothed and mean-centred;
+  - **S2 (HS-13):** mimetic attention initialization in the 7 attention layers.
+  - **Protocol:** seed 0, trunk to step 1,000, no decay, keeping the step-1,000 checkpoint. A screen qualifies if its
+    TE on `val_fwe_small` at step 1,000 is > 1.019 (the seed band's upper edge).
+  - The first qualifying screen continues from step 1,000 to d2.5B (≈ 5 GPU-h; pre-approved; the owner is notified at
+    launch).
+  - **Budget:** ≈ 6.1 GPU-h committed, ≤ 11 with the continuation. Nothing else is approved for the H100.
+- **D2: disk.** Delete `e2_pilot`'s 3 rolling checkpoints (17 GB), after confirming by sha256 that the Spark holds a
+  copy of every export and that no run log refers to the files. Keep every milestone of the seeds and the arms.
+- **D3: A-1 (context register) closed at this scale.** The register is used but redundant; C-1 mixed (a shift, not
+  freed capacity); C-2 found no averaging layer. Backlog: long context, capacity-starved regimes.
+- **D4: A-2 (protected slow heads) closed at this scale, with no redesign.** It was not validly tested (protection
+  failed in 16 of 42 heads). Two findings stand:
+  - (i) overwriting, not decay, limits DeltaNet memory;
+  - (ii) partial protection cost bpb (+0.0023, TE ≈ 0.958), and β hit its cap.
+  - Backlog: long context (32k).
+- **D5: R1.** The Monday rule stands. If the owner wants R1 earlier, the Spark queue pauses for 3 h at a named time and
+  the reader takes the shared GPU lock.
+- **D6:** test the service account's VM start before S1. If it fails, report it; the owner can start the VM.
+- **D7:** after the E7 phase B report, write the consolidated `reports/TCELM_results_2026-12.md` (CPU, low priority).
+- **HS-12 parked** (both forms): at 2.5B the decay timescales are mostly set by initialization; recorded in the
+  head-start list. HS-14 is dropped; E5's full screen is not in this round.
