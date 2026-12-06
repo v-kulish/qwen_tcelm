@@ -618,6 +618,11 @@ better than the proposal model's own log-probability? Do trajectory features hel
 - G6 needed V2 to beat both V0 and V1 on T6 and on the held-out generator. It fails on both.
 - **For later work (E8):** do not carry these trajectory features forward; a consistency scorer needs T6-style
   negatives in training.
+- **Closing wording (D-074):** E7 is closed, and E8 stays parked because its trigger (G6 passes) was not met.
+  - The energy head is a good detector of model-generated text, and it transfers to another model's samples:
+    against the proposal's own samples 0.65 vs log p's 0.43; against the held-out generator 0.71 vs 0.58.
+  - It is not a consistency checker (entity and number swaps: 0.78 vs 0.94), and it gives no reranking gain.
+  - This is a modest descriptive positive.
 
 ---
 
@@ -706,7 +711,8 @@ the sources and partly unknown.
   no-regression checks only, now reported as t on 4 df beside z, with the number of comparisons stated (`DECISIONS.md`
   D-066). By H6 there were 40 task × arm comparisons (`reports/handout_2026-12-06.md`, header).
 - **Range exceedances are common by chance:** with 5 seeds, a new model falls outside the seeds' [min, max] with
-  probability ≈ 1/3 per layer (`reports/h6_a2/h6_note.md`, C-1 section).
+  probability ≈ 1/3 per layer (`reports/h6_a2/h6_note.md`, C-1 section). Standing rule from D-074: treat single-layer
+  exceedances as weak evidence everywhere, and read patterns across layers instead.
 - **Benchmark path:** exports with modules outside the HF layout are scored through our own model code. On full task
   sets the two paths agree to 0.0002 on the 8-task mean for the 5 seeds (`DECISIONS.md` D-058 follow-up).
 

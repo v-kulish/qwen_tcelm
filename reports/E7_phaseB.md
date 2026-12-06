@@ -31,7 +31,7 @@ generator.
 
 **Interpretation rule (prereg):** "if V1 ≈ V2 and both beat V0, the energy head is useful but the trajectory features
 add nothing". That holds for overall ranking and the held-out generator. **But both heads lose to V0 on T6,** so the
-head is useful for detecting off-distribution blocks, not for consistency. For E8 this means:
+head is useful as a detector of model-generated text, not as a consistency checker. For E8 this means:
 - trajectory features of the kind tested here are not worth carrying forward;
 - a consistency-aware objective would need negatives like T6 in training.
 
@@ -118,8 +118,10 @@ next 32 gold tokens under `s0_10B_d`, given the context plus the chosen block. L
 
 ## What this means
 
-1. **G6 fails, so no E7 follow-up is gated in.** The energy head is a decent off-distribution detector: it is 2.7×
-   better than log p at putting gold first, and it transfers to another generator.
+1. **G6 fails, so no E7 follow-up is gated in.** E7 is closed (D-074); E8 stays parked, because its trigger was not
+   met. The energy head is a good detector of model-generated text, and it transfers to another model's samples (two-way
+   against the proposal's own samples 0.65, log p 0.43; against the held-out generator 0.71, log p 0.58). It is 2.7×
+   better than log p at putting gold first.
 2. **It is worse than log p at catching factual swaps (T6).** The tested trajectory and context features (V2) add
    nothing over the plain head.
 3. **For E8:** don't carry the trajectory features forward. If a consistency scorer is wanted, train with T6-style
