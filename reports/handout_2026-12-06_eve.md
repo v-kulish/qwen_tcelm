@@ -26,8 +26,8 @@ D-074 (your answers), D-075 (S2 launch), D-076 (S2 verdict). Details: `reports/h
   - On the full batch, S2's gradient norm was *below* seed 0's for ≈ 100 steps (step 1: 4.16 against 4.93), the
     opposite sign to the 8-sequence check (+7.2%).
   - The update ratios by group (your added measure) match seed 0 at step 1 and stay close to the seeds' range
-    throughout. There are small exceedances both ways at steps 100–500 (largest: attention +0.0014 above the seeds'
-    maximum at step 300), and everything is back within the range at 1,000.
+    throughout. There are small exceedances both ways at steps 100–500 (largest: MLP 0.00056 above the seeds' maximum
+    at step 300, ≈ 3% of its value), and everything is back within the range at 1,000.
   - Adam's per-parameter normalization absorbs the gradient-scale shift.
 - **Fingerprint at step 954:**
   - Induction heads are at attention layers 16, 20 and 24 (head max 0.93, 0.54, 0.46), against seed 0's 12 and 16.
