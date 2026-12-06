@@ -1346,7 +1346,7 @@
  },
  "regime_mismatches": [],
  "meta": {
-  "generated": "2026-12-06 12:49",
+  "generated": "2026-12-06 12:51",
   "script": "scripts/x1_smollm2_report.py",
   "root": "analysis_cache/n10",
   "missing": [],
