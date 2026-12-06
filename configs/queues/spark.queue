@@ -266,6 +266,15 @@ cap_s4_2.5B_d bash -c 'test -f runs/_spark_queue/test_capacity_gpu.DONE && .venv
 x5_s1_2.5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt s1_2.5B_d
 x5_s2_2.5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt s2_2.5B_d
 x5_s3_2.5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt s3_2.5B_d
+# H6 post-run (priority 1; D-065; the X4 protection check first, it decides whether the verdict tests the idea)
+at_h6_x4 .venv/bin/python -m tcelm.analysis.a_track x4 a2_h6_2.5B_d
+s_c_ah6_d2p5B .venv/bin/python -m tcelm.analysis.doc_bpb sc a2_h6_d2p5B runs/a2_slow_heads_d2p5B/exports/final_2.49981B_decayed_step002384
+at_h6_fit .venv/bin/python -m tcelm.analysis.a_track fit a2_h6_2.5B_d
+at_h6_n7 .venv/bin/python -m tcelm.analysis.two_timescale a2_h6_2.5B_d
+at_h6_x2 .venv/bin/python -m tcelm.analysis.run_stage dyn a2_h6_2.5B_d x2
+at_h6_x5 TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt a2_h6_2.5B_d
+# C-1 add-on on H6 (A-track amendment of 2026-12-05 evening)
+cap_h6 .venv/bin/python -m tcelm.analysis.capacity c1 a2_h6_2.5B_d
 x5_s4_2.5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt s4_2.5B_d
 # H6 lines are added after its export and run config are fetched (≈ 03:30-04:00 Sun)
 # R2-A global/median at the 256-sequence global batch (like round 1's k_cal, e2dose_kcal_s0_2.0B): the 0.66 of
