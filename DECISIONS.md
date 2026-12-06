@@ -1374,3 +1374,16 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
 - **After S2's verdict:** a short handout. If S2 does not qualify, the TCELM intervention program at this scale is
   complete, and the handout lists, without costing them, the backlog directions (long context, capacity-starved
   regimes, initialization timescales).
+
+### D-075 S2 launched (option A), pilot checkpoints deleted (2026-12-06 13:38)
+- **S2 smoke** (Spark, 100 steps, option A): pass. Finite losses 11.01 → 6.71; the export reloads with cosine 0.99999
+  (`hf_complete: true`: the mimetic init adds no module).
+- **VM started** through the service account at 13:36 (≈ 60 s).
+- **Pilot checkpoints deleted** (D-074 Q3a): `runs/e2_pilot/checkpoints/step_000512`, `step_000546` and
+  `step_000551`, all rolling and 5.5 GB each, re-checked just before deletion. The shared filesystem went from 25 GB to
+  42 GB free.
+- **Code synced from a clean tree.** The VM's `git status` is clean at af63fd2.
+- **S2 launched** at 13:38 (queue `headstart_s2`); the run records `dirty: false`. Step 1 loss 11.011, ≈ 104k tok/s;
+  step 1,000 is due ≈ 16:30.
+- **Watching the run:** the watchdog (fetch, then stop) and the abort watcher (`tcelm-hs-abort-s2` user unit, log
+  `runs/_logs/hs_abort_s2.log`).

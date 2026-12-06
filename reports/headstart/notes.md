@@ -154,3 +154,12 @@ the start test, the export check and the sync. S2 remains (≈ 3 GPU-h), pending
 - **Caveat:** seed 0 is the only baseline with a 1B export, so seed variation in circuit placement is unknown.
 - Descriptive only; it doesn't change the verdict. If it is not seed noise, it would be a way in which an early,
   explicit prior delays or relocates circuit formation, which fits the small cost.
+
+## 2026-12-06 13:40: S2 launched (option A; owner amendment 13:50 in the prereg, D-074 / D-075)
+
+- **Smoke:** pass.
+- **Disk:** the pilot's rolling checkpoints were deleted; 42 GB free.
+- **Launch:** clean sync at af63fd2; S2 on the H100 since 13:38. Step 1 loss 11.011, about the baseline's (11.006),
+  as expected for an init that changes structure, not scale.
+- **Abort watcher:** running on the Spark.
+- **Verdict:** due ≈ 16:40, after the step-1,000 evals and the fetch.
