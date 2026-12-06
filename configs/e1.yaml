@@ -67,5 +67,10 @@ models:
   # model list or pair loop includes them.
   a1_h4_2.5B_d: {export: runs/a1_ctx_register_d2p5B/exports/final_2.49981B_decayed_step002384, config: runs/a1_ctx_register_d2p5B/config.resolved.yaml, step: 2384}
   a2_h6_2.5B_d: {export_glob: runs/a2_slow_heads_d2p5B/exports/*_decayed_step*, config: runs/a2_slow_heads_d2p5B/config.resolved.yaml, step: 2384}
+  # Head-start screens (docs/prereg/headstart_screens.md; D-071): the 1B-token exports at step 954 (same step as
+  # s0_1.0B_s), with the screen's own resolved config (the output bias is built from it). Fingerprints only
+  # (scripts/hs_fingerprints.py); no E1 model list or pair loop includes them.
+  hs_s1_1.0B_s: {export: runs/hs_s1_output_bias/exports/1B_stable_step000954, config: runs/hs_s1_output_bias/config.resolved.yaml, step: 954}
+  hs_s2_1.0B_s: {export: runs/hs_s2_mimetic/exports/1B_stable_step000954, config: runs/hs_s2_mimetic/config.resolved.yaml, step: 954}
 decay_pairs: [[s0_2.0B_s, s0_2.5B_d], [s0_4.0B_s, s0_5B_d], [s0_8.0B_s, s0_10B_d]]
 checkpoint_chain: [s0_init, s0_1.0B_s, s0_2.0B_s, s0_3.0B_s, s0_4.0B_s, s0_5.0B_s, s0_6.0B_s, s0_7.0B_s, s0_8.0B_s, s0_9.0B_m, s0_10B_d]

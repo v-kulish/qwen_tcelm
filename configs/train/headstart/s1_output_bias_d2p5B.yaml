@@ -1,0 +1,14 @@
+# S1 continuation (only if the screen qualifies; D-071 D1, pre-approved once): the trunk continues from its step-1,000
+# checkpoint to step 1,907 (queue: configs/train/headstart/s1_output_bias.yaml hs_s1_output_bias
+# train.stop_at_step=1907 --resume-from runs/hs_s1_output_bias/checkpoints/step_001000), then this d2.5B decay branch.
+include:
+- s1_output_bias.yaml
+run:
+  name: hs_s1_output_bias_d2p5B
+  branch_of: hs_s1_output_bias@1907
+train:
+  total_steps: 2384
+  decay_start: 1907
+  ckpt_milestones: []
+  ckpt_every: 250
+  export_every_tokens: 0.0

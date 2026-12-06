@@ -1,0 +1,5 @@
+# Head-start screen S1 (HS-2; D-071 D1; docs/prereg/headstart_screens.md): trainable output bias initialized to the
+# centred log unigram probability. Seed 0, trunk to step 1,000, no decay; the step-1,000 checkpoint is a milestone (stop
+# step) and the 1B-token export (step 954) is the fingerprint model. Decision: TE on val_fwe_small at step 1,000 > 1.019.
+configs/train/headstart/s1_output_bias.yaml hs_s1_output_bias train.stop_at_step=1000
+@cmd prune_hs_s1_output_bias scripts/p6_prune.sh hs_s1_output_bias

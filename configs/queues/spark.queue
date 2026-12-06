@@ -271,13 +271,14 @@ at_h6_x4 .venv/bin/python -m tcelm.analysis.a_track x4 a2_h6_2.5B_d
 s_c_ah6_d2p5B .venv/bin/python -m tcelm.analysis.doc_bpb sc a2_h6_d2p5B runs/a2_slow_heads_d2p5B/exports/final_2.49981B_decayed_step002384
 at_h6_fit .venv/bin/python -m tcelm.analysis.a_track fit a2_h6_2.5B_d
 at_h6_n7 .venv/bin/python -m tcelm.analysis.two_timescale a2_h6_2.5B_d
+# Head-start screen S1 prerequisites (D-071; priority 1, ahead of H6's descriptive jobs: it gates the H100): GPU tests of the output bias, then a 100-step smoke
+test_output_bias_gpu .venv/bin/python -m pytest tests/test_output_bias.py -q
+s_s1_smoke bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/headstart/s1_smoke.yaml && .venv/bin/python scripts/a_track_smoke_check.py runs/hs_s1_smoke'
 at_h6_x2 .venv/bin/python -m tcelm.analysis.run_stage dyn a2_h6_2.5B_d x2
 at_h6_x5 TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt a2_h6_2.5B_d
 # C-1 add-on on H6 (A-track amendment of 2026-12-05 evening)
 cap_h6 .venv/bin/python -m tcelm.analysis.capacity c1 a2_h6_2.5B_d
-# Head-start screen S1 prerequisites (D-071; priority 1): GPU tests of the output bias, then a 100-step smoke
-test_output_bias_gpu .venv/bin/python -m pytest tests/test_output_bias.py -q
-s_s1_smoke bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/headstart/s1_smoke.yaml && .venv/bin/python scripts/a_track_smoke_check.py runs/hs_s1_smoke'
+hs_fp_s2_s0_1B .venv/bin/python scripts/hs_fingerprints.py s2 s0_1.0B_s
 x5_s4_2.5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt s4_2.5B_d
 # H6 lines are added after its export and run config are fetched (≈ 03:30-04:00 Sun)
 # R2-A global/median at the 256-sequence global batch (like round 1's k_cal, e2dose_kcal_s0_2.0B): the 0.66 of

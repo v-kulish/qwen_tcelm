@@ -2,7 +2,8 @@
 Descriptive only: it changes no verdict.
 
   .venv/bin/python scripts/te_readout.py <arm> <arm trunk metrics.jsonl> [<arm decayed docval json>]
-  .venv/bin/python scripts/te_readout.py --all     (every arm in ARMS whose trunk reached step 1,907; run by e2_fetch.sh)
+  .venv/bin/python scripts/te_readout.py --all     (every arm in ARMS whose trunk reached step 1,907, and every
+  head-start screen in SCREENS at step 1,000 with its decision; run by e2_fetch.sh)
   -> reports/<arm>/te_readout.json, reports/<arm>/te_<arm>.png, and reports/te_summary.md (rebuilt from every arm)
 
 TE = (baseline tokens needed to reach the arm's loss) / (tokens the arm has trained on); > 1 = ahead.
@@ -37,6 +38,11 @@ ARMS = {"h1_run3": ("reports/e2/e2_r3_main_lref/metrics.jsonl", "reports/eval/e2
         "h3_r2a": ("reports/e2/e2_h3_r2a_ctrl/metrics.jsonl", "reports/eval/e2/docval_e2h3.json"),
         "h4_a1": ("reports/a_track/a1_ctx_register/metrics.jsonl", "reports/eval/a_track/docval_ah4.json"),
         "h6_a2": ("reports/a_track/a2_slow_heads/metrics.jsonl", "reports/eval/a_track/docval_ah6.json")}
+# Head-start screens (docs/prereg/headstart_screens.md, D-071): trunk to step 1,000, no decay. Decision (owner): TE on
+# val_fwe_small at step 1,000 > 1.019 (the seeds' leave-one-out band edge at step 1,000, as written) = qualifies.
+SCREENS = {"hs_s1": "reports/headstart/hs_s1_output_bias/metrics.jsonl",
+           "hs_s2": "reports/headstart/hs_s2_mimetic/metrics.jsonl"}
+SCREEN_STEP, SCREEN_TE = 1000, 1.019
 
 
 def trunk_evals(path: str, max_step: int = 10 ** 9) -> dict:
@@ -82,6 +88,11 @@ def main():
                 readout(arm, trunk_path, dec_path if Path(dec_path).exists() else None)
             else:
                 print(f"{arm}: trunk not finished, skipped")
+        for arm, trunk_path in SCREENS.items():
+            if Path(trunk_path).exists() and SCREEN_STEP in trunk_evals(trunk_path)["val_fwe_small"]:
+                readout(arm, trunk_path, None)
+            else:
+                print(f"{arm}: screen not at step {SCREEN_STEP}, skipped")
         return
     readout(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != "-" else None)
 
@@ -140,6 +151,12 @@ def readout(arm, trunk_path, dec_path):
                                  "baseline_points": {lab: float(np.mean([base[lab][k][s]["bpb"] for k in seeds]))
                                                      for lab, (_, seeds) in DEC_POINTS.items()}}
     res["shape"] = shape(res["trunk"]["val_fwe_small"])
+    if arm in SCREENS:
+        p = {x["step"]: x for x in res["trunk"]["val_fwe_small"]}.get(SCREEN_STEP)
+        res["screen_decision"] = {
+            "rule": f"TE on val_fwe_small at step {SCREEN_STEP} > {SCREEN_TE} (owner; D-071)",
+            "te": None if p is None else p["te"], "band_at_step": None if p is None else p["band"],
+            "qualifies": None if p is None or p["te"] is None else bool(p["te"] > SCREEN_TE)}
     out = Path("reports") / arm
     out.mkdir(parents=True, exist_ok=True)
     (out / "te_readout.json").write_text(json.dumps(res, indent=1))
@@ -221,6 +238,18 @@ def summary():
             "per-document bpb, % = tokens saved (+) or lost (−); * = extrapolated below the 2.5B baseline.", "",
             "| Arm | Trunk TE @500 | @1,000 | @1,500 | @1,907 | Decayed `val_fwe_clean` | Decayed `val_web_raw` | Trunk shape |",
             "|---|---|---|---|---|---|---|---|"]
+    scr = []
+    for f in sorted(Path("reports").glob("*/te_readout.json")):
+        r = json.loads(f.read_text())
+        if "screen_decision" in r:
+            d = r["screen_decision"]
+            b = "—" if not d["band_at_step"] else f"[{d['band_at_step'][0]:.3f}, {d['band_at_step'][1]:.3f}]"
+            te = "—" if d["te"] is None else f"{d['te']:.3f}"
+            q = {True: "**qualifies**", False: "does not qualify", None: "—"}[d["qualifies"]]
+            scr.append(f"| {r['arm']} | {te} | {b} | {q} |")
+    if scr:
+        rows += ["", f"## Head-start screens (decision: TE on `val_fwe_small` at step {SCREEN_STEP:,} > {SCREEN_TE})", "",
+                 "| Screen | TE @1,000 | Seeds' leave-one-out band @1,000 | Decision |", "|---|---|---|---|"] + scr
     Path("reports/te_summary.md").write_text("\n".join(head + rows) + "\n")
 
 

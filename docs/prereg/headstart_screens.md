@@ -77,3 +77,23 @@ before S2 launches, with:
 
 Before S1, the service account's VM start is tested (D-071 D6), and `e2_pilot`'s rolling checkpoints are deleted
 after the export check (D-071 D2).
+
+## Amendment 2026-12-06 03:10 (before S1's smoke result and before any screen run; tooling and one reading)
+
+- **Decision constant:** the written 1.019. The unrounded leave-one-out band edge at step 1,000 is 1.0193. A TE in
+  (1.0190, 1.0193] qualifies under the rule as written. `scripts/te_readout.py` (`SCREENS`, `SCREEN_TE`) records the
+  decision as `screen_decision` and in a table in `reports/te_summary.md`.
+- **Records:**
+  - `scripts/e2_fetch.sh` also fetches `runs/hs_*` (exports with their `tcelm_extra.safetensors`);
+  - committed copies go to `reports/headstart/<run>/`;
+  - each screen runs from its own H100 queue (`configs/queues/headstart_s1.queue`, later `headstart_s2.queue`), and
+    the VM stops after each.
+- **Continuation config** (used only if S1 qualifies): `configs/train/headstart/s1_output_bias_d2p5B.yaml`. The trunk
+  continues with `train.stop_at_step=1907 --resume-from runs/hs_s1_output_bias/checkpoints/step_001000`.
+- **Fingerprints:** `scripts/hs_fingerprints.py`, models `hs_s1_1.0B_s` / `hs_s2_1.0B_s` (`configs/e1.yaml`, step 954)
+  against `s0_1.0B_s`.
+  - **S1 measures:** computed on S-e's own val_fwe sample and CPU path. They reproduce S-e's `s0_2.5B_d` values to
+    1e-9 (share 0.759, slope 1.078, r 0.849).
+  - **Baseline reference, measured now:** `s0_1.0B_s` has share 0.661 and state slope 1.022 (r 0.865).
+  - **S2 measures:** attention entropy on 64 probe_id documents × 512, absolute and divided by log(t + 1); R1's
+    induction, previous-token, sink and gate scores, by the same construction as `tcelm.analysis.r1_truth`.
