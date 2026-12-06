@@ -25,6 +25,24 @@ class MTPConfig:
 
 
 @dataclass
+class MimeticAttnConfig:
+    """Head-start screen S2 (HS-13; docs/headstart_S2_construction.md): mimetic initialization (Trockman & Kolter
+    2023) of the gated-attention layers, adapted to GQA, the gated query, QK-norm and partial RoPE. After the base init,
+    from its own RNG stream (init_seed + 4_000_003), it overwrites only the query half of q_proj, k_proj, v_proj and
+    o_proj, so that W_Q,h W_K,g^T ~ (a1 Z_h + b1 I) P_g and W_V,g W_O,h ~ P'_g (a2 Z'_h - b2 I) for query head h and its
+    KV group g; P_g, P'_g project onto random head_dim-dim subspaces shared by the group's heads and
+    (a, b) = (alpha, beta) / |(alpha, beta)|, so only the ratios matter. v_scale / o_scale multiply the baseline's
+    value / o_proj init scales. Disabled for the baseline (the init code does not run)."""
+    enabled: bool = False
+    alpha1: float = 0.9014       # QK noise weight
+    beta1: float = 0.4330        # QK identity weight: self-logit gap sqrt(head_dim) * b1 = 6.93 (the paper's sqrt(48))
+    alpha2: float = 0.7071       # VO noise weight (alpha2 = beta2, as in the paper)
+    beta2: float = 0.7071        # VO negative-identity weight
+    v_scale: float = 1.0         # x the baseline's v_proj scale (init_std)
+    o_scale: float = 1.0         # x the baseline's o_proj scale (init_std / sqrt(2 n_layers))
+
+
+@dataclass
 class ContextRegisterConfig:
     """A-track A-1 (docs/prereg/A_track.md §3): a slow-context register read from the output of layer `read_layer`
     (1-based), with fixed-half-life causal EMAs (one per `group_dim` group, reset at document starts), written back at
@@ -101,6 +119,7 @@ class ModelConfig:
     dn_dt_min: float = 0.001
     dn_dt_max: float = 0.1
     dn_dt_floor: float = 1e-4
+    mimetic_attn: MimeticAttnConfig = field(default_factory=MimeticAttnConfig)  # head-start S2 (HS-13); off = baseline
     # kernels: attention "auto" | "varlen" | "flex" | "sdpa"; deltanet "fla" | "naive" (reference, slow)
     attn_backend: str = "auto"
     dn_backend: str = "fla"

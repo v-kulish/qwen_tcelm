@@ -1,0 +1,28 @@
+# Head-start screen S2 (HS-13; D-071; docs/prereg/headstart_screens.md): mimetic initialization of the 7 gated-attention
+# layers (Trockman & Kolter 2023), adapted to GQA 4:1, the gated query, QK-norm and partial RoPE; construction and
+# constants in docs/headstart_S2_construction.md. Seed 0, the baseline recipe, trunk to step 1,000 (queue override
+# train.stop_at_step=1000), no decay. Keeps the step-1,000 checkpoint; the baseline's 1B-token export (step 954) gives
+# the fingerprint model at the same step as seed 0's s0_1.0B_s.
+# NOT CLEARED TO LAUNCH: with these constants (the owner's construction, W_V W_O ~ -I at the baseline's per-layer output
+# variance) the CPU estimate of the step-0 global gradient norm is +15% (> 2%; construction doc §8). Prereg §2: the
+# step-0 check must pass first; the owner chooses among the options in §9.
+include:
+- ../baseline.yaml
+run:
+  name: hs_s2_mimetic
+train:
+  ckpt_milestones: [1000]
+model:
+  mimetic_attn:
+    enabled: true
+    # W_Q,h W_K,g^T = s^2 (a1 Z_h + b1 I) P_g, (a1, b1) = (alpha1, beta1) normalized: self-logit gap 16 b1 = 6.93 = the
+    # paper's sqrt(48) (LM setting; ViT 6.7)
+    alpha1: 0.9014
+    beta1: 0.4330
+    # W_V,g W_O,h ~ P'_g (a2 Z_h - b2 I), alpha2 = beta2 as in the paper
+    alpha2: 0.7071
+    beta2: 0.7071
+    # step-0 variance match on the check batch (8 x 4096, CPU fp32): v_scale = 1 / 3.59 (gated attention output, i.e.
+    # o_proj's input, as the baseline's), o_scale = 3.59 / 5.48 (sublayer output RMS as the baseline's)
+    v_scale: 0.28
+    o_scale: 0.66

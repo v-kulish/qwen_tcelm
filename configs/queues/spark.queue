@@ -276,6 +276,14 @@ test_output_bias_gpu .venv/bin/python -m pytest tests/test_output_bias.py -q
 s_s1_smoke bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/headstart/s1_smoke.yaml && .venv/bin/python scripts/a_track_smoke_check.py runs/hs_s1_smoke'
 at_h6_x2 .venv/bin/python -m tcelm.analysis.run_stage dyn a2_h6_2.5B_d x2
 at_h6_x5 TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt a2_h6_2.5B_d
+# S2 (HS-13) full-size step-0 check (prereg §2; priority 1, gates S2): the construction as specified (A) and the
+# subagent's options B-D (docs/headstart_S2_construction.md §9); the decision among them is the owner's
+test_mimetic_init_gpu .venv/bin/python -m pytest tests/test_mimetic_init.py -q
+s2_step0_A bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/headstart/s2_step0_A.json > /dev/null; echo exit=$?; tail -c 400 reports/headstart/s2_step0_A.json'
+s2_step0_B bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/headstart/s2_step0_B.json model.mimetic_attn.alpha2=1.0 model.mimetic_attn.beta2=0.0 model.mimetic_attn.o_scale=1.0 > /dev/null; echo exit=$?; tail -c 400 reports/headstart/s2_step0_B.json'
+s2_step0_C bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/headstart/s2_step0_C.json model.mimetic_attn.alpha2=1.0 model.mimetic_attn.beta2=0.025 model.mimetic_attn.o_scale=1.0 > /dev/null; echo exit=$?; tail -c 400 reports/headstart/s2_step0_C.json'
+s2_step0_D033 bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/headstart/s2_step0_D033.json model.mimetic_attn.o_scale=0.033 > /dev/null; echo exit=$?; tail -c 400 reports/headstart/s2_step0_D033.json'
+s2_step0_D066 bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/headstart/s2_step0_D066.json model.mimetic_attn.o_scale=0.066 > /dev/null; echo exit=$?; tail -c 400 reports/headstart/s2_step0_D066.json'
 # C-1 add-on on H6 (A-track amendment of 2026-12-05 evening)
 cap_h6 .venv/bin/python -m tcelm.analysis.capacity c1 a2_h6_2.5B_d
 hs_fp_s2_s0_1B .venv/bin/python scripts/hs_fingerprints.py s2 s0_1.0B_s

@@ -482,6 +482,8 @@ class TCELM(nn.Module):
         self.rot_dim = int(cfg.head_dim * cfg.partial_rotary_factor)
         if init_seed is not None:
             self.init_weights(init_seed)
+        if cfg.mimetic_attn.enabled and init_seed is not None:  # head-start S2 (HS-13): own RNG stream, applied last
+            self._init_mimetic_attn(torch.Generator().manual_seed(init_seed + 4_000_003))
         # optional modules are built after the base init with their own RNG streams, so enabling them
         # never perturbs base-model initialization (T10)
         self.mtp = None
@@ -543,6 +545,46 @@ class TCELM(nn.Module):
                 dt = torch.exp(torch.rand(hv, generator=gen) * (math.log(cfg.dn_dt_max) - math.log(cfg.dn_dt_min))
                                + math.log(cfg.dn_dt_min)).clamp(min=cfg.dn_dt_floor)
                 mod.dt_bias.copy_(dt + torch.log(-torch.expm1(-dt)))  # inverse softplus
+
+    @torch.no_grad()
+    def _init_mimetic_attn(self, gen: torch.Generator):
+        """Head-start S2 (HS-13; docs/headstart_S2_construction.md): mimetic init of the gated-attention layers
+        (Trockman & Kolter 2023), row-vector convention (x -> x W, W_Q,h = q_proj query rows of head h, transposed).
+        Per layer, with Haar-orthonormal O_g, U_g (d x D, one per KV group g), G entries iid N(0, 1/d),
+        s = init_std sqrt(d) and s_o = init_std / sqrt(2 n_layers) * sqrt(d) (the baseline's scales):
+          W_K,g = s O_g,          W_Q,h = s (b1 O_g + a1 G_h)               => W_Q,h W_K,g^T = s^2 (a1 Z_h + b1 I) P_g
+          W_V,g = v_scale s U_g,  W_O,h = o_scale s_o (a2 G'_h - b2 U_g^T)  => W_V,g W_O,h ~ P'_g (a2 Z'_h - b2 I)
+        for each query head h with g = h // (n_heads / n_kv_heads); (a, b) = (alpha, beta) / |(alpha, beta)|. The gate
+        half of q_proj, the norms and everything outside the attention layers keep the base init."""
+        mc, cfg = self.cfg.mimetic_attn, self.cfg
+        d, H, KV, D = cfg.d_model, cfg.n_heads, cfg.n_kv_heads, cfg.head_dim
+        assert H % KV == 0 and KV * D <= d, (H, KV, D, d)
+        r = H // KV
+        n1, n2 = math.hypot(mc.alpha1, mc.beta1), math.hypot(mc.alpha2, mc.beta2)
+        a1, b1, a2, b2 = mc.alpha1 / n1, mc.beta1 / n1, mc.alpha2 / n2, mc.beta2 / n2
+        s = cfg.init_std * math.sqrt(d)
+        s_o = cfg.init_std / math.sqrt(2 * cfg.n_layers) * math.sqrt(d)
+
+        def orth(n):  # d x n, Haar-distributed orthonormal columns (QR of a Gaussian, signs fixed by diag(R) > 0)
+            q, rr = torch.linalg.qr(torch.randn(d, n, generator=gen, dtype=torch.float64))
+            return (q * torch.sign(torch.diagonal(rr))).float()
+
+        for layer in self.layers:
+            if layer.layer_type != "full":
+                continue
+            at = layer.self_attn
+            o_qk, o_v = orth(KV * D), orth(KV * D)
+            wq = at.q_proj.weight.view(H, 2 * D, d)   # per head: rows [query(D) | gate(D)]
+            wo = at.o_proj.weight.view(d, H, D)
+            for g in range(KV):
+                og, ug = o_qk[:, g * D:(g + 1) * D], o_v[:, g * D:(g + 1) * D]
+                at.k_proj.weight[g * D:(g + 1) * D].copy_(s * og.T)
+                at.v_proj.weight[g * D:(g + 1) * D].copy_(mc.v_scale * s * ug.T)
+                for h in range(g * r, (g + 1) * r):
+                    gq = torch.randn(d, D, generator=gen) / math.sqrt(d)
+                    wq[h, :D].copy_(s * (b1 * og + a1 * gq).T)
+                    go = torch.randn(D, d, generator=gen) / math.sqrt(d)
+                    wo[:, h].copy_(mc.o_scale * s_o * (a2 * go - b2 * ug.T).T)
 
     # ---------------------------------------------------------------------------------- weight cache
     @torch.no_grad()
