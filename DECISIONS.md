@@ -1312,3 +1312,24 @@ Source: the planning agent's answers of 2026-12-06 (owner decisions).
 - **D7:** after the E7 phase B report, write the consolidated `reports/TCELM_results_2026-12.md` (CPU, low priority).
 - **HS-12 parked** (both forms): at 2.5B the decay timescales are mostly set by initialization; recorded in the
   head-start list. HS-14 is dropped; E5's full screen is not in this round.
+
+### D-072 Head-start round started: VM start test, export check, S1 launched (2026-12-06 03:29)
+- **D6, VM start through the service account:** passed. `gpu_vm.sh start tcelm-a` with profile tcelm-sa returned
+  RUNNING in 32 s (03:08). Its stop rights were already verified (02:41).
+- **D2, export check** (`scripts/vm_export_check.sh`; `reports/ops/vm_export_check_2026-12-06_0309.txt`):
+  - 139 of 163 export files on the VM were identical on the Spark. The 4 LR-sweep exports were missing here; they were
+    fetched and verified (03:36), so all 163 now match.
+  - The pilot's 3 checkpoints (512, 546, 551; rolling, 5.5 GB each) are named only in the pilot's own two logs (its
+    saves, stops and its own resume). Nothing else refers to them.
+  - Deletion held for the owner's word on that reading. Not blocking: S1's peak (≈ 23 GB) fits in the 32 GB free.
+- **S1 smoke** (Spark, 100 steps): pass.
+  - Finite losses, 7.85 → 6.53. The first loss sits at the unigram level, against ≈ 10.8 for a uniform output.
+  - The bias moved by 3.8 in L2 from its init (L2 355; correlation with the init 0.99997).
+  - The export reloads with cosine 0.99999.
+- **S1 launched** at 03:28:57 (queue `headstart_s1`, commit 65c3bac, clean tree, ≈ 100k tok/s). Step 1,000 is due
+  ≈ 06:25. The watchdog fetches the run (`e2_fetch.sh --final`, which now covers `runs/hs_*` and computes the TE
+  decision) and then stops the VM.
+- **Sync incident, fixed before launch:** the first code sync carried the S2 work in progress (uncommitted edits to
+  `config.py` / `model.py` and new S2 files). Fixed by restoring the committed versions of both files on the VM and
+  removing the S2 files; the VM's `git status` was then clean at 65c3bac, and the run records `dirty: false`.
+  - Rule from now on: sync only from a clean tree. While a background agent is editing, restore or exclude its files.

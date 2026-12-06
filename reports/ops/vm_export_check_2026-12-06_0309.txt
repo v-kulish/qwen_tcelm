@@ -40,3 +40,15 @@ runs/e2_pilot/checkpoints/step_000551 rolling step 551
 5.5G	runs/e2_pilot/checkpoints/step_000551
 references found: 3
 RESULT: NOT OK
+all 24 identical
+
+# 03:36 follow-up
+- The 4 LR-sweep exports (24 files, runs/sweep_lr{1,2,4,8}e-3/exports/final_1.00034B_decayed_step000954) were fetched
+  (pfetch, sha256-verified) and re-hashed against the VM: all 24 identical. All 163 export files on the VM now have
+  byte-identical copies on the Spark.
+- References: the three pilot checkpoints are named only in the pilot's own logs:
+  - runs/_logs/pilot_20261204_043708.log: "saved .../step_000512" and "stop checkpoint .../step_000546";
+  - runs/_logs/pilot_20261204_093101.log: the pilot's own resume from step_000546, then "stop checkpoint .../step_000551".
+  No other run's log, resolved config, queue file, eval or the job env refers to them. The pilot is DONE.
+- Deletion: on hold until the owner confirms that the pilot's own logs don't count as a reference (deleting needs
+  explicit approval each time; S1 fits in the 32 GB free without it).
