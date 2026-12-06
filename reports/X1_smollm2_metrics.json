@@ -1,0 +1,848 @@
+{
+ "series": {
+  "smollm2_135m": {
+   "repo": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
+   "gbs_tokens": 1048576,
+   "grid": [
+    "smollm2_135m@step-240000",
+    "smollm2_135m@step-480000",
+    "smollm2_135m@step-960000",
+    "smollm2_135m@step-1440000",
+    "smollm2_135m@step-1920000"
+   ],
+   "decay_tokens_inferred": [
+    1610612736000.0,
+    2013265920000
+   ]
+  },
+  "smollm2_360m": {
+   "repo": "HuggingFaceTB/SmolLM2-360M-intermediate-checkpoints",
+   "gbs_tokens": 1572864,
+   "grid": [
+    "smollm2_360m@step-160000",
+    "smollm2_360m@step-320000",
+    "smollm2_360m@step-640000",
+    "smollm2_360m@step-1280000",
+    "smollm2_360m@step-1920000",
+    "smollm2_360m@step-2560000"
+   ],
+   "decay_tokens_inferred": [
+    3221225472000.0,
+    4026531840000
+   ]
+  }
+ },
+ "checkpoints": {
+  "smollm2_360m@step-160000": {
+   "model": "smollm2_360m@step-160000",
+   "series": "smollm2_360m",
+   "stage": "intermediate",
+   "train_tokens": 251658240000,
+   "lr_phase_inferred": "stable",
+   "rope_theta": 10000.0,
+   "max_position_embeddings": 2048,
+   "repo": "HuggingFaceTB/SmolLM2-360M-intermediate-checkpoints",
+   "revision": "0c922937fdb52bd5a68d9505e98492a57d930a75",
+   "branch": "step-160000",
+   "layer": 32,
+   "mu_doc_share": 0.198564145708097,
+   "lookahead_gain_k1": 0.02154761552810669,
+   "lookahead_k1": {
+    "from_state": 0.17323356866836548,
+    "from_running_mean": 0.15930777788162231,
+    "from_state_and_mean": 0.180855393409729,
+    "increment_state_beyond_mean": 0.02154761552810669
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "mu_doc_share_ci": [
+    0.1952577072211223,
+    0.20179095444545792
+   ],
+   "lookahead_gain_k1_ci": [
+    0.02088088374815822,
+    0.022260310375670528
+   ],
+   "x5_layer": 32,
+   "influence_distance_probe_ood": 17.852470939287777,
+   "influence_distance_probe_id": 7.593860716044391,
+   "influence_distance_probe_ood_ci": [
+    7.599534429468016,
+    28.849253542005364
+   ],
+   "influence_distance_probe_ood_recomputed": 17.852471144796574,
+   "influence_distance_probe_id_ci": [
+    5.371037158301574,
+    11.273328700421267
+   ],
+   "influence_distance_probe_id_recomputed": 7.593861684207763
+  },
+  "smollm2_360m@step-320000": {
+   "model": "smollm2_360m@step-320000",
+   "series": "smollm2_360m",
+   "stage": "intermediate",
+   "train_tokens": 503316480000,
+   "lr_phase_inferred": "stable",
+   "rope_theta": 10000.0,
+   "max_position_embeddings": 2048,
+   "repo": "HuggingFaceTB/SmolLM2-360M-intermediate-checkpoints",
+   "revision": "24f9f6ba2ae2a79fe893df62646dffe67a794f50",
+   "branch": "step-320000",
+   "layer": 32,
+   "mu_doc_share": 0.19350942441782132,
+   "lookahead_gain_k1": 0.020908355712890625,
+   "lookahead_k1": {
+    "from_state": 0.17000353336334229,
+    "from_running_mean": 0.1568671464920044,
+    "from_state_and_mean": 0.17777550220489502,
+    "increment_state_beyond_mean": 0.020908355712890625
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "mu_doc_share_ci": [
+    0.1901808093856391,
+    0.19672672634601873
+   ],
+   "lookahead_gain_k1_ci": [
+    0.020277623478541333,
+    0.02159234681066852
+   ],
+   "x5_layer": 32,
+   "influence_distance_probe_ood": 16.209126376998537,
+   "influence_distance_probe_id": 8.484956238052352,
+   "influence_distance_probe_ood_ci": [
+    8.146661559147962,
+    26.001532772274746
+   ],
+   "influence_distance_probe_ood_recomputed": 16.209129895241443,
+   "influence_distance_probe_id_ci": [
+    5.8021576612656744,
+    12.82814299025685
+   ],
+   "influence_distance_probe_id_recomputed": 8.484956668399473
+  },
+  "smollm2_360m@step-640000": {
+   "model": "smollm2_360m@step-640000",
+   "series": "smollm2_360m",
+   "stage": "intermediate",
+   "train_tokens": 1006632960000,
+   "lr_phase_inferred": "stable",
+   "rope_theta": 10000.0,
+   "max_position_embeddings": 2048,
+   "repo": "HuggingFaceTB/SmolLM2-360M-intermediate-checkpoints",
+   "revision": "f834a2cc301459b1b27ccbff78e8f67404a4aacd",
+   "branch": "step-640000",
+   "layer": 32,
+   "mu_doc_share": 0.1939683923936773,
+   "lookahead_gain_k1": 0.020721852779388428,
+   "lookahead_k1": {
+    "from_state": 0.16842138767242432,
+    "from_running_mean": 0.15545952320098877,
+    "from_state_and_mean": 0.1761813759803772,
+    "increment_state_beyond_mean": 0.020721852779388428
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "mu_doc_share_ci": [
+    0.19065494773590572,
+    0.19712971244228278
+   ],
+   "lookahead_gain_k1_ci": [
+    0.020050873611435146,
+    0.021433118609186452
+   ],
+   "x5_layer": 32,
+   "influence_distance_probe_ood": 16.074903696657444,
+   "influence_distance_probe_id": 9.573271981146243,
+   "influence_distance_probe_ood_ci": [
+    9.796002010863072,
+    24.86655248645312
+   ],
+   "influence_distance_probe_ood_recomputed": 16.074905985405266,
+   "influence_distance_probe_id_ci": [
+    6.364279201590721,
+    15.008478763074077
+   ],
+   "influence_distance_probe_id_recomputed": 9.573269941245256
+  },
+  "smollm2_360m@step-1280000": {
+   "model": "smollm2_360m@step-1280000",
+   "series": "smollm2_360m",
+   "stage": "intermediate",
+   "train_tokens": 2013265920000,
+   "lr_phase_inferred": "stable",
+   "rope_theta": 10000.0,
+   "max_position_embeddings": 2048,
+   "repo": "HuggingFaceTB/SmolLM2-360M-intermediate-checkpoints",
+   "revision": "ed07699cbec92fa63564cd46abdf52e262080bc3",
+   "branch": "step-1280000",
+   "layer": 32,
+   "mu_doc_share": 0.19417018856943632,
+   "lookahead_gain_k1": 0.020701706409454346,
+   "lookahead_k1": {
+    "from_state": 0.16534751653671265,
+    "from_running_mean": 0.15252971649169922,
+    "from_state_and_mean": 0.17323142290115356,
+    "increment_state_beyond_mean": 0.020701706409454346
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "mu_doc_share_ci": [
+    0.1908711742639237,
+    0.19737976879805166
+   ],
+   "lookahead_gain_k1_ci": [
+    0.01993466951822322,
+    0.021529994330538486
+   ],
+   "x5_layer": 32,
+   "influence_distance_probe_ood": 13.232639248282068,
+   "influence_distance_probe_id": 8.414357203234983,
+   "influence_distance_probe_ood_ci": [
+    7.8565680117541525,
+    20.36848910386268
+   ],
+   "influence_distance_probe_ood_recomputed": 13.232640553872196,
+   "influence_distance_probe_id_ci": [
+    5.956776115822276,
+    11.887165893286321
+   ],
+   "influence_distance_probe_id_recomputed": 8.414356973996085
+  },
+  "smollm2_360m@step-1920000": {
+   "model": "smollm2_360m@step-1920000",
+   "series": "smollm2_360m",
+   "stage": "intermediate",
+   "train_tokens": 3019898880000,
+   "lr_phase_inferred": "stable",
+   "rope_theta": 10000.0,
+   "max_position_embeddings": 2048,
+   "repo": "HuggingFaceTB/SmolLM2-360M-intermediate-checkpoints",
+   "revision": "af134f51feb3a2bfcbc06b3e37f3337d0f3281ae",
+   "branch": "step-1920000",
+   "layer": 32,
+   "mu_doc_share": 0.18635314398859587,
+   "lookahead_gain_k1": 0.020504653453826904,
+   "lookahead_k1": {
+    "from_state": 0.1645858883857727,
+    "from_running_mean": 0.15207833051681519,
+    "from_state_and_mean": 0.1725829839706421,
+    "increment_state_beyond_mean": 0.020504653453826904
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "mu_doc_share_ci": [
+    0.1831695852288265,
+    0.18944185088518972
+   ],
+   "lookahead_gain_k1_ci": [
+    0.01974594181849525,
+    0.021339749311984128
+   ],
+   "x5_layer": 32,
+   "influence_distance_probe_ood": 13.7535378521051,
+   "influence_distance_probe_id": 10.54630476246847,
+   "influence_distance_probe_ood_ci": [
+    8.676119259458552,
+    20.143090098508587
+   ],
+   "influence_distance_probe_ood_recomputed": 13.753534636140731,
+   "influence_distance_probe_id_ci": [
+    7.1879243221959,
+    15.012217991399867
+   ],
+   "influence_distance_probe_id_recomputed": 10.546303239835183
+  },
+  "smollm2_360m@step-2560000": {
+   "model": "smollm2_360m@step-2560000",
+   "series": "smollm2_360m",
+   "stage": "intermediate",
+   "train_tokens": 4026531840000,
+   "lr_phase_inferred": "decay (inferred)",
+   "rope_theta": 10000.0,
+   "max_position_embeddings": 2048,
+   "repo": "HuggingFaceTB/SmolLM2-360M-intermediate-checkpoints",
+   "revision": "6587c7a7b6179794ee17a43d3e0376d560a49183",
+   "branch": "step-2560000",
+   "layer": 32,
+   "mu_doc_share": 0.21796327402627838,
+   "lookahead_gain_k1": 0.019167542457580566,
+   "lookahead_k1": {
+    "from_state": 0.15731626749038696,
+    "from_running_mean": 0.14506655931472778,
+    "from_state_and_mean": 0.16423410177230835,
+    "increment_state_beyond_mean": 0.019167542457580566
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "mu_doc_share_ci": [
+    0.21411825743355115,
+    0.22166234464521836
+   ],
+   "lookahead_gain_k1_ci": [
+    0.01840897533401873,
+    0.019982004049211105
+   ],
+   "x5_layer": 32,
+   "influence_distance_probe_ood": 9.098920738936922,
+   "influence_distance_probe_id": 9.502945450096513,
+   "influence_distance_probe_ood_ci": [
+    5.731163958911163,
+    14.343014574016882
+   ],
+   "influence_distance_probe_ood_recomputed": 9.098923183368209,
+   "influence_distance_probe_id_ci": [
+    5.554939272199436,
+    16.66537726475188
+   ],
+   "influence_distance_probe_id_recomputed": 9.502946379210728
+  },
+  "smollm2_135m@step-240000": {
+   "model": "smollm2_135m@step-240000",
+   "series": "smollm2_135m",
+   "stage": "intermediate",
+   "train_tokens": 251658240000,
+   "lr_phase_inferred": "stable",
+   "rope_theta": 10000.0,
+   "max_position_embeddings": 2048,
+   "repo": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
+   "revision": "cd6db122f2fe64994a4f97cfd63428aeb07701ca",
+   "branch": "step-240000"
+  },
+  "smollm2_135m@step-480000": {
+   "model": "smollm2_135m@step-480000",
+   "series": "smollm2_135m",
+   "stage": "intermediate",
+   "train_tokens": 503316480000,
+   "lr_phase_inferred": "stable",
+   "rope_theta": 10000.0,
+   "max_position_embeddings": 2048,
+   "repo": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
+   "revision": "3190c70fdde0b895a1a2f7a2f5e6f452b0b7f596",
+   "branch": "step-480000"
+  },
+  "smollm2_135m@step-960000": {
+   "model": "smollm2_135m@step-960000",
+   "series": "smollm2_135m",
+   "stage": "intermediate",
+   "train_tokens": 1006632960000,
+   "lr_phase_inferred": "stable",
+   "rope_theta": 10000.0,
+   "max_position_embeddings": 2048,
+   "repo": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
+   "revision": "2d0ad661c9ea1dc2dfd01b54797fe4b097981cb4",
+   "branch": "step-960000"
+  },
+  "smollm2_135m@step-1440000": {
+   "model": "smollm2_135m@step-1440000",
+   "series": "smollm2_135m",
+   "stage": "intermediate",
+   "train_tokens": 1509949440000,
+   "lr_phase_inferred": "stable",
+   "rope_theta": 10000.0,
+   "max_position_embeddings": 2048,
+   "repo": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
+   "revision": "7d524e6e0203ec6caf26212aa04545791720a7f5",
+   "branch": "step-1440000"
+  },
+  "smollm2_135m@step-1920000": {
+   "model": "smollm2_135m@step-1920000",
+   "series": "smollm2_135m",
+   "stage": "intermediate",
+   "train_tokens": 2013265920000,
+   "lr_phase_inferred": "decay (inferred)",
+   "rope_theta": 10000.0,
+   "max_position_embeddings": 2048,
+   "repo": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
+   "revision": "7b33576aa44871e16089e3eb7b108639f3cd6f7d",
+   "branch": "step-1920000"
+  }
+ },
+ "finals": {
+  "smollm2_135m": {
+   "model": "smollm2_135m",
+   "series": "smollm2_135m",
+   "stage": "final",
+   "train_tokens": 2000000000000.0,
+   "lr_phase_inferred": null,
+   "rope_theta": 100000,
+   "max_position_embeddings": 8192,
+   "repo": "HuggingFaceTB/SmolLM2-135M",
+   "revision": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+   "branch": "main",
+   "layer": 30,
+   "mu_doc_share": 0.21117603245983654,
+   "lookahead_gain_k1": 0.01751631498336792,
+   "lookahead_k1": {
+    "from_state": 0.1474962830543518,
+    "from_running_mean": 0.13691312074661255,
+    "from_state_and_mean": 0.15442943572998047,
+    "increment_state_beyond_mean": 0.01751631498336792
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "x5_layer": 30,
+   "influence_distance_probe_ood": 5.212708320576317,
+   "influence_distance_probe_id": 6.420802032921713,
+   "influence_distance_probe_ood_ci": [
+    3.5588495428878892,
+    7.464167924836587
+   ],
+   "influence_distance_probe_ood_recomputed": 5.212708131349865,
+   "influence_distance_probe_id_ci": [
+    4.029541486088313,
+    10.4044764980171
+   ],
+   "influence_distance_probe_id_recomputed": 6.420802176062556
+  },
+  "smollm2_360m": {
+   "model": "smollm2_360m",
+   "series": "smollm2_360m",
+   "stage": "final",
+   "train_tokens": 4000000000000.0,
+   "lr_phase_inferred": null,
+   "rope_theta": 100000,
+   "max_position_embeddings": 8192,
+   "repo": "HuggingFaceTB/SmolLM2-360M",
+   "revision": "f8027fd0eaeea54caa13c31d31b9fdc459c38b49",
+   "branch": "main",
+   "layer": 32,
+   "mu_doc_share": 0.22480156889973604,
+   "lookahead_gain_k1": 0.018719196319580078,
+   "lookahead_k1": {
+    "from_state": 0.15456241369247437,
+    "from_running_mean": 0.14249670505523682,
+    "from_state_and_mean": 0.1612159013748169,
+    "increment_state_beyond_mean": 0.018719196319580078
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "x5_layer": 32,
+   "influence_distance_probe_ood": 10.75897570533003,
+   "influence_distance_probe_id": 8.717475599613888,
+   "influence_distance_probe_ood_ci": [
+    6.9651112445281855,
+    15.879453554555838
+   ],
+   "influence_distance_probe_ood_recomputed": 10.758976275125342,
+   "influence_distance_probe_id_ci": [
+    5.546050663261662,
+    13.8544308613069
+   ],
+   "influence_distance_probe_id_recomputed": 8.717478043878485
+  },
+  "smollm2_1.7b": {
+   "model": "smollm2_1.7b",
+   "series": "smollm2_1.7b",
+   "stage": "final",
+   "train_tokens": 11000000000000.0,
+   "lr_phase_inferred": null,
+   "rope_theta": 130000,
+   "max_position_embeddings": 8192,
+   "repo": "HuggingFaceTB/SmolLM2-1.7B",
+   "revision": "effd688a12921b4cc83e3312b6feb579f70f9c71",
+   "branch": "main",
+   "layer": 24,
+   "mu_doc_share": 0.24223964335148582,
+   "lookahead_gain_k1": 0.019923746585845947,
+   "lookahead_k1": {
+    "from_state": 0.1620005965232849,
+    "from_running_mean": 0.14778155088424683,
+    "from_state_and_mean": 0.16770529747009277,
+    "increment_state_beyond_mean": 0.019923746585845947
+   },
+   "gamma_k1": 0.5,
+   "n_docs_n7": {
+    "train": 600,
+    "val": 150,
+    "test": 250
+   },
+   "x5_layer": 24,
+   "influence_distance_probe_ood": 14.443679124171982,
+   "influence_distance_probe_id": 10.451751380583206,
+   "influence_distance_probe_ood_ci": [
+    9.217138926074915,
+    21.634700346002592
+   ],
+   "influence_distance_probe_ood_recomputed": 14.443678066776345,
+   "influence_distance_probe_id_ci": [
+    6.5667990307606,
+    17.313170005654595
+   ],
+   "influence_distance_probe_id_recomputed": 10.451752528890683
+  }
+ },
+ "final_360m_reduced_path": {
+  "model": "smollm2_360m@final",
+  "series": "smollm2_360m",
+  "stage": "final",
+  "train_tokens": 4000000000000.0,
+  "lr_phase_inferred": null,
+  "rope_theta": 100000,
+  "max_position_embeddings": 8192,
+  "repo": "HuggingFaceTB/SmolLM2-360M",
+  "revision": "f8027fd0eaeea54caa13c31d31b9fdc459c38b49",
+  "branch": "final release (N10)",
+  "layer": 32,
+  "mu_doc_share": 0.22480156889973604,
+  "lookahead_gain_k1": 0.018719196319580078,
+  "lookahead_k1": {
+   "from_state": 0.15456241369247437,
+   "from_running_mean": 0.14249670505523682,
+   "from_state_and_mean": 0.1612159013748169,
+   "increment_state_beyond_mean": 0.018719196319580078
+  },
+  "gamma_k1": 0.5,
+  "n_docs_n7": {
+   "train": 600,
+   "val": 150,
+   "test": 250
+  },
+  "mu_doc_share_ci": [
+   0.22090639386064206,
+   0.2286839623301749
+  ],
+  "lookahead_gain_k1_ci": [
+   0.017997441083064464,
+   0.019490302332970867
+  ],
+  "x5_layer": 32,
+  "influence_distance_probe_ood": 10.761102877034597,
+  "influence_distance_probe_id": 8.717785436553346,
+  "influence_distance_probe_ood_ci": [
+   6.965696835206972,
+   15.884682650127287
+  ],
+  "influence_distance_probe_ood_recomputed": 10.761102431624183,
+  "influence_distance_probe_id_ci": [
+   5.547295724854464,
+   13.854476376063495
+  ],
+  "influence_distance_probe_id_recomputed": 8.717787960400404
+ },
+ "check_reduced_vs_n10_final_360m": {
+  "mu_doc_share": {
+   "n10": 0.22480156889973604,
+   "reduced_path": 0.22480156889973604,
+   "abs_diff": 0.0
+  },
+  "lookahead_gain_k1": {
+   "n10": 0.018719196319580078,
+   "reduced_path": 0.018719196319580078,
+   "abs_diff": 0.0
+  },
+  "influence_distance_probe_ood": {
+   "n10": 10.75897570533003,
+   "reduced_path": 10.761102877034597,
+   "abs_diff": 0.002127171704566777
+  },
+  "influence_distance_probe_id": {
+   "n10": 8.717475599613888,
+   "reduced_path": 8.717785436553346,
+   "abs_diff": 0.0003098369394578526
+  }
+ },
+ "final_135m_reduced_path": null,
+ "check_reduced_vs_n10_final_135m": null,
+ "paired_differences": {
+  "smollm2_360m@step-320000 - smollm2_360m@step-160000": {
+   "mu_doc_share": [
+    -0.005054719979877914,
+    [
+     -0.00567079804160454,
+     -0.0044762055253728655
+    ]
+   ],
+   "lookahead_gain_k1": [
+    -0.0006392715433157573,
+    [
+     -0.0007931668468005621,
+     -0.0004886070194085479
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    -1.6433412495551316,
+    [
+     -8.859997208078985,
+     5.060622066164626
+    ]
+   ],
+   "influence_distance_probe_id": [
+    0.8910949841917102,
+    [
+     -0.6723852027833653,
+     2.8311235163911723
+    ]
+   ]
+  },
+  "smollm2_360m@step-640000 - smollm2_360m@step-160000": {
+   "mu_doc_share": [
+    -0.00459574441604621,
+    [
+     -0.005349310091851729,
+     -0.0038209625217980104
+    ]
+   ],
+   "lookahead_gain_k1": [
+    -0.0008257305644392629,
+    [
+     -0.0009981046627874387,
+     -0.0006696434925683647
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    -1.7775651593913082,
+    [
+     -11.818793896041498,
+     7.725596935393917
+    ]
+   ],
+   "influence_distance_probe_id": [
+    1.979408257037493,
+    [
+     -0.5127915911572697,
+     5.516435595769794
+    ]
+   ]
+  },
+  "smollm2_360m@step-1280000 - smollm2_360m@step-160000": {
+   "mu_doc_share": [
+    -0.004393963519306959,
+    [
+     -0.005162808502491748,
+     -0.003643411926836833
+    ]
+   ],
+   "lookahead_gain_k1": [
+    -0.0008458316749649815,
+    [
+     -0.0011185119975693813,
+     -0.000560628928523927
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    -4.619830590924378,
+    [
+     -16.150644185040722,
+     6.082776970627367
+    ]
+   ],
+   "influence_distance_probe_id": [
+    0.8204952897883224,
+    [
+     -1.4225263704386522,
+     2.723310655956621
+    ]
+   ]
+  },
+  "smollm2_360m@step-1920000 - smollm2_360m@step-160000": {
+   "mu_doc_share": [
+    -0.012210996424196957,
+    [
+     -0.012979354651119844,
+     -0.011449929477718144
+    ]
+   ],
+   "lookahead_gain_k1": [
+    -0.001042969085484114,
+    [
+     -0.0013185014382121065,
+     -0.000744242014616456
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    -4.098936508655843,
+    [
+     -13.505412681157388,
+     4.292312083558302
+    ]
+   ],
+   "influence_distance_probe_id": [
+    2.95244155562742,
+    [
+     0.11174532420770662,
+     6.220479384397988
+    ]
+   ]
+  },
+  "smollm2_360m@step-2560000 - smollm2_360m@step-160000": {
+   "mu_doc_share": [
+    0.019399116203420053,
+    [
+     0.01811439457071531,
+     0.020633855080926737
+    ]
+   ],
+   "lookahead_gain_k1": [
+    -0.0023800480068468174,
+    [
+     -0.002798995836618422,
+     -0.0019511506239391753
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    -8.753547961428366,
+    [
+     -18.5500332032083,
+     0.041247445777421995
+    ]
+   ],
+   "influence_distance_probe_id": [
+    1.9090846950029654,
+    [
+     -1.5780957793698076,
+     7.516466410381128
+    ]
+   ]
+  },
+  "smollm2_135m@step-480000 - smollm2_135m@step-240000": {},
+  "smollm2_135m@step-960000 - smollm2_135m@step-240000": {},
+  "smollm2_135m@step-1440000 - smollm2_135m@step-240000": {},
+  "smollm2_135m@step-1920000 - smollm2_135m@step-240000": {},
+  "smollm2_360m@step-160000 - smollm2_135m@step-240000 (size at 252B)": {},
+  "smollm2_360m@step-320000 - smollm2_135m@step-480000 (size at 503B)": {},
+  "smollm2_360m@step-640000 - smollm2_135m@step-960000 (size at 1.01T)": {},
+  "smollm2_360m@step-1280000 - smollm2_135m@step-1920000 (size at 2.01T)": {},
+  "final 360M - smollm2_360m@step-2560000 (long-context stage)": {
+   "mu_doc_share": [
+    0.006838301684387343,
+    [
+     0.006119657954356542,
+     0.007576583833752268
+    ]
+   ],
+   "lookahead_gain_k1": [
+    -0.00044828774662576676,
+    [
+     -0.0005858682027246874,
+     -0.00029623994679072
+    ]
+   ],
+   "influence_distance_probe_ood": [
+    1.662179248255974,
+    [
+     -1.1122135708502618,
+     4.01748147776364
+    ]
+   ],
+   "influence_distance_probe_id": [
+    -0.7851584188103242,
+    [
+     -3.5984156868293655,
+     0.9932589118271544
+    ]
+   ]
+  },
+  "final 135M - smollm2_135m@step-1920000 (long-context stage)": {},
+  "final 360M - final 135M (size)": {
+   "influence_distance_probe_ood": [
+    5.5483943002743175,
+    [
+     2.2006494447408222,
+     10.434030872029169
+    ]
+   ],
+   "influence_distance_probe_id": [
+    2.2969857843378483,
+    [
+     0.6308490694515817,
+     4.691617185696451
+    ]
+   ]
+  },
+  "final 1.7B - final 360M (size)": {
+   "influence_distance_probe_ood": [
+    3.682575635152162,
+    [
+     -0.40240740972652156,
+     9.4032292978108
+    ]
+   ],
+   "influence_distance_probe_id": [
+    1.7339645684902791,
+    [
+     -2.772758132523556,
+     7.640476636886925
+    ]
+   ]
+  }
+ },
+ "comparison_regime": {
+  "smollm2_360m@step-320000 - smollm2_360m@step-160000": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), within a series",
+  "smollm2_360m@step-640000 - smollm2_360m@step-160000": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), within a series",
+  "smollm2_360m@step-1280000 - smollm2_360m@step-160000": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), within a series",
+  "smollm2_360m@step-1920000 - smollm2_360m@step-160000": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), within a series",
+  "smollm2_360m@step-2560000 - smollm2_360m@step-160000": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), within a series",
+  "smollm2_135m@step-480000 - smollm2_135m@step-240000": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), within a series",
+  "smollm2_135m@step-960000 - smollm2_135m@step-240000": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), within a series",
+  "smollm2_135m@step-1440000 - smollm2_135m@step-240000": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), within a series",
+  "smollm2_135m@step-1920000 - smollm2_135m@step-240000": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), within a series",
+  "smollm2_360m@step-160000 - smollm2_135m@step-240000 (size at 252B)": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), 135M vs 360M at equal training tokens",
+  "smollm2_360m@step-320000 - smollm2_135m@step-480000 (size at 503B)": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), 135M vs 360M at equal training tokens",
+  "smollm2_360m@step-640000 - smollm2_135m@step-960000 (size at 1.01T)": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), 135M vs 360M at equal training tokens",
+  "smollm2_360m@step-1280000 - smollm2_135m@step-1920000 (size at 2.01T)": "same regime: intermediate vs intermediate (RoPE \u03b8 1e4, 2,048 positions), 135M vs 360M at equal training tokens",
+  "final 360M - smollm2_360m@step-2560000 (long-context stage)": "crosses the long-context stage (final release vs the series' last branch; \u03b8 1e4 \u2192 1e5, 2,048 \u2192 8,192 positions): not a pure token effect",
+  "final 135M - smollm2_135m@step-1920000 (long-context stage)": "crosses the long-context stage (final release vs the series' last branch; \u03b8 1e4 \u2192 1e5, 2,048 \u2192 8,192 positions): not a pure token effect",
+  "final 360M - final 135M (size)": "finals vs finals (both after the long-context stage)",
+  "final 1.7B - final 360M (size)": "finals vs finals (both after the long-context stage)"
+ },
+ "comparison_notes": {
+  "smollm2_360m@step-1280000 - smollm2_135m@step-1920000 (size at 2.01T)": "LR phase differs: 135M decay (inferred), 360M stable"
+ },
+ "regime_mismatches": [],
+ "meta": {
+  "generated": "2026-12-06 11:54",
+  "script": "scripts/x1_smollm2_report.py",
+  "root": "analysis_cache/n10",
+  "missing": [
+   "analysis_cache/n10/smollm2_135m@step-240000/n7_probe_ood.json",
+   "analysis_cache/n10/smollm2_135m@step-240000/x5.json",
+   "analysis_cache/n10/smollm2_135m@step-480000/n7_probe_ood.json",
+   "analysis_cache/n10/smollm2_135m@step-480000/x5.json",
+   "analysis_cache/n10/smollm2_135m@step-960000/n7_probe_ood.json",
+   "analysis_cache/n10/smollm2_135m@step-960000/x5.json",
+   "analysis_cache/n10/smollm2_135m@step-1440000/n7_probe_ood.json",
+   "analysis_cache/n10/smollm2_135m@step-1440000/x5.json",
+   "analysis_cache/n10/smollm2_135m@step-1920000/n7_probe_ood.json",
+   "analysis_cache/n10/smollm2_135m@step-1920000/x5.json"
+  ],
+  "bootstrap_resamples": 2000,
+  "notes": [
+   "Training tokens of the checkpoints: step x global batch (repo READMEs: 1,048,576 for the 135M, 1,572,864 for the 360M), so the 135M's step-240000 / 480000 / 960000 / 1920000 match the 360M's step-160000 / 320000 / 640000 / 1280000 exactly; finals as on the model cards (135M 2T, 360M 4T, 1.7B 11T).",
+   "Every intermediate branch of both series: RoPE theta 1e4, 2,048 positions. The finals went through a long-context stage after the last branch (theta 1e5 / 1.3e5, 8,192 positions): comparisons with them are not pure token or size effects.",
+   "Decay bands: 20% WSD decay (SmolLM2 paper) placed at 135M 1.61e+12-2.01e+12 tokens; 360M 3.22e+12-4.03e+12 tokens (inferred from each series' last branch, not published)."
+  ]
+ }
+}
