@@ -1387,3 +1387,22 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   step 1,000 is due ≈ 16:30.
 - **Watching the run:** the watchdog (fetch, then stop) and the abort watcher (`tcelm-hs-abort-s2` user unit, log
   `runs/_logs/hs_abort_s2.log`).
+
+### D-076 S2 (HS-13) screen: does not qualify; head-start round complete (2026-12-06 16:55)
+- **S2 verdict:** TE on `val_fwe_small` at step 1,000 is 1.003, against the rule's > 1.019 (band [0.990, 1.019]); the
+  shape is "inside the band, flat". **Does not qualify;** nothing follows. No abort: the largest excess over the seeds'
+  maximum was +0.047 nats. Details in `reports/headstart/notes.md`.
+- **The step-0 gradient excess left no trace.** On the full batch, S2's gradient norm was *below* seed 0's for the first
+  ≈ 100 steps (step 1: 4.16 against 4.93), and the update ratios by group stayed within the seeds' range. The
+  8-sequence step-0 check (+7.2%) did not predict the full-batch sign.
+- **Fingerprint:** S2's induction heads are at layers 16, 20 and 24, against seed 0's 12 and 16. Both screens lost seed
+  0's layer-12 head, so its placement is fragile (descriptive).
+- **H100:** the VM ran 13:36–16:42 (≈ 3.1 GPU-h). The round totals ≈ 6.6 of ≈ 6.7 approved. The VM is stopped.
+- **The head-start round is complete:** S1 does not qualify (a small cost); S2 does not qualify (neutral). No
+  continuation was used.
+- **Per the planner's answers (§4),** the TCELM intervention program at this scale is complete:
+  - E2: three arms;
+  - A-track: H4 and H6 (H5 not run);
+  - head starts: S1 and S2.
+
+  A short closing handout lists the backlog directions without costing them.

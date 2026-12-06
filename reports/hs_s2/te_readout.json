@@ -1,0 +1,144 @@
+{
+ "arm": "hs_s2",
+ "trunk_metrics": "reports/headstart/hs_s2_mimetic/metrics.jsonl",
+ "decayed_docval": null,
+ "tokens_per_step": 1048576,
+ "trunk": {
+  "val_fwe_small": [
+   {
+    "step": 250,
+    "tokens": 262144000,
+    "arm_bpb": 1.262965599961481,
+    "baseline_bpb_mean": 1.258526804344326,
+    "n_seeds_at_step": 5,
+    "te": null,
+    "pct_tokens": null,
+    "band": [
+     1.0012933893691296,
+     1.087407617590178
+    ],
+    "band_n": 3,
+    "flag": "worse than the first baseline point"
+   },
+   {
+    "step": 500,
+    "tokens": 524288000,
+    "arm_bpb": 1.0941804914465383,
+    "baseline_bpb_mean": 1.094954109969582,
+    "n_seeds_at_step": 5,
+    "te": 1.0041854198876778,
+    "pct_tokens": 0.41854198876778437,
+    "band": [
+     0.9622382076369302,
+     1.0259311384192953
+    ],
+    "band_n": 5,
+    "flag": ""
+   },
+   {
+    "step": 750,
+    "tokens": 786432000,
+    "arm_bpb": 1.0197521572783994,
+    "baseline_bpb_mean": 1.019852614534957,
+    "n_seeds_at_step": 5,
+    "te": 1.000785587712343,
+    "pct_tokens": 0.07855877123430499,
+    "band": [
+     0.9923835654168744,
+     1.0267537910546416
+    ],
+    "band_n": 5,
+    "flag": ""
+   },
+   {
+    "step": 1000,
+    "tokens": 1048576000,
+    "arm_bpb": 0.9827957045078137,
+    "baseline_bpb_mean": 0.9830507380999108,
+    "n_seeds_at_step": 5,
+    "te": 1.0028728904245683,
+    "pct_tokens": 0.2872890424568286,
+    "band": [
+     0.9900971529966929,
+     1.0193097126283468
+    ],
+    "band_n": 5,
+    "flag": ""
+   }
+  ],
+  "val_web_raw_small": [
+   {
+    "step": 250,
+    "tokens": 262144000,
+    "arm_bpb": 1.3074603338602424,
+    "baseline_bpb_mean": 1.3037697627171818,
+    "n_seeds_at_step": 5,
+    "te": null,
+    "pct_tokens": null,
+    "band": [
+     1.0101712768186928,
+     1.0828427701594858
+    ],
+    "band_n": 3,
+    "flag": "worse than the first baseline point"
+   },
+   {
+    "step": 500,
+    "tokens": 524288000,
+    "arm_bpb": 1.1399328695850222,
+    "baseline_bpb_mean": 1.1416421026137364,
+    "n_seeds_at_step": 5,
+    "te": 1.009356126827363,
+    "pct_tokens": 0.9356126827362976,
+    "band": [
+     0.9614318197390976,
+     1.0317934899678378
+    ],
+    "band_n": 5,
+    "flag": ""
+   },
+   {
+    "step": 750,
+    "tokens": 786432000,
+    "arm_bpb": 1.0668690479281437,
+    "baseline_bpb_mean": 1.0672233399923403,
+    "n_seeds_at_step": 5,
+    "te": 1.002897816576888,
+    "pct_tokens": 0.2897816576888035,
+    "band": [
+     0.9896357358332827,
+     1.0236024138629378
+    ],
+    "band_n": 5,
+    "flag": ""
+   },
+   {
+    "step": 1000,
+    "tokens": 1048576000,
+    "arm_bpb": 1.0312009412696925,
+    "baseline_bpb_mean": 1.0319998953330973,
+    "n_seeds_at_step": 5,
+    "te": 1.008928230623024,
+    "pct_tokens": 0.8928230623024058,
+    "band": [
+     0.9885866888250683,
+     1.0210343901999364
+    ],
+    "band_n": 5,
+    "flag": ""
+   }
+  ]
+ },
+ "decayed": {},
+ "descriptive_only": true,
+ "shape": "inside the band, flat (TE 1.004 at step 500 \u2192 1.003 at 1,000): no clear effect at trunk resolution",
+ "screen_decision": {
+  "rule": "TE on val_fwe_small at step 1000 > 1.019 (owner; D-071)",
+  "te": 1.0028728904245683,
+  "band_at_step": [
+   0.9900971529966929,
+   1.0193097126283468
+  ],
+  "qualifies": false
+ }
+}

@@ -163,3 +163,85 @@ the start test, the export check and the sync. S2 remains (≈ 3 GPU-h), pending
   as expected for an init that changes structure, not scale.
 - **Abort watcher:** running on the Spark.
 - **Verdict:** due ≈ 16:40, after the step-1,000 evals and the fetch.
+
+## 2026-12-06 16:55: S2 verdict: does not qualify (TE 1.003 at step 1,000; neutral)
+
+Run `hs_s2_mimetic` (option A, owner amendment 13:50): H100, 13:38–16:40; commit af63fd2, clean. No abort: the largest
+10-step excess over the seeds' maximum was +0.047 nats, at step 167. The VM stopped at 16:42; the step-954 export was
+fetched and verified.
+
+**Decision (prereg §4):**
+- TE on `val_fwe_small` at step 1,000 is **1.003**, against the rule's > 1.019. The seeds' band is [0.990, 1.019].
+- **Does not qualify.** Reported descriptively; nothing follows.
+
+| Step | `val_fwe_small` bpb: S2 / seed mean / seed 0 | TE `fwe` [band] | TE `web` [band] |
+|---|---|---|---|
+| 250 | 1.2630 / 1.2585 / 1.2760 | — (above the seeds' mean at the first eval) | — |
+| 500 | 1.0942 / 1.0950 / 1.0972 | 1.004 [0.962, 1.026] | 1.009 [0.961, 1.032] |
+| 750 | 1.0198 / 1.0199 / 1.0204 | 1.001 [0.992, 1.027] | 1.003 [0.990, 1.024] |
+| **1,000** | 0.9828 / 0.9831 / 0.9827 | **1.003** [0.990, 1.019] | **1.009** [0.989, 1.021] |
+
+- **Trunk shape:** "inside the band, flat (TE 1.004 → 1.003): no clear effect".
+- **Paired with seed 0** (same init and data order) at step 1,000: +0.0001 (`fwe`), −0.0010 (`web`).
+
+**Training loss against the 5 seeds** (10-step windows after step 30):
+- **A brief early lag:** +0.63 nats over the seed mean at step 5, +0.03 by step 10.
+- **Then inside or near the seed range,** within +0.09 / −0.06 of the seed mean from step 10 on. The largest excess
+  over the seeds' maximum is +0.047 nats (step 167).
+- **It ends at the seed mean:** 3.010 against 3.006–3.015 at step 1,000. **No warmup bump** (S1 had +0.37 at step
+  ≈ 105).
+
+**The step-0 gradient norm on the full batch:** the step-0 check measured +7.2% on 8 sequences. On the full batch, at
+step 1, S2's norm was 4.16 against seed 0's 4.93 (−16%), and it stayed below seed 0 for the first ≈ 100 steps
+(step 5: 3.01 against 3.93). **So the 8-sequence check did not predict even the sign of the full-batch difference.**
+A 2% rule on 8 sequences is noisier than its tolerance.
+
+**Update shares by parameter group** (`diag/update_ratio`, ‖ΔW‖/‖W‖; S2 / seed 0 / 5 seeds' range):
+
+| Step | Attention | DeltaNet | MLP | Embedding |
+|---|---|---|---|---|
+| 1 | 0.00046 / 0.00045 / [0.00045] | 0.00042 / 0.00041 / [0.00040–0.00041] | 0.00048 (all equal) | 0.00039 (all equal) |
+| 100 | 0.00736 / 0.00610 / [0.00610–0.01000] | 0.00710 / 0.00722 / [0.00722–0.00828] | 0.00635 / 0.00625 / [0.00625–0.00827] | 0.00865 / 0.00881 / [0.00845–0.00882] |
+| 300 | 0.01623 / 0.01385 / [0.01385–0.01609] | 0.01665 / 0.01567 / [0.01521–0.01635] | 0.01738 / 0.01575 / [0.01546–0.01682] | 0.01439 / 0.01429 / [0.01421–0.01434] |
+| 500 | 0.01552 / 0.01705 / [0.01597–0.01705] | 0.01671 / 0.01761 / [0.01712–0.01761] | 0.01871 / 0.01940 / [0.01915–0.01940] | 0.01591 / 0.01590 / [0.01580–0.01595] |
+| 1,000 | 0.00983 / 0.00985 / [0.00978–0.00991] | 0.01048 / 0.01048 / [0.01048–0.01052] | 0.01101 / 0.01107 / [0.01102–0.01107] | 0.00894 / 0.00892 / [0.00888–0.00893] |
+
+- The step-0 gradient shift (DeltaNet +17%, MLPs and embedding +7%, on 8 sequences) **does not become an update
+  redistribution**.
+- The update ratios equal seed 0's at step 1 and stay inside the seeds' range at steps 100 and 200.
+- Small exceedances in both directions appear at 300 and 500, and everything is back within the range at 1,000.
+- Adam normalizes each parameter's update, so the gradient scale barely moves the updates.
+
+**Fingerprints at step 954** (against `s0_1.0B_s`):
+
+| Measure | S2 | Seed 0 |
+|---|---|---|
+| Induction, head max (head mean): layer 12 | 0.017 (0.006) | 0.796 (0.161) |
+| layer 16 | **0.932** (0.441) | 0.873 (0.677) |
+| layer 20 | **0.544** (0.188) | 0.201 (0.121) |
+| layer 24 | **0.455** (0.188) | 0.081 (0.037) |
+| Previous-token, head max: layer 8 | 0.124 | 0.158 |
+| Attention entropy / log(t + 1), layers 12 / 20 / 24 / 28 | 0.640 / 0.608 / 0.523 / 0.657 | 0.587 / 0.565 / 0.571 / 0.570 |
+| Share of the final state on the mean direction; slope vs log p0 | 0.654; 1.021 | 0.661; 1.022 |
+
+- **Induction-type heads:** at step 954 S2 has them in three attention layers (16, 20, 24; head max ≥ 0.45), against
+  two in seed 0 (12, 16). Its strongest head (0.93 at layer 16) is stronger than seed 0's strongest, but there is none
+  at layer 12.
+- **Not "earlier":** the head-mean induction summed over layers is lower than seed 0's (0.83 against 1.00).
+- **The unigram-prior structure** is unchanged (as expected).
+- **Both screens lost seed 0's layer-12 induction head.** S1 and S2 both start from seed 0's init and data order with a
+  small change, and neither has it:
+  - S1's induction heads are at 16 and 24;
+  - S2's are at 16, 20 and 24.
+
+  So that head's placement is fragile to small perturbations, and S1's "one layer deeper" is not specific to S1. This
+  supports keeping both observations descriptive (D-074 Q9).
+
+**Reading:**
+- The mimetic init (HS-13, as specified) does nothing measurable for loss by 1B tokens: TE ≈ 1.00 throughout, ending at
+  the seed mean.
+- It changes where induction heads form (deeper, spread over more layers), but not how well the model predicts.
+- The −I damping and the excess step-0 gradient norm left no trace in loss or in the update shares.
+
+**Budget:** the VM ran 13:36–16:42, ≈ 3.1 GPU-h. The round is ≈ 6.6 GPU-h, within the ≈ 6.7 approved (6.1 + 0.6).
+**Disk:** S2's rolling checkpoints were pruned; the step-1,000 checkpoint is kept.
