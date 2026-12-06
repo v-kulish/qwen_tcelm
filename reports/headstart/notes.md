@@ -141,3 +141,16 @@ VM stopped at 06:40. Fetched and verified (sha256 of the step-954 export).
 **Budget:** the VM ran 03:08–06:40, ≈ 3.5 GPU-h of the ≈ 6.1 committed. That includes ≈ 20 min before the launch for
 the start test, the export check and the sync. S2 remains (≈ 3 GPU-h), pending the owner's choice of variant.
 **Disk:** S1's rolling checkpoints were pruned on the VM; the step-1,000 checkpoint is kept.
+
+**S1 addendum (07:35), attention fingerprint at step 954 against seed 0** (`reports/headstart/fingerprints.md`):
+
+| Measure (head max) | Seed 0 | S1 |
+|---|---|---|
+| Induction heads | layers 12 and 16 (0.80, 0.87) | layers 16 and 24 (0.73, 0.84) |
+| Previous-token head | layer 8 (0.16) | layer 16 (0.11); none at layer 8 (0.03) |
+| Attention entropy at layers 8–12 | lower | higher (1.0–1.2 of seed 0, normalized) |
+
+- S1's induction circuit sits one attention layer deeper.
+- **Caveat:** seed 0 is the only baseline with a 1B export, so seed variation in circuit placement is unknown.
+- Descriptive only; it doesn't change the verdict. If it is not seed noise, it would be a way in which an early,
+  explicit prior delays or relocates circuit formation, which fits the small cost.
