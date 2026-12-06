@@ -289,6 +289,7 @@ s2_step0_D27 bash -c '.venv/bin/python scripts/s2_step0_check.py --out reports/h
 # C-1 add-on on H6 (A-track amendment of 2026-12-05 evening)
 cap_h6 .venv/bin/python -m tcelm.analysis.capacity c1 a2_h6_2.5B_d
 hs_fp_s2_s0_1B .venv/bin/python scripts/hs_fingerprints.py s2 s0_1.0B_s
+hs_fp_s2_hs_s1 .venv/bin/python scripts/hs_fingerprints.py s2 hs_s1_1.0B_s
 x5_s4_2.5B_d TRITON_F32_DEFAULT=ieee .venv/bin/python -m tcelm.analysis.run_stage influence_pt s4_2.5B_d
 # H6 lines are added after its export and run config are fetched (≈ 03:30-04:00 Sun)
 # R2-A global/median at the 256-sequence global batch (like round 1's k_cal, e2dose_kcal_s0_2.0B): the 0.66 of

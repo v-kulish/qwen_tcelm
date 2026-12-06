@@ -11,3 +11,10 @@ per-document bpb, % = tokens saved (+) or lost (−); * = extrapolated below the
 | h3_r2a | 0.990 | 0.994 | 0.996 | 0.998 | 0.987 (-1%)* | 0.985 (-2%)* | inside the band, falling (TE 1.008 at step 250 → 0.998 at 1,907): no clear effect at trunk resolution |
 | h4_a1 | 0.955 | 0.999 | 1.003 | 0.999 | 1.004 (+0%) | 1.005 (+0%) | inside the band, rising (TE 0.955 at step 500 → 0.999 at 1,907): no clear effect at trunk resolution |
 | h6_a2 | 0.983 | 0.970 | 0.968 | 0.965 | 0.958 (-4%)* | 0.958 (-4%)* | ends below the band, falling (TE 0.983 at step 500 → 0.965 at 1,907): cost |
+| hs_s1 | 0.991 | 0.979 | — | — | — | — | ends below the band, falling (TE 0.991 at step 500 → 0.979 at 1,000): cost |
+
+## Head-start screens (decision: TE on `val_fwe_small` at step 1,000 > 1.019)
+
+| Screen | TE @1,000 | Seeds' leave-one-out band @1,000 | Decision |
+|---|---|---|---|
+| hs_s1 | 0.979 | [0.990, 1.019] | does not qualify |

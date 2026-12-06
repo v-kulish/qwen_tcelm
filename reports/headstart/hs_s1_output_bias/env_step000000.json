@@ -1,0 +1,74 @@
+{
+  "git": {
+    "commit": "65c3bac49a8a0ebb1db61e5a9f1ecb9b8a95284f",
+    "dirty": false
+  },
+  "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+  "libraries": {
+    "python": "3.12.3",
+    "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "fla": "0.6.0",
+    "transformers": "5.23.0",
+    "flash_attn": null,
+    "lm_eval": "0.4.13",
+    "numpy": "2.5.5",
+    "tokenizers": "0.23.3",
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "device_capability": [
+      9,
+      0
+    ],
+    "device_count": 1
+  },
+  "world_size": 1,
+  "micro_batch_seqs": 8,
+  "grad_accum": 32,
+  "data_manifest_hash": "ff66050c7a15d1597e3780a5052deace0f67c7eaca53e0f4a2ee8263e77e163a",
+  "accounting": {
+    "total_params": 476769744,
+    "backbone_params": 476769744,
+    "embedding_params": 50331648,
+    "aux_params": 0,
+    "train_flops_per_token_backbone": 3293368320.0,
+    "train_flops_per_token_aux": 0.0,
+    "flops_per_token_teacher": 0.0,
+    "train_flops_per_token_total": 3293368320.0,
+    "detail": {
+      "matmul_params": 476397568,
+      "fwd_flops_per_token": 1097789440.0,
+      "train_flops_per_token": 3293368320.0,
+      "attn_mean_ctx": 2048.5,
+      "attention_share": 0.10700520493255974,
+      "deltanet_share": 0.025073223513609313
+    }
+  },
+  "peak_bf16_flops_total": 989000000000000.0,
+  "argv": [
+    "/mnt/tcelm/repo/src/tcelm/train/trainer.py",
+    "--config",
+    "configs/train/headstart/s1_output_bias.yaml",
+    "run.name=hs_s1_output_bias",
+    "train.ckpt_every_minutes=20",
+    "train.stop_at_step=1000"
+  ],
+  "resume_from": "None",
+  "hostname": "tcelm-a",
+  "start_step": 0,
+  "end_step": 1000,
+  "decay_start": 7630,
+  "lineage": [],
+  "branch_of": "",
+  "stop_at_step": 1000,
+  "init_seed": 0,
+  "init_param_fingerprint": "fc92195cc1b1cd8aa757760244345a5f512121785c60206f0264b3433f606e33",
+  "resume_check": null,
+  "data_check": {
+    "step0_batch_sha256": "5fd6c716fb4716261771381a55eda50e5d214852473007107dcc6628c7013bfb",
+    "start_step_batch_sha256": "5fd6c716fb4716261771381a55eda50e5d214852473007107dcc6628c7013bfb"
+  }
+}

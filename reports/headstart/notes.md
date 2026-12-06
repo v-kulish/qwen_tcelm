@@ -88,3 +88,55 @@ tensors differ from the baseline.
 
 Whichever is chosen goes into the prereg as an amendment with its exact constants, before S2 launches. The S2 smoke
 (Spark, 100 steps) runs on the chosen constants first.
+
+## 2026-12-06 06:55: S1 verdict: does not qualify (TE 0.979 at step 1,000; a small cost)
+
+Run `hs_s1_output_bias`: H100, 03:29–06:38 (≈ 3.15 h including startup and the final fetch); commit 65c3bac, clean. The
+VM stopped at 06:40. Fetched and verified (sha256 of the step-954 export).
+
+**Decision (prereg §4):**
+- TE on `val_fwe_small` at step 1,000 is **0.979**, against the rule's > 1.019. The seeds' band there is
+  [0.990, 1.019], so S1 is below it.
+- **Does not qualify.** Reported descriptively; nothing follows. The pre-approved continuation is not used.
+
+| Step | `val_fwe_small` bpb: S1 / seed mean / seed 0 | TE [seeds' band] | `val_web_raw_small` TE [band] |
+|---|---|---|---|
+| 250 | 1.2679 / 1.2585 / 1.2760 | — (worse than the seeds' mean at the first eval) | — |
+| 500 | 1.0970 / 1.0950 / 1.0972 | 0.991 [0.962, 1.026] | 0.984 [0.961, 1.032] |
+| 750 | 1.0218 / 1.0199 / 1.0204 | 0.990 [0.992, 1.027] | 0.991 [0.990, 1.024] |
+| 1,000 | 0.9857 / 0.9831 / 0.9827 | **0.979** [0.990, 1.019] | 0.984 [0.989, 1.021] |
+
+- **Trunk shape** (frozen descriptor): "ends below the band, falling (TE 0.991 → 0.979): cost".
+- **Paired with seed 0** (same init and data order): S1 is ahead at step 250 (−0.008 bpb), level at 500, and behind at
+  750 (+0.0014) and 1,000 (+0.0030 `fwe`, +0.0018 `web`).
+
+**Training loss against the 5 seeds** (10-step windows):
+- **The head start is real but brief:** −3.2 nats at step 1 (7.85 against 11.0), −0.8 at step 20, −0.14 at step 75.
+- **A bump during warmup** (warmup is 500 steps): +0.37 above the seed mean at step ≈ 105, above every seed, back inside
+  the seeds by step 200.
+- **From step 750 on,** S1 sits slightly above every seed: +0.012 at step 1,000 (3.026 against 3.009–3.019).
+
+**Fingerprint at step 954** (S-e's sample; against seed 0 at the same step):
+
+| | S1 | Seed 0 (`s0_1.0B_s`) |
+|---|---|---|
+| Share of the final state on the mean direction | **0.571** | 0.661 |
+| Mean state logits W h̄ vs log p0: slope (r) | **0.022 (0.04)** | 1.022 (0.865) |
+| With the bias: slope (r) | 1.011 (0.874) | — |
+| The bias vs log p0: slope (r); correlation with its init | 0.989 (0.9997); 0.9997 | — |
+| Sample loss (nats) | 3.139 | 3.131 |
+
+- **The mechanism worked as intended.** The bias kept the log-unigram prior: it moved 12 in L2 from an init of 355.
+  The final state stopped encoding the prior; its mean logits are now uncorrelated with log p0. The mean-direction
+  share fell by 0.09.
+- **But the freed capacity did not pay at 1B tokens.** The model is slightly behind seed 0, and the share is still 0.57.
+  So most of the final state's mean direction is not the unigram prior. It serves something else, possibly a
+  norm-related offset.
+- **Reading:** HS-2's head start lasts about 75 steps (≈ 80M tokens) and then turns into a small cost by 1B. At this
+  scale, the log-unigram prior is learned so early (S-e) that handing it over saves nothing measurable. Whether the
+  cost persists is not tested: there is no continuation.
+- **For the head-start list:** HS-2 tested, does not qualify, with a small cost at 1B. The fingerprint confirms the
+  mechanism (the state drops the prior).
+
+**Budget:** S1 ≈ 3.15 GPU-h of the ≈ 6.1 committed. S2 remains (≈ 3 GPU-h), pending the owner's choice of variant.
+**Disk:** S1's rolling checkpoints were pruned on the VM; the step-1,000 checkpoint is kept.
