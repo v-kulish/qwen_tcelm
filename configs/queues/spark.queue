@@ -496,3 +496,11 @@ x1_n7_probe_ood_smollm2_135m@step-1920000 bash -c 'test -f runs/_spark_queue/x1_
 x1_x5_smollm2_135m@step-1920000 bash -c 'test -f runs/_spark_queue/x1_download_135m.DONE && .venv/bin/python -m tcelm.analysis.cross_model x5 smollm2_135m@step-1920000'
 x1_report_135m .venv/bin/python scripts/x1_smollm2_report.py
 # === end of X1 section
+
+# === Priority 6 (D-063 / D-066): EJ secondary measures, only when the Spark is otherwise idle (≈ 20 min). N7 for the
+# 5B seeds 1-2, and the N7 residual decomposition at DeltaNet layers 14 / 18 / 22 / 26 for seed 0 at 2.5B and 10B.
+# The eigenvalue-split ranges and operator-statistic CIs need EJ code that does not exist yet; not queued.
+ej2_n7_s1_5B .venv/bin/python -m tcelm.analysis.two_timescale s1_5B_d
+ej2_n7_s2_5B .venv/bin/python -m tcelm.analysis.two_timescale s2_5B_d
+ej2_n7_layers_s0_2.5B bash -c 'N7_LAYERS=14,18,22,26 .venv/bin/python -m tcelm.analysis.two_timescale s0_2.5B_d'
+ej2_n7_layers_s0_10B bash -c 'N7_LAYERS=14,18,22,26 .venv/bin/python -m tcelm.analysis.two_timescale s0_10B_d'

@@ -187,12 +187,13 @@ seed 4.
 | Mean distance | 8–13 | 1–2 (tiny values) |
 | Far influence | 3–9, 12–14, 26–28 | — |
 
-- **Inside the range at layers 15–25,** where the register is read and written (it reads layer 16).
+- **Inside the range at layers 15–25,** where the register operates: it reads the layer-14 output and writes at
+  layer 15's input.
 - **Over layers 15–28,** far influence is 0.72× the seed mean (attention layers) and 0.64× (DeltaNet layers). Each seed
   against the other four spans 0.67–1.47 and 0.69–1.64. So the DeltaNet aggregate is just below every seed, and the
   attention aggregate is inside.
 - **Reading:** the earlier "≈ 0.5× seed 0" overstated the shift, because seed 0 is the seed with the most far influence.
-  Against 5 seeds, H4's backbone is more local in the early-to-middle layers (8–14), before the register's read point,
+  Against 5 seeds, H4's backbone is more local in the early-to-middle layers (8–14), up to the register's read point,
   and at the last three layers. It is not more local where the register operates.
 - **This does not change the H4 reading or D-071 D3** (closed at this scale). It is a modest locality shift with no bpb
   consequence (H4 is neutral).

@@ -19,6 +19,7 @@ Per layer in {4, 8, 12, 16, 20, 24, 28}:
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -257,6 +258,9 @@ if __name__ == "__main__":
     cfg = X.load_cfg()
     m = sys.argv[1]
     out = Path(cfg["cache_dir"]) / m / "two_timescale.json"
+    if os.environ.get("N7_LAYERS"):  # EJ secondary measures (D-063 / D-066): other layers, own output file
+        LAYERS[:] = [int(x) for x in os.environ["N7_LAYERS"].split(",")]
+        out = out.with_name(f"two_timescale_L{'-'.join(map(str, LAYERS))}.json")
     if out.exists():
         print(f"skip {m}")
     else:

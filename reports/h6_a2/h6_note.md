@@ -15,7 +15,7 @@
   - the cost is uniform over document positions;
   - late-bloomer criterion (b) is not met;
   - N7 / X2 are unchanged;
-  - X5 is inside the seed band, except for a larger rise in influence at 128–256 tokens back;
+  - X5 (5 seeds): more influence from far back than every seed at layers 3–21, and inside the seed range at 25–28;
   - C-1: more reliance on attention layers 16 and 24.
 
 ## Verdict and protection check (from the handout)
