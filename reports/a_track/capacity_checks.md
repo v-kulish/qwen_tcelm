@@ -200,10 +200,42 @@ Per layer, v_proj, the gate and o_proj kept, the attention output replaced by th
 
 **Readout: averaging layers (share ≥ 0.75 for s0_2.5B_d and s0_10B_d on both sets): none.**
 
+## C-1 add-on: H6 against the baseline seeds
+
+Cost = bpb(all 8 heads of the layer replaced by their reference means) − bpb(intact), pooled over bytes, paired document-bootstrap 95% CI. Seeds: s0–s4_2.5B_d; ↓ = below the seeds' minimum, ↑ = above their maximum, · = within [min, max].
+
+**val_fwe_clean**
+
+| Layer | H6 | s0 | s1 | s2 | s3 | s4 | Seeds [min, max] | |
+|---|---|---|---|---|---|---|---|---|
+| 4 | 0.0039 [0.0034, 0.0044] | 0.0051 | 0.0060 | 0.0041 | 0.0042 | 0.0060 | [0.0041, 0.0060] | ↓ |
+| 8 | 0.0063 [0.0059, 0.0067] | 0.0078 | 0.0056 | 0.0047 | 0.0050 | 0.0086 | [0.0047, 0.0086] | · |
+| 12 | 0.0117 [0.0113, 0.0121] | 0.0123 | 0.0123 | 0.0101 | 0.0110 | 0.0143 | [0.0101, 0.0143] | · |
+| 16 | 0.0242 [0.0221, 0.0260] | 0.0233 | 0.0160 | 0.0166 | 0.0158 | 0.0216 | [0.0158, 0.0233] | ↑ |
+| 20 | 0.0146 [0.0139, 0.0154] | 0.0133 | 0.0164 | 0.0205 | 0.0267 | 0.0128 | [0.0128, 0.0267] | · |
+| 24 | 0.0155 [0.0148, 0.0161] | 0.0106 | 0.0117 | 0.0151 | 0.0140 | 0.0072 | [0.0072, 0.0151] | ↑ |
+| 28 | 0.0022 [0.0020, 0.0024] | 0.0021 | 0.0017 | 0.0021 | 0.0016 | 0.0019 | [0.0016, 0.0021] | ↑ |
+
+**val_web_raw**
+
+| Layer | H6 | s0 | s1 | s2 | s3 | s4 | Seeds [min, max] | |
+|---|---|---|---|---|---|---|---|---|
+| 4 | 0.0030 [0.0025, 0.0035] | 0.0039 | 0.0047 | 0.0030 | 0.0031 | 0.0046 | [0.0030, 0.0047] | ↓ |
+| 8 | 0.0050 [0.0046, 0.0054] | 0.0064 | 0.0039 | 0.0031 | 0.0033 | 0.0062 | [0.0031, 0.0064] | · |
+| 12 | 0.0100 [0.0095, 0.0104] | 0.0126 | 0.0120 | 0.0091 | 0.0101 | 0.0159 | [0.0091, 0.0159] | · |
+| 16 | 0.0321 [0.0288, 0.0358] | 0.0291 | 0.0198 | 0.0212 | 0.0198 | 0.0238 | [0.0198, 0.0291] | ↑ |
+| 20 | 0.0141 [0.0132, 0.0149] | 0.0135 | 0.0163 | 0.0203 | 0.0286 | 0.0128 | [0.0128, 0.0286] | · |
+| 24 | 0.0162 [0.0155, 0.0171] | 0.0104 | 0.0132 | 0.0146 | 0.0133 | 0.0065 | [0.0065, 0.0146] | ↑ |
+| 28 | 0.0017 [0.0015, 0.0019] | 0.0018 | 0.0011 | 0.0016 | 0.0014 | 0.0017 | [0.0011, 0.0018] | · |
+
+**Readout: mixed.** Layers 16, 20, 24, 28: below the seeds' minimum on both sets at 0 (≥ 2 = freed); within [min, max] on both sets at 1 of 4 (4 = not freed).
+
+Numerical check (the unmodified suffix from layer 28, stacked like the conditions): max |cost| 0.0e+00 bpb over 12 model × set runs.
+
 ## Use of the outcome (amendment, next-round options)
 
 C-1 **mixed**: reported; the planner decides with H6.
 
-H6 add-on (C-1 layer level with H6 in H4's place, after H6's post-run jobs): pending.
+H6 add-on (C-1 layer level with H6 in H4's place, after H6's post-run jobs): mixed.
 
 Figures: `capacity_c1.png`, `capacity_c2.png`
