@@ -442,3 +442,33 @@ Nonlinear curl was not tested. The values do not change from 2.5B to 10B tokens 
 - Values were read from the keys above, and ranges were taken over checkpoints.
 - D is the only derived quantity.
 - Rounding: ρ to 3 decimals; D, |λ| and Markov ratios to 2.
+
+## Addendum 2026-12-06 13:10: secondary measures (priority 6, D-063 / D-066)
+
+Computed on the Spark (`tcelm.analysis.two_timescale`). The DeltaNet layers use `N7_LAYERS=14,18,22,26`, and their
+output goes to `two_timescale_L14-18-22-26.json`. N7's own X3 fit (R4 coordinates) supplies ρ(J); it is a separate fit
+from this report's primary ρ. **Nothing here changes the call.**
+
+**N7 at the DeltaNet layers between the attention layers** (seed 0; 2.5B / 10B):
+
+| Layer | μ_doc share | Residual lag-1 autocorrelation | Lookahead increment at k = 1 / 4 | ρ(J), N7's fit |
+|---|---|---|---|---|
+| 14 | 0.052 / 0.052 | 0.296 / 0.321 | 0.0195 / 0.0011; 0.0179 / 0.0009 | 0.265 / 0.253 |
+| 18 | 0.061 / 0.060 | 0.344 / 0.348 | 0.0232 / 0.0015; 0.0221 / 0.0013 | 0.287 / 0.283 |
+| 22 | 0.121 / 0.132 | 0.419 / 0.433 | 0.0267 / 0.0018; 0.0266 / 0.0017 | 0.286 / 0.287 |
+| 26 | 0.180 / 0.194 | 0.413 / 0.419 | 0.0236 / 0.0015; 0.0236 / 0.0014 | 0.255 / 0.257 |
+
+- The DeltaNet layers fall smoothly between their attention neighbours on every measure:
+  - the share rises with depth;
+  - the k = 1 increment peaks at layers 20–22;
+  - beyond k = 4 the increment is ≈ 0.001 (one-token lookahead).
+- ρ(J) is 0.25–0.29 at every layer, inside the gradient-like band (≤ 0.35). At layer 24 it matches this report's
+  primary value (0.27).
+
+**N7 for the 5B seeds 1–2, against seed 0:**
+- At layers 24 and 28 the three seeds agree within 0.008 in share, 0.001 in the k = 1 increment and 0.002 in ρ(J). For
+  example, layer 24: share 0.166 / 0.161 / 0.158; ρ(J) 0.269 / 0.268 / 0.270.
+- Layer 20 varies more in share: 0.109 / 0.122 / 0.100.
+
+**Not computed:** the eigenvalue-split ranges and the CIs of the secondary operator statistics. They need EJ code that
+does not exist yet.
