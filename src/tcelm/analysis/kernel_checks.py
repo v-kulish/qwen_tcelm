@@ -455,6 +455,87 @@ def k2(cfg: dict) -> None:
     (root / "k2.json").write_text(json.dumps(res, indent=1))
 
 
+# ===================================================================================== K-3
+K3_DEPTH_MODELS = ["s0_2.5B_d", "s0_10B_d"]
+K3_TRAIN_LAYERS = [16, 24, 28]
+K3_TRAIN_GROUPS = {"trunk": ["s0_2.0B_s", "s0_4.0B_s", "s0_8.0B_s"], "decayed": ["s0_2.5B_d", "s0_5B_d", "s0_10B_d"]}
+
+
+@torch.no_grad()
+def k3_moments(cfg: dict, model_id: str, layers: list[int]) -> dict:
+    """Moments of RMS-normalized residual states h / rms(h) (raw 1,024-d basis), probe_id, positions t >= 1, for two
+    fixed document halves A / B (seed 20261207). Returns {layer: {"A": (n, mean, cov), "B": ..., "all": ...}}."""
+    from tcelm.analysis.stats import Moments
+
+    ps = X.probe_sets(cfg)
+    toks = ps["pid_tokens"]
+    half = np.zeros(len(toks), dtype=bool)
+    half[np.random.default_rng(K.RFF_SEED).permutation(len(toks))[:len(toks) // 2]] = True
+    model = X.load_model(cfg, model_id)
+    d = model.cfg.d_model
+    mom = {l: {"A": Moments(d), "B": Moments(d)} for l in layers}
+    for s in range(0, len(toks), 32):
+        h = X.forward_states(model, torch.from_numpy(toks[s:s + 32].astype(np.int64)), layers=layers)[:, 1:].float()
+        h = h * h.pow(2).mean(-1, keepdim=True).clamp(min=1e-12).rsqrt()
+        hA = torch.as_tensor(half[s:s + 32], device=h.device)
+        for i, l in enumerate(layers):
+            mom[l]["A"].add(h[hA, :, i].reshape(-1, d))
+            mom[l]["B"].add(h[~hA, :, i].reshape(-1, d))
+    del model
+    torch.cuda.empty_cache()
+    out = {}
+    for l in layers:
+        e = {}
+        for k in ("A", "B"):
+            e[k] = (mom[l][k].n, mom[l][k].mean().cpu(), mom[l][k].cov().cpu())
+        nA, mA, cA = e["A"]
+        nB, mB, cB = e["B"]
+        n = nA + nB
+        mu = (nA * mA + nB * mB) / n
+        cov = (nA * (cA + torch.outer(mA - mu, mA - mu)) + nB * (cB + torch.outer(mB - mu, mB - mu))) / n
+        e["all"] = (n, mu, cov)
+        out[l] = e
+    return out
+
+
+def k3(cfg: dict, part: str) -> None:
+    from tcelm.utils import env_fingerprint
+
+    root = out_root(cfg)
+    path = root / f"k3_{part}.json"
+    if path.exists():
+        return print(f"skip {path}")
+    res = {"part": part, "states": "h / rms(h), raw 1,024-d basis; probe_id, t >= 1; floor = document halves"}
+    if part == "depth":
+        layers = list(range(X.N_LAYERS))
+        for m in K3_DEPTH_MODELS:
+            mo = k3_moments(cfg, m, layers)
+            res[m] = {"adjacent": {f"{l}-{l + 1}": K.bw2(mo[l]["all"][1], mo[l]["all"][2], mo[l + 1]["all"][1],
+                                                         mo[l + 1]["all"][2]) for l in layers[:-1]},
+                      "floor": {str(l): K.bw2(mo[l]["A"][1], mo[l]["A"][2], mo[l]["B"][1], mo[l]["B"][2])
+                                for l in layers},
+                      "trace_cov": {str(l): float(torch.trace(mo[l]["all"][2])) for l in layers}}
+            print(m, {k: round(v["bw2"], 4) for k, v in res[m]["adjacent"].items()}, flush=True)
+    elif part == "train":
+        mo = {m: k3_moments(cfg, m, K3_TRAIN_LAYERS) for g in K3_TRAIN_GROUPS.values() for m in g}
+        for g, ms in K3_TRAIN_GROUPS.items():
+            res[g] = {}
+            for l in K3_TRAIN_LAYERS:
+                e = {}
+                for i in range(len(ms)):
+                    for j in range(i + 1, len(ms)):
+                        a, b = mo[ms[i]][l]["all"], mo[ms[j]][l]["all"]
+                        e[f"{ms[i]}|{ms[j]}"] = K.bw2(a[1], a[2], b[1], b[2])
+                e["floor"] = {m: K.bw2(mo[m][l]["A"][1], mo[m][l]["A"][2], mo[m][l]["B"][1], mo[m][l]["B"][2])
+                              for m in ms}
+                res[g][str(l)] = e
+            print(g, json.dumps(res[g])[:400], flush=True)
+    else:
+        raise SystemExit(f"unknown k3 part {part}")
+    res["provenance"] = env_fingerprint()
+    path.write_text(json.dumps(res, indent=1))
+
+
 if __name__ == "__main__":
     cfg = X.load_cfg()
     cmd = sys.argv[1]
@@ -462,5 +543,7 @@ if __name__ == "__main__":
         k1(cfg, sys.argv[2], [int(x) for x in sys.argv[3].split(",")])
     elif cmd == "k2":
         k2(cfg)
+    elif cmd == "k3":
+        k3(cfg, sys.argv[2])
     else:
         raise SystemExit(f"unknown stage {cmd}")
