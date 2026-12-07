@@ -1,0 +1,14 @@
+tcelm           256G  222G   35G  87% /mnt/tcelm
+deleted runs/a1_ctx_register/checkpoints/step_001907 5.4G
+deleted runs/a1_ctx_register_d2p5B/checkpoints/step_002384 5.4G
+deleted runs/a2_slow_heads/checkpoints/step_001907 5.4G
+deleted runs/a2_slow_heads_d2p5B/checkpoints/step_002384 5.4G
+deleted runs/e2_h3_r2a_ctrl/checkpoints/step_001907 5.4G
+deleted runs/e2_h3_r2a_ctrl_d2p5B/checkpoints/step_002384 5.4G
+deleted runs/e2_r3_main_lref/checkpoints/step_001907 5.5G
+deleted runs/e2_r3_main_lref_d2p5B/checkpoints/step_002384 5.5G
+deleted runs/e2_r4_main_low/checkpoints/step_001907 5.5G
+deleted runs/e2_r4_main_low_d2p5B/checkpoints/step_002384 5.5G
+deleted runs/hs_s1_output_bias/checkpoints/step_001000 5.4G
+deleted runs/hs_s2_mimetic/checkpoints/step_001000 5.4G
+tcelm           256G  157G  100G  62% /mnt/tcelm

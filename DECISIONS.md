@@ -1436,3 +1436,23 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - delete the closed arms' 12 checkpoints (needs approval) so the runs fit on `tcelm-fs`;
   - no filesystem growth for Stages 1–2;
   - upload packed streams instead of packing in the cloud, so no CPU VM is needed.
+
+### D-079 Storage plan approved; 12 closed-arm checkpoints deleted; upload started (2026-12-07 10:46–; owner: "Approve all")
+- **Owner approved the storage report's plan:**
+  - the swe data goes on the VM's boot disk (`/home/tcelm/swe_llm`, read as `data/swe`);
+  - the closed arms' 12 checkpoints are deleted;
+  - no filesystem growth;
+  - packed streams are uploaded, not packed in the cloud.
+- **Export check before deleting** (`reports/ops/vm_export_check_2026-12-07_1047.txt`):
+  - All 176 VM exports are byte-identical on the Spark.
+  - Each checkpoint is referenced only historically: its own arm's run logs, its decay branch's resolved config (the
+    resume lineage), finished queue files, and two finished Spark jobs that read the Spark's own copy of run 3's
+    trunk (kept).
+- **Deleted** (`reports/ops/vm_delete_closed_arms_2026-12-07.txt`, 65 GiB in total):
+  - H4 `a1_ctx_register` and H6 `a2_slow_heads`: steps 1,907 and 2,384;
+  - H3 `e2_h3_r2a_ctrl`, H1 `e2_r3_main_lref` and H2 `e2_r4_main_low`: steps 1,907 and 2,384;
+  - S1 `hs_s1_output_bias` and S2 `hs_s2_mimetic`: step 1,000.
+  - `tcelm-fs` went from 35 to 100 GiB free.
+- **Kept:** the baseline seeds' 18 milestones, all exports, and `runs/_preflight`.
+- **Upload started** 10:47: the swe_llm repo at `swe-data-v1` (commit bf4ba53), B's lexicons (sha256 OK), eval sets
+  A_128k / B_128k, then stream A_128k/10B; `sha256sum -c` before use.

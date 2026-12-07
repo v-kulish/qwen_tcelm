@@ -1,0 +1,70 @@
+# VM export check 2026-12-07T10:47:00+01:00 on tcelm-a; to be deleted: runs/a1_ctx_register/checkpoints/step_001907 runs/a1_ctx_register_d2p5B/checkpoints/step_002384 runs/a2_slow_heads/checkpoints/step_001907 runs/a2_slow_heads_d2p5B/checkpoints/step_002384 runs/e2_h3_r2a_ctrl/checkpoints/step_001907 runs/e2_h3_r2a_ctrl_d2p5B/checkpoints/step_002384 runs/e2_r3_main_lref/checkpoints/step_001907 runs/e2_r3_main_lref_d2p5B/checkpoints/step_002384 runs/e2_r4_main_low/checkpoints/step_001907 runs/e2_r4_main_low_d2p5B/checkpoints/step_002384 runs/hs_s1_output_bias/checkpoints/step_001000 runs/hs_s2_mimetic/checkpoints/step_001000
+files under runs/*/exports on the VM: 176
+exports: 176 identical, 0 missing on the Spark, 0 differ
+REFERENCED: runs/a1_ctx_register/checkpoints/step_001907 in:
+  runs/_logs/h4_a1_20261205_134734.log
+  runs/_logs/h4_a1_d2p5B_20261205_155115.log
+  runs/a1_ctx_register_d2p5B/config.resolved.yaml
+  configs/queues/e2_screen.queue
+runs/a1_ctx_register/checkpoints/step_001907 milestone step 1907
+5.4G	runs/a1_ctx_register/checkpoints/step_001907
+REFERENCED: runs/a1_ctx_register_d2p5B/checkpoints/step_002384 in:
+  runs/_logs/h4_a1_d2p5B_20261205_155115.log
+runs/a1_ctx_register_d2p5B/checkpoints/step_002384 milestone step 2384
+5.4G	runs/a1_ctx_register_d2p5B/checkpoints/step_002384
+REFERENCED: runs/a2_slow_heads/checkpoints/step_001907 in:
+  runs/_logs/h6_a2_20261205_175140.log
+  runs/_logs/h6_a2_d2p5B_20261205_233802.log
+  runs/a2_slow_heads_d2p5B/config.resolved.yaml
+  configs/queues/e2_screen.queue
+runs/a2_slow_heads/checkpoints/step_001907 milestone step 1907
+5.4G	runs/a2_slow_heads/checkpoints/step_001907
+REFERENCED: runs/a2_slow_heads_d2p5B/checkpoints/step_002384 in:
+  runs/_logs/h6_a2_d2p5B_20261205_233802.log
+runs/a2_slow_heads_d2p5B/checkpoints/step_002384 milestone step 2384
+5.4G	runs/a2_slow_heads_d2p5B/checkpoints/step_002384
+REFERENCED: runs/e2_h3_r2a_ctrl/checkpoints/step_001907 in:
+  runs/_logs/h3_r2a_20261205_015420.log
+  runs/_logs/h3_r2a_d2p5B_20261205_075759.log
+  runs/e2_h3_r2a_ctrl_d2p5B/config.resolved.yaml
+  configs/queues/e2_screen.queue
+runs/e2_h3_r2a_ctrl/checkpoints/step_001907 milestone step 1907
+5.4G	runs/e2_h3_r2a_ctrl/checkpoints/step_001907
+REFERENCED: runs/e2_h3_r2a_ctrl_d2p5B/checkpoints/step_002384 in:
+  runs/_logs/h3_r2a_d2p5B_20261205_075759.log
+runs/e2_h3_r2a_ctrl_d2p5B/checkpoints/step_002384 milestone step 2384
+5.4G	runs/e2_h3_r2a_ctrl_d2p5B/checkpoints/step_002384
+REFERENCED: runs/e2_r3_main_lref/checkpoints/step_001907 in:
+  runs/_logs/run3_20261204_100538.log
+  runs/_logs/run3_d2p5B_20261204_160148.log
+  configs/queues/e2_screen.queue
+  configs/queues/e2_screen_d053.queue
+  configs/queues/spark.queue
+runs/e2_r3_main_lref/checkpoints/step_001907 milestone step 1907
+5.5G	runs/e2_r3_main_lref/checkpoints/step_001907
+REFERENCED: runs/e2_r3_main_lref_d2p5B/checkpoints/step_002384 in:
+  runs/_logs/run3_d2p5B_20261204_165142.log
+runs/e2_r3_main_lref_d2p5B/checkpoints/step_002384 milestone step 2384
+5.5G	runs/e2_r3_main_lref_d2p5B/checkpoints/step_002384
+REFERENCED: runs/e2_r4_main_low/checkpoints/step_001907 in:
+  runs/_logs/run4_20261204_221623.log
+  runs/_logs/run4_d2p5B_20261204_235646.log
+  runs/e2_r4_main_low_d2p5B/config.resolved.yaml
+  configs/queues/e2_screen.queue
+  configs/queues/e2_screen_d053.queue
+runs/e2_r4_main_low/checkpoints/step_001907 milestone step 1907
+5.5G	runs/e2_r4_main_low/checkpoints/step_001907
+REFERENCED: runs/e2_r4_main_low_d2p5B/checkpoints/step_002384 in:
+  runs/_logs/run4_d2p5B_20261204_235646.log
+runs/e2_r4_main_low_d2p5B/checkpoints/step_002384 milestone step 2384
+5.5G	runs/e2_r4_main_low_d2p5B/checkpoints/step_002384
+REFERENCED: runs/hs_s1_output_bias/checkpoints/step_001000 in:
+  runs/_logs/s1_output_bias_20261206_022857.log
+runs/hs_s1_output_bias/checkpoints/step_001000 milestone step 1000
+5.4G	runs/hs_s1_output_bias/checkpoints/step_001000
+REFERENCED: runs/hs_s2_mimetic/checkpoints/step_001000 in:
+  runs/_logs/s2_mimetic_20261206_123801.log
+runs/hs_s2_mimetic/checkpoints/step_001000 milestone step 1000
+5.4G	runs/hs_s2_mimetic/checkpoints/step_001000
+references found: 12
+RESULT: NOT OK
