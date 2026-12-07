@@ -121,3 +121,18 @@
 {"test": "T4", "time": "2026-12-05T13:04:55", "device": "cpu", "module": 476720592, "total": 476720592, "embedding": 50331648, "attention_layer": 16779776, "deltanet_layer": 14710928, "body": 426388944}
 {"test": "T5", "time": "2026-12-05T13:04:55", "device": "cpu", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
 {"test": "T6", "time": "2026-12-05T13:04:56", "device": "cpu", "n_windows": 105, "worst_abs_dev_pp": 0.19580599999999837, "min_fwe": 0.84993907, "max_fwe": 0.85195806}
+{"test": "T5", "time": "2026-12-07T09:32:01", "device": "NVIDIA GB10", "dtype": "uint16", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T5", "time": "2026-12-07T09:32:01", "device": "NVIDIA GB10", "dtype": "uint32", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T6", "time": "2026-12-07T09:32:01", "device": "NVIDIA GB10", "n_windows": 105, "worst_abs_dev_pp": 0.19580599999999837, "min_fwe": 0.84993907, "max_fwe": 0.85195806}
+{"test": "T5", "time": "2026-12-07T09:33:18", "device": "NVIDIA GB10", "dtype": "uint16", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T5", "time": "2026-12-07T09:33:18", "device": "NVIDIA GB10", "dtype": "uint32", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T6", "time": "2026-12-07T09:33:18", "device": "NVIDIA GB10", "n_windows": 105, "worst_abs_dev_pp": 0.19580599999999837, "min_fwe": 0.84993907, "max_fwe": 0.85195806}
+{"test": "hooks_schedule", "time": "2026-12-07T09:52:07", "device": "NVIDIA GB10", "decay_start": 7630, "n_decay": 217, "n_no_decay": 156}
+{"test": "T4", "time": "2026-12-07T09:53:11", "device": "NVIDIA GB10", "module": 476720592, "total": 476720592, "embedding": 50331648, "attention_layer": 16779776, "deltanet_layer": 14710928, "body": 426388944}
+{"test": "T5", "time": "2026-12-07T09:53:11", "device": "NVIDIA GB10", "dtype": "uint16", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T5", "time": "2026-12-07T09:53:11", "device": "NVIDIA GB10", "dtype": "uint32", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T6", "time": "2026-12-07T09:53:11", "device": "NVIDIA GB10", "n_windows": 105, "worst_abs_dev_pp": 0.19580599999999837, "min_fwe": 0.84993907, "max_fwe": 0.85195806}
+{"test": "T7", "time": "2026-12-07T10:04:14", "device": "NVIDIA GB10", "model": "random-init", "docs": "val_fwe", "n_docs": 10, "max_rel_err_fp32": 1.3895286647076574e-05, "mean_kl_bf16": 0.00046630969154648483, "max_kl_bf16": 0.0004703708691522479, "top1_agreement_bf16": 0.9100755214691162}
+{"test": "T5", "time": "2026-12-07T10:04:14", "device": "NVIDIA GB10", "dtype": "uint16", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T5", "time": "2026-12-07T10:04:14", "device": "NVIDIA GB10", "dtype": "uint32", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T6", "time": "2026-12-07T10:04:14", "device": "NVIDIA GB10", "n_windows": 105, "worst_abs_dev_pp": 0.19580599999999837, "min_fwe": 0.84993907, "max_fwe": 0.85195806}
