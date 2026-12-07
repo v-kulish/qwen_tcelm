@@ -234,4 +234,34 @@ is told before K-2 starts.
 
 ## Amendments
 
-(none yet)
+### Amendment 1 (2026-12-07 evening, before any analysis output): feature scaling per block; the RFF test
+
+**K-1 readouts, scaling, replaced:**
+- Each feature **block** (z, m, φ, μφ) is scaled by one factor to unit mean column variance on train. Columns are no
+  longer scaled one by one.
+- **Why:**
+  - Per-column scaling reweights the random features and so changes the kernel that the φ block approximates. On the
+    toy data, RFF column SDs span 0.04–1.0 (× 1/√D).
+  - One factor per block keeps the kernel exact, and still puts the blocks on one scale for a single λ.
+  - λ = λ_rel × the mean eigenvalue (= the train row count) is unchanged.
+
+**Tests, the RFF item, replaced** (the code was correct; D = 4,096 is not enough to reach the 0.01 bound on 2,000
+points):
+- **Exactness:** `ridge_path` on RFF features equals the dual form (centred kernel ridge with K = ΦΦᵀ) at every λ,
+  within 1e-6.
+- **Convergence:** RFF kernel ridge with D = 65,536 reproduces the exact RBF kernel ridge on a 2,000-point sample within
+  0.01 test R² (d = 32).
+- **Toy record** (exact vs RFF test R², λ by validation, n = 2,000; mean |K̂ − K| in brackets):
+
+| d | exact | D = 4,096 | D = 16,384 | D = 65,536 |
+|---|---|---|---|---|
+| 6 | 0.742 | 0.693 (0.009) | 0.724 (0.005) | 0.725 (0.002) |
+| 32 | 0.748 | 0.710 (0.009) | 0.738 (0.004) | 0.744 (0.003) |
+| 64 | 0.518 | 0.283 (0.013) | 0.459 (0.005) | 0.513 (0.003) |
+| 256 | 0.049 | 0.046 (0.011) | 0.047 (0.005) | 0.048 (0.002) |
+
+- **What this means for K-1:**
+  - K-1 has n ≈ 557,000 train rows ≫ D, so its RFF readout is a random-features regression with D nonlinear features,
+    not a kernel ridge over all rows.
+  - The D = 8,192 stability check is what tests whether that readout has converged. Its result is reported per model
+    and layer, and the report states the readout family the verdict covers.

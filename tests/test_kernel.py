@@ -1,0 +1,212 @@
+"""CPU tests for tcelm.analysis.kernel (docs/prereg/kernel_checks.md, "Tests")."""
+import math
+
+import numpy as np
+import pytest
+import torch
+
+from tcelm.analysis import kernel as K
+
+
+def _moments(X, Y, splits, dtype=torch.float64):
+    sx, sy = X[splits["train"]][:50].mean(0), Y[splits["train"]][:50].mean(0)
+    out = {}
+    for s, ix in splits.items():
+        m = K.SplitMoments(X.shape[1], Y.shape[1], sx, sy, device="cpu", dtype=dtype)
+        for c in range(0, len(ix), 333):  # several chunks
+            m.add(X[ix[c:c + 333]], Y[ix[c:c + 333]])
+        out[s] = m
+    return out
+
+
+def _splits(n_tr, n_va, n_te):
+    a = np.arange(n_tr + n_va + n_te)
+    return {"train": a[:n_tr], "val": a[n_tr:n_tr + n_va], "test": a[n_tr + n_va:]}
+
+
+def test_moment_ridge_matches_direct():
+    g = torch.Generator().manual_seed(0)
+    n, p, q = 1500, 12, 6
+    X = torch.randn(n, p, generator=g, dtype=torch.float64) * torch.linspace(0.1, 5, p, dtype=torch.float64) + 3.0
+    Y = X[:, :4] @ torch.randn(4, q, generator=g, dtype=torch.float64) + torch.randn(n, q, generator=g,
+                                                                                     dtype=torch.float64) + 7.0
+    sp = _splits(900, 300, 300)
+    m = _moments(X, Y, sp)
+    cols = torch.tensor([0, 2, 3, 5, 7, 9, 11])
+    groups = {"a": torch.arange(0, 3), "b": torch.arange(3, 6)}
+    res = K.ridge_path(m["train"], m["val"], m["test"], cols, groups)
+    xtr, ytr = X[sp["train"]][:, cols], Y[sp["train"]]
+    mu, sd, ym = xtr.mean(0), xtr.std(0, unbiased=False), ytr.mean(0)
+    Z = (xtr - mu) / sd
+    for j, lam in enumerate(K.LAM_REL):
+        B = torch.linalg.solve(Z.T @ Z + lam * len(xtr) * torch.eye(len(cols), dtype=torch.float64), Z.T @ (ytr - ym))
+        for s in ("val", "test"):
+            xs, ys = X[sp[s]][:, cols], Y[sp[s]]
+            pred = ym + ((xs - mu) / sd) @ B
+            for gname, ix in groups.items():
+                sse = ((ys[:, ix] - pred[:, ix]) ** 2).sum()
+                sst = ((ys[:, ix] - ys[:, ix].mean(0)) ** 2).sum()
+                assert res[gname][f"{s}_path"][j] == pytest.approx(float(1 - sse / sst), abs=1e-9)
+
+
+def _krr_path(Ktr, Kva, Kte, ytr, yva, yte, lams, scale):
+    """Centered kernel ridge (= ridge with an intercept on centered features) from kernel blocks; lambda = lam * scale.
+    Returns [(val R^2, test R^2)] per lambda."""
+    n = len(Ktr)
+    col = Ktr.mean(0)
+    Kc = Ktr - col[None, :] - col[:, None] + col.mean()
+    ym = ytr.mean(0)
+
+    def cen(Ks):
+        return Ks - Ks.mean(1, keepdim=True) - col[None, :] + col.mean()
+
+    def r2(y, p):
+        return float(1 - ((y - p) ** 2).sum() / ((y - y.mean(0)) ** 2).sum())
+    out = []
+    for lam in lams:
+        alpha = torch.linalg.solve(Kc + lam * scale(Kc) * torch.eye(n, dtype=Kc.dtype), ytr - ym)
+        out.append((r2(yva, ym + cen(Kva) @ alpha), r2(yte, ym + cen(Kte) @ alpha)))
+    return out
+
+
+def _toy(d, noise, seed, n=3500):
+    g = torch.Generator().manual_seed(seed)
+    X = torch.randn(n, d, generator=g, dtype=torch.float64)
+    U = X @ (torch.randn(d, 3, generator=g, dtype=torch.float64) / d ** 0.5)
+    Y = torch.stack([torch.sin(2 * U[:, 0]) + U[:, 1] * U[:, 2], torch.tanh(2 * U[:, 1]), U[:, 2] ** 2], 1)
+    return X, Y + noise * torch.randn(n, 3, generator=g, dtype=torch.float64)
+
+
+def test_ridge_path_on_rff_equals_dual_form():
+    """ridge_path (moments, primal, one scale for the RFF block) = centered kernel ridge with K = Phi Phi^T, for every
+    lambda: lambda_rel * n on the scaled features is lambda_rel * tr(Kc) / D on the raw features."""
+    X, Y = _toy(16, 0.5, 0)
+    sp = _splits(2000, 500, 1000)
+    D = 1024
+    W, b = K.rff_params(16, D)
+    F = K.rff(X.float(), W, b, K.median_pairwise_distance(X[sp["train"]].float())).double()
+    m = _moments(F, Y, sp)
+    res = K.ridge_path(m["train"], m["val"], m["test"], torch.arange(D), {"y": torch.arange(3)},
+                       blocks=[torch.arange(D)])
+    Ft = {s: F[ix] for s, ix in sp.items()}
+    dual = _krr_path(Ft["train"] @ Ft["train"].T, Ft["val"] @ Ft["train"].T, Ft["test"] @ Ft["train"].T,
+                     Y[sp["train"]], Y[sp["val"]], Y[sp["test"]], K.LAM_REL,
+                     lambda Kc: float(torch.trace(Kc)) / (D * len(Kc)) * len(Kc))
+    for j in range(len(K.LAM_REL)):
+        assert res["y"]["val_path"][j] == pytest.approx(dual[j][0], abs=1e-6)
+        assert res["y"]["test_path"][j] == pytest.approx(dual[j][1], abs=1e-6)
+
+
+def test_rff_ridge_converges_to_exact_kernel_ridge():
+    """RFF kernel ridge with D = 65,536 reproduces the exact RBF kernel ridge on a 2,000-point sample within 0.01 test
+    R^2 (lambda chosen by validation on the same grid in both). Toy convergence for the record (prereg amendment 1):
+    at D = 4,096 the gap is 0.002-0.04 for d <= 32 and 0.23 at d = 64 (n = 2,000 < D, where kernel noise matters)."""
+    X, Y = _toy(32, 0.5, 0)
+    tr, va, te = slice(0, 2000), slice(2000, 2500), slice(2500, 3500)
+    sigma = K.median_pairwise_distance(X[tr].float())
+
+    def k(a, b):
+        return torch.exp(-torch.cdist(a, b) ** 2 / (2 * sigma ** 2))
+    lams = list(np.logspace(-6, 1, 22))
+    scale = lambda Kc: float(torch.trace(Kc)) / len(Kc)
+    pick = lambda path: max(path, key=lambda e: e[0])[1]
+    exact = pick(_krr_path(k(X[tr], X[tr]), k(X[va], X[tr]), k(X[te], X[tr]), Y[tr], Y[va], Y[te], lams, scale))
+    D, step = 65536, 8192
+    W, b = K.rff_params(32, D)
+    Ks = [torch.zeros(2000, 2000, dtype=torch.float64), torch.zeros(500, 2000, dtype=torch.float64),
+          torch.zeros(1000, 2000, dtype=torch.float64)]
+    for c in range(0, D, step):
+        F = K.rff(X.float(), W[:, c:c + step], b[c:c + step], sigma).double() * (step / D) ** 0.5
+        for Kb, s in zip(Ks, (tr, va, te)):
+            Kb += F[s] @ F[tr].T
+    rff_r2 = pick(_krr_path(*Ks, Y[tr], Y[va], Y[te], lams, scale))
+    assert exact > 0.5
+    assert abs(rff_r2 - exact) < 0.01
+
+
+def test_rff_kernel_approximation():
+    W, b = K.rff_params(4, 8192)
+    z = torch.randn(50, 4)
+    f = K.rff(z, W, b, 1.5)
+    exact = torch.exp(-torch.cdist(z, z) ** 2 / (2 * 1.5 ** 2))
+    assert (f @ f.T - exact).abs().max() < 0.06
+
+
+def test_ema_matches_naive_loop():
+    g = torch.Generator().manual_seed(2)
+    x = torch.randn(3, 40, 7, generator=g, dtype=torch.float64)
+    for gamma in (0.5, 0.95):
+        assert torch.allclose(K.ema(x, gamma), K.ema_naive(x, gamma), atol=1e-12)
+    W, b = K.rff_params(7, 64)
+    phi = K.rff(x.float(), W, b, 2.0).double()
+    assert torch.allclose(K.ema(phi, 0.95), K.ema_naive(phi, 0.95), atol=1e-12)
+
+
+def test_derangement():
+    for n in (2, 3, 300, 1200):
+        pi = K.derangement(n)
+        assert sorted(pi.tolist()) == list(range(n))
+        assert (pi != np.arange(n)).all()
+
+
+def test_median_pairwise_distance():
+    z = torch.randn(301, 5)
+    d = torch.cdist(z.double(), z.double())
+    iu = torch.triu_indices(301, 301, 1)
+    v = np.sort(d[iu[0], iu[1]].numpy())
+    assert K.median_pairwise_distance(z) == pytest.approx(float(v[(len(v) + 1) // 2 - 1]), rel=1e-5)
+
+
+def test_bures_identical_and_closed_forms():
+    g = torch.Generator().manual_seed(3)
+    A = torch.randn(5, 5, generator=g, dtype=torch.float64)
+    S = A @ A.T + 0.1 * torch.eye(5, dtype=torch.float64)
+    assert abs(K.bures2(S, S)) < 1e-9
+    mu = torch.randn(5, generator=g, dtype=torch.float64)
+    r = K.bw2(mu, S, mu, S)
+    assert abs(r["bw2"]) < 1e-9 and r["mean"] == 0
+    # commuting (diagonal) 2-D: sum (sqrt a - sqrt b)^2
+    S1, S2 = torch.diag(torch.tensor([2.0, 0.5], dtype=torch.float64)), torch.diag(torch.tensor([1.0, 3.0],
+                                                                                                dtype=torch.float64))
+    expect = (math.sqrt(2) - 1) ** 2 + (math.sqrt(0.5) - math.sqrt(3)) ** 2
+    assert K.bures2(S1, S2) == pytest.approx(expect, abs=1e-12)
+    # non-commuting 2-D: tr sqrt(M) = sqrt(tr M + 2 sqrt(det M)) for 2x2 PSD M, with M ~ S1 S2 (same spectrum)
+    S1 = torch.tensor([[2.0, 0.7], [0.7, 1.0]], dtype=torch.float64)
+    S2 = torch.tensor([[1.0, -0.4], [-0.4, 0.8]], dtype=torch.float64)
+    trs = math.sqrt(float(torch.trace(S1 @ S2)) + 2 * math.sqrt(float(torch.det(S1) * torch.det(S2))))
+    expect = float(torch.trace(S1) + torch.trace(S2)) - 2 * trs
+    assert K.bures2(S1, S2) == pytest.approx(expect, abs=1e-12)
+    # symmetric
+    assert K.bures2(S2, S1) == pytest.approx(K.bures2(S1, S2), abs=1e-12)
+    # mean term and share
+    r = K.bw2(torch.zeros(2), S1, torch.tensor([1.0, 2.0]), S2)
+    assert r["mean"] == pytest.approx(5.0) and r["bw2"] == pytest.approx(5.0 + expect)
+    assert r["mean_share"] == pytest.approx(5.0 / (5.0 + expect))
+
+
+def test_gaussian_fit():
+    x = torch.randn(1000, 3, dtype=torch.float64)
+    mu, S = K.gaussian_fit(x)
+    assert torch.allclose(mu, x.mean(0)) and torch.allclose(S, torch.cov(x.T))
+
+
+def test_k1_targets():
+    from tcelm.analysis import kernel_checks as KC
+
+    g = torch.Generator().manual_seed(4)
+    z = torch.randn(3, 512, KC.DZ, generator=g, dtype=torch.float64)
+    zs = torch.randn(3, 512, KC.DZ, generator=g, dtype=torch.float64)
+    m, ms = K.ema(z, KC.GAMMA), K.ema(zs, KC.GAMMA)
+    mu = z.mean(1)
+    Y = KC.build_targets(z, m, mu, zs, ms).reshape(3, KC.T1 - KC.T0, len(KC.GROUPS), KC.DZ)
+    gi = {g_: i for i, g_ in enumerate(KC.GROUPS)}
+    for d in (0, 2):
+        for j, t in ((0, KC.T0), (100, KC.T0 + 100), (KC.T1 - KC.T0 - 1, KC.T1 - 1)):
+            for k in KC.HZ:
+                assert torch.allclose(Y[d, j, gi[f"raw{k}"]], z[d, t + k])
+                assert torch.allclose(Y[d, j, gi[f"shuf_raw{k}"]], zs[d, t + k])
+            for k in KC.RES_K:
+                assert torch.allclose(Y[d, j, gi[f"res{k}"]], z[d, t + k] - mu[d])
+            assert torch.allclose(Y[d, j, gi["block"]], z[d, t + 1:t + 17].mean(0) - m[d, t], atol=1e-10)
+            assert torch.allclose(Y[d, j, gi["shuf_block"]], zs[d, t + 1:t + 17].mean(0) - ms[d, t], atol=1e-10)
+    assert KC.T1 - 1 + 16 == 511
