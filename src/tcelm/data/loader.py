@@ -21,16 +21,19 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from tcelm.utils import stream_dtype
+
 
 class TokenStream:
-    """Concatenation of uint16 shard files, memory-mapped (no in-RAM copy)."""
+    """Concatenation of uint16 (or uint32, see utils.stream_dtype) shard files, memory-mapped (no in-RAM copy)."""
 
     def __init__(self, data_dir: str | Path, bin_glob: str = "shard_*.bin"):
         self.dir = Path(data_dir)
         files = sorted(self.dir.glob(bin_glob))
         if not files:
             raise FileNotFoundError(f"no shards in {self.dir}")
-        self.mms = [np.memmap(f, dtype=np.uint16, mode="r") for f in files]
+        self.dtype = stream_dtype(self.dir)
+        self.mms = [np.memmap(f, dtype=self.dtype, mode="r") for f in files]
         sizes = np.array([len(m) for m in self.mms], dtype=np.int64)
         self.bounds = np.concatenate([[0], np.cumsum(sizes)])
         self.n_tokens = int(self.bounds[-1])
@@ -42,7 +45,7 @@ class TokenStream:
         end = start + length
         if start < 0 or end > self.n_tokens:
             raise IndexError(f"read [{start}, {end}) outside stream of {self.n_tokens}")
-        out = np.empty(length, dtype=np.uint16)
+        out = np.empty(length, dtype=self.dtype)
         s = int(np.searchsorted(self.bounds, start, side="right")) - 1
         pos, o = start, 0
         while pos < end:
@@ -67,7 +70,8 @@ class ValStream(TokenStream):
 
     def __init__(self, val_dir: str | Path, name: str):
         self.dir = Path(val_dir)
-        mm = np.memmap(self.dir / f"{name}.bin", dtype=np.uint16, mode="r")
+        self.dtype = stream_dtype(self.dir)
+        mm = np.memmap(self.dir / f"{name}.bin", dtype=self.dtype, mode="r")
         self.mms = [mm]
         self.bounds = np.array([0, len(mm)], dtype=np.int64)
         self.n_tokens = len(mm)

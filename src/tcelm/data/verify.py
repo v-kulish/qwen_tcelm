@@ -14,6 +14,8 @@ from pathlib import Path
 
 import numpy as np
 
+from tcelm.utils import stream_dtype
+
 
 def sha256_file(p: Path) -> str:
     h = hashlib.sha256()
@@ -32,12 +34,15 @@ def main():
     man = json.loads(Path(a.manifest).read_text())
     tr = man["train"]
     d = Path(tr["dir"])
-    errors = []
+    if not d.exists() and (Path(a.manifest).parent / d).exists():  # swellm: train dir relative to the manifest
+        d = Path(a.manifest).parent / d
+    dt = stream_dtype(d)  # what the loader reads; must agree with the manifest
+    errors = [] if man.get("dtype", dt.name) == dt.name else [f"manifest dtype {man['dtype']} != {d}: {dt.name}"]
     for m in tr["shards"]:
         p = d / m["file"]
         if not p.exists():
             errors.append(f"missing {p}")
-        elif p.stat().st_size != 2 * m["tokens"]:
+        elif p.stat().st_size != dt.itemsize * m["tokens"]:
             errors.append(f"size mismatch {p}")
     stream = hashlib.sha256("".join(m["sha256"] for m in tr["shards"]).encode()).hexdigest()
     if stream != tr["stream_sha256"]:
@@ -52,7 +57,7 @@ def main():
     if errors:
         print("VERIFY FAILED:\n  " + "\n  ".join(errors))
         sys.exit(1)
-    print(f"OK: {len(tr['shards'])} shards, {tr['n_tokens']} tokens, stream {tr['stream_sha256']}"
+    print(f"OK: {len(tr['shards'])} shards, {tr['n_tokens']} {dt.name} tokens, stream {tr['stream_sha256']}"
           + (" (quick)" if a.quick else " (full sha256)"))
 
 

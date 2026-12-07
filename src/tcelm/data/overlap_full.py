@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 
 from tcelm.data.prepare import ngram_hashes, rng_for
-from tcelm.utils import atomic_write_json, load_yaml
+from tcelm.utils import atomic_write_json, load_yaml, stream_dtype
 
 _VAL = None
 
@@ -40,14 +40,14 @@ def _init(path):
 
 def _scan(args):
     shard, n = args
-    h = ngram_hashes(np.fromfile(shard, dtype=np.uint16), n)
+    h = ngram_hashes(np.fromfile(shard, dtype=stream_dtype(Path(shard).parent)), n)
     idx = np.searchsorted(_VAL, h)
     idx[idx >= len(_VAL)] = 0
     return np.unique(h[_VAL[idx] == h])
 
 
 def doc_hashes(vdir: Path, name: str, n: int):
-    toks = np.fromfile(vdir / f"{name}.bin", dtype=np.uint16)
+    toks = np.fromfile(vdir / f"{name}.bin", dtype=stream_dtype(vdir))
     starts = np.load(vdir / f"{name}.idx.npz")["doc_starts"]
     hs, ds = [], []
     for d in range(len(starts) - 1):
@@ -58,12 +58,12 @@ def doc_hashes(vdir: Path, name: str, n: int):
 
 
 def write_clean(vdir: Path, src: str, dst: str, keep: np.ndarray) -> dict:
-    toks = np.fromfile(vdir / f"{src}.bin", dtype=np.uint16)
+    toks = np.fromfile(vdir / f"{src}.bin", dtype=stream_dtype(vdir))
     idx = dict(np.load(vdir / f"{src}.idx.npz"))
     starts = idx["doc_starts"]
     ids = np.flatnonzero(keep)
     parts = [toks[starts[d]:starts[d + 1]] for d in ids]
-    out = np.concatenate(parts).astype(np.uint16)
+    out = np.concatenate(parts).astype(toks.dtype)  # same directory, same dtype
     new_starts = np.concatenate([[0], np.cumsum([len(p) for p in parts])]).astype(np.int64)
     tmp = vdir / f"{dst}.bin.tmp"
     out.tofile(tmp)

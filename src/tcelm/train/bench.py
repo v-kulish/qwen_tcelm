@@ -22,7 +22,7 @@ from tcelm.config import ModelConfig, TrainConfig
 from tcelm.hooks.flops import model_flops_per_token, peak_flops
 from tcelm.model.model import TCELM
 from tcelm.train.optim import build_optimizer
-from tcelm.utils import library_versions
+from tcelm.utils import library_versions, stream_dtype
 
 
 def real_batches(micro: int, T: int, n: int, seed: int = 0):
@@ -43,7 +43,7 @@ def real_batches(micro: int, T: int, n: int, seed: int = 0):
     from tcelm.data.loader import MicroBatch
 
     f = files[0]
-    toks = np.memmap(f, dtype=np.uint16, mode="r")
+    toks = np.memmap(f, dtype=stream_dtype(Path(f).parent), mode="r")
     lens = np.load(f.replace(".tok.bin", ".len.npy")).astype(np.int64)
     starts = np.concatenate([[0], np.cumsum(lens)])
     out = []

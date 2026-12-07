@@ -27,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tcelm.utils import atomic_write_json, load_yaml
+from tcelm.utils import atomic_write_json, load_yaml, stream_dtype
 
 EOS_ID = 0
 SOURCE_IDS = {"fineweb_edu": 0, "cosmopedia_v2": 1}
@@ -290,7 +290,7 @@ def ngram_hashes(tokens: np.ndarray, n: int) -> np.ndarray:
 
 def _scan_shard(args):
     path, n, val_sorted = args
-    toks = np.fromfile(path, dtype=np.uint16)
+    toks = np.fromfile(path, dtype=stream_dtype(Path(path).parent))
     h = ngram_hashes(toks, n)
     idx = np.searchsorted(val_sorted, h)
     idx[idx >= len(val_sorted)] = 0
@@ -318,7 +318,7 @@ def ngram_overlap_audit(train_dir: Path, shards: list[str], val_samples: dict, n
 
 
 def sample_val_ngrams(path_bin: Path, path_idx: Path, frac: float, n: int, rng) -> tuple[np.ndarray, np.ndarray]:
-    toks = np.fromfile(path_bin, dtype=np.uint16)
+    toks = np.fromfile(path_bin, dtype=stream_dtype(Path(path_bin).parent))
     starts = np.load(path_idx)["doc_starts"]
     nd = len(starts) - 1
     pick = np.sort(rng.choice(nd, size=max(1, int(round(frac * nd))), replace=False))

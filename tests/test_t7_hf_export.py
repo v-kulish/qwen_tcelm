@@ -20,21 +20,22 @@ from conftest import record, rel_err
 from tcelm.config import ModelConfig, load_config
 from tcelm.eval.export_hf import export_state_dict
 from tcelm.model.model import TCELM
+from tcelm.utils import stream_dtype
 
 pytestmark = [pytest.mark.gpu, pytest.mark.hf]
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _docs(n=10, max_len=1024):
+def _docs(n=10, max_len=1024, vocab=49152):
     p = ROOT / "data" / "val" / "val_fwe.bin"
     if p.exists():
-        toks = np.memmap(p, dtype=np.uint16, mode="r")
+        toks = np.memmap(p, dtype=stream_dtype(p.parent), mode="r")
         st = np.load(ROOT / "data" / "val" / "val_fwe.idx.npz")["doc_starts"]
         rng = np.random.default_rng(7)
         ids = rng.choice(len(st) - 1, size=n, replace=False)
         return [torch.from_numpy(toks[st[i]:min(st[i + 1], st[i] + max_len)].astype(np.int64)) for i in ids], "val_fwe"
     g = torch.Generator().manual_seed(7)
-    return [torch.randint(0, 49152, (int(torch.randint(64, max_len, (1,), generator=g)),), generator=g)
+    return [torch.randint(0, vocab, (int(torch.randint(64, max_len, (1,), generator=g)),), generator=g)
             for _ in range(n)], "random"
 
 
@@ -68,7 +69,7 @@ def test_t7_hf_export_parity(tmp_path):
     ours16 = TCELM(ModelConfig(**{**mc.__dict__, "attn_backend": "varlen"}), init_seed=None)
     ours16.load_state_dict(ours.state_dict())
     ours16 = ours16.cuda().eval()
-    docs, kind = _docs()
+    docs, kind = _docs(vocab=mc.vocab_size)
     errs, kls, top1 = [], [], []
     with torch.no_grad():
         for d in docs:

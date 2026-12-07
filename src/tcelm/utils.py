@@ -50,6 +50,18 @@ def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def stream_dtype(data_dir: str | os.PathLike):
+    """Token dtype of the .bin files in a train or val directory: uint16 (the reference format) unless
+    <dir>/stream_meta.json says otherwise (swellm: uint32 for vocabularies > 65,536 tokens)."""
+    import numpy as np
+
+    p = Path(data_dir) / "stream_meta.json"
+    dt = np.dtype(json.loads(p.read_text()).get("dtype", "uint16")) if p.exists() else np.dtype(np.uint16)
+    if dt not in (np.dtype(np.uint16), np.dtype(np.uint32)):
+        raise ValueError(f"unsupported token dtype {dt} in {p}")
+    return dt
+
+
 def git_info(repo_root: str | os.PathLike = ".") -> dict:
     def run(*args):
         try:

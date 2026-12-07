@@ -12,16 +12,18 @@ from tcelm.data.loader import BatchPlan, SequenceSource, TokenStream
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def make_synthetic_stream(d: Path, n_tokens=3_000_000, shard=700_001, seed=0):
+def make_synthetic_stream(d: Path, n_tokens=3_000_000, shard=700_001, seed=0, dtype="uint16"):
     """Random docs with EOS, split into shards of a size that is NOT a multiple of T (exercises
-    cross-shard reads)."""
+    cross-shard reads). dtype uint32 (swellm, vocab > 65,536) is declared in <dir>/stream_meta.json."""
     rng = np.random.default_rng(seed)
     lens = rng.integers(20, 9000, size=n_tokens // 100)
     starts = np.concatenate([[0], np.cumsum(lens)])
     starts = starts[starts < n_tokens]
-    toks = rng.integers(1, 49152, size=n_tokens).astype(np.uint16)
+    toks = rng.integers(1, 49152 if dtype == "uint16" else 128000, size=n_tokens).astype(dtype)
     toks[starts[1:] - 1] = 0
     d.mkdir(parents=True, exist_ok=True)
+    if dtype != "uint16":
+        (d / "stream_meta.json").write_text(json.dumps({"dtype": dtype}))
     for i, s in enumerate(range(0, n_tokens, shard)):
         toks[s:s + shard].tofile(d / f"shard_{i:05d}.bin")
     np.save(d / "doc_index.npy", starts.astype(np.int64))
@@ -36,9 +38,10 @@ def _flatten(mbs):
     return ids, lab, seg
 
 
-def test_t5_loader_determinism(tmp_path):
+@pytest.mark.parametrize("dtype", ["uint16", "uint32"])
+def test_t5_loader_determinism(tmp_path, dtype):
     T, G = 4096, 32
-    toks, starts = make_synthetic_stream(tmp_path / "train")
+    toks, starts = make_synthetic_stream(tmp_path / "train", dtype=dtype)
     src_a = SequenceSource(TokenStream(tmp_path / "train"), T)
     src_b = SequenceSource(TokenStream(tmp_path / "train"), T)
     plan = BatchPlan(G)
@@ -62,8 +65,8 @@ def test_t5_loader_determinism(tmp_path):
     # skip ranges remap logical -> physical sequences
     plan_skip = BatchPlan(G, skip_ranges=[[40, 50]])
     assert plan_skip.step_sequences(1) == list(range(32, 40)) + list(range(50, 74))
-    record("T5", steps=list(results), segments=list(results.values()), configs="(4,1),(4,2),(2,8),(1,32),(8,4)",
-           status="pass")
+    record("T5", dtype=dtype, steps=list(results), segments=list(results.values()),
+           configs="(4,1),(4,2),(2,8),(1,32),(8,4)", status="pass")
 
 
 @pytest.mark.data
