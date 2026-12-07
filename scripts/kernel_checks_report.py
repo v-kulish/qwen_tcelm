@@ -88,7 +88,7 @@ def k1_figure(k1: dict, path: Path) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.6), sharey=True)
+    fig, axes = plt.subplots(1, 3, figsize=(12, 3.6))
     for ax, k in zip(axes, (1, 4, 8)):
         for i, m in enumerate(SEED0):
             if m not in k1:
@@ -105,13 +105,14 @@ def k1_figure(k1: dict, path: Path) -> None:
         ax.axhline(0.0, color=INK["grid"], lw=1)
         ax.set_title(f"target z(t+{k})", color=INK["text"], fontsize=10)
         ax.set_xlabel("layer", color=INK["muted"])
+        ax.set_xticks([12, 16, 20, 24, 28])
         ax.grid(axis="y", color=INK["grid"], lw=0.6)
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
     axes[0].set_ylabel("test R² increment", color=INK["muted"])
-    axes[-1].legend(fontsize=7, frameon=False, loc="upper right")
+    axes[0].legend(fontsize=7, frameon=False, loc="lower right")
     fig.suptitle("K-1: state increment over the running summary (dashed linear, solid kernel; grey bar = kernel, "
-                 "5-seed range; dotted = 0.005)", fontsize=9, color=INK["muted"])
+                 "5-seed range; dotted = 0.005; y-scales differ)", fontsize=9, color=INK["muted"])
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
