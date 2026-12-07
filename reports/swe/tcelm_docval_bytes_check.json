@@ -1,0 +1,45 @@
+{
+ "ids_differing": 327,
+ "sets": {
+  "val_fwe_clean": {
+   "tokens": 23605553,
+   "doc_nbytes": 108133008,
+   "legacy_bytes": 108202357,
+   "exact_bytes": 108133008,
+   "legacy_over_exact_rel": 0.0006413305361855836,
+   "exact_eq_doc_nbytes": true
+  },
+  "val_web_raw": {
+   "tokens": 25001106,
+   "doc_nbytes": 115837486,
+   "legacy_bytes": 115906592,
+   "exact_bytes": 115837486,
+   "legacy_over_exact_rel": 0.0005965771736448079,
+   "exact_eq_doc_nbytes": true
+  },
+  "val_fwe_small": {
+   "tokens": 10005038,
+   "doc_nbytes": 45840213,
+   "legacy_bytes": 45871779,
+   "exact_bytes": 45840213,
+   "legacy_over_exact_rel": 0.0006886093657549105,
+   "exact_eq_doc_nbytes": true
+  },
+  "val_web_raw_small": {
+   "tokens": 10001103,
+   "doc_nbytes": 46309110,
+   "legacy_bytes": 46338499,
+   "exact_bytes": 46309110,
+   "legacy_over_exact_rel": 0.0006346267505464907,
+   "exact_eq_doc_nbytes": true
+  },
+  "val_cosmo_small": {
+   "tokens": 10000409,
+   "doc_nbytes": 51943463,
+   "legacy_bytes": 51951895,
+   "exact_bytes": 51943463,
+   "legacy_over_exact_rel": 0.0001623303398158109,
+   "exact_eq_doc_nbytes": true
+  }
+ }
+}

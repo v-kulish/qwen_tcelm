@@ -1,0 +1,18 @@
+# swe integration §3.1: 100-step Spark smokes at a reduced batch (as the TCELM smokes). Finite losses, the docval
+# exact-bytes check, export reload, benchmark loading with the tokenizer adapter (scripts/swe_smoke_check.py).
+# Paths go through data/swe, a per-machine symlink to the swe_llm repository at tag swe-data-v1 (gitignored).
+data:
+  global_batch_seqs: 16
+  micro_batch_seqs: 4
+  val_sets: [val_small]
+train:
+  total_steps: 100
+  warmup_steps: 20
+  diag_every: 50
+  val_every: 50
+  ckpt_every: 0
+  ckpt_milestones: []
+  ckpt_every_minutes: 0.0
+  export_every_tokens: 0.0
+  export_final: true
+  compile: false

@@ -1406,3 +1406,19 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - head starts: S1 and S2.
 
   A short closing handout lists the backlog directions without costing them.
+
+### D-077 swe_llm integration starts; owner: DiVA and SAG allowed, results only on GitHub; backward compatibility (2026-12-07)
+- **Brief:** the planner's `TASK_tcelm_swe_integration.md` and its addendum of 2026-12-07 (the release `swe-data-v1` is
+  out). The owner decision of 2026-12-06 stands: the swe_llm models are trained, evaluated and analysed in this
+  repository, from branch `swe`.
+- **Owner (2026-12-07):**
+  - DiVA and SAG may be used, as long as only results are published on GitHub, never data or weights. This confirms
+    D-047 in swe_llm (SAG on the private cloud filesystem).
+  - Every patch must stay backward compatible with the TCELM experiments done so far.
+- **How compatibility is enforced:**
+  - every swe option is off by default;
+  - `scripts/compat_check.py` runs every TCELM experiment line's own config with the old code (d33a87e) and the new
+    code for 4 deterministic steps and compares every logged value, then re-exports real exports and compares the
+    packed, docval and both benchmark paths (`reports/swe/compat_*.json`).
+- **`TASK_answers_2026-12-06_eve.md` was not received.** The wrap-up items the addendum names (the storage report and
+  `docs/methods_for_swe_llm.md`) were written from their titles.

@@ -1,0 +1,8 @@
+# swe smoke: 0.5B @ 64k on B_64k (uint16)
+include: [../baseline.yaml, ../../model/swe_0p5b_v64k.yaml, smoke_common.yaml]
+run: {name: swe_smoke_b64}
+data:
+  train_dir: data/swe/data/tokenized/B_64k/10B/train
+  val_dir: data/swe/frozen/eval/B_64k
+  manifest: data/swe/data/tokenized/B_64k/10B/manifest.json
+  tokenizer: swe:B_64k

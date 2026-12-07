@@ -1,0 +1,12 @@
+# swe smoke: model C: metadata embedding on the B_128k stream; ids forced to 0 after step 90 (the decay branch's untagged final 10%)
+include: [../baseline.yaml, ../../model/swe_0p5b_v128k.yaml, smoke_common.yaml]
+run: {name: swe_smoke_c_b128}
+data:
+  train_dir: data/swe/data/tokenized/B_128k/10B/train
+  val_dir: data/swe/frozen/eval/B_128k
+  manifest: data/swe/data/tokenized/B_128k/10B/manifest.json
+  tokenizer: swe:B_128k
+model:
+  metadata: true
+train:
+  meta_zero_after: 90

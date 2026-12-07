@@ -35,9 +35,17 @@ import numpy as np
 SWE_MARKERS = (34, 35)  # <|cap|>, <|allcaps|> (special layout v2)
 
 
+REPO = Path(__file__).resolve().parents[2]
+
+
 def swellm_root() -> Path:
-    """The swe_llm repository (at tag swe-data-v1): $SWELLM_ROOT, else ~/swe_llm."""
-    return Path(os.environ.get("SWELLM_ROOT") or Path.home() / "swe_llm")
+    """The swe_llm repository (at tag swe-data-v1): $SWELLM_ROOT, else this repo's data/swe (a per-machine symlink:
+    ~/swe_llm on the Spark, /mnt/tcelm/swe_llm on the VM; data/ is gitignored), else ~/swe_llm."""
+    if os.environ.get("SWELLM_ROOT"):
+        return Path(os.environ["SWELLM_ROOT"])
+    if (REPO / "data" / "swe").exists():
+        return (REPO / "data" / "swe").resolve()
+    return Path.home() / "swe_llm"
 
 
 def swellm_src() -> Path:
