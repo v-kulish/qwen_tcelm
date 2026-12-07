@@ -2,6 +2,8 @@
 
 Our parameter names equal the HF names without the `model.` prefix, so conversion is a prefix plus a
 config. The MTP head (if any) is written under `mtp.*`, which HF ignores on load.
+swellm R4: the metadata tables (genre_emb, era_emb) are dropped. With all metadata ids 0 (their rows are fixed zeros)
+the model is exactly a plain causal LM, so the export is the metadata-free model.
 
 Usage:
   python -m tcelm.eval.export_hf --ckpt runs/<run>/checkpoints/step_XXXXXX --out exports/<name>
@@ -49,7 +51,7 @@ def to_hf_state_dict(sd: dict) -> dict:
     for k, v in sd.items():
         if k.startswith(EXTRA_PREFIXES):
             out[k] = v
-        elif k in ("log_p0", "logit_prior_beta", "logit_prior_beta_buf"):
+        elif k in ("log_p0", "logit_prior_beta", "logit_prior_beta_buf") or k.startswith(("genre_emb.", "era_emb.")):
             continue
         else:
             out["model." + k] = v

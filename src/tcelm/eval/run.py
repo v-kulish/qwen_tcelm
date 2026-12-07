@@ -57,6 +57,8 @@ def load_model(ckpt: str | Path, device="cuda", config: str | Path | None = None
     run's config.resolved.yaml (runs/<run>/ above checkpoints/ or exports/)."""
     ckpt = Path(ckpt)
     cfg = load_config(str(config or ckpt.parent.parent / "config.resolved.yaml"))
+    if (ckpt / "model.safetensors").exists():
+        cfg.model.metadata = False  # swellm R4: exports drop the metadata tables (= all ids 0)
     model = TCELM(cfg.model, init_seed=None)
     if (ckpt / "model.safetensors").exists():
         # HF export: our names are the HF names without "model."; lm_head is tied (not stored). Weights are the
@@ -132,12 +134,13 @@ def tokenizer_check(vs: ValStream, vdir: str | Path, name: str, tok, tok_bytes: 
 # ----------------------------------------------------------------------------------------- packed
 @torch.no_grad()
 def packed_nll(model, vs: ValStream, T=4096, micro=4, max_tokens=0, want_conf=False):
-    """Per-target NLL (and optionally confidence/correctness) over the packed validation stream."""
+    """Per-target NLL (and optionally confidence/correctness) over the packed validation stream (metadata ids of
+    the set if vs.meta is set, swellm R4)."""
     nll, conf, corr, tgt = [], [], [], []
     for mb in val_micro_batches(vs, T, micro, max_tokens):
         mb = mb.to("cuda")
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            h = model(mb.input_ids, mb.cu_seqlens, max_seqlen=mb.max_seqlen).hidden
+            h = model(mb.input_ids, mb.cu_seqlens, max_seqlen=mb.max_seqlen, meta_ids=mb.meta_ids).hidden
         n, c, k = token_logprobs(h, model.output_weight, mb.labels, bias=model.logit_bias(), want_conf=want_conf)
         nll.append(n.cpu())
         tgt.append(mb.labels.cpu())
@@ -221,6 +224,10 @@ def run_internal(args) -> dict:
         want_conf = (not args.no_ece) and name == "val_fwe"
         r = packed_nll(model, vs, cfg.data.seq_len, args.micro, args.max_tokens, want_conf=want_conf)
         res["sets"][name] = loss_bpb(r["nll"], vs)
+        vm = ValStream(vdir, name, metadata=True) if cfg.model.metadata else None  # swellm R4: true ids as well
+        if vm is not None and vm.meta is not None:
+            res["sets"][name + "_meta"] = loss_bpb(packed_nll(model, vm, cfg.data.seq_len, args.micro,
+                                                              args.max_tokens)["nll"], vm)
         if name == "val_fwe" and not args.no_freq:
             counts = np.load(args.unigram)["all"]
             res["freq_deciles_val_fwe"] = freq_deciles(r["nll"], r["target"], counts)

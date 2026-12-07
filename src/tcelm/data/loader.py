@@ -27,7 +27,7 @@ from tcelm.utils import stream_dtype
 class TokenStream:
     """Concatenation of uint16 (or uint32, see utils.stream_dtype) shard files, memory-mapped (no in-RAM copy)."""
 
-    def __init__(self, data_dir: str | Path, bin_glob: str = "shard_*.bin"):
+    def __init__(self, data_dir: str | Path, bin_glob: str = "shard_*.bin", metadata: bool = False):
         self.dir = Path(data_dir)
         files = sorted(self.dir.glob(bin_glob))
         if not files:
@@ -40,6 +40,10 @@ class TokenStream:
         di = self.dir / "doc_index.npy"
         self.doc_starts = np.load(di, mmap_mode="r") if di.exists() else np.zeros(1, np.int64)
         self.files = [f.name for f in files]
+        self.meta = None  # swellm R4: per-document (genre, era) ids, 0 = none
+        if metadata:
+            m = np.load(self.dir / "doc_meta.npz")
+            self.meta = np.stack([m["genre"], m["era"]], 1).astype(np.int64)
 
     def read(self, start: int, length: int) -> np.ndarray:
         end = start + length
@@ -64,11 +68,17 @@ class TokenStream:
         b = int(np.searchsorted(ds, end, side="left"))
         return np.asarray(ds[a:b], dtype=np.int64)
 
+    def meta_ids(self, start: int, cu: np.ndarray) -> np.ndarray:
+        """swellm R4: (genre, era) of every position of a sequence starting at `start` with segments `cu` [cu[-1], 2].
+        Segment k is document j0 + k, where j0 holds `start`."""
+        j0 = int(np.searchsorted(self.doc_starts, start, side="right")) - 1
+        return np.repeat(self.meta[j0 + np.arange(len(cu) - 1)], np.diff(cu), axis=0)
+
 
 class ValStream(TokenStream):
     """A single validation .bin + .idx.npz (doc_starts includes the final end)."""
 
-    def __init__(self, val_dir: str | Path, name: str):
+    def __init__(self, val_dir: str | Path, name: str, metadata: bool = False):
         self.dir = Path(val_dir)
         self.dtype = stream_dtype(self.dir)
         mm = np.memmap(self.dir / f"{name}.bin", dtype=self.dtype, mode="r")
@@ -79,6 +89,8 @@ class ValStream(TokenStream):
         self.doc_starts = idx["doc_starts"][:-1]
         self.doc_nbytes = idx["doc_nbytes"]
         self.files = [f"{name}.bin"]
+        # swellm R4: true per-document labels, if the set carries them
+        self.meta = np.stack([idx["genre"], idx["era"]], 1).astype(np.int64) if metadata and "genre" in idx else None
 
 
 @dataclass
@@ -89,12 +101,14 @@ class MicroBatch:
     max_seqlen: int
     seq_ids: list                 # global (physical) sequence indices
     n_tokens: int
+    meta_ids: torch.Tensor | None = None  # swellm R4: [m*T, 2] int64 (genre, era), None without metadata
 
     def to(self, device, non_blocking=True):
         return MicroBatch(self.input_ids.to(device, non_blocking=non_blocking),
                           self.labels.to(device, non_blocking=non_blocking),
                           self.cu_seqlens.to(device, non_blocking=non_blocking), self.max_seqlen, self.seq_ids,
-                          self.n_tokens)
+                          self.n_tokens,
+                          None if self.meta_ids is None else self.meta_ids.to(device, non_blocking=non_blocking))
 
 
 class SequenceSource:
@@ -114,10 +128,13 @@ class SequenceSource:
         return toks, cu
 
     def collate(self, seq_ids: list[int], lengths: list[int] | None = None) -> MicroBatch:
-        toks, cus, off = [], [], 0
+        toks, cus, metas, off = [], [], [], 0
+        has_meta = getattr(self.stream, "meta", None) is not None
         for j, i in enumerate(seq_ids):
             t, cu = self.sequence(i, None if lengths is None else lengths[j])
             toks.append(t)
+            if has_meta:
+                metas.append(self.stream.meta_ids(i * self.T, cu))
             last = j == len(seq_ids) - 1
             cus.append(cu + off if last else cu[:-1] + off)  # sequence end == next sequence's start
             off += len(t) - 1
@@ -126,7 +143,7 @@ class SequenceSource:
         cu = np.concatenate(cus).astype(np.int32)
         max_len = int(np.diff(cu).max())
         return MicroBatch(torch.from_numpy(ids), torch.from_numpy(lab), torch.from_numpy(cu), max_len,
-                          list(seq_ids), len(ids))
+                          list(seq_ids), len(ids), torch.from_numpy(np.concatenate(metas)) if has_meta else None)
 
 
 class BatchPlan:

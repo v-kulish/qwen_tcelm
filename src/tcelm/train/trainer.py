@@ -180,20 +180,22 @@ def evaluate(model, cfg: Config, device, sets: list[str], max_tokens: int = 0, m
     raw.eval()
     out = {}
     for name in sets:
-        vs = ValStream(cfg.data.val_dir, name)
-        nll_sum, n_tok = 0.0, 0
-        for mb in val_micro_batches(vs, cfg.data.seq_len, micro, max_tokens):
-            if _STOP["flag"]:  # preemption notice: abandon validation, the stop checkpoint has priority
-                raw.train(was)
-                return None
-            mb = mb.to(device)
-            with torch.autocast("cuda", dtype=torch.bfloat16):
-                o = raw(mb.input_ids, mb.cu_seqlens, labels=mb.labels, max_seqlen=mb.max_seqlen,
-                        ce_chunk=cfg.train.ce_chunk_tokens)
-            nll_sum += o.ce.item() * mb.n_tokens
-            n_tok += mb.n_tokens
-        nbytes = vs.doc_nbytes.sum() if not max_tokens else vs.doc_nbytes.sum() * n_tok / (vs.n_tokens - 1)
-        out[name] = {"loss": nll_sum / n_tok, "bpb": nll_sum / math.log(2) / float(nbytes), "tokens": n_tok}
+        vs = ValStream(cfg.data.val_dir, name, metadata=cfg.model.metadata)
+        # swellm R4: <name> with metadata ids 0 (comparable to models without metadata), <name>_meta with the true ids
+        for key, use_meta in [(name, False)] + ([(name + "_meta", True)] if vs.meta is not None else []):
+            nll_sum, n_tok = 0.0, 0
+            for mb in val_micro_batches(vs, cfg.data.seq_len, micro, max_tokens):
+                if _STOP["flag"]:  # preemption notice: abandon validation, the stop checkpoint has priority
+                    raw.train(was)
+                    return None
+                mb = mb.to(device)
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    o = raw(mb.input_ids, mb.cu_seqlens, labels=mb.labels, max_seqlen=mb.max_seqlen,
+                            ce_chunk=cfg.train.ce_chunk_tokens, meta_ids=mb.meta_ids if use_meta else None)
+                nll_sum += o.ce.item() * mb.n_tokens
+                n_tok += mb.n_tokens
+            nbytes = vs.doc_nbytes.sum() if not max_tokens else vs.doc_nbytes.sum() * n_tok / (vs.n_tokens - 1)
+            out[key] = {"loss": nll_sum / n_tok, "bpb": nll_sum / math.log(2) / float(nbytes), "tokens": n_tok}
     raw.train(was)
     return out
 
@@ -240,6 +242,13 @@ def _group_sq_mb(params, ga, prev, groups) -> dict:
     return {k: (float(torch.stack(v[0]).sum()), float(torch.stack(v[1]).sum())) for k, v in acc.items()}
 
 
+def meta_ids_for(mb, cfg: Config, update: int):
+    """swellm R4: the micro-batch's metadata ids, forced to 0 for updates after train.meta_zero_after."""
+    if mb.meta_ids is None or not 0 <= cfg.train.meta_zero_after < update:
+        return mb.meta_ids
+    return torch.zeros_like(mb.meta_ids)
+
+
 def train(cfg: Config) -> dict:
     rank, world, local = setup_dist()
     device = torch.device("cuda", local)
@@ -269,7 +278,7 @@ def train(cfg: Config) -> dict:
         stream = _synthetic_stream(cfg)
         mhash = "synthetic"
     else:
-        stream = TokenStream(cfg.data.train_dir)
+        stream = TokenStream(cfg.data.train_dir, metadata=cfg.model.metadata)
         mhash = manifest_hash(cfg.data.manifest)
     source = SequenceSource(stream, cfg.data.seq_len)
     plan = BatchPlan(cfg.data.global_batch_seqs, cfg.data.skip_ranges)
@@ -294,7 +303,8 @@ def train(cfg: Config) -> dict:
         from tcelm.eval.run import export_state_dict
 
         _missing, _unexpected = model.load_state_dict(export_state_dict(cfg.train.init_from), strict=False)
-        if _unexpected or any(not k.startswith(("mtp.", "extra_mlp.", "log_p0", "logit_prior")) for k in _missing):
+        if _unexpected or any(not k.startswith(("mtp.", "extra_mlp.", "log_p0", "logit_prior", "genre_emb.",
+                                                "era_emb.")) for k in _missing):
             raise SystemExit(f"init_from {cfg.train.init_from}: missing {_missing}, unexpected {_unexpected}")
     for _m in aux.losses.values():  # E2 modules that need the model (EMA teacher, FLOP accounting)
         if hasattr(_m, "bind_accounting"):
@@ -444,7 +454,8 @@ def train(cfg: Config) -> dict:
                                         z_coef=cfg.train.z_loss, ce_chunk=cfg.train.ce_chunk_tokens,
                                         collect_diag=diag_p and i == 0,
                                         return_hidden_layers=aux.hidden_layers or None,
-                                        mtp_labels=mtp_labels_from(mb.labels, mb.cu_seqlens) if model.mtp else None)
+                                        mtp_labels=mtp_labels_from(mb.labels, mb.cu_seqlens) if model.mtp else None,
+                                        meta_ids=meta_ids_for(mb, cfg, update))
                     ce_p += out.ce.detach() / len(mbs)
                     z_p += out.z.detach() / len(mbs)
                     del out
@@ -496,7 +507,8 @@ def train(cfg: Config) -> dict:
                                     z_coef=cfg.train.z_loss, ce_chunk=cfg.train.ce_chunk_tokens,
                                     collect_diag=diag_step and i == 0,
                                     return_hidden_layers=aux.hidden_layers or None,
-                                    mtp_labels=mtp_labels_from(mb.labels, mb.cu_seqlens) if model.mtp else None)
+                                    mtp_labels=mtp_labels_from(mb.labels, mb.cu_seqlens) if model.mtp else None,
+                                    meta_ids=meta_ids_for(mb, cfg, update))
                     loss = out.loss
                     if len(aux):
                         aux_total, parts = aux.compute(out, mb, update)

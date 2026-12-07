@@ -136,6 +136,11 @@ class ModelConfig:
     slow_heads: SlowHeadsConfig = field(default_factory=SlowHeadsConfig)
     # head-start screen S1: trainable output bias initialized from log unigram frequency; off for the baseline
     output_bias: OutputBiasConfig = field(default_factory=OutputBiasConfig)
+    # swellm R4 (D-003, D-028): per-token metadata embedding x_t = tok_emb[x_t] + genre_emb[g_d] + era_emb[e_d] for
+    # every token of document d (doc_meta.npz genre/era; 0 = none, a fixed zero row). false = the baseline (no tables).
+    metadata: bool = False
+    meta_genre_rows: int = 12
+    meta_era_rows: int = 8
 
     def layer_types(self) -> list[str]:
         p = self.layer_pattern
@@ -207,6 +212,9 @@ class TrainConfig:
     # (e.g. the x86 s0_init export for Spark smoke tests; empty = init from init_seed as usual)
     e2_monitor_every: int = 0
     init_from: str = ""
+    # swellm R4: metadata ids forced to 0 for updates after this step (-1 = never), e.g. = decay_start in a decay
+    # branch taken before the stream's own metadata-free cooldown
+    meta_zero_after: int = -1
 
 
 @dataclass

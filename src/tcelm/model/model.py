@@ -501,6 +501,11 @@ class TCELM(nn.Module):
             self.extra_mlp = ExtraMLP(cfg.d_model, cfg.extra_mlp_params)
             if init_seed is not None:
                 self.extra_mlp.init(torch.Generator().manual_seed(init_seed + 2_000_003))
+        self.genre_emb = self.era_emb = None
+        if cfg.metadata:  # swellm R4: zero init (the model starts as the baseline); row 0 = none stays 0 (padding_idx)
+            self.genre_emb = nn.Embedding(cfg.meta_genre_rows, cfg.d_model, padding_idx=0)
+            self.era_emb = nn.Embedding(cfg.meta_era_rows, cfg.d_model, padding_idx=0)
+            nn.init.zeros_(self.genre_emb.weight), nn.init.zeros_(self.era_emb.weight)
         self.logit_prior_beta = None
         if cfg.logit_prior.enabled:
             self.register_buffer("log_p0", torch.zeros(cfg.vocab_size), persistent=True)
@@ -651,12 +656,13 @@ class TCELM(nn.Module):
     # ---------------------------------------------------------------------------------- forward
     def forward(self, input_ids, cu_seqlens, labels=None, position_ids=None, max_seqlen=None,
                 return_hidden_layers=None, z_coef: float = 0.0, ce_chunk: int = 8192, collect_diag: bool = False,
-                mtp_labels=None):
+                mtp_labels=None, meta_ids=None):
         """input_ids [N] (or [1, N]); labels [N] with IGNORE=-100 where no target.
 
         return_hidden_layers: iterable of ints in [0, n_layers]; 0 = embedding output,
         l = output of layer l (pre-final-norm residual stream). Returned tensors are the live
         activations (not detached) so auxiliary objectives can use them.
+        meta_ids: [N, 2] (genre, era) per token (swellm R4); None = no metadata (same as all ids 0).
         """
         if input_ids.dim() == 2:
             input_ids = input_ids.reshape(-1)
@@ -666,6 +672,9 @@ class TCELM(nn.Module):
         want = set(return_hidden_layers or [])
         out = ModelOutput()
         x = self.embed_tokens(input_ids)
+        if meta_ids is not None and self.genre_emb is not None:
+            meta_ids = meta_ids.reshape(-1, 2)
+            x = x + self.genre_emb(meta_ids[:, 0]) + self.era_emb(meta_ids[:, 1])
         if torch.is_autocast_enabled("cuda") and x.is_cuda:
             x = x.to(torch.get_autocast_dtype("cuda"))  # bf16 residual stream
         pending = None

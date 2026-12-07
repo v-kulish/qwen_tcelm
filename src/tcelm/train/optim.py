@@ -8,11 +8,12 @@ import torch.nn as nn
 
 
 def param_groups(model: nn.Module, weight_decay: float) -> list[dict]:
-    """Weight decay on 2D weight matrices only; none on norms, embeddings (tied output), 1D/3D
-    tensors (A_log, dt_bias, conv kernels) and any logit-prior scalar."""
+    """Weight decay on 2D weight matrices only; none on norms, embeddings (tied output; swellm R4 metadata tables),
+    1D/3D tensors (A_log, dt_bias, conv kernels) and any logit-prior scalar."""
     decay, no_decay = [], []
     names_decay, names_no = [], []
-    emb = {id(p) for n, p in model.named_parameters() if n.endswith("embed_tokens.weight")}
+    emb = {id(p) for n, p in model.named_parameters()
+           if n.endswith(("embed_tokens.weight", "genre_emb.weight", "era_emb.weight"))}
     for n, p in model.named_parameters():
         if not p.requires_grad:
             continue
