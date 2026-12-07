@@ -30,10 +30,13 @@ SMALL = ["model.d_model=256", "model.ffn_dim=512", "model.n_layers=4", "model.n_
 
 
 def _losses(run_dir: Path) -> dict:
+    """Training rows only (metrics.jsonl also holds run-start, stop/resume event and eval rows without a loss; reading
+    every row raised KeyError: 'loss', the failure swe_llm reported at 2cabdb9). Last value per step wins."""
     out = {}
     for line in (run_dir / "metrics.jsonl").read_text().splitlines():
         r = json.loads(line)
-        out[r["step"]] = r["loss"]
+        if "step" in r and "loss" in r and "event" not in r:
+            out[r["step"]] = r["loss"]
     return out
 
 
