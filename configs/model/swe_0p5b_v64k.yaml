@@ -1,0 +1,6 @@
+# swellm R5: Swedish model, 0.5B baseline layout (tcelm_476m.yaml) with a 64,000-token vocabulary (multiple of 128).
+# Parameters (tied embeddings): 426,388,944 non-embedding + 65,536,000 embedding (64,000 x 1,024) = 491,924,944.
+# Model C/D (metadata): add model.metadata=true (+20,480 parameters, 12 + 8 rows x 1,024).
+include: [tcelm_476m.yaml]
+model:
+  vocab_size: 64000

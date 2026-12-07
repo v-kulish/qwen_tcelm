@@ -1,0 +1,12 @@
+# swellm R5: a ~1B model with the baseline's hybrid layout, [GDN, GDN, GDN, GatedAttn] x 7 (28 layers), widened 1.5x:
+# d_model 1536, SwiGLU 4608 (3 x d), gated attention 12 heads x 256 (GQA 12/3, the baseline's 4:1 ratio), Gated
+# DeltaNet 12 + 12 heads x 128 (key width = d_model, as in the baseline). Everything else as tcelm_476m.yaml.
+# Parameters (tied embeddings): 959,129,720 non-embedding + 75,497,472 embedding (49,152 x 1,536) = 1,034,627,192.
+include: [tcelm_476m.yaml]
+model:
+  d_model: 1536
+  ffn_dim: 4608
+  n_heads: 12
+  n_kv_heads: 3
+  dn_num_k_heads: 12
+  dn_num_v_heads: 12

@@ -2,6 +2,7 @@
 
     python -m tcelm.train.bench --micro 1 2 4 8 --compile 0 1 --attn varlen flex --out reports/systems_bench.json
     python -m tcelm.train.bench --profile --micro 4 --compile 1      # torch.profiler kernel breakdown
+    python -m tcelm.train.bench --model-config configs/model/swe_1b_v128k.yaml ...   # swellm R5: other model sizes
 
 Micro-batches are built from real tokenized documents when available (data/train or data/work),
 so document-masked attention cost reflects real document lengths.
@@ -18,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from tcelm.config import ModelConfig, TrainConfig
+from tcelm.config import ModelConfig, TrainConfig, load_config
 from tcelm.hooks.flops import model_flops_per_token, peak_flops
 from tcelm.model.model import TCELM
 from tcelm.train.optim import build_optimizer
@@ -71,10 +72,11 @@ def mean_visible_keys(batches) -> float:
     return tot / n
 
 
-def bench_one(micro: int, compile_: bool, attn: str, T: int = 4096, iters: int = 6, ac: bool = False) -> dict:
+def bench_one(micro: int, compile_: bool, attn: str, T: int = 4096, iters: int = 6, ac: bool = False,
+              base: ModelConfig | None = None) -> dict:
     torch.cuda.empty_cache()
     torch.cuda.reset_peak_memory_stats()
-    cfg = ModelConfig(attn_backend=attn)
+    cfg = ModelConfig(**{**(base or ModelConfig()).__dict__, "attn_backend": attn})
     model = TCELM(cfg, init_seed=0).cuda()
     model.activation_checkpointing = ac
     from tcelm.model.model import set_compile
@@ -130,13 +132,13 @@ def bench_one(micro: int, compile_: bool, attn: str, T: int = 4096, iters: int =
             "mfu_vs_peak": fl["train_flops_per_token"] * G * T / step_time / peak, "peak_flops": peak}
 
 
-def bench_ce(micro: int, T: int = 4096) -> dict:
+def bench_ce(micro: int, T: int = 4096, base: ModelConfig | None = None) -> dict:
     from tcelm.model.loss import chunked_linear_ce
 
-    n = micro * T
-    h = torch.randn(n, 1024, device="cuda", requires_grad=True)
-    w = (torch.randn(49152, 1024, device="cuda") * 0.02).requires_grad_()
-    lab = torch.randint(0, 49152, (n,), device="cuda")
+    n, V, d = micro * T, (base or ModelConfig()).vocab_size, (base or ModelConfig()).d_model
+    h = torch.randn(n, d, device="cuda", requires_grad=True)
+    w = (torch.randn(V, d, device="cuda") * 0.02).requires_grad_()
+    lab = torch.randint(0, V, (n,), device="cuda")
     res = {}
     for chunk in (4096, 8192, 16384):
         for _ in range(2):
@@ -152,10 +154,10 @@ def bench_ce(micro: int, T: int = 4096) -> dict:
     return {"micro": micro, "ce_fwd_bwd_s_by_chunk": res}
 
 
-def profile(micro: int, compile_: bool, attn: str, T: int = 4096) -> dict:
+def profile(micro: int, compile_: bool, attn: str, T: int = 4096, base: ModelConfig | None = None) -> dict:
     from torch.profiler import ProfilerActivity, profile as tprof
 
-    cfg = ModelConfig(attn_backend=attn)
+    cfg = ModelConfig(**{**(base or ModelConfig()).__dict__, "attn_backend": attn})
     model = TCELM(cfg, init_seed=0).cuda()
     from tcelm.model.model import set_compile
     set_compile(compile_)
@@ -229,16 +231,19 @@ def main():
     ap.add_argument("--profile", action="store_true")
     ap.add_argument("--ce", action="store_true")
     ap.add_argument("--out", default="")
+    ap.add_argument("--model-config", default="", help="model YAML (swellm R5); default: the baseline ModelConfig")
     a = ap.parse_args()
-    res = {"device": torch.cuda.get_device_name(), "libraries": library_versions(), "runs": []}
+    base = load_config(a.model_config).model if a.model_config else None
+    res = {"device": torch.cuda.get_device_name(), "libraries": library_versions(), "runs": [],
+           "model_config": a.model_config or "default"}
     if a.profile:
         for m in a.micro:
-            r = profile(m, bool(a.compile[0]), a.attn[0])
+            r = profile(m, bool(a.compile[0]), a.attn[0], base=base)
             print(json.dumps(r, indent=1))
             res["runs"].append(r)
     elif a.ce:
         for m in a.micro:
-            r = bench_ce(m)
+            r = bench_ce(m, base=base)
             print(json.dumps(r))
             res["runs"].append(r)
     else:
@@ -247,7 +252,7 @@ def main():
                 for ac in a.ac:
                     for m in a.micro:
                         try:
-                            r = bench_one(m, bool(c), attn, ac=bool(ac))
+                            r = bench_one(m, bool(c), attn, ac=bool(ac), base=base)
                         except Exception as e:  # OOM or unsupported backend
                             r = {"micro": m, "compile": bool(c), "attn": attn, "act_ckpt": bool(ac),
                                  "error": f"{type(e).__name__}: {str(e)[:300]}"}
