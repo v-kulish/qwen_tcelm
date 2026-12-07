@@ -13,14 +13,15 @@
 |---|---|---|---|---|---|---|
 | 0.5B @ 128k | A_128k | **91,150** | **11.50** | 0.41 | 60 GB (micro 8) | measured |
 | 1B @ 128k | A_128k | **50,716** | **20.68** | 0.23 | 60 GB (micro 4) | measured |
-| 0.5B @ 128k | B_128k | (same model; ≈ 11.5 expected) | | | | measured in the Stage-1 queue before B s0 starts |
-| 0.5B @ 64k | B_64k | (smaller LM head; ≈ 10.5–11 expected) | | | | measured in the Stage-1 queue |
+| 0.5B @ 128k | B_128k | **90,702** | **11.56** | 0.37 | 59 GB (micro 8) | measured 2026-12-07, Stage-1 queue |
+| 0.5B @ 64k | B_64k | **98,445** | **10.65** | 0.39 | 55 GB (micro 8) | measured 2026-12-07, Stage-1 queue |
 
 **Reference points:**
 - TCELM's 0.5B @ 49k ran at 103,941 tokens/s (10.1 s/step). The 128k LM head costs ≈ 12%.
 - The planner's estimates assumed 11 s/step scaled by parameter count.
 
-**Bytes per token** (training stream, start of stream): A_128k 4.54. Data parity means every arm reads the same bytes
+**Bytes per token** (training stream, over each stream's screen region to `screen_25`): A_128k 4.570, B_128k 4.117,
+B_64k 3.966. Data parity means every arm reads the same bytes
 per screen, about 11.33 GB.
 
 ## 2. Cost per item (GPU-h, at the measured or expected step times)
@@ -29,12 +30,12 @@ per screen, about 11.33 GB.
 |---|---|---|---|
 | Screen A (seed 0) | 2,364 | **7.6** | 8.4 |
 | A seeds 1–2 (noise floor) | 2 × 2,364 | **15.1** | 17 |
-| Screen B | 2,624 | **8.4** | 9.4 |
+| Screen B | 2,624 | **8.4** (measured step time) | 9.4 |
 | Screen A-cap | 2,544 | 8.1 | 9.1 |
 | Screen B-cap | 2,816 | 9.0 | 10.1 |
-| Screen B64 (D) | 2,724 | ≈ 8.0 (pending its throughput run) | 8.6 |
+| Screen B64 (D) | 2,724 | **8.1** (measured step time) | 8.6 |
 | Screen C (metadata, on B) | 2,624 | 8.4 | 9.4 |
-| Eval per screen (`scripts/swe_eval_h100.sh`: loader check, docval on val / val_sv and 15 subsets, packed val) | | ≈ 0.4 (to be measured on A s0) | |
+| Eval per screen (`scripts/swe_eval_h100.sh`: loader check, docval on val / val_sv and 15 subsets, packed val) | | ≈ 0.25 (measured on A s0: decay end ≈ 20:24 to DONE ≤ 20:39) | |
 | Swedish benchmarks per screen (18 + 2 tasks, both paths) | | on the Spark, from the fetched export; no H100 time | |
 | Full 10B from the trunk: A (1,891 → 9,456) | 7,565 | 24.2 | 27 |
 | Full 10B from the trunk: B (2,099 → 10,497) | 8,398 | 26.8 | 30 |
@@ -72,7 +73,7 @@ is available after ≈ 17 h, when B s0 finishes.
 
 - **Storage:** Stages 1–2 fit under the approved plan (D-079: data on the boot disk, runs on `tcelm-fs` with 81 GiB
   free). Stage 3 needs ≈ 45 GiB more for the three runs' milestones; Stage 4 needs its own storage decision.
-- **Threshold:** the n = 3 rule (2 × SD vs TCELM's max(2 × SD, range)) is the one open methods point before B's
-  verdict (`docs/prereg/swe_stage1.md` §3).
+- **Threshold:** settled by the planner (prereg amendment 1, D-081): T = max(2 × SD of A's 3 seeds, 0.0011 bpb); for
+  n = 3, max(2 × SD, range) = 2 × SD.
 - **The planner's figures overestimated** by ≈ 10% (screens) to ≈ 25% (1B). The 1B config fits at micro-batch 4 in
   60 GB.
