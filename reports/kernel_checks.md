@@ -14,7 +14,7 @@
 | K-1 | pre-registered readout rules, decision layers 20 / 24 / 28 | **inconclusive** (no nonlinear lookahead) |
 | K-1b | G(k) ≥ 0.01 for some k ≥ 4 at L24 or L28, in all five seeds | **no kernel history gain** |
 | K-2 | descriptive (departure layer = first layer > 3 × floor) | **no departure layer**; generated ≈ floor (1.00–1.13 ×) |
-| K-3 | descriptive, optional | queued (Spark idle) |
+| K-3 | descriptive, optional | attention blocks move the state distribution most; training shifts more than it reshapes as it goes on |
 
 ---
 
@@ -271,9 +271,105 @@ under `k2.layers.<L>.all_samples`.
 
 ![K-2 departure](figures/kernel_k2_bw_ratio.png)
 
-## K-3. BW geometry across depth and training
+## K-3. BW geometry across depth and training (descriptive; optional)
 
-Queued on the Spark after K-2 (K-1 and K-2 done, the Spark otherwise idle). This section follows.
+**Set-up:**
+- **States:** RMS-normalized residual states h / rms(h), raw 1,024-dimensional basis (every state has norm 32, so BW² is
+  on one scale at every layer). `probe_id`, all 2,000 documents, positions t ≥ 1.
+- **Depth:** BW² between Gaussian fits of adjacent layers 0 → 1 … 27 → 28, for `s0_2.5B_d` and `s0_10B_d`.
+- **Training:** at layers 16, 24 and 28, BW² between seed 0's trunk checkpoints (2.0B / 4.0B / 8.0B tokens, stable
+  phase) and between the decayed models (2.5B / 5B / 10B).
+- **Floor:** split-half (two fixed halves of the documents) per model and layer.
+- **Run:** 6 min on the Spark (depth 2 min, training 4 min).
+
+### Across depth
+
+- **The GatedAttn blocks stand out.** The layout is [GDN, GDN, GDN, GatedAttn] × 7, so the steps into layers 4, 8, …, 28
+  pass through an attention block.
+  - Every attention step moves the state distribution more than the step after it, in both models (6 of 6 testable).
+  - It is also larger than the step before it in 7 of 7 cases for `s0_2.5B_d` and 5 of 7 for `s0_10B_d`.
+  - The mean term's share also peaks at most attention steps (2.5B: 0.28, 0.18, 0.15, 0.25, 0.32, 0.41, 0.80).
+- **Shape:** a very large first step (the embedding into block 1: BW² ≈ 1,000–1,240), large early steps (layers 1–4),
+  a calm middle (steps into layers 13–26: BW² 2.8–11; at layers 21–26 0.9–2.2 × the floor, apart from the
+  attention step into layer 24), and a large last step into layer 28, dominated by the mean (share 0.66–0.80).
+- **More training, smaller steps:** `s0_10B_d`'s adjacent steps are 1.2–2.3 × smaller than `s0_2.5B_d`'s through the
+  middle (into layers 13–26), and its floor is lower. Its steps into layers 25 and 26 are at its floor (3.16 and 3.07
+  against 3.02 and 3.31).
+- **E1's cross-seed CKA dip (layers 14–20):** no BW² feature marks it. It sits in the calm middle, where the adjacent
+  steps are small; the floor (document-to-document spread) starts to rise there (2.5B: 1.3–1.4 up to layer 15, 1.6 at
+  layer 16, 2.3 at layer 20, 3.9 at layer 26).
+
+### Across training
+
+- **Training moves the distribution beyond the floor:** 3.7–60 × the larger of the two models' floors, for every
+  checkpoint pair.
+- **The movement slows:** from 2.0B to 4.0B tokens BW² is 35–67; from 4.0B to 8.0B, twice as many tokens, 14–41.
+  The exception is layer 28 on the trunk (35 → 41). The decayed models slow everywhere (2.5B → 5B: 27–68; 5B → 10B:
+  9.5–47).
+- **Shift vs reshape:**
+  - Early training mostly reshapes: the Bures (covariance) term is 57–69% of BW² from 2.0B to 4.0B tokens.
+  - Later training shifts more: the mean term is 42–52% from 4.0B to 8.0B (trunk) and 56–67% from 5B to 10B (decayed).
+  - At layer 28 the decayed models differ mostly by their mean (65–74%), as the last-layer step across depth does.
+
+### Tables
+
+**Across depth** (BW² from layer l to l + 1; floor at layer l + 1):
+
+| step | block | s0_2.5B_d BW² | s0_2.5B_d mean share | s0_2.5B_d floor (into) | s0_10B_d BW² | s0_10B_d mean share | s0_10B_d floor (into) |
+|---|---|---|---|---|---|---|---|
+| 0→1 | GDN | 1047.29 | 0.29 | 1.19 | 1242.24 | 0.55 | 1.03 |
+| 1→2 | GDN | 60.91 | 0.26 | 1.22 | 26.44 | 0.16 | 1.07 |
+| 2→3 | GDN | 27.11 | 0.10 | 1.22 | 20.98 | 0.11 | 1.00 |
+| 3→4 | attn | 39.34 | 0.28 | 1.39 | 25.14 | 0.17 | 1.07 |
+| 4→5 | GDN | 16.12 | 0.09 | 1.37 | 9.26 | 0.08 | 1.11 |
+| 5→6 | GDN | 12.47 | 0.06 | 1.35 | 7.79 | 0.11 | 1.02 |
+| 6→7 | GDN | 13.05 | 0.11 | 1.29 | 9.79 | 0.16 | 0.89 |
+| 7→8 | attn | 17.53 | 0.18 | 1.38 | 9.59 | 0.13 | 0.98 |
+| 8→9 | GDN | 10.24 | 0.13 | 1.28 | 5.22 | 0.14 | 0.90 |
+| 9→10 | GDN | 8.09 | 0.05 | 1.25 | 4.07 | 0.09 | 0.84 |
+| 10→11 | GDN | 10.89 | 0.07 | 1.25 | 5.48 | 0.13 | 0.79 |
+| 11→12 | attn | 13.48 | 0.15 | 1.36 | 6.65 | 0.14 | 0.84 |
+| 12→13 | GDN | 5.97 | 0.09 | 1.31 | 3.09 | 0.10 | 0.81 |
+| 13→14 | GDN | 7.92 | 0.09 | 1.34 | 3.69 | 0.13 | 0.80 |
+| 14→15 | GDN | 8.29 | 0.13 | 1.40 | 4.73 | 0.21 | 0.80 |
+| 15→16 | attn | 8.93 | 0.25 | 1.61 | 3.92 | 0.20 | 0.94 |
+| 16→17 | GDN | 4.67 | 0.19 | 1.54 | 2.84 | 0.19 | 0.92 |
+| 17→18 | GDN | 6.92 | 0.12 | 1.60 | 3.66 | 0.15 | 0.95 |
+| 18→19 | GDN | 8.41 | 0.13 | 1.85 | 5.56 | 0.15 | 1.17 |
+| 19→20 | attn | 11.41 | 0.32 | 2.31 | 6.50 | 0.26 | 1.54 |
+| 20→21 | GDN | 5.35 | 0.15 | 2.56 | 3.96 | 0.15 | 1.83 |
+| 21→22 | GDN | 4.04 | 0.14 | 2.79 | 3.32 | 0.17 | 2.12 |
+| 22→23 | GDN | 4.41 | 0.11 | 2.90 | 3.43 | 0.17 | 2.12 |
+| 23→24 | attn | 11.07 | 0.41 | 3.36 | 6.52 | 0.38 | 2.60 |
+| 24→25 | GDN | 5.14 | 0.27 | 3.79 | 3.16 | 0.19 | 3.02 |
+| 25→26 | GDN | 6.61 | 0.33 | 3.92 | 3.07 | 0.24 | 3.31 |
+| 26→27 | GDN | 24.78 | 0.52 | 3.90 | 4.78 | 0.45 | 3.05 |
+| 27→28 | attn | 130.81 | 0.80 | 3.57 | 39.98 | 0.66 | 3.15 |
+
+**Across training:**
+
+| group | layer | pair | BW² | mean term | Bures term | mean share | floors (each model) |
+|---|---|---|---|---|---|---|---|
+| trunk | 16 | 2.0B_s → 4.0B_s | 66.55 | 20.77 | 45.78 | 0.31 | 2.0B_s 1.75, 4.0B_s 0.97, 8.0B_s 0.87 |
+| trunk | 16 | 2.0B_s → 8.0B_s | 104.51 | 37.35 | 67.16 | 0.36 | 2.0B_s 1.75, 4.0B_s 0.97, 8.0B_s 0.87 |
+| trunk | 16 | 4.0B_s → 8.0B_s | 17.86 | 9.05 | 8.81 | 0.51 | 2.0B_s 1.75, 4.0B_s 0.97, 8.0B_s 0.87 |
+| trunk | 24 | 2.0B_s → 4.0B_s | 35.96 | 11.12 | 24.83 | 0.31 | 2.0B_s 3.31, 4.0B_s 2.36, 8.0B_s 2.29 |
+| trunk | 24 | 2.0B_s → 8.0B_s | 56.47 | 17.97 | 38.50 | 0.32 | 2.0B_s 3.31, 4.0B_s 2.36, 8.0B_s 2.29 |
+| trunk | 24 | 4.0B_s → 8.0B_s | 13.82 | 5.87 | 7.96 | 0.42 | 2.0B_s 3.31, 4.0B_s 2.36, 8.0B_s 2.29 |
+| trunk | 28 | 2.0B_s → 4.0B_s | 35.00 | 14.88 | 20.12 | 0.43 | 2.0B_s 3.11, 4.0B_s 2.55, 8.0B_s 2.59 |
+| trunk | 28 | 2.0B_s → 8.0B_s | 107.22 | 55.47 | 51.75 | 0.52 | 2.0B_s 3.11, 4.0B_s 2.55, 8.0B_s 2.59 |
+| trunk | 28 | 4.0B_s → 8.0B_s | 40.83 | 21.20 | 19.63 | 0.52 | 2.0B_s 3.11, 4.0B_s 2.55, 8.0B_s 2.59 |
+| decayed | 16 | 2.5B_d → 5B_d | 49.10 | 14.50 | 34.60 | 0.30 | 2.5B_d 1.61, 5B_d 0.92, 10B_d 0.94 |
+| decayed | 16 | 2.5B_d → 10B_d | 75.52 | 29.86 | 45.66 | 0.40 | 2.5B_d 1.61, 5B_d 0.92, 10B_d 0.94 |
+| decayed | 16 | 5B_d → 10B_d | 13.13 | 8.82 | 4.32 | 0.67 | 2.5B_d 1.61, 5B_d 0.92, 10B_d 0.94 |
+| decayed | 24 | 2.5B_d → 5B_d | 26.91 | 8.04 | 18.87 | 0.30 | 2.5B_d 3.36, 5B_d 2.47, 10B_d 2.60 |
+| decayed | 24 | 2.5B_d → 10B_d | 41.31 | 14.55 | 26.76 | 0.35 | 2.5B_d 3.36, 5B_d 2.47, 10B_d 2.60 |
+| decayed | 24 | 5B_d → 10B_d | 9.52 | 5.37 | 4.15 | 0.56 | 2.5B_d 3.36, 5B_d 2.47, 10B_d 2.60 |
+| decayed | 28 | 2.5B_d → 5B_d | 67.71 | 48.28 | 19.44 | 0.71 | 2.5B_d 3.57, 5B_d 3.12, 10B_d 3.15 |
+| decayed | 28 | 2.5B_d → 10B_d | 180.75 | 133.42 | 47.33 | 0.74 | 2.5B_d 3.57, 5B_d 3.12, 10B_d 3.15 |
+| decayed | 28 | 5B_d → 10B_d | 46.90 | 30.32 | 16.58 | 0.65 | 2.5B_d 3.57, 5B_d 3.12, 10B_d 3.15 |
+
+![K-3 depth](figures/kernel_k3_depth.png)
 
 ## Cost
 
@@ -281,3 +377,4 @@ Queued on the Spark after K-2 (K-1 and K-2 done, the Spark otherwise idle). This
   seed run, about 10 min for `s0_init`).
 - **K-2:** 37 min (18 min of it recomputing E7's states), plus 18 min for amendment 2's bootstrap.
 - **K-1 + K-2 ≈ 3.7 Spark-hours,** under the 6-hour line.
+- **K-3:** 6 min.

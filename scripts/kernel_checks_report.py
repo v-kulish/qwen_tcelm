@@ -193,6 +193,73 @@ def k2_figure(k2: dict, path: Path, ex: dict | None = None) -> None:
     plt.close(fig)
 
 
+ATTN_INTO = [4, 8, 12, 16, 20, 24, 28]  # [GDN, GDN, GDN, GatedAttn] x 7: the step into these layers is a GatedAttn block
+
+
+def k3_tables(dep: dict | None, tr: dict | None) -> str:
+    out = []
+    if dep:
+        ms = [m for m in ("s0_2.5B_d", "s0_10B_d") if m in dep]
+        out += ["| step | block | " + " | ".join(f"{m} BW² | {m} mean share | {m} floor (into)" for m in ms) + " |",
+                "|" + "---|" * (2 + 3 * len(ms))]
+        for l in range(28):
+            row = [f"{l}→{l + 1}", "attn" if l + 1 in ATTN_INTO else "GDN"]
+            for m in ms:
+                a = dep[m]["adjacent"][f"{l}-{l + 1}"]
+                row += [f"{a['bw2']:.2f}", f"{a['mean_share']:.2f}", f"{dep[m]['floor'][str(l + 1)]['bw2']:.2f}"]
+            out.append("| " + " | ".join(row) + " |")
+    if tr:
+        out += ["", "| group | layer | pair | BW² | mean term | Bures term | mean share | floors (each model) |",
+                "|" + "---|" * 8]
+        for g in ("trunk", "decayed"):
+            for l, e in tr.get(g, {}).items():
+                fl = ", ".join(f"{m.replace('s0_', '')} {v['bw2']:.2f}" for m, v in e["floor"].items())
+                for k, v in e.items():
+                    if k == "floor":
+                        continue
+                    a, b = (x.replace("s0_", "") for x in k.split("|"))
+                    out.append(f"| {g} | {l} | {a} → {b} | {v['bw2']:.2f} | {v['mean']:.2f} | {v['bures']:.2f} | "
+                               f"{v['mean_share']:.2f} | {fl} |")
+    return "\n".join(out)
+
+
+def k3_figure(dep: dict, path: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 3.8))
+    x = list(range(1, 29))
+    for ax in axes:
+        for L in ATTN_INTO:
+            ax.axvspan(L - 0.5, L + 0.5, color=INK["grid"], alpha=0.5, lw=0)
+    for i, m in enumerate(("s0_2.5B_d", "s0_10B_d")):
+        if m not in dep:
+            continue
+        adj = [dep[m]["adjacent"][f"{l - 1}-{l}"] for l in x]
+        axes[0].plot(x, [a["bw2"] for a in adj], color=SERIES[i], lw=2, marker="o", ms=3.5, label=f"{m} adjacent")
+        axes[0].plot(x, [dep[m]["floor"][str(l)]["bw2"] for l in x], color=SERIES[i], lw=1, ls="--",
+                     label=f"{m} split-half floor")
+        axes[1].plot(x, [a["mean_share"] for a in adj], color=SERIES[i], lw=2, marker="o", ms=3.5, label=m)
+    axes[0].set_yscale("log")
+    axes[0].set_ylabel("BW² (layer l−1 → l)", color=INK["muted"])
+    axes[1].set_ylabel("mean term / BW²", color=INK["muted"])
+    axes[1].set_ylim(0, 1)
+    for ax in axes:
+        ax.set_xlabel("into layer l (grey = GatedAttn block)", color=INK["muted"])
+        ax.set_xticks([1, 4, 8, 12, 16, 20, 24, 28])
+        ax.grid(axis="y", color=INK["grid"], lw=0.6)
+        for s_ in ("top", "right"):
+            ax.spines[s_].set_visible(False)
+    axes[0].legend(fontsize=7, frameon=False, loc="upper right")
+    axes[1].legend(fontsize=7, frameon=False, loc="upper left")
+    fig.suptitle("K-3: BW² between adjacent layers (RMS-normalized states, raw 1,024-d basis, probe_id)",
+                 fontsize=9, color=INK["muted"])
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
 def main() -> None:
     figs = Path("reports/figures")
     figs.mkdir(parents=True, exist_ok=True)
@@ -227,9 +294,14 @@ def main() -> None:
         print(tab)
         print(json.dumps(depart))
         k2_figure(k2, figs / "kernel_k2_bw_ratio.png", ex)
+    k3 = {}
     for f in ("k3_depth.json", "k3_train.json"):
         if (ROOT / f).exists():
-            metrics[f[:-5]] = json.loads((ROOT / f).read_text())
+            metrics[f[:-5]] = k3[f[:-5]] = json.loads((ROOT / f).read_text())
+    if k3:
+        print(k3_tables(k3.get("k3_depth"), k3.get("k3_train")))
+        if "k3_depth" in k3:
+            k3_figure(k3["k3_depth"], figs / "kernel_k3_depth.png")
     Path("reports/kernel_checks_metrics.json").write_text(json.dumps(metrics, indent=1))
 
 

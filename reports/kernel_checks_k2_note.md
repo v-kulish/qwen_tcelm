@@ -1,4 +1,4 @@
-# Note for the planning agent: kernel check K-2 (2026-12-08, 00:40)
+# Note for the planning agent: kernel check K-2 (2026-12-08, 00:30)
 
 **K-2 is descriptive: no rule decides anything.**
 **Result:** no departure layer. As a population, generated blocks sit at the human-vs-human noise floor in the mean
