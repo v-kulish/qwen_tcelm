@@ -1,4 +1,5 @@
 # swe integration §3.2: H100 throughput on stream A_128k (verified on the VM's boot disk, read as data/swe): 50 steps
-# at the full batch, compiled; tokens/s from metrics.jsonl. 0.5B @ 128k, then 1B @ 128k (micro 4).
-configs/train/swe/tput_a128_0p5b.yaml swe_tput_a128_0p5b
-configs/train/swe/tput_a128_1b.yaml swe_tput_a128_1b
+# at the full batch, compiled; tokens/s from metrics.jsonl. 0.5B @ 128k, then 1B @ 128k (micro 4). The stop step goes on
+# the queue line, so run_job reads STOPPED_AT_000050.json as "finished".
+configs/train/swe/tput_a128_0p5b.yaml swe_tput_a128_0p5b train.stop_at_step=50
+configs/train/swe/tput_a128_1b.yaml swe_tput_a128_1b train.stop_at_step=50
