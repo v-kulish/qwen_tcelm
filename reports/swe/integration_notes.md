@@ -120,9 +120,45 @@ their weights by both versions. **All 5 byte-identical.**
 **Not ported:** E1's core metrics (`analysis/core.py`: R6, frequency tables with 49,152 hard-coded), E4 and E7 data
 paths. They are TCELM-specific; a swe version would be new analysis work.
 
-## 5. Results pending (filled in when they finish)
+## 5. Results
 
-- GPU tests at `swe` HEAD (queue job `swe_gpu_tests`), including **T8** (addendum §5).
-- The four Spark smokes (§3.1).
-- The final regression pass at the final commit (the eval part above).
-- The Swedish benchmark path (§1.5).
+**GPU tests at `swe` HEAD:** 27 of 29 passed on the first run. The two failures were T8 (`KeyError: 'loss'`, the
+failure swe_llm reported).
+- **Cause:** a test bug. The test read `loss` from every `metrics.jsonl` row, but run-start, stop/resume event and eval
+  rows carry no loss.
+- **Fix** (1beae1a): read training rows only. T8 now passes.
+  - **`sdpa_math`, deterministic:** the first 50 steps are identical. After the resume, which changes the micro-batch
+    split, the losses stay within 7.9e-5 against the bound of 1e-3.
+  - **Production varlen kernel:** within 2.6e-4. It is already nondeterministic before the resume.
+- **Passed:** metadata bit-identity (ids 0 and `meta_zero_after`), export parity T7, state analyses on 128k / 64k,
+  E2 bit-identity, parameter counts, loaders (uint16 / uint32).
+
+**Spark smokes** (100 steps, reduced batch; `scripts/swe_smoke_check.py`). Every check passed for all four:
+
+| Smoke | Loss (first 10 → last 10) | tokens/s (Spark) | Reload cosine |
+|---|---|---|---|
+| A128 (A_128k, uint32) | 10.13 → 7.77 | 6,336 | 0.999997 |
+| B64 (B_64k, uint16) | 9.34 → 7.00 | 6,763 | ✓ |
+| B-cap 128 (case markers) | 9.75 → 6.68 | 6,290 | ✓ |
+| C on B128 (metadata, ids 0 after step 90) | 9.48 → 7.68 | 6,299 | ✓ |
+
+- The checks: falling loss; the export carries the stream's tokenizer and reloads; docval's exact-bytes check on 200
+  documents; both benchmark paths through the adapter.
+- Model C also showed: the tables moved from zero, `val_small_meta` was logged, and the export holds no tables.
+
+**H100 throughput** (`reports/swe/stage_plan_costed.md` §1):
+- 0.5B @ 128k: 91,150 tokens/s (11.5 s/step).
+- 1B @ 128k: 50,716 tokens/s (20.7 s/step).
+- B and B64 are measured in the Stage-1 queue.
+
+**Swedish benchmark path** (§1.5, eebae78):
+- 20 multiple-choice tasks, built from the public upstreams swe_llm used for decontamination; EuroEval's own repos are
+  private. Data stays in `data/swe_bench/` (gitignored).
+- HF vs internal on the TCELM baseline export (200 items per task): within 3 items on 19 of 20 tasks. WinoGrande was
+  off by 4 (near ties).
+- A cached Qwen3.5-0.8B-Base scores clearly above chance on several tasks.
+- **BF16 log-likelihood sums tie** on long continuations, up to 19% of items. `--softmax-dtype float32` is used for
+  swe_bench; TCELM's default is unchanged.
+
+**Final regression pass** at the final §1 commit: queued on the Spark (`swe_compat_final` →
+`reports/swe/compat_final.json`).

@@ -1456,3 +1456,18 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
 - **Kept:** the baseline seeds' 18 milestones, all exports, and `runs/_preflight`.
 - **Upload started** 10:47: the swe_llm repo at `swe-data-v1` (commit bf4ba53), B's lexicons (sha256 OK), eval sets
   A_128k / B_128k, then stream A_128k/10B; `sha256sum -c` before use.
+
+### D-080 swe Stage 1 launched (2026-12-07 12:34; pre-approved by the owner, addendum §3)
+- **Conditions met:**
+  - integration §1's regression: training identical on 20 TCELM configs; exports byte-identical; the GPU tests pass,
+    T8 after the test fix;
+  - the smokes pass: 4 Spark smokes, and the H100 throughput runs on A;
+  - the regression's TCELM eval-path comparisons rerun on the Spark in parallel (`swe_compat_final`).
+- **Queue `swe_stage1`** (`docs/prereg/swe_stage1.md`): A s0 → throughput on B128 / B64 → B s0 → A s1 → A s2. Each
+  run is a trunk to 0.8 × s25, then a decay branch to s25, then eval, then prune.
+- **Run conditions:**
+  - code b388e12 / 7384391, synced from a clean tree; the run records `dirty: false`;
+  - streams on the boot disk, sha256-verified (A); B uploading;
+  - the watchdog runs: final fetch, then stop when the queue is done.
+- **Measured** 0.5B @ 128k: 91,150 tokens/s. Stage 1 ≈ 33 GPU-h, ending ≈ 2026-12-08 21:30
+  (`reports/swe/stage_plan_costed.md`).
