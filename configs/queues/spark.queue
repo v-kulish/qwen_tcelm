@@ -520,3 +520,5 @@ swe_smoke_bcap128 bash -c '.venv/bin/python -m tcelm.train.trainer --config conf
 swe_smoke_c_b128 bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/swe/smoke_c_b128.yaml && .venv/bin/python scripts/swe_smoke_check.py runs/swe_smoke_c_b128'
 # T8 with the metrics filter fixed (training rows only); addendum §5
 swe_t8 .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_t8_resume.py -rA
+# final backward-compatibility pass at the final §1 commit (all parts; the eval part with --config fixed)
+swe_compat_final bash -c 'rm -rf runs/_compat/train runs/_compat/export runs/_compat/eval; .venv/bin/python scripts/compat_check.py --old d33a87e --out reports/swe/compat_final.json'
