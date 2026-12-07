@@ -1,0 +1,237 @@
+{
+  "ckpt": "runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364",
+  "protocol": "doc",
+  "tokenizer": "swe:A_128k",
+  "sets": {
+    "val_da": {
+      "loss": 3.2613031203915117,
+      "bpb": 1.1508257982577472,
+      "tokens": 1039403,
+      "bytes": 4249522,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_nb": {
+      "loss": 3.0380043586040184,
+      "bpb": 1.0863348031417852,
+      "tokens": 720877,
+      "bytes": 2908442,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_nn": {
+      "loss": 4.115872957670293,
+      "bpb": 1.6636197536278434,
+      "tokens": 182315,
+      "bytes": 650736,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_is": {
+      "loss": 2.922648794969194,
+      "bpb": 1.1291043033283104,
+      "tokens": 246017,
+      "bytes": 918718,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_de": {
+      "loss": 3.261692853053289,
+      "bpb": 1.096477434112049,
+      "tokens": 486867,
+      "bytes": 2089432,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_en": {
+      "loss": 3.111877095800717,
+      "bpb": 1.0201222737402005,
+      "tokens": 2013554,
+      "bytes": 8861516,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_sv_old": {
+      "loss": 3.829325418713249,
+      "bpb": 1.4886021596328438,
+      "tokens": 1106347,
+      "bytes": 4105911,
+      "tokenizer_check": {
+        "docs": 36,
+        "token_match": 36,
+        "bytes_match": 36
+      }
+    },
+    "val_genre_web": {
+      "loss": 3.3960550704679027,
+      "bpb": 1.0219125574641499,
+      "tokens": 11088670,
+      "bytes": 53163674,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_genre_news": {
+      "loss": 3.196121832102692,
+      "bpb": 1.0134814011586157,
+      "tokens": 1090136,
+      "bytes": 4959784,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_genre_blog_forum": {
+      "loss": 3.6094254308064526,
+      "bpb": 1.0961025616848012,
+      "tokens": 1514722,
+      "bytes": 7196053,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_genre_admin_legal": {
+      "loss": 2.4356572714696316,
+      "bpb": 0.7788027851720238,
+      "tokens": 3583882,
+      "bytes": 16170257,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_genre_reference": {
+      "loss": 2.520275860400682,
+      "bpb": 0.8855402787745834,
+      "tokens": 1131148,
+      "bytes": 4644444,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_genre_academic": {
+      "loss": 3.2948672071369676,
+      "bpb": 1.1277310393449678,
+      "tokens": 1229263,
+      "bytes": 5181455,
+      "tokenizer_check": {
+        "docs": 50,
+        "token_match": 50,
+        "bytes_match": 50
+      }
+    },
+    "val_genre_fiction": {
+      "loss": 4.350926587257859,
+      "bpb": 1.8024595302621544,
+      "tokens": 503290,
+      "bytes": 1752706,
+      "tokenizer_check": {
+        "docs": 30,
+        "token_match": 30,
+        "bytes_match": 30
+      }
+    },
+    "val_genre_unk": {
+      "loss": 5.049815854183615,
+      "bpb": 2.0422348266763133,
+      "tokens": 95613,
+      "bytes": 341084,
+      "tokenizer_check": {
+        "docs": 5,
+        "token_match": 5,
+        "bytes_match": 5
+      }
+    }
+  },
+  "peak_gpu_mem_gb": 11.05,
+  "provenance": {
+    "git": {
+      "commit": "f587e3587738f88fd972636e34379ce688a172bb",
+      "dirty": false
+    },
+    "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+    "libraries": {
+      "python": "3.12.3",
+      "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+      "machine": "x86_64",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0",
+      "fla": "0.6.0",
+      "transformers": "5.23.0",
+      "flash_attn": null,
+      "lm_eval": "0.4.13",
+      "numpy": "2.5.5",
+      "tokenizers": "0.23.3",
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device_name": "NVIDIA H100 80GB HBM3",
+      "device_capability": [
+        9,
+        0
+      ],
+      "device_count": 1
+    },
+    "hostname": "tcelm-a",
+    "driver": "580.196.07",
+    "torch_build": {
+      "version": "2.14.0+cu130",
+      "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+      "cuda": "13.0"
+    },
+    "argv": [
+      "/mnt/tcelm/repo/src/tcelm/eval/run.py",
+      "docval",
+      "--ckpt",
+      "runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364",
+      "--sets",
+      "val_da",
+      "val_nb",
+      "val_nn",
+      "val_is",
+      "val_de",
+      "val_en",
+      "val_sv_old",
+      "val_genre_web",
+      "val_genre_news",
+      "val_genre_blog_forum",
+      "val_genre_admin_legal",
+      "val_genre_reference",
+      "val_genre_academic",
+      "val_genre_fiction",
+      "val_genre_unk",
+      "--batch-tokens",
+      "65536",
+      "--check-docs",
+      "50",
+      "--out",
+      "runs/_eval_swe/swe_A128_s0_d25/docval_sub.json"
+    ],
+    "finished_at": "2026-12-07T19:34:11"
+  }
+}

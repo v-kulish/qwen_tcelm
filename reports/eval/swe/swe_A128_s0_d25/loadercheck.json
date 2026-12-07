@@ -1,0 +1,75 @@
+{
+  "ckpt": "runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364",
+  "protocol": "packed",
+  "sets": {
+    "val_small": {
+      "loss": 3.1999972156117713,
+      "bpb": 1.005728867900923,
+      "tokens": 5094635,
+      "bytes": 23386019.0
+    }
+  },
+  "seconds": 49.0,
+  "peak_gpu_mem_gb": 10.95,
+  "provenance": {
+    "git": {
+      "commit": "f587e3587738f88fd972636e34379ce688a172bb",
+      "dirty": false
+    },
+    "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+    "libraries": {
+      "python": "3.12.3",
+      "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+      "machine": "x86_64",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0",
+      "fla": "0.6.0",
+      "transformers": "5.23.0",
+      "flash_attn": null,
+      "lm_eval": "0.4.13",
+      "numpy": "2.5.5",
+      "tokenizers": "0.23.3",
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device_name": "NVIDIA H100 80GB HBM3",
+      "device_capability": [
+        9,
+        0
+      ],
+      "device_count": 1
+    },
+    "hostname": "tcelm-a",
+    "driver": "580.196.07",
+    "torch_build": {
+      "version": "2.14.0+cu130",
+      "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+      "cuda": "13.0"
+    },
+    "argv": [
+      "/mnt/tcelm/repo/src/tcelm/eval/run.py",
+      "internal",
+      "--ckpt",
+      "runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364",
+      "--sets",
+      "val_small",
+      "--no-long",
+      "--no-ece",
+      "--no-freq",
+      "--compile",
+      "--out",
+      "runs/_eval_swe/swe_A128_s0_d25/loadercheck.json"
+    ],
+    "finished_at": "2026-12-07T19:26:36"
+  },
+  "vs_trainer_last_val": {
+    "step": 2364,
+    "sets": {
+      "val_small": {
+        "export": 3.1999972156117713,
+        "trainer": 3.19997986105908,
+        "diff": 1.7354552691362102e-05
+      }
+    },
+    "max_abs_diff": 1.7354552691362102e-05
+  }
+}

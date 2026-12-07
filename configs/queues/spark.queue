@@ -522,3 +522,18 @@ swe_smoke_c_b128 bash -c '.venv/bin/python -m tcelm.train.trainer --config confi
 swe_t8 .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_t8_resume.py -rA
 # final backward-compatibility pass at the final §1 commit (all parts; the eval part with --config fixed)
 swe_compat_final bash -c 'rm -rf runs/_compat/train runs/_compat/export runs/_compat/eval; .venv/bin/python scripts/compat_check.py --old d33a87e --out reports/swe/compat_final.json'
+# swe Stage 1: benchmark path validated on A s0's export (prereg amendment 1: HF path, float32 sums; internal = cross-check), then A s0 full k0 / k5
+swe_bench_A_s0_hf_val bash -c 'mkdir -p runs/_swe_bench/stage1 && .venv/bin/python -m tcelm.eval.run bench --model runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364 --tasks swe_bench swe_bench_extra --limit 200 --include-path src/tcelm/eval/swe_bench --batch-size 16 --softmax-dtype float32 --out runs/_swe_bench/stage1/swe_A128_s0_d25_hf_val.json'
+swe_bench_A_s0_int_val bash -c 'mkdir -p runs/_swe_bench/stage1 && .venv/bin/python -m tcelm.eval.run bench-internal --model runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364 --tasks swe_bench swe_bench_extra --limit 200 --include-path src/tcelm/eval/swe_bench --batch-size 16 --softmax-dtype float32 --out runs/_swe_bench/stage1/swe_A128_s0_d25_int_val.json'
+swe_bench_A_s0_k0 bash -c 'mkdir -p runs/_swe_bench/stage1 && .venv/bin/python -m tcelm.eval.run bench --model runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364 --tasks swe_bench swe_bench_extra --include-path src/tcelm/eval/swe_bench --batch-size 16 --softmax-dtype float32 --out runs/_swe_bench/stage1/swe_A128_s0_d25_k0.json'
+swe_bench_A_s0_k5 bash -c 'mkdir -p runs/_swe_bench/stage1 && .venv/bin/python -m tcelm.eval.run bench --model runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364 --tasks swe_bench swe_bench_extra --num-fewshot 5 --include-path src/tcelm/eval/swe_bench --batch-size 16 --softmax-dtype float32 --out runs/_swe_bench/stage1/swe_A128_s0_d25_k5.json'
+# kernel checks K-1 / K-1b (docs/prereg/kernel_checks.md; TASK_kernel_checks_2026-12-07); below swe Stage-1 post-run jobs
+k1_s0_2.5B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1 s0_2.5B_d 12,16,20,24,28
+k1_s0_10B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1 s0_10B_d 12,16,20,24,28
+k1_s1_2.5B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1 s1_2.5B_d 24,28
+k1_s2_2.5B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1 s2_2.5B_d 24,28
+k1_s3_2.5B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1 s3_2.5B_d 24,28
+k1_s4_2.5B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1 s4_2.5B_d 24,28
+k1_s0_init .venv/bin/python -m tcelm.analysis.kernel_checks k1 s0_init 28
+# kernel checks K-2 (E7 BW decomposition); cost estimate after K-1 setup: K-1 ≈ 2.8 h + K-2 ≈ 0.5 h < 6 Spark-hours
+k2_bw .venv/bin/python -m tcelm.analysis.kernel_checks k2
