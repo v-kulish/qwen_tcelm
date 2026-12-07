@@ -1,0 +1,245 @@
+{
+ "date": "2026-12-07T09:44:42",
+ "docs_per_tokenizer": 10000,
+ "results": [
+  {
+   "tokenizer": "A_128k",
+   "kind": "A",
+   "vocab_size": 128000,
+   "val_docs": 13574,
+   "dtype": "uint32",
+   "provenance": {
+    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/A_128k",
+    "kind": "A",
+    "case_markers": false,
+    "vocab_size": 128000,
+    "files_sha256_16": {
+     "checks.json": "2146303d382ecfdd",
+     "swellm_meta.json": "775d676c68cd75b9",
+     "tokenizer.json": "d7171a97fbf20f1b",
+     "tokenizer_config.json": "3701cf839ed953d5"
+    },
+    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_commit": "swe-data-v1"
+   },
+   "docval": {
+    "docs": 10000,
+    "token_match": 10000,
+    "bytes_match": 10000
+   },
+   "lm_eval_path": {
+    "docs": 10000,
+    "encode_match": 10000,
+    "batched_call_match": 10000,
+    "decode_round_trip": 10000,
+    "first_mismatch_doc": null
+   },
+   "token_bytes": {
+    "specials_zero": true,
+    "total_bytes_checked": 67322976
+   },
+   "pass": true,
+   "seconds": 77.7
+  },
+  {
+   "tokenizer": "A_64k",
+   "kind": "A",
+   "vocab_size": 64000,
+   "val_docs": 13574,
+   "dtype": "uint16",
+   "provenance": {
+    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/A_64k",
+    "kind": "A",
+    "case_markers": false,
+    "vocab_size": 64000,
+    "files_sha256_16": {
+     "checks.json": "c197dc5aad701b74",
+     "swellm_meta.json": "20cb9a7e7e8b3992",
+     "tokenizer.json": "9742776f5e80ee7e",
+     "tokenizer_config.json": "3701cf839ed953d5"
+    },
+    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_commit": "swe-data-v1"
+   },
+   "docval": {
+    "docs": 10000,
+    "token_match": 10000,
+    "bytes_match": 10000
+   },
+   "lm_eval_path": {
+    "docs": 10000,
+    "encode_match": 10000,
+    "batched_call_match": 10000,
+    "decode_round_trip": 10000,
+    "first_mismatch_doc": null
+   },
+   "token_bytes": {
+    "specials_zero": true,
+    "total_bytes_checked": 67322976
+   },
+   "pass": true,
+   "seconds": 76.3
+  },
+  {
+   "tokenizer": "Acap_128k",
+   "kind": "A-cap",
+   "vocab_size": 128000,
+   "val_docs": 13574,
+   "dtype": "uint32",
+   "provenance": {
+    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/Acap_128k",
+    "kind": "A-cap",
+    "case_markers": true,
+    "vocab_size": 128000,
+    "files_sha256_16": {
+     "case_markers.json": "7f11182cc53a59fe",
+     "checks.json": "03775160a43accf1",
+     "swellm_meta.json": "9b7e46246bd27243",
+     "tokenizer.json": "5b41836e17dc2d65",
+     "tokenizer_config.json": "3701cf839ed953d5"
+    },
+    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_commit": "swe-data-v1"
+   },
+   "docval": {
+    "docs": 10000,
+    "token_match": 10000,
+    "bytes_match": 10000
+   },
+   "lm_eval_path": {
+    "docs": 10000,
+    "encode_match": 10000,
+    "batched_call_match": 10000,
+    "decode_round_trip": 10000,
+    "first_mismatch_doc": null
+   },
+   "token_bytes": {
+    "specials_zero": true,
+    "total_bytes_checked": 67322976
+   },
+   "pass": true,
+   "seconds": 102.0
+  },
+  {
+   "tokenizer": "B_128k",
+   "kind": "B",
+   "vocab_size": 128000,
+   "val_docs": 13574,
+   "dtype": "uint32",
+   "provenance": {
+    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/B_128k",
+    "kind": "B",
+    "case_markers": false,
+    "vocab_size": 128000,
+    "files_sha256_16": {
+     "checks.json": "d1dab6415d9b81a0",
+     "tokb_lexicon.pkl": "c2316930d8e1561b",
+     "tokb_meta.json": "8c8377516610afa3",
+     "tokb_state.json": "eb3d16aa93a0779e",
+     "tokenizer.json": "44c3097d2169bcf9"
+    },
+    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_commit": "swe-data-v1"
+   },
+   "docval": {
+    "docs": 10000,
+    "token_match": 10000,
+    "bytes_match": 10000
+   },
+   "lm_eval_path": {
+    "docs": 10000,
+    "encode_match": 10000,
+    "batched_call_match": 10000,
+    "decode_round_trip": 10000,
+    "first_mismatch_doc": null
+   },
+   "token_bytes": {
+    "specials_zero": true,
+    "total_bytes_checked": 67322976
+   },
+   "pass": true,
+   "seconds": 81.8
+  },
+  {
+   "tokenizer": "B_64k",
+   "kind": "B",
+   "vocab_size": 64000,
+   "val_docs": 13574,
+   "dtype": "uint16",
+   "provenance": {
+    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/B_64k",
+    "kind": "B",
+    "case_markers": false,
+    "vocab_size": 64000,
+    "files_sha256_16": {
+     "checks.json": "a5e761d30c001c4c",
+     "tokb_lexicon.pkl": "beac5ecb3e26ad2f",
+     "tokb_meta.json": "c4dfb8ad067546af",
+     "tokb_state.json": "110d34739e690322",
+     "tokenizer.json": "f709b8083c0799bc"
+    },
+    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_commit": "swe-data-v1"
+   },
+   "docval": {
+    "docs": 10000,
+    "token_match": 10000,
+    "bytes_match": 10000
+   },
+   "lm_eval_path": {
+    "docs": 10000,
+    "encode_match": 10000,
+    "batched_call_match": 10000,
+    "decode_round_trip": 10000,
+    "first_mismatch_doc": null
+   },
+   "token_bytes": {
+    "specials_zero": true,
+    "total_bytes_checked": 67322976
+   },
+   "pass": true,
+   "seconds": 83.2
+  },
+  {
+   "tokenizer": "Bcap_128k",
+   "kind": "B",
+   "vocab_size": 128000,
+   "val_docs": 13574,
+   "dtype": "uint32",
+   "provenance": {
+    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/Bcap_128k",
+    "kind": "B",
+    "case_markers": true,
+    "vocab_size": 128000,
+    "files_sha256_16": {
+     "checks.json": "1a8f8a1690bc2d52",
+     "tokb_lexicon.pkl": "4958e58c11da4fac",
+     "tokb_meta.json": "e30c2057922b42d8",
+     "tokb_state.json": "6ff6d96f83be3d31",
+     "tokenizer.json": "76db8e17e303c22e"
+    },
+    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_commit": "swe-data-v1"
+   },
+   "docval": {
+    "docs": 10000,
+    "token_match": 10000,
+    "bytes_match": 10000
+   },
+   "lm_eval_path": {
+    "docs": 10000,
+    "encode_match": 10000,
+    "batched_call_match": 10000,
+    "decode_round_trip": 10000,
+    "first_mismatch_doc": null
+   },
+   "token_bytes": {
+    "specials_zero": true,
+    "total_bytes_checked": 67322976
+   },
+   "pass": true,
+   "seconds": 89.3
+  }
+ ],
+ "all_pass": true
+}

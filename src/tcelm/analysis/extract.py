@@ -23,7 +23,7 @@ import numpy as np
 import torch
 
 from tcelm.data.loader import ValStream
-from tcelm.utils import load_yaml
+from tcelm.utils import load_yaml, stream_dtype
 
 N_LAYERS = 29
 
@@ -93,7 +93,7 @@ def build_probe_sets(cfg: dict) -> dict:
     fmt_idx = np.concatenate(fmt)
     # tokens (first L tokens of each document)
     def tokens(srcs, docs):
-        out = np.zeros((len(docs), L), dtype=np.uint16)
+        out = np.zeros((len(docs), L), dtype=stream_dtype(vdir))  # uint16 (TCELM) or uint32 (swe 128k)
         streams = {}
         for i, (s, d) in enumerate(zip(srcs, docs)):
             vs = streams.setdefault(s, ValStream(vdir, s))

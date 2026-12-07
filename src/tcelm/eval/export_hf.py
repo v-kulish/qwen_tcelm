@@ -99,12 +99,18 @@ def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bf
     out.mkdir(parents=True, exist_ok=True)
     model = build_hf_model(mc, sd, dtype)
     model.save_pretrained(out, safe_serialization=True)
-    if tokenizer:  # swellm R3: the stream's own tokenizer instead of SmolLM2's
-        shutil.copy(Path(tokenizer) / "tokenizer.json", out / "tokenizer.json")
-        tc = Path(tokenizer) / "tokenizer_config.json"
+    if tokenizer:  # swellm R3: the stream's own tokenizer instead of SmolLM2's ("swe:<name>" or a directory)
+        from tokenizers import Tokenizer
+
+        from tcelm.tokenizer import resolve_tokenizer_dir
+
+        tdir = resolve_tokenizer_dir(tokenizer)
+        shutil.copy(tdir / "tokenizer.json", out / "tokenizer.json")
+        tc = tdir / "tokenizer_config.json"
+        eos = Tokenizer.from_file(str(tdir / "tokenizer.json")).id_to_token(0)
         (out / "tokenizer_config.json").write_text(tc.read_text() if tc.exists() else json.dumps(
-            {"tokenizer_class": "PreTrainedTokenizerFast", "bos_token": None, "eos_token": "<|endoftext|>",
-             "pad_token": "<|endoftext|>", "model_max_length": mc.max_seq_len}, indent=2))
+            {"tokenizer_class": "PreTrainedTokenizerFast", "bos_token": None, "eos_token": eos,
+             "pad_token": eos, "model_max_length": mc.max_seq_len}, indent=2))
     else:
         AutoTokenizer.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1]).save_pretrained(out)
     extras = {k: v.detach().to(dtype).contiguous() for k, v in sd.items() if k.startswith(EXTRA_PREFIXES)}

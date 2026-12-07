@@ -83,11 +83,16 @@ def load_tokenizer(path: str | Path, loader: str = ""):
     """The tokenizer in directory `path`: `loader` ("module:function", e.g. swellm.tokload:load) called with the
     directory, else tokenizers.Tokenizer.from_file(<path>/tokenizer.json) without added special tokens. The result
     has encode(str) -> list[int], decode(ids) -> str and vocab_size."""
+    from tcelm.tokenizer import SweTokenizer, is_swe_tokenizer_dir, resolve_tokenizer_dir
+
     if loader:
         import importlib
 
         mod, fn = loader.split(":")
-        return getattr(importlib.import_module(mod), fn)(path)
+        return getattr(importlib.import_module(mod), fn)(resolve_tokenizer_dir(path))
+    if is_swe_tokenizer_dir(path):  # swe integration §1.3: the adapter (swellm's offline encoder, tokenizer.json decode)
+        return SweTokenizer(path)
+    path = resolve_tokenizer_dir(path)
     from types import SimpleNamespace
 
     from tokenizers import Tokenizer
@@ -101,7 +106,11 @@ def token_bytes(path: str | Path, tok) -> np.ndarray:
     """UTF-8 bytes of every token id. With a byte-level BPE tokenizer.json (ByteLevel decoder: one vocabulary character
     = one byte) the counts are exact, also for tokens holding part of a multi-byte character; otherwise
     len(decode([id])). Special tokens (EOS, swellm's case markers) count 0 bytes."""
-    p = Path(path) / "tokenizer.json"
+    if hasattr(tok, "token_bytes"):  # tcelm.tokenizer adapters: exact ByteLevel counts, specials 0
+        return tok.token_bytes()
+    from tcelm.tokenizer import resolve_tokenizer_dir
+
+    p = resolve_tokenizer_dir(path) / "tokenizer.json"
     j = json.loads(p.read_text()) if p.exists() else {}
     if (j.get("decoder") or {}).get("type") == "ByteLevel":
         out = np.zeros(tok.vocab_size, dtype=np.int64)
@@ -124,9 +133,10 @@ def tokenizer_check(vs: ValStream, vdir: str | Path, name: str, tok, tok_bytes: 
     texts = pq.read_table(p, columns=["text"]).column("text").to_pylist()[:n_docs]
     ends = np.append(vs.doc_starts[1:], vs.n_tokens)
     tok_ok = byte_ok = 0
-    for d, text in enumerate(texts):
+    encs = tok.encode_batch(texts) if hasattr(tok, "encode_batch") else [tok.encode(t) for t in texts]
+    for d, (text, enc) in enumerate(zip(texts, encs)):
         packed = vs.read(int(vs.doc_starts[d]), int(ends[d] - vs.doc_starts[d])).astype(np.int64)
-        tok_ok += list(packed) == list(tok.encode(text)) + [0]
+        tok_ok += list(packed) == list(enc) + [0]
         byte_ok += int(tok_bytes[packed].sum()) == int(vs.doc_nbytes[d])
     return {"docs": len(texts), "token_match": tok_ok, "bytes_match": byte_ok}
 
@@ -221,22 +231,26 @@ def run_internal(args) -> dict:
     t0 = time.time()
     for name in args.sets:
         vs = ValStream(vdir, name)
-        want_conf = (not args.no_ece) and name == "val_fwe"
+        main_set = "val" if cfg.data.tokenizer else "val_fwe"  # frequency deciles and ECE: TCELM val_fwe, swe val
+        want_conf = (not args.no_ece) and name == main_set
         r = packed_nll(model, vs, cfg.data.seq_len, args.micro, args.max_tokens, want_conf=want_conf)
         res["sets"][name] = loss_bpb(r["nll"], vs)
         vm = ValStream(vdir, name, metadata=True) if cfg.model.metadata else None  # swellm R4: true ids as well
         if vm is not None and vm.meta is not None:
             res["sets"][name + "_meta"] = loss_bpb(packed_nll(model, vm, cfg.data.seq_len, args.micro,
                                                               args.max_tokens)["nll"], vm)
-        if name == "val_fwe" and not args.no_freq:
-            counts = np.load(args.unigram)["all"]
-            res["freq_deciles_val_fwe"] = freq_deciles(r["nll"], r["target"], counts)
+        if name == main_set and not args.no_freq:
+            from tcelm.analysis.vocab import counts_for_config
+
+            counts = np.load(args.unigram or counts_for_config(cfg))["all"]  # TCELM: data/unigram_counts.npz
+            res[f"freq_deciles_{main_set}"] = freq_deciles(r["nll"], r["target"], counts)
         print(f"{name}: {res['sets'][name]}", flush=True)
     if not args.no_ece:
-        vs = ValStream(vdir, "val_fwe_small")
+        ece_set = "val_small" if cfg.data.tokenizer else "val_fwe_small"
+        vs = ValStream(vdir, ece_set)
         r = packed_nll(model, vs, cfg.data.seq_len, args.micro, args.max_tokens, want_conf=True)
-        res["ece_val_fwe_small"] = ece(r["conf"], r["correct"])
-        print(f"ECE {res['ece_val_fwe_small']['ece']:.4f}", flush=True)
+        res[f"ece_{ece_set}"] = ece(r["conf"], r["correct"])
+        print(f"ECE {res[f'ece_{ece_set}']['ece']:.4f}", flush=True)
     if not args.no_long:
         res["val_long_4k"] = long_position_curve(model, ValStream(vdir, "val_long"), cfg.data.seq_len, args.micro,
                                                  args.max_long_windows)
@@ -368,15 +382,47 @@ def run_docval_internal(args) -> dict:
 
 
 # ----------------------------------------------------------------------------------------- lm-eval
+def _task_manager(args):
+    """lm-eval TaskManager with extra task YAMLs (--include-path, e.g. the Swedish tasks in src/tcelm/eval/swe_bench);
+    None = lm-eval's own registry (every TCELM benchmark run)."""
+    if not getattr(args, "include_path", ""):
+        return None
+    from lm_eval.tasks import TaskManager
+
+    return TaskManager(include_path=args.include_path)
+
+
+def bench_tokenizer_spec(args) -> str:
+    """The swe tokenizer for a benchmark run (swe integration §1.3): --tokenizer, else the export's
+    tcelm_export.json "tokenizer" (swe exports); "" = the export's own HF tokenizer (every TCELM export)."""
+    if getattr(args, "tokenizer", ""):
+        return args.tokenizer
+    p = Path(args.model) / "tcelm_export.json"
+    return json.loads(p.read_text()).get("tokenizer", "") if p.exists() else ""
+
+
 def run_bench(args) -> dict:
     import lm_eval
 
     t0 = time.time()
-    model_args = f"pretrained={args.model},dtype=bfloat16" + (f",revision={args.revision}" if args.revision else "")
-    out = lm_eval.simple_evaluate(model="hf", model_args=model_args,
-                                  tasks=args.tasks, num_fewshot=0, batch_size=args.batch_size,
-                                  limit=args.limit or None, log_samples=False)
+    spec = bench_tokenizer_spec(args)
+    if spec:  # swe export: HF weights, our tokenizer adapter (TokB / case markers encode exactly as in training)
+        from lm_eval.models.huggingface import HFLM
+
+        from tcelm.tokenizer import get_tokenizer
+
+        lm = HFLM(pretrained=args.model, revision=args.revision or "main", dtype="bfloat16",
+                  tokenizer=get_tokenizer(spec).hf_tokenizer(), backend="causal", batch_size=args.batch_size)
+        out = lm_eval.simple_evaluate(model=lm, tasks=args.tasks, num_fewshot=args.num_fewshot, batch_size=args.batch_size,
+                                      limit=args.limit or None, log_samples=False, task_manager=_task_manager(args))
+    else:  # TCELM exports: unchanged
+        model_args = f"pretrained={args.model},dtype=bfloat16" + (f",revision={args.revision}" if args.revision else "")
+        out = lm_eval.simple_evaluate(model="hf", model_args=model_args,
+                                      tasks=args.tasks, num_fewshot=args.num_fewshot, batch_size=args.batch_size,
+                                      limit=args.limit or None, log_samples=False, task_manager=_task_manager(args))
     res = {"model": args.model, "revision": args.revision, "limit": args.limit, "tasks": {}, "seconds": 0}
+    if spec:
+        res["tokenizer"] = spec
     for t, r in out["results"].items():
         metric = "acc_norm,none" if "acc_norm,none" in r else ("acc,none" if "acc,none" in r else None)
         res["tasks"][t] = {"metric": metric.split(",")[0] if metric else None,
@@ -436,11 +482,19 @@ def run_bench_internal(args) -> dict:
     model, _ = load_model(args.model, config=args.config)
     set_compile(False)
     wrapper = _OurModelForLmEval(model, AutoConfig.from_pretrained(args.model))
-    tok = AutoTokenizer.from_pretrained(args.model)
+    spec = bench_tokenizer_spec(args)
+    if spec:  # swe export: the tokenizer adapter (swe integration §1.3)
+        from tcelm.tokenizer import get_tokenizer
+
+        tok = get_tokenizer(spec).hf_tokenizer()
+    else:  # TCELM exports: unchanged
+        tok = AutoTokenizer.from_pretrained(args.model)
     lm = HFLM(pretrained=wrapper, tokenizer=tok, backend="causal", batch_size=args.batch_size, max_length=4096)
-    out = lm_eval.simple_evaluate(model=lm, tasks=args.tasks, num_fewshot=0, batch_size=args.batch_size,
-                                  limit=args.limit or None, log_samples=False)
+    out = lm_eval.simple_evaluate(model=lm, tasks=args.tasks, num_fewshot=args.num_fewshot, batch_size=args.batch_size,
+                                  limit=args.limit or None, log_samples=False, task_manager=_task_manager(args))
     res = {"model": args.model, "path": "internal (our model code via HFLM)", "limit": args.limit, "tasks": {}}
+    if spec:
+        res["tokenizer"] = spec
     for t, r in out["results"].items():
         metric = "acc_norm,none" if "acc_norm,none" in r else ("acc,none" if "acc,none" in r else None)
         res["tasks"][t] = {"metric": metric.split(",")[0] if metric else None,
@@ -462,7 +516,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--sets", nargs="+", default=["val_fwe", "val_cosmo", "val_web_raw"])
     ap.add_argument("--val-dir", default="data/val")
-    ap.add_argument("--unigram", default="data/unigram_counts.npz")
+    ap.add_argument("--unigram", default="", help="default: the stream's own counts (swe), else data/unigram_counts.npz")
     ap.add_argument("--max-tokens", type=int, default=0)
     ap.add_argument("--max-docs", type=int, default=0)
     ap.add_argument("--max-long-windows", type=int, default=0)
@@ -477,6 +531,8 @@ def main():
     ap.add_argument("--no-ece", action="store_true")
     ap.add_argument("--tasks", nargs="+", default=BENCH_TASKS)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--num-fewshot", type=int, default=0, help="bench / bench-internal (TCELM: 0)")
+    ap.add_argument("--include-path", default="", help="bench / bench-internal: extra lm-eval task YAML directory")
     ap.add_argument("--batch-size", default="16")
     a = ap.parse_args()
     from tcelm.utils import limit_gpu_memory

@@ -25,6 +25,7 @@ S2 (attention layers; q, k captured after QK-norm and RoPE; scripts' r1_truth re
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -50,7 +51,7 @@ def s1(e1cfg, mid) -> dict:
     torch.set_num_threads(SE.THREADS)
     assert not torch.cuda.is_available(), "S1 fingerprints run on the CPU path: CUDA_VISIBLE_DEVICES=''"
     assert SE.check_gdr() < 1e-4
-    c = np.load("data/unigram_counts.npz")["all"].astype(np.float64)
+    c = np.load(os.environ.get("HS_COUNTS", "data/unigram_counts.npz"))["all"].astype(np.float64)  # swe: the stream's own
     logp0 = np.log((c + 1.0) / (c + 1.0).sum())
     seen = c > 0
     ps = X.probe_sets(e1cfg)

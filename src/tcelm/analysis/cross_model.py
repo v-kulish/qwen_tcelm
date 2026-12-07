@@ -228,10 +228,11 @@ def stage_tokens(mid: str) -> dict:
         dec = AutoTokenizer.from_pretrained(ours["name"], revision=ours["revision"])
         enc = AutoTokenizer.from_pretrained(model_path(mid))
         vdir = Path(cfg["data"]["val_dir"])
+        from tcelm.utils import stream_dtype
 
         def doc_text(src: str, d: int) -> str:
             st = np.load(vdir / f"{src}.idx.npz")["doc_starts"]
-            t = np.memmap(vdir / f"{src}.bin", dtype=np.uint16, mode="r")[st[d]:st[d + 1] - 1]  # without EOS
+            t = np.memmap(vdir / f"{src}.bin", dtype=stream_dtype(vdir), mode="r")[st[d]:st[d + 1] - 1]  # without EOS
             return dec.decode(t.astype(np.int64).tolist())
 
         srcs = {"probe_id": list(zip(ps["pid_src"], ps["pid_doc"])), "probe_ood": [("val_web_raw", d) for d in ps["ood_doc"]]}

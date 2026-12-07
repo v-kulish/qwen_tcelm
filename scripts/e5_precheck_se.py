@@ -2,7 +2,8 @@
   CUDA_VISIBLE_DEVICES="" GPU_LOCK=none scripts/memguard.sh .venv/bin/python scripts/e5_precheck_se.py
   -> reports/E5_precheck_Se.json  (the report reports/E5_precheck_Se.md is written by hand from it)
 p0 is E5's own prior: log p0 = log((c + 1) / sum(c + 1)), c = data/unigram_counts.npz `all` (10.5B training tokens),
-add-1 smoothing as LogitPriorConfig / TCELM.load_unigram_prior.
+add-1 smoothing as LogitPriorConfig / TCELM.load_unigram_prior. Vocabulary statistics come from $SE_COUNTS if set (a
+swe_llm stream's own <train_dir>/unigram_counts.npz, swe integration §1.4), else data/unigram_counts.npz (TCELM).
 1. Loss by training-frequency decile (val_fwe, packed protocol; equal-mass deciles of target tokens, 0 = rarest) and
    ECE (val_fwe_small, 15 bins of top-1 confidence), read from the E0 eval outputs reports/eval/s<k>/h100/packed_*.json.
    Not recomputed.
@@ -48,6 +49,8 @@ EMB_MODELS = FWD_MODELS
 EVAL_RUNS = [(k, t) for k in range(5) for t in ("2p5B", "5B", "10B")]
 TOK_LABEL = {"2p5B": "2.5B", "5B": "5B", "10B": "10B"}
 
+
+COUNTS = os.environ.get("SE_COUNTS", "data/unigram_counts.npz")  # vocabulary statistics of the stream
 
 def log(*a):
     print(f"[{time.strftime('%H:%M:%S')}]", *a, flush=True)
@@ -108,7 +111,7 @@ def check1() -> dict:
                                  "share_of_total_reduction": (dl * n / (dl * n).sum()).tolist(),
                                  "total_delta": float((dl * n).sum() / n.sum())}
     # vocabulary types in each mass decile's training-count range (from the s0_2.5B boundaries; same for every run)
-    c = np.load("data/unigram_counts.npz")["all"]
+    c = np.load(COUNTS)["all"]
     r0 = R["s0_2.5B"]
     lo, hi = r0["decile_freq_min"], r0["decile_freq_max"]
     types = [int(((c >= lo[i]) & ((c < hi[i]) if i < 9 else (c <= hi[i]))).sum()) for i in range(10)]
@@ -240,7 +243,8 @@ def load_emb(e1cfg, mid) -> torch.Tensor:
         return f.get_tensor("model.embed_tokens.weight").float()
 
 
-def init_emb(seed: int, shape=(49152, 1024), std=0.02) -> torch.Tensor:
+def init_emb(seed: int, shape=None, std=0.02) -> torch.Tensor:
+    shape = shape or (len(np.load(COUNTS)["all"]), 1024)  # TCELM: (49152, 1024)
     gen = torch.Generator().manual_seed(seed)  # TCELM.init_weights: the embedding is the generator's first draw
     return (torch.randn(shape, generator=gen) * std).to(torch.bfloat16).float()
 
@@ -316,7 +320,7 @@ def main():
     assert not torch.cuda.is_available(), "run with CUDA_VISIBLE_DEVICES=''"
     t0 = time.time()
     e1cfg = X.load_cfg()
-    c = np.load("data/unigram_counts.npz")["all"].astype(np.float64)
+    c = np.load(COUNTS)["all"].astype(np.float64)
     logp0 = np.log((c + 1.0) / (c + 1.0).sum())
     seen = c > 0
     grp, dec = type_groups(c)
