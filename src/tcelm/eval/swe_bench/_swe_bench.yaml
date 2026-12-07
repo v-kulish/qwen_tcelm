@@ -1,0 +1,27 @@
+# Core Swedish benchmark set (EuroEval upstreams + Superlim 2). The group row is the unweighted mean acc over the tasks;
+# scripts/swe_bench_compare.py uses each task's primary metric (src/tcelm/eval/swe_bench/__init__.py TASKS).
+group: swe_bench
+task:
+  - swe_hellaswag
+  - swe_goldenswag
+  - swe_arc
+  - swe_mmlu
+  - swe_belebele
+  - swe_winogrande
+  - swe_scala
+  - swe_swerec
+  - swe_skolprov
+  - swe_swedish_facts
+  - swe_gerlangmod
+  - swe_swenli
+  - swe_swesat_synonyms
+  - swe_dalaj_ged
+  - swe_swefaq
+  - swe_argumentation
+  - swe_swewic
+  - swe_swewinogender
+aggregate_metric_list:
+  - metric: acc
+    weight_by_size: false
+metadata:
+  version: 1.0

@@ -1,0 +1,4 @@
+include: _swe_mc_template_yaml
+task: swe_scala
+dataset_kwargs:
+  task: swe_scala

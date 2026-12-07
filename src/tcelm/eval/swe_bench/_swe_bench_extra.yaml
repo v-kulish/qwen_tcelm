@@ -1,0 +1,11 @@
+# Extra Swedish tasks from Högskoleprovet (© UHR exam content, internal use only): SweSAT-1.0 ORD items not in
+# swesat-synonyms, and HP-MEK sentence completion parsed from the studera.nu booklets with the SweSAT-1.0 keys.
+group: swe_bench_extra
+task:
+  - swe_swesat10_ord
+  - swe_hp_mek
+aggregate_metric_list:
+  - metric: acc
+    weight_by_size: false
+metadata:
+  version: 1.0

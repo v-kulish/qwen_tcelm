@@ -1,0 +1,14 @@
+# Partial scoring as lm-eval's winogrande: doc_to_text returns the gold index (int), so lm-eval scores the shared
+# continuation " " + target after each context (sentence up to the blank with option A / B filled in). acc only:
+# acc_norm would divide by the length of the contexts, which is meaningless here.
+include: _swe_mc_template_yaml
+task: swe_winogrande
+dataset_kwargs:
+  task: swe_winogrande
+doc_to_text: gold
+doc_to_choice: contexts
+doc_to_target: target
+metric_list:
+  - metric: acc
+    aggregation: mean
+    higher_is_better: true

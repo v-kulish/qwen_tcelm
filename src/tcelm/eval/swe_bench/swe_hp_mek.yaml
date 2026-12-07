@@ -1,0 +1,4 @@
+include: _swe_mc_template_yaml
+task: swe_hp_mek
+dataset_kwargs:
+  task: swe_hp_mek

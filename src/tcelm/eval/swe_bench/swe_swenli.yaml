@@ -1,0 +1,4 @@
+include: _swe_mc_template_yaml
+task: swe_swenli
+dataset_kwargs:
+  task: swe_swenli

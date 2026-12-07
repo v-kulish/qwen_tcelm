@@ -1,0 +1,22 @@
+# Shared settings for the swe_bench multiple-choice tasks (included by every swe_*.yaml; no .yaml suffix, so lm-eval
+# does not register it as a task). Data: data/swe_bench/<task>/{test,fewshot}.jsonl, built by
+# scripts/swe_bench_build.py and loaded by utils.load (path resolved from this directory, or $TCELM_SWE_BENCH_DIR).
+# Prompt templates are rendered by the builder into "query"; lm-eval scores " " + each entry of "choices" after it.
+custom_dataset: !function utils.load
+output_type: multiple_choice
+test_split: test
+fewshot_split: fewshot
+doc_to_text: query
+doc_to_choice: choices
+doc_to_target: gold
+target_delimiter: " "
+fewshot_delimiter: "\n\n"
+metric_list:
+  - metric: acc
+    aggregation: mean
+    higher_is_better: true
+  - metric: acc_norm
+    aggregation: mean
+    higher_is_better: true
+metadata:
+  version: 1.0

@@ -412,15 +412,19 @@ def run_bench(args) -> dict:
         from tcelm.tokenizer import get_tokenizer
 
         lm = HFLM(pretrained=args.model, revision=args.revision or "main", dtype="bfloat16",
-                  tokenizer=get_tokenizer(spec).hf_tokenizer(), backend="causal", batch_size=args.batch_size)
+                  tokenizer=get_tokenizer(spec).hf_tokenizer(), backend="causal", batch_size=args.batch_size,
+                  softmax_dtype=args.softmax_dtype or None)
         out = lm_eval.simple_evaluate(model=lm, tasks=args.tasks, num_fewshot=args.num_fewshot, batch_size=args.batch_size,
                                       limit=args.limit or None, log_samples=False, task_manager=_task_manager(args))
     else:  # TCELM exports: unchanged
-        model_args = f"pretrained={args.model},dtype=bfloat16" + (f",revision={args.revision}" if args.revision else "")
+        model_args = f"pretrained={args.model},dtype=bfloat16" + (f",revision={args.revision}" if args.revision else "") \
+            + (f",softmax_dtype={args.softmax_dtype}" if args.softmax_dtype else "")
         out = lm_eval.simple_evaluate(model="hf", model_args=model_args,
                                       tasks=args.tasks, num_fewshot=args.num_fewshot, batch_size=args.batch_size,
                                       limit=args.limit or None, log_samples=False, task_manager=_task_manager(args))
     res = {"model": args.model, "revision": args.revision, "limit": args.limit, "tasks": {}, "seconds": 0}
+    if args.softmax_dtype:
+        res["softmax_dtype"] = args.softmax_dtype
     if spec:
         res["tokenizer"] = spec
     for t, r in out["results"].items():
@@ -489,10 +493,13 @@ def run_bench_internal(args) -> dict:
         tok = get_tokenizer(spec).hf_tokenizer()
     else:  # TCELM exports: unchanged
         tok = AutoTokenizer.from_pretrained(args.model)
-    lm = HFLM(pretrained=wrapper, tokenizer=tok, backend="causal", batch_size=args.batch_size, max_length=4096)
+    lm = HFLM(pretrained=wrapper, tokenizer=tok, backend="causal", batch_size=args.batch_size, max_length=4096,
+              softmax_dtype=args.softmax_dtype or None)
     out = lm_eval.simple_evaluate(model=lm, tasks=args.tasks, num_fewshot=args.num_fewshot, batch_size=args.batch_size,
                                   limit=args.limit or None, log_samples=False, task_manager=_task_manager(args))
     res = {"model": args.model, "path": "internal (our model code via HFLM)", "limit": args.limit, "tasks": {}}
+    if args.softmax_dtype:
+        res["softmax_dtype"] = args.softmax_dtype
     if spec:
         res["tokenizer"] = spec
     for t, r in out["results"].items():
@@ -533,6 +540,9 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--num-fewshot", type=int, default=0, help="bench / bench-internal (TCELM: 0)")
     ap.add_argument("--include-path", default="", help="bench / bench-internal: extra lm-eval task YAML directory")
+    ap.add_argument("--softmax-dtype", default="", help="bench / bench-internal: dtype of lm-eval's log-softmax and "
+                    "log-likelihood sums; \"\" = lm-eval's default, the logits' dtype (TCELM, BF16); float32 for "
+                    "swe_bench (BF16 sums tie on long continuations)")
     ap.add_argument("--batch-size", default="16")
     a = ap.parse_args()
     from tcelm.utils import limit_gpu_memory
