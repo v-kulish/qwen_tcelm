@@ -1471,3 +1471,20 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - the watchdog runs: final fetch, then stop when the queue is done.
 - **Measured** 0.5B @ 128k: 91,150 tokens/s. Stage 1 ≈ 33 GPU-h, ending ≈ 2026-12-08 21:30
   (`reports/swe/stage_plan_costed.md`).
+
+### D-081 Planner's answers to the swe handout (2026-12-07 15:40; owner, `TASK_answers_2026-12-07_swe.md`)
+- **Q1 threshold** (prereg amendment 1, committed before any decayed Stage-1 eval):
+  - T_S = max(2 × SD of A's 3 seeds, 0.0011 bpb) per primary metric; the floored verdict decides;
+  - A's SD and the unfloored verdict are reported.
+  - **Correction of the handout and the methods note:** max(2 × SD, range) equals 2 × SD for n = 3, because the range
+    is at most 2 × SD (ddof 1), so the TCELM rule was not stricter.
+- **Q2 benchmarks:** the HF path with float32 sums is the swe default; comparisons stay within that path. TCELM is
+  unchanged.
+- **Q3:** HS-1 per language, HS-8 and HS-9 stay ideas until after Stage 2.
+- **Q4:** Stage 3 storage is decided with Stage 3: prune the losing Stage-2 trunks first.
+- **New, approved within Stage 1:** the equal-compute control.
+  - A s0's trunk continued to step 2,099, then decayed to 2,624, ≈ 2.3 GPU-h, appended to `swe_stage1`; Stage 1 ≈ 35
+    GPU-h.
+  - Applied with one `set-queue`, which restarts the job service; the running trunk resumes from its stop checkpoint.
+- **TCELM wrap-up** (§6): the results report, a reports index, the checklist rules, and the tag
+  `tcelm-interventions-2026-12` on `e0-baseline`.

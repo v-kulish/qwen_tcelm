@@ -110,4 +110,33 @@ Order on the H100: A s0 → B s0 → A s1 → A s2. Each run is one trunk plus o
 
 ## 6. Amendments
 
-(none yet)
+### Amendment 1 (2026-12-07 15:40; planner's answers `TASK_answers_2026-12-07_swe.md` §1, §2, §5; owner). Committed before any decayed Stage-1 eval exists.
+
+**§3 threshold, replaced:**
+- **T_S = max(2 × SD_S, 0.0011 bpb)**, with SD_S the sample SD (ddof 1) of A's 3 seeds on primary set S.
+- The floor is TCELM's measured threshold at 2.5B tokens (2 × 0.00055) for a near-identical model, schedule and
+  protocol.
+- **The floored verdict decides.**
+- **Reported alongside:** A's 3-seed SD next to TCELM's 0.00055, and the verdict without the floor (descriptive).
+- **Correction:** the "open point" in §3 is void. For 3 values the range never exceeds 2 × SD, so TCELM's
+  max(2 × SD, range) equals 2 × SD.
+
+**§4 benchmarks, replaced:**
+- The HF path is the default (every swe export is HF-complete), with float32 log-likelihood sums
+  (`--softmax-dtype float32`).
+- A's seeds and the arms are compared within that path only.
+- The internal path is a cross-check, not a fallback.
+
+**New run: the equal-compute control (descriptive), queued after A s2:**
+- A s0's trunk resumed from its step-1,891 checkpoint (optimizer state included). It runs at constant LR to step
+  2,099 (0.8 × B's s25) as `swe_A128_s0_ec`.
+- Then a decay branch to step 2,624 (B's s25 step count) as `swe_A128_s0_ec_d`
+  (`configs/train/swe/screen_d_ec_A128.yaml`).
+- Evaluated exactly like the screens.
+- Cost: 733 steps ≈ 2.3 GPU-h; Stage 1 ≈ 35 GPU-h.
+- **Report:** B against A at **equal documents** (primary, the verdict) and at **equal compute** (this control,
+  descriptive). This control reads A's documents beyond `screen_25`.
+
+**Trunk checkpoints:** the queue's prune step (`scripts/p6_prune.sh`) deletes only rolling checkpoints. Every run's
+0.8 × s25 stop checkpoint is a milestone (`update == stop_at` in the trainer) and is kept with its optimizer state.
+Stage 3 and this control continue from it.

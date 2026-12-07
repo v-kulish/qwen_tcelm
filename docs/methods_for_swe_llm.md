@@ -81,6 +81,10 @@ bytes):
 - One run per arm (seed-0 init, same data order), compared with the reference's seed mean.
 - Δ = arm − reference mean, in per-document bpb (negative is better). For swe the primary metrics are frozen `val`
   overall and Swedish (addendum §2).
+- **Equal-compute control** (planner's answers §5): under data parity an arm with more steps also gets more compute.
+  - A s0's trunk is continued at constant LR to 0.8 × the arm's s25, then decayed to the arm's s25 step count.
+  - B against A at equal documents is the verdict. B against this control (equal compute) is descriptive.
+  - The same control is run for every Stage-2 arm whose step count differs from A's by more than 5%.
 - **Candidate:** Δ ≤ −T on at least one primary metric and Δ < +T on the other.
 - **Negative:** Δ ≥ +T on at least one primary metric, and not a candidate.
 - **Neutral:** everything else, reported as "no effect at single-run resolution (±T)".
@@ -90,10 +94,15 @@ bytes):
 - Promote if the 3-seed mean beats the reference mean by more than T, all three seeds are below the reference mean,
   and the arm beats its controls by more than T.
 
-**Threshold with a 3-seed reference.** TCELM used T = 2 × SD with 5 seeds (T = 0.00110 / 0.00130 bpb). The swe plan
-sets T = 2 × SD over A's 3 seeds. TCELM's preregistered rule for n = 3 was stricter (`docs/prereg/E2_screen.md` §5):
-**T = max(2 × SD, the full range of the 3 seeds).** An SD from 3 values has 2 degrees of freedom; its 95% CI spans
-about 0.5–6.3 × the true SD. Recommendation: use TCELM's n = 3 rule for the swe noise floor.
+**Threshold with a 3-seed reference** (planner's answers of 2026-12-07 §1, owner;
+`docs/prereg/swe_stage1.md` amendment 1):
+- **T_S = max(2 × SD_S of A's 3 seeds, 0.0011 bpb)** per primary metric.
+  - The floor is TCELM's measured threshold at 2.5B tokens (2 × 0.00055).
+  - An SD from 3 values is sometimes very small. Without the floor, a null arm would be a false candidate ≈ 11% of
+    the time, against ≈ 3% with TCELM's 5-seed comparator.
+- **Reported alongside:** A's SD next to TCELM's 0.00055, and the verdict without the floor (descriptive).
+- **Correction of this note's first version:** TCELM's n = 3 rule, max(2 × SD, range), is not stricter. For three
+  values the range is at most 2 × SD (ddof 1), so the two rules coincide.
 
 **Also reported for every arm:**
 - Δ against seed 0 on paired documents, with a bootstrap CI;
@@ -158,6 +167,8 @@ TCELM's counts.
 - Validate the path on Stage 1's A export before any comparison uses it (addendum §4).
 
 **The no-regression rule** (D-066, `scripts/bench_flag.py`):
+- swe default: the HF path with float32 log-likelihood sums (`--softmax-dtype float32`); A's seeds and the arms are
+  compared within that path only (planner's answers §2).
 - Per task, z = (arm − reference mean) / SD; z < −2 is a regression.
 - Also report each task as t on n − 1 degrees of freedom with its one-sided p, and state the number of task × arm
   comparisons. With 3 A seeds that is 2 df, not TCELM's 4.

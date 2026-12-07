@@ -21,3 +21,9 @@ configs/train/swe/A128.yaml swe_A128_s2 train.stop_at_step=1891 train.init_seed=
 configs/train/swe/screen_d25_A128.yaml swe_A128_s2_d25 --resume-from runs/swe_A128_s2/checkpoints/step_001891 run.branch_of=swe_A128_s2@1891
 @cmd eval_swe_A128_s2 scripts/swe_eval_h100.sh swe_A128_s2_d25
 @cmd prune_swe_A128_s2 scripts/p6_prune.sh swe_A128_s2 swe_A128_s2_d25
+# Equal-compute control (planner's answers 2026-12-07 §5; prereg amendment 1, descriptive): A s0's trunk continued at
+# constant LR from step 1,891 to 2,099 (0.8 x B's s25), decayed to 2,624 (B's s25 step count), evaluated like the screens
+configs/train/swe/A128.yaml swe_A128_s0_ec train.stop_at_step=2099 --resume-from runs/swe_A128_s0/checkpoints/step_001891 run.branch_of=swe_A128_s0@1891
+configs/train/swe/screen_d_ec_A128.yaml swe_A128_s0_ec_d --resume-from runs/swe_A128_s0_ec/checkpoints/step_002099 run.branch_of=swe_A128_s0_ec@2099
+@cmd eval_swe_A128_s0_ec scripts/swe_eval_h100.sh swe_A128_s0_ec_d
+@cmd prune_swe_A128_s0_ec scripts/p6_prune.sh swe_A128_s0_ec swe_A128_s0_ec_d

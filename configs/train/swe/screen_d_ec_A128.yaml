@@ -1,0 +1,12 @@
+# Equal-compute control for B (planner's answers 2026-12-07 §5; docs/prereg/swe_stage1.md amendment 1): A s0's trunk,
+# continued at constant LR from step 1,891 to 2,099 (run swe_A128_s0_ec = A128.yaml with train.stop_at_step=2099),
+# decays here over steps 2,099..2,624, i.e. B's exact LR schedule and step count on A's stream (descriptive).
+#   queue: configs/train/swe/screen_d_ec_A128.yaml swe_A128_s0_ec_d --resume-from runs/swe_A128_s0_ec/checkpoints/step_002099 run.branch_of=swe_A128_s0_ec@2099
+include: [A128.yaml]
+run: {name: swe_A128_s0_ec_d, branch_of: swe_A128_s0_ec@2099}
+train:
+  total_steps: 2624
+  decay_start: 2099
+  ckpt_milestones: []
+  ckpt_every: 250
+  export_final: true
