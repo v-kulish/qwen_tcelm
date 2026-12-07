@@ -232,3 +232,22 @@ def test_k2_parts_and_samples():
     assert S["n_contexts"] == 1  # only context 3 has gold, T4 and held-out
     assert float(S["gold"][0, 0, 0]) == 3 and float(S["t4"][0, 0, 0]) == 5 and float(S["heldout"][0, 0, 0]) == 4
     assert float(S["ctx"][0, 0]) == 3 and S["all_t4"].shape[0] == 4
+
+
+def test_k2_excess():
+    from tcelm.analysis import kernel_checks as KC
+
+    rng = np.random.default_rng(0)
+    boots = []
+    for _ in range(400):
+        fl = 4.0 + rng.normal(0, 0.1)  # shared upward bias in every replicate
+        row = {}
+        for part in KC.K2_PARTS:
+            row[part] = {"floor": {"bw2": fl}, "t4": {"bw2": fl + 0.2 + rng.normal(0, 0.01)},
+                         "heldout": {"bw2": fl + rng.normal(0, 0.01)}, "ood": {"bw2": 3 * fl}}
+        boots.append(row)
+    e = KC.k2_excess(boots)["full"]
+    assert abs(e["t4"]["excess_mean"] - 0.2) < 0.005 and e["t4"]["excess_ci"][0] > 0.15
+    assert e["heldout"]["excess_ci"][0] < 0 < e["heldout"]["excess_ci"][1]
+    assert abs(e["ood"]["ratio_ci"][0] - 3) < 1e-9 and abs(e["ood"]["ratio_ci"][1] - 3) < 1e-9
+    assert e["t4"]["share_excess_le0"] == 0.0 and e["t4"]["bw2_ci"][0] > 3.9

@@ -265,3 +265,22 @@ points):
     not a kernel ridge over all rows.
   - The D = 8,192 stability check is what tests whether that readout has converged. Its result is reported per model
     and layer, and the report states the readout family the verdict covers.
+
+### Amendment 2 (2026-12-08 00:20, post hoc: after K-2's output; descriptive only): K-2's uncertainty
+
+**Found in K-2's output:**
+- The percentile CIs on BW² do not contain the point estimates. Example: full part at layer 16, T4 BW² 2.29 with CI
+  [4.14, 4.54]; floor 2.10 with CI [3.98, 4.35].
+- **Cause:** the bootstrap resamples contexts with replacement, so each side holds duplicate contexts. That shrinks the
+  effective sample size, and every BW² estimate is biased upward by sampling noise, which depends on that size.
+- So the CIs on absolute BW² describe a smaller effective sample, not the point estimates.
+- The point estimates are unaffected: 20 disjoint A/B draws, no resampling.
+
+**Added (descriptive):**
+- The same 500 bootstrap replicates, with the same seeds and draws, are recomputed (`kernel_checks k2boot`). Each
+  replicate now keeps its excess over its own split-half floor: BW²(gold, X) − BW²(gold, gold′), and the ratio.
+- The shared duplicate bias cancels to first order in the difference.
+- **Reported:** percentile 95% CIs of the excess and of the ratio, and the share of replicates with excess ≤ 0.
+- **Check:** the recomputed raw-BW² percentiles must equal `k2.json`'s CIs (same draws).
+- The original CIs stay in `k2.json` and are reported with this caveat.
+- The departure-layer rule (point estimates, > 3 × floor) is unchanged.

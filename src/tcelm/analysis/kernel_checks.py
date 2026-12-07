@@ -455,6 +455,50 @@ def k2(cfg: dict) -> None:
     (root / "k2.json").write_text(json.dumps(res, indent=1))
 
 
+def k2_excess(boots: list) -> dict:
+    """Prereg amendment 2 (post hoc, descriptive): per part and comparison, the bootstrap distribution of the excess over
+    the split-half floor within each replicate (BW² - floor BW², and the ratio), which cancels most of the upward bias
+    that with-replacement resampling (duplicate contexts) adds to every BW²; plus the replicate percentiles of the raw
+    BW², which must equal k2.json's CIs (same seeds, same draws)."""
+    pct = lambda v: [float(x) for x in np.percentile(v, [2.5, 97.5])]
+    out = {}
+    for part in K2_PARTS:
+        fl = np.array([x[part]["floor"]["bw2"] for x in boots])
+        out[part] = {"floor_boot_mean": float(fl.mean()), "floor_bw2_ci": pct(fl)}
+        for c in ("t4", "heldout", "ood"):
+            v = np.array([x[part][c]["bw2"] for x in boots])
+            out[part][c] = {"bw2_ci": pct(v), "excess_mean": float((v - fl).mean()), "excess_ci": pct(v - fl),
+                            "ratio_ci": pct(v / fl), "share_excess_le0": float(np.mean(v - fl <= 0))}
+    return out
+
+
+def k2_boot(cfg: dict) -> None:
+    """Amendment 2: re-run K-2's bootstrap with the same seeds and draws, keeping per-replicate excesses."""
+    from tcelm.utils import env_fingerprint
+
+    root = out_root(cfg) / "k2"
+    path = root / "k2_excess.json"
+    if path.exists():
+        return print("skip k2 excess")
+    res = {"layers": {}, "design": {"n_per_side": K2_N, "boot": K2_BOOT, "seeds": "10000 + replicate (as k2)"}}
+    for l in K2_LAYERS:
+        t0 = time.time()
+        S = _k2_samples(torch.load(root / f"states_L{l}.pt", weights_only=False))
+        n, n_ood = S["n_contexts"], S["ood"].shape[0]
+        boots = []
+        for bi in range(K2_BOOT):
+            rng = np.random.default_rng(10_000 + bi)
+            p = rng.permutation(n)
+            A, B = p[:K2_N], p[K2_N:2 * K2_N]
+            boots.append(k2_compare(S, rng.choice(A, K2_N), rng.choice(B, K2_N), rng.choice(n_ood, K2_N)))
+        res["layers"][str(l)] = k2_excess(boots)
+        e = res["layers"][str(l)]["full"]
+        print(f"k2 excess L{l}: t4 {e['t4']['excess_ci']} heldout {e['heldout']['excess_ci']} "
+              f"({time.time() - t0:.0f} s)", flush=True)
+    res["provenance"] = env_fingerprint()
+    path.write_text(json.dumps(res, indent=1))
+
+
 # ===================================================================================== K-3
 K3_DEPTH_MODELS = ["s0_2.5B_d", "s0_10B_d"]
 K3_TRAIN_LAYERS = [16, 24, 28]
@@ -543,6 +587,8 @@ if __name__ == "__main__":
         k1(cfg, sys.argv[2], [int(x) for x in sys.argv[3].split(",")])
     elif cmd == "k2":
         k2(cfg)
+    elif cmd == "k2boot":
+        k2_boot(cfg)
     elif cmd == "k3":
         k3(cfg, sys.argv[2])
     else:
