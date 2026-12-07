@@ -160,5 +160,12 @@ failure swe_llm reported).
 - **BF16 log-likelihood sums tie** on long continuations, up to 19% of items. `--softmax-dtype float32` is used for
   swe_bench; TCELM's default is unchanged.
 
-**Final regression pass** at the final §1 commit: queued on the Spark (`swe_compat_final` →
-`reports/swe/compat_final.json`).
+**Final regression pass**, c01ff92 against d33a87e (`reports/swe/compat_final.json`; `src` clean): **all 32 comparisons
+identical.**
+- Training: 20 of 20 configs. The baseline is deterministic run to run.
+- Exports: 5 of 5.
+- Evaluation: 7 of 7:
+  - baseline: packed protocol, packed with frequency deciles and ECE, docval, HF benchmark path, internal benchmark
+    path;
+  - H4: docval, internal benchmark path.
+- §1 is backward compatible with the TCELM experiments.
