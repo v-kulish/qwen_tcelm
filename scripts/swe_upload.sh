@@ -30,7 +30,8 @@ case $WHAT in
   repo)
     git -C "$SRC" rev-parse swe-data-v1 >/dev/null || exit 1
     git -C "$SRC" archive --format=tar swe-data-v1 | vm_ssh "$VM" "mkdir -p $DST && tar -x -C $DST && ls $DST"
-    vm_ssh "$VM" "echo 'swe-data-v1 tag $(git -C "$SRC" rev-parse swe-data-v1) commit $(git -C "$SRC" rev-parse 'swe-data-v1^{commit}')' > $DST/RELEASE_COMMIT" ;;
+    tag=$(git -C "$SRC" rev-parse swe-data-v1); commit=$(git -C "$SRC" rev-parse "swe-data-v1^{commit}")
+    vm_ssh "$VM" "echo swe-data-v1 tag $tag commit $commit > $DST/RELEASE_COMMIT" ;;
   lexicons)
     for t in B_128k B_64k Bcap_128k; do
       put "$SRC/frozen/tokenizers/$t/tokb_lexicon.pkl" "$SSH_USER@$IP:$DST/frozen/tokenizers/$t/" || exit 1
