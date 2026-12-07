@@ -210,3 +210,25 @@ def test_k1_targets():
             assert torch.allclose(Y[d, j, gi["block"]], z[d, t + 1:t + 17].mean(0) - m[d, t], atol=1e-10)
             assert torch.allclose(Y[d, j, gi["shuf_block"]], zs[d, t + 1:t + 17].mean(0) - ms[d, t], atol=1e-10)
     assert KC.T1 - 1 + 16 == 511
+
+
+def test_k2_parts_and_samples():
+    from tcelm.analysis import kernel_checks as KC
+
+    g = torch.Generator().manual_seed(5)
+    blk = torch.randn(4, 16, KC.DZ, generator=g)
+    ctx = torch.randn(4, KC.DZ, generator=g)
+    p = KC._parts(blk, ctx)
+    assert p["full"].shape == (64, KC.DZ) and p["slow"].shape == (4, KC.DZ) and p["fast"].shape == (64, KC.DZ)
+    assert torch.allclose(p["slow"][1], blk[1].mean(0) - ctx[1])
+    assert torch.allclose(p["fast"][16:32] + blk[1].mean(0), blk[1], atol=1e-6)
+    # samples: first T4 / held-out row per context; contexts without either are dropped
+    owner = torch.tensor([7, 7, 7, 3, 3, 3, 3, 9, 9])
+    kind = ["gold", "t4", "t4", "gold", "heldout", "t4", "heldout", "gold", "t4"]
+    st = {"test": {"owner": owner, "kind": kind, "block": torch.arange(9.0)[:, None, None].expand(9, 16, KC.DZ),
+                   "ctx": torch.arange(9.0)[:, None].expand(9, KC.DZ)},
+          "ood": {"block": torch.zeros(2, 16, KC.DZ), "ctx": torch.zeros(2, KC.DZ)}}
+    S = KC._k2_samples(st)
+    assert S["n_contexts"] == 1  # only context 3 has gold, T4 and held-out
+    assert float(S["gold"][0, 0, 0]) == 3 and float(S["t4"][0, 0, 0]) == 5 and float(S["heldout"][0, 0, 0]) == 4
+    assert float(S["ctx"][0, 0]) == 3 and S["all_t4"].shape[0] == 4

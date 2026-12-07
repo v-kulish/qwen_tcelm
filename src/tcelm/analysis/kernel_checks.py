@@ -282,11 +282,185 @@ def k1(cfg: dict, model_id: str, layers: list[int]) -> None:
         (root / f"k1_L{l}.json").write_text(json.dumps(r, indent=1))
         torch.cuda.empty_cache()
 
+# ===================================================================================== K-2
+K2_LAYERS = [4, 8, 12, 16, 20, 24, 28]
+K2_N = 2000          # contexts per side in every comparison
+K2_REPS = 20         # disjoint A / B draws for the point estimates
+K2_BOOT = 500        # bootstrap replicates for the CIs
+K2_PARTS = ("full", "slow", "fast")
+K2_COMPS = ("floor", "t4", "heldout", "ood")
+
+
+@torch.no_grad()
+def k2_states(cfg: dict) -> None:
+    """s0_10B_d states of context + block (E7's forward) at K2_LAYERS, in whitened PCA-256 fitted on the gold block
+    states of E7's train split. Saves per layer {split: {owner, kind, block [n, 16, 256] FP16, ctx [n, 256]}}."""
+    from tcelm.analysis.representations import affine, fit_layer
+    from tcelm.analysis.stats import Moments
+    from tcelm.e7 import energy as E
+
+    root = out_root(cfg) / "k2"
+    root.mkdir(parents=True, exist_ok=True)
+    if all((root / f"states_L{l}.pt").exists() for l in K2_LAYERS):
+        return print("skip k2 states")
+    t0 = time.time()
+    toks, sp = E.pool()
+    gold = np.load(E.D / "candidates.npz")["gold"]
+    model = X.load_model(cfg, E.PROPOSAL)
+    d = model.cfg.d_model
+    B = 128
+
+    def run(owner, block, fn):
+        for s in range(0, len(owner), B):
+            o = E.forward(model, E.sequences(toks, owner[s:s + B], block[s:s + B]), layers=K2_LAYERS)
+            n = len(owner[s:s + B])
+            fn(s, {l: o.hidden_layers[l].float().view(n, E.SEQ, d) for l in K2_LAYERS})
+
+    tr = np.flatnonzero(sp == "train")
+    mom = {l: Moments(d) for l in K2_LAYERS}
+    run(tr, gold[tr], lambda s, H: [mom[l].add(H[l][:, E.CTX:].reshape(-1, d)) for l in K2_LAYERS])
+    r4 = {}
+    for l in K2_LAYERS:
+        f = fit_layer(mom[l], rand_seed=0)
+        r4[l] = [t.to("cuda", torch.float32) for t in affine(f, "R4", "cuda")]
+    print(f"k2 fit on {len(tr)} train gold blocks ({time.time() - t0:.0f} s)", flush=True)
+    sets = {}
+    cl = E.candidate_list("test")
+    keep = np.isin(cl["kind"], ["gold", "t4", "heldout"])
+    sets["test"] = {"owner": cl["owner"][keep], "kind": cl["kind"][keep], "block": cl["block"][keep]}
+    ood = np.flatnonzero(sp == "ood")
+    sets["ood"] = {"owner": ood, "kind": np.array(["gold"] * len(ood)), "block": gold[ood]}
+    res = {l: {} for l in K2_LAYERS}
+    for name, st in sets.items():
+        n = len(st["owner"])
+        blk = {l: torch.empty(n, E.BLK, DZ, dtype=torch.float16) for l in K2_LAYERS}
+        ctx = {l: torch.empty(n, DZ, dtype=torch.float32) for l in K2_LAYERS}
+
+        def keep_states(s, H):
+            for l in K2_LAYERS:
+                shift, T = r4[l]
+                h = H[l]
+                blk[l][s:s + h.shape[0]] = ((h[:, E.CTX:] - shift) @ T).half().cpu()
+                ctx[l][s:s + h.shape[0]] = ((h[:, 1:E.CTX].mean(1) - shift) @ T).cpu()
+        run(st["owner"], st["block"], keep_states)
+        for l in K2_LAYERS:
+            res[l][name] = {"owner": torch.as_tensor(st["owner"]), "kind": list(st["kind"]), "block": blk[l],
+                            "ctx": ctx[l]}
+        print(f"k2 states {name}: {n} sequences ({time.time() - t0:.0f} s)", flush=True)
+    for l in K2_LAYERS:
+        torch.save(res[l], root / f"states_L{l}.pt")
+
+
+def _k2_samples(st: dict) -> dict:
+    """Per test context (sorted owners): gold, first T4, first held-out block [16, 256] and the context mean; OOD gold."""
+    owner, kind = st["test"]["owner"].numpy(), np.asarray(st["test"]["kind"])
+    ctxs = np.unique(owner[kind == "gold"])
+    first = {}
+    for k in ("gold", "t4", "heldout"):
+        rows = np.flatnonzero(kind == k)
+        o, i = np.unique(owner[rows], return_index=True)
+        first[k] = dict(zip(o.tolist(), rows[i].tolist()))
+    ok = [c for c in ctxs if c in first["t4"] and c in first["heldout"]]
+    sel = {k: torch.as_tensor([first[k][c] for c in ok]) for k in ("gold", "t4", "heldout")}
+    out = {k: st["test"]["block"][ix].float() for k, ix in sel.items()}
+    out["ctx"] = st["test"]["ctx"][sel["gold"]]
+    out["ood"] = st["ood"]["block"].float()
+    out["ood_ctx"] = st["ood"]["ctx"]
+    out["all_t4"] = st["test"]["block"][torch.as_tensor(np.flatnonzero(kind == "t4"))].float()
+    out["all_heldout"] = st["test"]["block"][torch.as_tensor(np.flatnonzero(kind == "heldout"))].float()
+    out["all_t4_ctx"] = st["test"]["ctx"][torch.as_tensor(np.flatnonzero(kind == "t4"))]
+    out["all_heldout_ctx"] = st["test"]["ctx"][torch.as_tensor(np.flatnonzero(kind == "heldout"))]
+    out["n_contexts"] = len(ok)
+    return out
+
+
+def _parts(blk: torch.Tensor, ctx: torch.Tensor) -> dict:
+    """blk [n, 16, 256], ctx [n, 256] -> rows per part: full [n*16], slow [n] (block mean - context mean), fast [n*16]."""
+    bm = blk.mean(1)
+    return {"full": blk.reshape(-1, blk.shape[-1]), "slow": bm - ctx, "fast": (blk - bm[:, None]).reshape(-1, blk.shape[-1])}
+
+
+def _fit(x: torch.Tensor):
+    return K.gaussian_fit(x.to("cuda"))
+
+
+def _bw_from_fits(fa, fb) -> dict:
+    return K.bw2(fa[0].cpu(), fa[1].cpu(), fb[0].cpu(), fb[1].cpu())
+
+
+def k2_compare(S: dict, A: np.ndarray, B: np.ndarray, O: np.ndarray) -> dict:
+    """One replicate: gold(A) vs gold(B) / T4(B) / held-out(B) / OOD gold(O), per part."""
+    pa = _parts(S["gold"][A], S["ctx"][A])
+    others = {"floor": _parts(S["gold"][B], S["ctx"][B]), "t4": _parts(S["t4"][B], S["ctx"][B]),
+              "heldout": _parts(S["heldout"][B], S["ctx"][B]), "ood": _parts(S["ood"][O], S["ood_ctx"][O])}
+    out = {}
+    for part in K2_PARTS:
+        fa = _fit(pa[part])
+        out[part] = {c: _bw_from_fits(fa, _fit(others[c][part])) for c in K2_COMPS}
+    return out
+
+
+def k2_layer(st: dict) -> dict:
+    S = _k2_samples(st)
+    n, n_ood = S["n_contexts"], S["ood"].shape[0]
+    reps = []
+    for r in range(K2_REPS):
+        p = np.random.default_rng(r).permutation(n)
+        reps.append(k2_compare(S, p[:K2_N], p[K2_N:2 * K2_N], np.arange(n_ood)[:K2_N]))
+    boots = []
+    for bi in range(K2_BOOT):
+        rng = np.random.default_rng(10_000 + bi)
+        p = rng.permutation(n)
+        A, B = p[:K2_N], p[K2_N:2 * K2_N]
+        boots.append(k2_compare(S, rng.choice(A, K2_N), rng.choice(B, K2_N), rng.choice(n_ood, K2_N)))
+    keys = ("bw2", "mean", "bures", "mean_share")
+    out = {"n_contexts": n, "n_ood": n_ood, "parts": {}}
+    for part in K2_PARTS:
+        out["parts"][part] = {}
+        for c in K2_COMPS:
+            e = {k: float(np.mean([x[part][c][k] for x in reps])) for k in keys}
+            e["ci"] = {k: [float(v) for v in np.percentile([x[part][c][k] for x in boots], [2.5, 97.5])] for k in keys}
+            out["parts"][part][c] = e
+        fl = out["parts"][part]["floor"]["bw2"]
+        for c in ("t4", "heldout", "ood"):
+            out["parts"][part][c]["ratio_to_floor"] = out["parts"][part][c]["bw2"] / fl
+    # descriptive: all generated samples vs all gold blocks (no matched floor)
+    allg = _parts(S["gold"], S["ctx"])
+    desc = {}
+    for c, (b, cx) in {"t4": (S["all_t4"], S["all_t4_ctx"]), "heldout": (S["all_heldout"], S["all_heldout_ctx"]),
+                       "ood": (S["ood"], S["ood_ctx"])}.items():
+        pb = _parts(b, cx)
+        desc[c] = {part: _bw_from_fits(_fit(allg[part]), _fit(pb[part])) for part in K2_PARTS}
+        desc[c]["n"] = int(b.shape[0])
+    out["all_samples"] = desc
+    return out
+
+
+def k2(cfg: dict) -> None:
+    from tcelm.utils import env_fingerprint
+
+    root = out_root(cfg) / "k2"
+    if (root / "k2.json").exists():
+        return print("skip k2")
+    k2_states(cfg)
+    res = {"layers": {}, "design": {"n_per_side": K2_N, "reps": K2_REPS, "boot": K2_BOOT}}
+    for l in K2_LAYERS:
+        t0 = time.time()
+        res["layers"][str(l)] = k2_layer(torch.load(root / f"states_L{l}.pt", weights_only=False))
+        e = res["layers"][str(l)]["parts"]["full"]
+        print(f"k2 L{l}: floor {e['floor']['bw2']:.3f} t4 x{e['t4']['ratio_to_floor']:.2f} "
+              f"heldout x{e['heldout']['ratio_to_floor']:.2f} ood x{e['ood']['ratio_to_floor']:.2f} "
+              f"({time.time() - t0:.0f} s)", flush=True)
+    res["provenance"] = env_fingerprint()
+    (root / "k2.json").write_text(json.dumps(res, indent=1))
+
 
 if __name__ == "__main__":
     cfg = X.load_cfg()
     cmd = sys.argv[1]
     if cmd == "k1":
         k1(cfg, sys.argv[2], [int(x) for x in sys.argv[3].split(",")])
+    elif cmd == "k2":
+        k2(cfg)
     else:
         raise SystemExit(f"unknown stage {cmd}")
