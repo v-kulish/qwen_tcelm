@@ -24,6 +24,13 @@ when they are decided; never weaken one without a recorded decision.
   4. cap λ at 4 × the target's own λ_ref, never another target's;
   5. run a 300-step controller check before the main run.
 
+- [ ] **Step-0 checks on the full first batch** (256 sequences) or several batches, never on a handful of sequences.
+  - S2's 8-sequence check (+7.2% gradient norm) did not predict even the sign on the full batch (−16% at step 1).
+    [head-start round, D-076; planner 2026-12-07 §6]
+- [ ] **An abort watcher** for every non-baseline initialization or new module, with a preregistered rule.
+  - It reads only the new log bytes, and on abort stops the watchdog, then the job, then the VM
+    (`scripts/hs_abort_watch.py`). [D-074; planner 2026-12-07 §6]
+
 ## Every dose number
 - Name its **parameter group**, its **batch convention** (per micro-batch of n sequences, median; or the global batch
   of n sequences) and whether **λ is included**. [D-053 standing rule]
@@ -46,6 +53,9 @@ when they are decided; never weaken one without a recorded decision.
 - **Late-bloomer check** for memory arms (H4, H6): criteria (a) and (b) of the A-track amendment of 2026-12-05 12:59.
 - **Seed-range exceedances** [D-074]: with 5 seeds, a sixth model falls outside their [min, max] about one time in
   three per layer by chance. Treat single-layer exceedances as weak evidence; report patterns across layers.
+- **Circuit placement** (induction heads, sinks, previous-token heads by layer) is compared against a **seed band**,
+  never against seed 0 alone. Small init changes moved seed 0's layer-12 induction head in both S1 and S2.
+  [D-076; planner 2026-12-07 §6]
 - **Checkpoint comparisons** [D-074, X1]: compare checkpoints within the same LR phase (stable vs stable, decayed vs
   decayed). The decay raises the μ_doc share and lowers the lookahead gain.
 

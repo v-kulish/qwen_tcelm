@@ -1,8 +1,11 @@
-# TCELM results, December 2026 (consolidated draft)
+# TCELM results, December 2026 (final for the intervention program at this scale)
 
-**Status:** draft, written 2026-12-06 under decision D-071 D7 (`DECISIONS.md`). It is a synthesis of existing results
-only: no new analysis, training or GPU work went into it. Every number is quoted from the file cited next to it. Where
-a handout and a primary report differ, the primary report is used.
+**Status:** final, 2026-12-07.
+- First drafted 2026-12-06 under decision D-071 D7 (`DECISIONS.md`), then finalized on the planner's answers of
+  2026-12-07 (§6 there). The program at this scale is closed (§7); tag `tcelm-interventions-2026-12`.
+- It is a synthesis of existing results only: no new analysis, training or GPU work went into it.
+- Every number is quoted from the file cited next to it. Where a handout and a primary report differ, the primary
+  report is used.
 
 **Audience:** a reader who knows nothing about the project. Section 0 gives the results. Sections 1–5 give the setup,
 the evidence and the open items. Section 6 points to the detailed reports.
@@ -39,17 +42,21 @@ the evidence and the open items. Section 6 points to the detailed reports.
 
    Sources: `reports/E2_final.md` §2.1; `reports/h4_a1/h4_note.md`; `reports/h6_a2/h6_note.md`;
    `reports/headstart/notes.md`.
-5. **Two analysis gates failed:** contextual displacement is not better organized than the state itself (E4, G4), and
-   an energy reranker does not beat log-probability on held-out factual swaps (E7, G6)
-   (`reports/E4_displacement.md` §4; `reports/E7_phaseB.md`).
+5. **Two analysis gates failed:**
+   - contextual displacement is not better organized than the state itself (E4, G4);
+   - an energy reranker does not beat log-probability on held-out factual swaps (E7, G6). The energy head is a
+     machine-text detector, not a consistency checker.
+
+   Sources: `reports/E4_displacement.md` §4; `reports/E7_phaseB.md`.
 6. **Methods lessons:** per-target dose calibration with a named batch convention; a token-equivalent (TE) readout
    instead of raw bpb gaps; single-seed screening against a 5-seed band, with stated error rates; and manipulation
    checks and pre-checks at two scales, which kept one arm from running (H5) and sent S2's construction to the owner
    before launch (§4).
 7. **X1 (SmolLM2 across training):** lookahead gain and influence distance grow with model size at equal tokens,
    not with training tokens, from 252B to 3T tokens (`reports/X1_note.md`).
-8. **The intervention program at this scale is complete** (E2, A-track, head-start screens; `DECISIONS.md` D-076).
-   Still open: the R1 blind head-reading study (not started; it parks on Monday unless the owner starts it) (§5).
+8. **The intervention program at this scale is complete and closed** (E2, A-track, head-start screens; `DECISIONS.md`
+   D-076). §7 lists the backlog directions with their re-entry conditions. The R1 blind head-reading study was not
+   started and is parked (§5). Compute moved to the swe_llm models (`DECISIONS.md` D-077 onward).
 
 ---
 
@@ -69,6 +76,10 @@ the evidence and the open items. Section 6 points to the detailed reports.
 | R4 | Whitened PCA-256 coordinates of a layer's state, the coordinates of most dynamics analyses. |
 | μ_doc | The mean of a document's states over its 512 positions (non-causal; for analysis only). |
 | Verdicts | candidate / neutral / negative under the single-seed policy (§1.4). |
+
+**Reading single-layer differences.** With 5 seeds, a sixth model falls outside the seeds' [min, max] at a given layer
+about one time in three by chance. A single-layer exceedance is therefore weak evidence; only patterns across layers
+count (D-074; §4.3).
 
 **Replication labels** used in section 2:
 - **one model:** our seed 0 only (sometimes at several token counts);
@@ -170,6 +181,16 @@ The model is "Qwen3.5-like": it follows the `qwen3_5_text` reference layout exac
 | H1, H2, H3 | ≈ 7.9, 7.9, 8.0 (incl. evals) | `reports/E2_final.md` §2.1 |
 | H1–H4 and H6 together | ≈ 40 (of ≈ 39 committed) | `DECISIONS.md` D-066 |
 | S1, S2 | ≈ 3.5, ≈ 3.1 (≈ 6.6 of ≈ 6.7 approved for the round) | `DECISIONS.md` D-073, D-074, D-076 |
+
+**Summary by line** (H100 GPU-h; the analysis work ran on the Spark, a GB10 workstation, and is not counted):
+
+| Line | GPU-h | What it bought |
+|---|---|---|
+| Baseline (LR sweep, seed 0 to 10B with branches, seeds 1–4) | ≈ 96 (11.4 + 33.5 + 51.0) | the recipe, the 5-seed noise floor, the 2.5B / 5B / 10B decayed models |
+| E2: future-state auxiliary losses (pilot, H1–H3) | ≈ 26 (2.2 + 23.8) | three verdicts: negative, neutral, neutral (flagged) |
+| A-track (H4, H6) | ≈ 16 (≈ 40 for H1–H4 + H6, minus H1–H3) | two verdicts: neutral (redundant); negative (not a valid test) |
+| Head-start screens (S1, S2) | ≈ 6.6 | two screens, neither qualifies |
+| **Total** | **≈ 145** | |
 
 ---
 
@@ -751,6 +772,21 @@ and informed the choice of the S1 screen over a full E5 screen (`reports/handout
 
 Running pre-checks at two token counts mattered once: S-b would have passed at the 2.5B screening scale alone.
 
+### 4.5 Head-start round: methods notes
+
+From the S1 / S2 round (`reports/handout_2026-12-06_eve.md` §2; `reports/headstart/notes.md`):
+1. **A step-0 check on 8 sequences is noisier than a 2% tolerance.** For S2 it did not predict even the sign of the
+   full-batch gradient-norm difference (+7.2% on 8 sequences; −16% at step 1 on the full batch). A step-0 rule should
+   use the full first batch (256 sequences) or several batches.
+2. **An abort watcher is cheap and should guard every non-baseline initialization or new module.** It runs on the
+   Spark, reads only the new log bytes, and on a preregistered rule stops the watchdog, then the job, then the VM
+   (`scripts/hs_abort_watch.py`). It never fired.
+3. **Small initialization changes relocate circuits.** S1 and S2 both lost seed 0's layer-12 induction head, and S2
+   moved its induction heads to layers 16, 20 and 24 with no change in loss. Circuit-placement comparisons need a seed
+   band, not a single baseline seed.
+4. **A head start is read late.** S1's lead lasted about 75 steps and turned into a small cost by 1B tokens. A
+   decision at step 1,000 (not earlier trunk points) was the right design.
+
 ---
 
 ## 5. What is still open
@@ -759,10 +795,10 @@ Running pre-checks at two token counts mattered once: S-b would have passed at t
 
 | Item | State | Source |
 |---|---|---|
-| **R1** blind head-reading study | ground truth sealed; reader not started; parked if not started by Monday | `DECISIONS.md` D-048, D-066, D-071 D5 |
-| EJ secondary measures (N7 at layers 14 / 18 / 22 / 26; N7 for the 5B seeds 1–2) | the N7 parts are queued at priority 6 (end of the Spark queue); the eigenvalue-split ranges and operator-statistic CIs are not implemented; none of them changes the call | `DECISIONS.md` D-063, D-066 |
-| H6 paired X5 differences | need seed 0's per-document curves (optional, ≈ 50 min) | `reports/h6_a2/h6_note.md` |
-| Deletion of the E2 pilot's 3 rolling checkpoints | held for the owner's confirmation | `DECISIONS.md` D-072, D-073 |
+| **R1** blind head-reading study | ground truth sealed; the reader was not started; **parked** (not started by Monday 2026-12-07, as ruled) | `DECISIONS.md` D-048, D-066, D-071 D5, D-074 Q7 |
+| EJ secondary measures | the N7 parts ran and are consistent with the call (ρ 0.25–0.29; `reports/EJ_baseline_verdict.md`, secondary addendum); the eigenvalue-split ranges and operator-statistic CIs are not implemented (new code; none changes the call) | `DECISIONS.md` D-063, D-066 |
+| H6 paired X5 differences | not run (optional, ≈ 50 min of Spark; needs seed 0's per-document curves) | `reports/h6_a2/h6_note.md` |
+| Training checkpoints | the E2 pilot's rolling checkpoints were deleted (D-075). The closed arms' 12 checkpoints (H1–H4, H6 trunks and d2.5B ends, S1, S2) were deleted on 2026-12-07 after a clean export check, to make room for the swe_llm runs (D-079). Every export and every baseline milestone is kept | `DECISIONS.md` D-075, D-079 |
 
 X1 (done, `reports/X1_note.md`): the SmolLM2 intermediate branches use RoPE θ 1e4 and 2,048 positions, while the
 released final models used θ 1e5 and 8,192 positions after a long-context stage. Trends within a series are clean;
@@ -826,4 +862,38 @@ comparisons with the finals include that stage (`DECISIONS.md` D-064).
 | Head-start screens (S1, S2) | `reports/headstart/notes.md`, `reports/headstart/fingerprints.md`; prereg `docs/prereg/headstart_screens.md` |
 | TE readout, all arms | `reports/te_summary.md` |
 | Energy reranking (E7) | `reports/E7_phaseB.md`; prereg `docs/prereg/E7.md` |
-| Planning handouts (summaries) | `reports/handout_2026-12-04_pm.md`, `_2026-12-04_eve.md`, `_2026-12-05.md`, `_2026-12-05_eve.md`, `_2026-12-06.md` |
+| Planning handouts (summaries) | `reports/handout_2026-12-04_pm.md`, `_2026-12-04_eve.md`, `_2026-12-05.md`, `_2026-12-05_eve.md`, `_2026-12-06.md`, `_2026-12-06_pm.md`, `_2026-12-06_eve.md` (closing) |
+| One-page index of every report and decision record | `reports/README.md` |
+| Agent checklist and standing rules | `docs/agent_checklist.md` |
+
+---
+
+## 7. Program closed at this scale
+
+**Status of every line** (476.7M parameters, 4,096-token context, ≤ 2.5B tokens per arm):
+
+| Line | Arms | Outcome | Closed by |
+|---|---|---|---|
+| E2: future-state auxiliary losses | H1, H2, H3 | negative; neutral; neutral (flagged: H3 ran at ≈ 26% of its trunk dose) | D-066, D-071 |
+| A-track: architecture | H4, H6 (H5 not run) | neutral, used but redundant; negative and not a valid test | D-059, D-071 D3–D4 |
+| Head-start screens | S1, S2 | small cost; neutral | D-073, D-076 |
+| Gated analyses | E4, E7 | G4 fails; G6 fails (E8 parked) | D-066, D-074 |
+| Blind study | R1 | not started; parked | D-074 Q7 |
+
+No arm reached candidate status, so no replication (H7) or 10B confirmation (H8) ran.
+
+**Backlog directions** (named in the closing handout; not costed). Each lists what would test it, the evidence for and
+against, and the condition under which it re-enters:
+
+| Direction | What it would test | Evidence for | Evidence against / risk | Re-entry condition |
+|---|---|---|---|---|
+| **Long context** (e.g. 32k) | whether protected or slow memory (A-2 with real protection) and a context register (A-1) matter once the context far exceeds what 7 attention layers cover cheaply | H6's retention showed only as a small shift of influence to the far past at 4k; H4 was redundant at 4k; in X1, SmolLM2's long-context stage raised the μ_doc share (+0.007 / +0.009) | our models never saw > 4,096 positions; needs a long-context continuation recipe and data; A-2 still lacks a design that controls overwriting | a long-context continuation recipe and data exist, and A-2 has a design that controls overwriting (key orthogonality or a much lower β) |
+| **Capacity-starved regimes** (smaller models, more tokens per parameter) | whether the register or head starts help when the model cannot afford to build the structure itself | X1: lookahead and influence range grow with model size, not tokens, so a smaller model has less of both; SmolLM2-135M at 2T tokens is an external reference | needs a smaller TCELM configuration and its own seed band (5 seeds) | a smaller configuration with a 5-seed noise floor is approved |
+| **Initialization timescales** (HS-12) | whether initializing the DeltaNet decay distribution (narrow: fast layers 1–3; wide: Qwen3.5-like spread) saves training at short budgets | at 2.5B the decay parameters barely move from init outside layers 1–3 | H6: overwriting, not decay, limits memory; S-b: layers 1–3 matter little | a cheap S1/S2-type screen (≈ 3 GPU-h) is wanted, or a long-context line opens (the wide form belongs there) |
+| **E8** (consistency scoring) | a consistency scorer trained with entity- and number-swap negatives | E7's head detects machine text and transfers across generators | E7's trajectory features hurt; G6 (E8's trigger) failed | a scorer design with T6-style negatives in training |
+| **Untested arms** | R2-A at its intended dose, E2 controls, k = 1-only targets, E2-PC (H9), A-3 (H5), E5's prior screen, S1's cost at 2.5B | §5.2 | each line's verdict at this scale is neutral or negative | only inside a regime above (long context, capacity-starved) where the line's premise is plausible |
+
+**What carries forward** to the next projects in this repository (the swe_llm models, D-077 onward):
+- the protocols: decay branches, per-document bpb, D-057 single-seed screening, the TE and byte-TE readouts;
+- the cautions: §4.3–§4.5, and `docs/methods_for_swe_llm.md` on the `swe` branch;
+- the tooling: dose calibration, abort watcher, export checks, the compatibility check.
