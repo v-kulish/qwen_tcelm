@@ -667,7 +667,8 @@ def train(cfg: Config) -> dict:
             phase = "stable" if update <= decay_start else ("decayed" if update == total else "decay")
             export_state_dict(cfg.model, {k: v.detach().cpu() for k, v in model.state_dict().items()},
                               run_dir / "exports" / f"{exports[update]}_{phase}_step{update:06d}",
-                              meta={"step": update, "tokens": update * tps, "phase": phase, "run": cfg.run.name})
+                              meta={"step": update, "tokens": update * tps, "phase": phase, "run": cfg.run.name},
+                              tokenizer=cfg.data.tokenizer)
         if is_main and update == total:
             atomic_write_json(run_dir / "DONE", {"step": update, "tokens": update * tps,
                                                  "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})

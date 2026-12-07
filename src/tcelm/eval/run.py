@@ -4,6 +4,8 @@
       (--ckpt may also be an HF export dir, runs/<run>/exports/<name>; --config if the run dir has no config)
       [--sets val_fwe val_cosmo val_web_raw] [--max-tokens N] [--no-long] [--no-freq] [--no-ece]
   python -m tcelm.eval.run hfval   --model <hf dir or hub id> --out ... [--sets ...] [--max-docs N]
+  python -m tcelm.eval.run docval  --ckpt ... --out ... [--tokenizer DIR --tokenizer-loader swellm.tokload:load]
+      (swellm R3: tokenizer from data.tokenizer / data.tokenizer_loader unless given; default SmolLM2)
   python -m tcelm.eval.run bench   --model <hf dir or hub id> --out ... [--limit N] [--batch-size 16]
 
 Protocols
@@ -72,6 +74,59 @@ def load_model(ckpt: str | Path, device="cuda", config: str | Path | None = None
     else:
         model.load_state_dict(torch.load(ckpt / "model.pt", map_location="cpu", weights_only=True))
     return model.to(device).eval(), cfg
+
+
+# ----------------------------------------------------------------------------------------- tokenizer (swellm R3)
+def load_tokenizer(path: str | Path, loader: str = ""):
+    """The tokenizer in directory `path`: `loader` ("module:function", e.g. swellm.tokload:load) called with the
+    directory, else tokenizers.Tokenizer.from_file(<path>/tokenizer.json) without added special tokens. The result
+    has encode(str) -> list[int], decode(ids) -> str and vocab_size."""
+    if loader:
+        import importlib
+
+        mod, fn = loader.split(":")
+        return getattr(importlib.import_module(mod), fn)(path)
+    from types import SimpleNamespace
+
+    from tokenizers import Tokenizer
+
+    hf = Tokenizer.from_file(str(Path(path) / "tokenizer.json"))
+    return SimpleNamespace(vocab_size=hf.get_vocab_size(), encode=lambda t: hf.encode(t, add_special_tokens=False).ids,
+                           decode=lambda ids: hf.decode(ids, skip_special_tokens=False))
+
+
+def token_bytes(path: str | Path, tok) -> np.ndarray:
+    """UTF-8 bytes of every token id. With a byte-level BPE tokenizer.json (ByteLevel decoder: one vocabulary character
+    = one byte) the counts are exact, also for tokens holding part of a multi-byte character; otherwise
+    len(decode([id])). Special tokens (EOS, swellm's case markers) count 0 bytes."""
+    p = Path(path) / "tokenizer.json"
+    j = json.loads(p.read_text()) if p.exists() else {}
+    if (j.get("decoder") or {}).get("type") == "ByteLevel":
+        out = np.zeros(tok.vocab_size, dtype=np.int64)
+        for t, i in j["model"]["vocab"].items():
+            out[i] = len(t)
+    else:
+        out = np.array([len(tok.decode([i]).encode("utf-8")) for i in range(tok.vocab_size)], dtype=np.int64)
+    out[[a["id"] for a in j.get("added_tokens", []) if a["special"]] + [0]] = 0
+    return out
+
+
+def tokenizer_check(vs: ValStream, vdir: str | Path, name: str, tok, tok_bytes: np.ndarray, n_docs: int) -> dict:
+    """Offline packing vs this tokenizer on the raw texts (<name>.texts.parquet) of the first n_docs documents:
+    tokens(text) + [EOS] must equal the packed tokens; the token bytes should add up to doc_nbytes."""
+    import pyarrow.parquet as pq
+
+    p = Path(vdir) / f"{name}.texts.parquet"
+    if not p.exists() or n_docs <= 0:
+        return {"docs": 0, "token_match": 0, "bytes_match": 0}
+    texts = pq.read_table(p, columns=["text"]).column("text").to_pylist()[:n_docs]
+    ends = np.append(vs.doc_starts[1:], vs.n_tokens)
+    tok_ok = byte_ok = 0
+    for d, text in enumerate(texts):
+        packed = vs.read(int(vs.doc_starts[d]), int(ends[d] - vs.doc_starts[d])).astype(np.int64)
+        tok_ok += list(packed) == list(tok.encode(text)) + [0]
+        byte_ok += int(tok_bytes[packed].sum()) == int(vs.doc_nbytes[d])
+    return {"docs": len(texts), "token_match": tok_ok, "bytes_match": byte_ok}
 
 
 # ----------------------------------------------------------------------------------------- packed
@@ -196,13 +251,19 @@ def _doc_windows(vs: ValStream, T: int, max_docs: int):
 @torch.no_grad()
 def run_hfval(args) -> dict:
     """Per-document protocol on a HF causal LM (our export or a SmolLM2 reference)."""
+    from types import SimpleNamespace
+
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     model = AutoModelForCausalLM.from_pretrained(args.model, revision=args.revision, dtype=torch.bfloat16).cuda().eval()
-    tok = AutoTokenizer.from_pretrained(args.model, revision=args.revision)
-    tok_bytes = np.array([len(tok.convert_tokens_to_string([t]).encode("utf-8")) if t is not None else 0
-                          for t in tok.convert_ids_to_tokens(list(range(len(tok))))], dtype=np.int64)
-    tok_bytes[tok.eos_token_id] = 0
+    if args.tokenizer:  # swellm R3: exact token bytes from our tokenizer directory (EOS = 0)
+        tok = SimpleNamespace(eos_token_id=0)
+        tok_bytes = token_bytes(args.tokenizer, load_tokenizer(args.tokenizer, args.tokenizer_loader))
+    else:
+        tok = AutoTokenizer.from_pretrained(args.model, revision=args.revision)
+        tok_bytes = np.array([len(tok.convert_tokens_to_string([t]).encode("utf-8")) if t is not None else 0
+                              for t in tok.convert_ids_to_tokens(list(range(len(tok))))], dtype=np.int64)
+        tok_bytes[tok.eos_token_id] = 0
     res = {"model": args.model, "revision": args.revision, "protocol": "doc", "sets": {}}
     for name in args.sets:
         vs = ValStream(args.val_dir, name)
@@ -247,16 +308,27 @@ def run_docval_internal(args) -> dict:
     """Same per-document protocol for our checkpoints (no HF export needed)."""
     model, cfg = load_model(args.ckpt, config=args.config)
     set_compile(bool(getattr(args, "compile", False)))
-    from transformers import AutoTokenizer
-    from tcelm.eval.export_hf import TOKENIZER
+    tdir = args.tokenizer or cfg.data.tokenizer  # swellm R3: the stream's own tokenizer
+    if tdir:
+        tok = load_tokenizer(tdir, args.tokenizer_loader or cfg.data.tokenizer_loader)
+        tok_bytes = token_bytes(tdir, tok)
+        if tok.vocab_size > cfg.model.vocab_size:
+            raise SystemExit(f"tokenizer {tdir} has {tok.vocab_size} tokens > model vocab {cfg.model.vocab_size}")
+    else:
+        from transformers import AutoTokenizer
+        from tcelm.eval.export_hf import TOKENIZER
 
-    tok = AutoTokenizer.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1])
-    tok_bytes = np.array([len(tok.convert_tokens_to_string([t]).encode("utf-8")) for t in
-                          tok.convert_ids_to_tokens(list(range(len(tok))))], dtype=np.int64)
-    tok_bytes[0] = 0
-    res = {"ckpt": str(args.ckpt), "protocol": "doc", "sets": {}}
+        tok = AutoTokenizer.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1])
+        tok_bytes = np.array([len(tok.convert_tokens_to_string([t]).encode("utf-8")) for t in
+                              tok.convert_ids_to_tokens(list(range(len(tok))))], dtype=np.int64)
+        tok_bytes[0] = 0
+    res = {"ckpt": str(args.ckpt), "protocol": "doc", **({"tokenizer": tdir} if tdir else {}), "sets": {}}
     for name in args.sets:
         vs = ValStream(cfg.data.val_dir, name)
+        check = tokenizer_check(vs, cfg.data.val_dir, name, tok, tok_bytes, args.check_docs) if tdir else None
+        if check and check["token_match"] < check["docs"]:
+            raise SystemExit(f"{name}: packed tokens differ from {tdir} on {check['docs'] - check['token_match']} "
+                             f"of {check['docs']} documents (wrong data.tokenizer?)")
         tot, n, nbytes = 0.0, 0, 0
         wins = list(_doc_windows(vs, 4096, args.max_docs))
         i = 0
@@ -282,6 +354,8 @@ def run_docval_internal(args) -> dict:
             n += int(m.sum())
             nbytes += int(tok_bytes[lab[lab != -100]].sum())
         res["sets"][name] = {"loss": tot / n, "bpb": tot / LN2 / max(1, nbytes), "tokens": n, "bytes": nbytes}
+        if check is not None:
+            res["sets"][name]["tokenizer_check"] = check
         print(name, res["sets"][name], flush=True)
     return res
 
@@ -388,6 +462,9 @@ def main():
     ap.add_argument("--micro", type=int, default=4)
     ap.add_argument("--batch-tokens", type=int, default=16384)
     ap.add_argument("--compile", action="store_true", help="torch.compile the model blocks (internal, docval)")
+    ap.add_argument("--tokenizer", default="", help="tokenizer dir (docval: default data.tokenizer; hfval)")
+    ap.add_argument("--tokenizer-loader", default="", help='"module:function" (docval: default data.tokenizer_loader)')
+    ap.add_argument("--check-docs", type=int, default=200, help="docval: documents re-encoded from texts.parquet")
     ap.add_argument("--no-long", action="store_true")
     ap.add_argument("--no-freq", action="store_true")
     ap.add_argument("--no-ece", action="store_true")

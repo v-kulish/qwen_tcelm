@@ -154,6 +154,12 @@ class DataConfig:
     skip_ranges: list = field(default_factory=list)
     val_sets: list = field(default_factory=lambda: ["val_fwe_small", "val_cosmo_small", "val_web_raw_small"])
     synthetic: bool = False               # tests only: random token stream
+    # swellm R3: directory of the tokenizer that packed this stream, for the per-document protocol (bytes per token)
+    # and HF exports; "" = the reference SmolLM2 tokenizer. tokenizer_loader: "module:function" called with the
+    # directory, returning an object with encode(str) -> list[int], decode(ids) -> str and vocab_size (swe_llm:
+    # "swellm.tokload:load"); "" = tokenizers.Tokenizer.from_file(<dir>/tokenizer.json), no special tokens added.
+    tokenizer: str = ""
+    tokenizer_loader: str = ""
 
 
 @dataclass

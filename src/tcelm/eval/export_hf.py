@@ -80,18 +80,31 @@ def export(ckpt: str | Path, out: str | Path, dtype=torch.bfloat16, extra_meta: 
     run_dir = ckpt.parent.parent
     cfg = load_config(str(run_dir / "config.resolved.yaml"))
     sd = torch.load(ckpt / "model.pt", map_location="cpu", weights_only=True)
-    return export_state_dict(cfg.model, sd, out, dtype, {"source_checkpoint": str(ckpt), **(extra_meta or {})})
+    return export_state_dict(cfg.model, sd, out, dtype, {"source_checkpoint": str(ckpt), **(extra_meta or {})},
+                             tokenizer=cfg.data.tokenizer)
 
 
 def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bfloat16,
-                      meta: dict | None = None) -> Path:
+                      meta: dict | None = None, tokenizer: str = "") -> Path:
+    """tokenizer (swellm R3, data.tokenizer): copy <dir>/tokenizer.json (+ tokenizer_config.json) into the export
+    instead of the SmolLM2 tokenizer. For swellm's tokenizer B that file decodes every id exactly but does not
+    reproduce TokB's encoder, so text encoded by HF tools (lm-eval) differs from the training stream."""
+    import shutil
+
     from transformers import AutoTokenizer
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     model = build_hf_model(mc, sd, dtype)
     model.save_pretrained(out, safe_serialization=True)
-    AutoTokenizer.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1]).save_pretrained(out)
+    if tokenizer:  # swellm R3: the stream's own tokenizer instead of SmolLM2's
+        shutil.copy(Path(tokenizer) / "tokenizer.json", out / "tokenizer.json")
+        tc = Path(tokenizer) / "tokenizer_config.json"
+        (out / "tokenizer_config.json").write_text(tc.read_text() if tc.exists() else json.dumps(
+            {"tokenizer_class": "PreTrainedTokenizerFast", "bos_token": None, "eos_token": "<|endoftext|>",
+             "pad_token": "<|endoftext|>", "model_max_length": mc.max_seq_len}, indent=2))
+    else:
+        AutoTokenizer.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1]).save_pretrained(out)
     extras = {k: v.detach().to(dtype).contiguous() for k, v in sd.items() if k.startswith(EXTRA_PREFIXES)}
     if extras:
         from safetensors.torch import save_file
@@ -99,8 +112,11 @@ def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bf
         save_file(extras, str(out / "tcelm_extra.safetensors"))
     # H6 slow heads change the DeltaNet gates, which HF's Qwen3.5 code computes itself: not reproducible in HF either
     hf_complete = not any(k.startswith(FORWARD_EXTRAS) for k in extras) and not mc.slow_heads.enabled
+    # TCELM exports (tokenizer "") keep their exact key set; swe exports add "tokenizer"
     (out / "tcelm_export.json").write_text(json.dumps({"dtype": str(dtype), "hf_complete": hf_complete,
-                                                       "extra_keys": len(extras), **(meta or {})}, indent=2))
+                                                       "extra_keys": len(extras),
+                                                       **({"tokenizer": tokenizer} if tokenizer else {}),
+                                                       **(meta or {})}, indent=2))
     return out
 
 
