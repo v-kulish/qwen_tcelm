@@ -1,0 +1,8 @@
+# swe H100 throughput: 0.5B @ 128k on B_128k (B's longer token sequences for the same documents)
+include: [../baseline.yaml, ../../model/swe_0p5b_v128k.yaml, tput_common.yaml]
+run: {name: swe_tput_b128_0p5b}
+data:
+  train_dir: data/swe/data/tokenized/B_128k/10B/train
+  val_dir: data/swe/frozen/eval/B_128k
+  manifest: data/swe/data/tokenized/B_128k/10B/manifest.json
+  tokenizer: swe:B_128k

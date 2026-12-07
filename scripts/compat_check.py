@@ -183,15 +183,20 @@ def strip(o):
 
 
 def part_eval(old_src: Path, new_src: Path) -> dict:
-    s0, h4 = EXPORTS["s0_2.5B_d"][0], EXPORTS["h4_2.5B_d"][0]
-    jobs = {
-        "s0_internal": ["internal", "--ckpt", s0, "--sets", "val_fwe_small", "val_web_raw_small", "--max-tokens",
-                        "1048576", "--no-long", "--no-freq", "--no-ece"],
-        "s0_docval": ["docval", "--ckpt", s0, "--sets", "val_fwe_small", "val_web_raw_small", "--max-docs", "200"],
+    (s0, s0c), (h4, h4c) = EXPORTS["s0_2.5B_d"], EXPORTS["h4_2.5B_d"]
+    jobs = {  # --config: the baseline branch's run dir on the Spark holds only its exports
+        "s0_internal": ["internal", "--ckpt", s0, "--config", s0c, "--sets", "val_fwe_small", "val_web_raw_small",
+                        "--max-tokens", "1048576", "--no-long", "--no-freq", "--no-ece"],
+        "s0_internal_freq_ece": ["internal", "--ckpt", s0, "--config", s0c, "--sets", "val_fwe", "--max-tokens",
+                                 "1048576", "--no-long"],
+        "s0_docval": ["docval", "--ckpt", s0, "--config", s0c, "--sets", "val_fwe_small", "val_web_raw_small",
+                      "--max-docs", "200"],
         "s0_bench_hf": ["bench", "--model", s0, "--limit", "100", "--batch-size", "16"],
-        "s0_bench_internal": ["bench-internal", "--model", s0, "--limit", "100", "--batch-size", "16"],
-        "h4_docval": ["docval", "--ckpt", h4, "--sets", "val_fwe_small", "--max-docs", "200"],
-        "h4_bench_internal": ["bench-internal", "--model", h4, "--limit", "100", "--batch-size", "16"],
+        "s0_bench_internal": ["bench-internal", "--model", s0, "--config", s0c, "--limit", "100", "--batch-size",
+                              "16"],
+        "h4_docval": ["docval", "--ckpt", h4, "--config", h4c, "--sets", "val_fwe_small", "--max-docs", "200"],
+        "h4_bench_internal": ["bench-internal", "--model", h4, "--config", h4c, "--limit", "100", "--batch-size",
+                              "16"],
     }
     out = {}
     for name, args in jobs.items():

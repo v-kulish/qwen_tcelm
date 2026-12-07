@@ -1,0 +1,9 @@
+# swe H100 throughput: 1B @ 128k on A_128k (micro 4; 8 is tried after if memory allows)
+include: [../baseline.yaml, ../../model/swe_1b_v128k.yaml, tput_common.yaml]
+run: {name: swe_tput_a128_1b}
+data:
+  train_dir: data/swe/data/tokenized/A_128k/10B/train
+  val_dir: data/swe/frozen/eval/A_128k
+  manifest: data/swe/data/tokenized/A_128k/10B/manifest.json
+  tokenizer: swe:A_128k
+  micro_batch_seqs: 4

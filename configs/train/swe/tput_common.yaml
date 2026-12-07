@@ -1,0 +1,15 @@
+# swe integration §3.2: H100 throughput, 50 steps at the full batch (256 x 4,096 = 2^20 tokens), compiled as in a real
+# run; nothing saved. Tokens/s from metrics.jsonl (steps 11-50, after compilation and warmup); bytes/s = tokens/s x
+# the stream's bytes per token (StreamBytes over the steps read).
+data:
+  val_sets: []
+train:
+  total_steps: 9456
+  stop_at_step: 50
+  diag_every: 0
+  val_every: 0
+  ckpt_every: 0
+  ckpt_milestones: []
+  ckpt_every_minutes: 0.0
+  export_every_tokens: 0.0
+  export_final: false

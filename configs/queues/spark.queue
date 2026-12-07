@@ -510,3 +510,11 @@ s_s2_smoke bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/tra
 
 # S2 fingerprints (D-074 measures): attention entropy and R1 scores at step 954
 hs_fp_s2_hs_s2 .venv/bin/python scripts/hs_fingerprints.py s2 hs_s2_1.0B_s
+
+# === swe integration (D-077, 2026-12-07): GPU tests at swe HEAD (T8 resume, metadata, export parity, state analyses
+# on 128k/64k, E2 bit-identity), then the four §3.1 smokes, each with its check
+swe_gpu_tests .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_t8_resume.py tests/test_swellm_r4_metadata.py tests/test_swe_tooling.py tests/test_t7_hf_export.py tests/test_swellm_r5_configs.py tests/test_t5_t6_data.py "tests/test_e2.py::test_baseline_bit_identical_with_e2_inactive" -rA
+swe_smoke_a128 bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/swe/smoke_a128.yaml && .venv/bin/python scripts/swe_smoke_check.py runs/swe_smoke_a128'
+swe_smoke_b64 bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/swe/smoke_b64.yaml && .venv/bin/python scripts/swe_smoke_check.py runs/swe_smoke_b64'
+swe_smoke_bcap128 bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/swe/smoke_bcap128.yaml && .venv/bin/python scripts/swe_smoke_check.py runs/swe_smoke_bcap128'
+swe_smoke_c_b128 bash -c '.venv/bin/python -m tcelm.train.trainer --config configs/train/swe/smoke_c_b128.yaml && .venv/bin/python scripts/swe_smoke_check.py runs/swe_smoke_c_b128'
