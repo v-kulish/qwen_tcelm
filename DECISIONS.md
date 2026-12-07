@@ -1422,3 +1422,17 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
     packed, docval and both benchmark paths (`reports/swe/compat_*.json`).
 - **`TASK_answers_2026-12-06_eve.md` was not received.** The wrap-up items the addendum names (the storage report and
   `docs/methods_for_swe_llm.md`) were written from their titles.
+
+### D-078 Storage inventory and upload throughput; storage recommendation (2026-12-07 10:15–10:37; owner approved the VM start)
+- **VM:** `tcelm-a` up 10:15–10:37 (≈ 0.37 h) for the read-only inventory and the upload test; stopped afterwards.
+- **Inventory** (`reports/ops/vm_storage_2026-12-07_1016.txt`):
+  - `tcelm-fs` has 35 GiB free of 256. 160 GiB of it is 30 checkpoints: 12 from closed arms (≈ 65 GiB) and 18
+    baseline milestones (≈ 96 GiB).
+  - The VM's boot disk is 200 GiB, not 100 as `config.env` says, with 172 GiB free.
+- **Upload Spark → VM:** 11.07 MB/s with 1 ssh stream and 11.07 MB/s with 4 streams, so the link is saturated. A
+  10B stream takes ≈ 1.1 h and the bundle 0.74 h. The shared filesystem writes at 546 MB/s.
+- **Recommendation to the owner** (`reports/ops/storage_report_2026-12-07.md`):
+  - swe training data on the boot disk;
+  - delete the closed arms' 12 checkpoints (needs approval) so the runs fit on `tcelm-fs`;
+  - no filesystem growth for Stages 1–2;
+  - upload packed streams instead of packing in the cloud, so no CPU VM is needed.

@@ -1,0 +1,46 @@
+{
+ "vm": "tcelm-a",
+ "date": "2026-12-07T10:16:26",
+ "source": "/home/dianegative/swe_llm/frozen/bundle",
+ "tests": [
+  {
+   "streams": 1,
+   "seconds": 600.2854132652283,
+   "bytes": 6642274565,
+   "MB_per_s": 11.065194019740735,
+   "per_stream_MB_per_s": [
+    11.065
+   ],
+   "rc": [
+    0
+   ]
+  },
+  {
+   "streams": 4,
+   "seconds": 601.0568432807922,
+   "bytes": 6653118820,
+   "MB_per_s": 11.069034309109265,
+   "per_stream_MB_per_s": [
+    3.073,
+    3.124,
+    2.56,
+    2.314
+   ],
+   "rc": [
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "fs_write": {
+  "gb": 4,
+  "dd": [
+   "4294967296 bytes (4.3 GB, 4.0 GiB) copied, 7.86058 s, 546 MB/s",
+   "tcelm           256G  222G   35G  87% /mnt/tcelm"
+  ],
+  "rc": 0
+ },
+ "bundle_hours_at_best": 0.7352844576686322
+}

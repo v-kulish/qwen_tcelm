@@ -1,0 +1,261 @@
+# VM storage inventory 2026-12-07T10:16:26+01:00 on tcelm-a
+## df
+  Filesystem      Size  Used Avail Use% Mounted on
+  tcelm           256G  222G   35G  87% /mnt/tcelm
+  /dev/vda1       193G   22G  172G  11% /
+## top level (du)
+  0	/mnt/tcelm/kernel_tests.log
+  512	/mnt/tcelm/prep.log
+  512	/mnt/tcelm/venv_build.log
+  2.8M	/mnt/tcelm/backup
+  226M	/mnt/tcelm/cache
+  6.2G	/mnt/tcelm/venv
+  215G	/mnt/tcelm/repo
+## repo areas
+  21G	data
+  193G	runs
+## data
+  52K	data/manifest.json
+  1.2M	data/unigram_counts.npz
+  566M	data/val
+  20G	data/train
+## runs: checkpoints / exports / rest (GB)
+(standard_in) 1: syntax error
+  runs/_e1                                 ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/_env                                ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/_eval_h100                          ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/_logs                               ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/_preflight                          ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/_queues                             ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/a1_ctx_register                     ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/a1_ctx_register_d2p5B               ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/a2_slow_heads                       ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/a2_slow_heads_d2p5B                 ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s0                         ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s0_d2p5B                   ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s0_d5B                     ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s1                         ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s1_d2p5B                   ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s1_d5B                     ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s2                         ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s2_d2p5B                   ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s2_d5B                     ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s3                         ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s3_d2p5B                   ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s4                         ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/baseline_s4_d2p5B                   ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_h3_r2a_ctrl                      ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_h3_r2a_ctrl_d2p5B                ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_pilot                            ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r1_mtp_matched                   ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r1_mtp_matched_d2p5B             ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r2_shuffled_target               ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r2_shuffled_target_d2p5B         ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r3_main_lref                     ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r3_main_lref_d2p5B               ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r3s1_main_lref                   ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r3s1_main_lref_d2p5B             ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r3s2_main_lref                   ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r3s2_main_lref_d2p5B             ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r4_main_low                      ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/e2_r4_main_low_d2p5B                ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/hs_s1_output_bias                   ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/hs_s2_mimetic                       ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/sweep_lr1e-3                        ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/sweep_lr2e-3                        ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/sweep_lr4e-3                        ckpt    0.0  exports    0.0  rest   0.00
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+(standard_in) 1: syntax error
+  runs/sweep_lr8e-3                        ckpt    0.0  exports    0.0  rest   0.00
+## checkpoints (step, kind, size)
+  runs/a1_ctx_register/checkpoints/step_001907                 1907 milestone     5.4G
+  runs/a1_ctx_register_d2p5B/checkpoints/step_002384           2384 milestone     5.4G
+  runs/a2_slow_heads/checkpoints/step_001907                   1907 milestone     5.4G
+  runs/a2_slow_heads_d2p5B/checkpoints/step_002384             2384 milestone     5.4G
+  runs/baseline_s0/checkpoints/step_001907                     1907 milestone     5.4G
+  runs/baseline_s0/checkpoints/step_003815                     3815 milestone     5.4G
+  runs/baseline_s0/checkpoints/step_007629                     7629 milestone     5.4G
+  runs/baseline_s0/checkpoints/step_009537                     9537 milestone     5.4G
+  runs/baseline_s0_d2p5B/checkpoints/step_002384               2384 milestone     5.4G
+  runs/baseline_s0_d5B/checkpoints/step_004769                 4769 milestone     5.4G
+  runs/baseline_s1/checkpoints/step_001907                     1907 milestone     5.4G
+  runs/baseline_s1/checkpoints/step_003815                     3815 milestone     5.4G
+  runs/baseline_s1_d2p5B/checkpoints/step_002384               2384 milestone     5.4G
+  runs/baseline_s1_d5B/checkpoints/step_004769                 4769 milestone     5.4G
+  runs/baseline_s2/checkpoints/step_001907                     1907 milestone     5.4G
+  runs/baseline_s2/checkpoints/step_003815                     3815 milestone     5.4G
+  runs/baseline_s2_d2p5B/checkpoints/step_002384               2384 milestone     5.4G
+  runs/baseline_s2_d5B/checkpoints/step_004769                 4769 milestone     5.4G
+  runs/baseline_s3/checkpoints/step_001907                     1907 milestone     5.4G
+  runs/baseline_s3_d2p5B/checkpoints/step_002384               2384 milestone     5.4G
+  runs/baseline_s4/checkpoints/step_001907                     1907 milestone     5.4G
+  runs/baseline_s4_d2p5B/checkpoints/step_002384               2384 milestone     5.4G
+  runs/e2_h3_r2a_ctrl/checkpoints/step_001907                  1907 milestone     5.4G
+  runs/e2_h3_r2a_ctrl_d2p5B/checkpoints/step_002384            2384 milestone     5.4G
+  runs/e2_r3_main_lref/checkpoints/step_001907                 1907 milestone     5.5G
+  runs/e2_r3_main_lref_d2p5B/checkpoints/step_002384           2384 milestone     5.5G
+  runs/e2_r4_main_low/checkpoints/step_001907                  1907 milestone     5.5G
+  runs/e2_r4_main_low_d2p5B/checkpoints/step_002384            2384 milestone     5.5G
+  runs/hs_s1_output_bias/checkpoints/step_001000               1000 milestone     5.4G
+  runs/hs_s2_mimetic/checkpoints/step_001000                   1000 milestone     5.4G
+  runs/_e1                             ckpt    0.0  exports   0.0  total    0.9 GiB
+  runs/_preflight                      ckpt    0.0  exports   0.0  total    5.3 GiB
+  runs/a1_ctx_register                 ckpt    5.3  exports   0.0  total    5.3 GiB
+  runs/a1_ctx_register_d2p5B           ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/a2_slow_heads                   ckpt    5.3  exports   0.0  total    5.3 GiB
+  runs/a2_slow_heads_d2p5B             ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/baseline_s0                     ckpt   21.3  exports   8.9  total   30.2 GiB
+  runs/baseline_s0_d2p5B               ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/baseline_s0_d5B                 ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/baseline_s1                     ckpt   10.7  exports   0.0  total   10.7 GiB
+  runs/baseline_s1_d2p5B               ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/baseline_s1_d5B                 ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/baseline_s2                     ckpt   10.7  exports   0.0  total   10.7 GiB
+  runs/baseline_s2_d2p5B               ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/baseline_s2_d5B                 ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/baseline_s3                     ckpt    5.3  exports   0.0  total    5.3 GiB
+  runs/baseline_s3_d2p5B               ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/baseline_s4                     ckpt    5.3  exports   0.0  total    5.3 GiB
+  runs/baseline_s4_d2p5B               ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/e2_h3_r2a_ctrl                  ckpt    5.3  exports   0.0  total    5.3 GiB
+  runs/e2_h3_r2a_ctrl_d2p5B            ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/e2_r3_main_lref                 ckpt    5.4  exports   0.0  total    5.4 GiB
+  runs/e2_r3_main_lref_d2p5B           ckpt    5.4  exports   0.9  total    6.3 GiB
+  runs/e2_r4_main_low                  ckpt    5.4  exports   0.0  total    5.4 GiB
+  runs/e2_r4_main_low_d2p5B            ckpt    5.4  exports   0.9  total    6.3 GiB
+  runs/hs_s1_output_bias               ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/hs_s2_mimetic                   ckpt    5.3  exports   0.9  total    6.2 GiB
+  runs/sweep_lr1e-3                    ckpt    0.0  exports   0.9  total    0.9 GiB
+  runs/sweep_lr2e-3                    ckpt    0.0  exports   0.9  total    0.9 GiB
+  runs/sweep_lr4e-3                    ckpt    0.0  exports   0.9  total    0.9 GiB
+  runs/sweep_lr8e-3                    ckpt    0.0  exports   0.9  total    0.9 GiB
+TOTAL ckpt 160.2 exports 25.8 all 192.3 GiB
