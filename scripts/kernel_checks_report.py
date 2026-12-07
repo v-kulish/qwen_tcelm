@@ -118,7 +118,7 @@ def k1_figure(k1: dict, path: Path) -> None:
     plt.close(fig)
 
 
-def k2_tables(k2: dict) -> tuple[str, dict]:
+def k2_tables(k2: dict, ex: dict | None = None) -> tuple[str, dict]:
     lines = ["| Layer | part | floor BW² | T4 / floor | held-out / floor | OOD / floor | T4 mean share | "
              "held-out mean share |", "|" + "---|" * 8]
     depart = {}
@@ -136,13 +136,26 @@ def k2_tables(k2: dict) -> tuple[str, dict]:
             lines.append(f"| {l} | {part} | {e['floor']['bw2']:.4g} | {e['t4']['ratio_to_floor']:.2f} | "
                          f"{e['heldout']['ratio_to_floor']:.2f} | {e['ood']['ratio_to_floor']:.2f} | "
                          f"{e['t4']['mean_share']:.2f} | {e['heldout']['mean_share']:.2f} |")
+    if ex:
+        ci = lambda v, d=3: f"[{v[0]:+.{d}f}, {v[1]:+.{d}f}]"
+        lines += ["", "Excess over the split-half floor, BW²(gold, X) − floor, within each bootstrap replicate "
+                  "(amendment 2; percentile 95% CI; share = replicates with excess ≤ 0):", "",
+                  "| Layer | part | T4 excess CI | T4 share ≤ 0 | held-out excess CI | held-out share ≤ 0 | "
+                  "OOD ratio CI |", "|" + "---|" * 7]
+        for l in sorted(ex["layers"], key=int):
+            for part in ("full", "slow", "fast"):
+                e = ex["layers"][l][part]
+                lines.append(f"| {l} | {part} | {ci(e['t4']['excess_ci'])} | {e['t4']['share_excess_le0']:.2f} | "
+                             f"{ci(e['heldout']['excess_ci'])} | {e['heldout']['share_excess_le0']:.2f} | "
+                             f"[{e['ood']['ratio_ci'][0]:.2f}, {e['ood']['ratio_ci'][1]:.2f}] |")
     return "\n".join(lines), depart
 
 
-def k2_figure(k2: dict, path: Path) -> None:
+def k2_figure(k2: dict, path: Path, ex: dict | None = None) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import NullFormatter, ScalarFormatter
 
     ls = sorted(k2["layers"], key=int)
     x = [int(l) for l in ls]
@@ -150,11 +163,21 @@ def k2_figure(k2: dict, path: Path) -> None:
     for ax, part in zip(axes, ("full", "slow", "fast")):
         for i, (c, lab) in enumerate((("t4", "T4 (own samples)"), ("heldout", "held-out generator"),
                                       ("ood", "gold OOD"))):
-            ax.plot(x, [k2["layers"][l]["parts"][part][c]["ratio_to_floor"] for l in ls], color=SERIES[i], lw=2,
-                    marker="o", ms=4, label=lab)
+            y = [k2["layers"][l]["parts"][part][c]["ratio_to_floor"] for l in ls]
+            ax.plot(x, y, color=SERIES[i], lw=2, marker="o", ms=4, label=lab)
+            if ex:
+                # the within-replicate ratio is pulled toward 1 by the duplicate bias; the excess CI is not
+                fl = [k2["layers"][l]["parts"][part]["floor"]["bw2"] for l in ls]
+                lo = [1 + ex["layers"][l][part][c]["excess_ci"][0] / f for l, f in zip(ls, fl)]
+                hi = [1 + ex["layers"][l][part][c]["excess_ci"][1] / f for l, f in zip(ls, fl)]
+                ax.fill_between(x, lo, hi, color=SERIES[i], alpha=0.18, lw=0)
         ax.axhline(3, color=INK["muted"], lw=1, ls=":")
         ax.axhline(1, color=INK["grid"], lw=1)
         ax.set_yscale("log")
+        ax.set_yticks([0.8, 1, 1.5, 2, 3, 4, 5])
+        ax.yaxis.set_major_formatter(ScalarFormatter())
+        ax.yaxis.set_minor_formatter(NullFormatter())
+        ax.set_xticks(x)
         ax.set_title(f"{part} part", color=INK["text"], fontsize=10)
         ax.set_xlabel("layer", color=INK["muted"])
         ax.grid(axis="y", color=INK["grid"], lw=0.6)
@@ -162,7 +185,8 @@ def k2_figure(k2: dict, path: Path) -> None:
             ax.spines[s].set_visible(False)
     axes[0].set_ylabel("BW² vs gold / split-half floor", color=INK["muted"])
     axes[-1].legend(fontsize=8, frameon=False)
-    fig.suptitle("K-2: departure from human text (s0_10B_d states, whitened PCA-256; dotted = 3 × floor)",
+    fig.suptitle("K-2: departure from human text (s0_10B_d states, whitened PCA-256; dotted = 3 × floor; "
+                 "bands = 1 + bootstrap 95% CI of the excess over the floor / floor)",
                  fontsize=9, color=INK["muted"])
     fig.tight_layout()
     fig.savefig(path, dpi=150)
@@ -189,11 +213,20 @@ def main() -> None:
     k2p = ROOT / "k2" / "k2.json"
     if k2p.exists():
         k2 = json.loads(k2p.read_text())
-        tab, depart = k2_tables(k2)
+        exp_ = ROOT / "k2" / "k2_excess.json"
+        ex = json.loads(exp_.read_text()) if exp_.exists() else None
+        tab, depart = k2_tables(k2, ex)
         metrics["k2"] = {"departure_layer_3x_floor": depart, "layers": k2["layers"], "design": k2["design"]}
+        if ex:
+            metrics["k2"]["excess_amendment2"] = ex["layers"]
+            metrics["k2"]["excess_draws_match_k2_ci"] = all(
+                np.allclose(ex["layers"][l][part][c]["bw2_ci"], k2["layers"][l]["parts"][part][c]["ci"]["bw2"],
+                            rtol=1e-9, atol=1e-9)
+                for l in ex["layers"] for part in ("full", "slow", "fast") for c in ("t4", "heldout", "ood"))
+            print("excess draws match k2 CIs:", metrics["k2"]["excess_draws_match_k2_ci"])
         print(tab)
         print(json.dumps(depart))
-        k2_figure(k2, figs / "kernel_k2_bw_ratio.png")
+        k2_figure(k2, figs / "kernel_k2_bw_ratio.png", ex)
     for f in ("k3_depth.json", "k3_train.json"):
         if (ROOT / f).exists():
             metrics[f[:-5]] = json.loads((ROOT / f).read_text())

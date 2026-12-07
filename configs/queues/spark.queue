@@ -537,3 +537,7 @@ k1_s4_2.5B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1 s4_2.5B_d 24,28
 k1_s0_init .venv/bin/python -m tcelm.analysis.kernel_checks k1 s0_init 28
 # kernel checks K-2 (E7 BW decomposition); cost estimate after K-1 setup: K-1 ≈ 2.8 h + K-2 ≈ 0.5 h < 6 Spark-hours
 k2_bw .venv/bin/python -m tcelm.analysis.kernel_checks k2
+# kernel checks: K-2 bootstrap excess over the floor (prereg amendment 2), then K-3 (optional; Spark idle after K-1 / K-2)
+k2_excess .venv/bin/python -m tcelm.analysis.kernel_checks k2boot
+k3_depth .venv/bin/python -m tcelm.analysis.kernel_checks k3 depth
+k3_train .venv/bin/python -m tcelm.analysis.kernel_checks k3 train

@@ -13,8 +13,8 @@
 |---|---|---|
 | K-1 | pre-registered readout rules, decision layers 20 / 24 / 28 | **inconclusive** (no nonlinear lookahead) |
 | K-1b | G(k) ≥ 0.01 for some k ≥ 4 at L24 or L28, in all five seeds | **no kernel history gain** |
-| K-2 | descriptive | queued (runs next) |
-| K-3 | descriptive, optional | not run |
+| K-2 | descriptive (departure layer = first layer > 3 × floor) | **no departure layer**; generated ≈ floor (1.00–1.13 ×) |
+| K-3 | descriptive, optional | queued (Spark idle) |
 
 ---
 
@@ -170,16 +170,114 @@ Decision layers 20, 24 and 28; raw targets z_{t+k}.
 
 ---
 
-## K-2. Where and how does generated text depart from human text?
+## K-2. Where and how does generated text depart from human text? (descriptive; extends E7)
 
-Queued on the Spark after K-1. This section follows with its note.
+**Set-up** (full detail in the prereg):
+- **Samples:** E7's test split, 5,000 contexts. Each context contributes its gold block; T4 is `s0_10B_d`'s own first
+  valid proposal sample; the held-out generator is `s1_5B_d`'s first sample. OOD gold: E7's OOD split, 2,000 contexts.
+- **States:** `s0_10B_d` reads context + block through E7's forward, at layers 4–28. Coordinates: whitened PCA-256 per
+  layer, fitted on 30,000 train gold blocks.
+- **Parts:** full (every block state); slow (block mean − context mean, one per block); fast (block state − block mean).
+- **Measure:** BW² between Gaussian fits = mean term + Bures term.
+- **Design:** 2,000 contexts per side, disjoint; the split-half floor is gold vs gold. Point estimates are means over
+  20 disjoint draws.
+- **Uncertainty (amendment 2, post hoc):** the pre-registered percentile CIs on BW² come from with-replacement
+  resampling. Duplicate contexts roughly double every BW² (bootstrap floor ≈ 1.96 × the point floor), so those CIs do
+  not bracket the point estimates. They stay in `kernel_checks_metrics.json` (`k2.layers`) for the record. The report
+  uses the same 500 draws (checked identical) and takes each replicate's excess over its own floor, where the shared
+  bias cancels; the bootstrap excess means sit at or slightly below the point excesses.
+
+### Report (no rule decides anything)
+
+- **Departure layer: none.** In no part and at no layer does BW²(gold, generated) exceed 3 × the floor, for either
+  generator. The largest ratios are 1.09 (T4) and 1.13 (held-out), full part, layer 16.
+- **Scale reference:** gold test vs gold OOD crosses 3 × the floor at layer 12 (full) and layer 24 (fast), and reaches
+  4.8 × (full, layer 24). The slow part never crosses (≤ 1.54 ×). In the full and fast parts, the OOD excess is 13–240 × the generated excess.
+- **Is there any excess at all?**
+  - **T4 (own samples):** no interval excludes 0. The closest are layer 16, full and fast (5% and 4% of replicates ≤ 0).
+  - **Held-out generator:** the excess is above 0 at layer 16 (full +0.06 … +0.41, fast +0.03 … +0.25) and at layer 12
+    (fast). These are 3 of 42 generated intervals, clustered at mid-depth where T4 also comes closest.
+- **Where it sits: the fast part, as covariance.**
+  - Slow part: ratio 1.00–1.02, and every interval includes 0. Block means, relative to their context, look human.
+  - Fast part: ratio 1.05–1.09 (T4) and 1.06–1.13 (held-out); the within-block covariance carries the small excess.
+  - Full part, mean term's share of the excess (point estimates): 3% at layer 4, 22% at layer 16, 39% at layer 28,
+    while the excess itself shrinks after layer 16.
+- **Held-out vs own samples:** the held-out generator is further from gold at every layer of the full and fast parts.
+  This matches E7, where the energy head separated the held-out generator from gold more easily (two-way 0.706) than
+  its own proposal samples (0.651).
+- **Reading:**
+  - E7's energy heads tell generated from human blocks at 0.65–0.71 two-way accuracy, but the generated blocks' states
+    are, as a population, at the gold-vs-gold noise floor in mean and covariance.
+  - So E7's signal is not a shift in the first two moments of these states. It is per context (gold vs sample *given the
+    same context*, which these marginal comparisons cannot see), or it lies beyond second moments.
+
+### Tables
+
+**Point estimates** (mean over 20 draws; ratio = BW² / split-half floor; mean share = mean term / BW²):
+
+| Layer | part | floor BW² | T4 / floor | held-out / floor | OOD / floor | T4 mean share | held-out mean share |
+|---|---|---|---|---|---|---|---|
+| 4 | full | 3.899 | 1.05 | 1.06 | 1.83 | 0.01 | 0.01 |
+| 4 | slow | 1.582 | 1.01 | 1.01 | 1.21 | 0.02 | 0.02 |
+| 4 | fast | 3.466 | 1.05 | 1.06 | 1.65 | 0.00 | 0.00 |
+| 8 | full | 2.633 | 1.05 | 1.06 | 2.84 | 0.02 | 0.02 |
+| 8 | slow | 1.757 | 1.00 | 1.01 | 1.30 | 0.02 | 0.02 |
+| 8 | fast | 2.168 | 1.05 | 1.07 | 2.14 | 0.00 | 0.00 |
+| 12 | full | 2.192 | 1.07 | 1.10 | 3.14 | 0.03 | 0.03 |
+| 12 | slow | 2.278 | 1.00 | 1.00 | 1.32 | 0.02 | 0.03 |
+| 12 | fast | 1.612 | 1.08 | 1.10 | 2.40 | 0.00 | 0.00 |
+| 16 | full | 2.1 | 1.09 | 1.13 | 3.55 | 0.04 | 0.05 |
+| 16 | slow | 2.691 | 1.01 | 1.02 | 1.38 | 0.03 | 0.04 |
+| 16 | fast | 1.3 | 1.09 | 1.13 | 2.66 | 0.00 | 0.00 |
+| 20 | full | 2.843 | 1.05 | 1.07 | 3.75 | 0.04 | 0.05 |
+| 20 | slow | 3.533 | 1.01 | 1.02 | 1.41 | 0.03 | 0.03 |
+| 20 | fast | 1.261 | 1.07 | 1.10 | 2.65 | 0.00 | 0.00 |
+| 24 | full | 3.66 | 1.02 | 1.03 | 4.77 | 0.03 | 0.04 |
+| 24 | slow | 3.623 | 1.00 | 1.00 | 1.54 | 0.02 | 0.03 |
+| 24 | fast | 1.189 | 1.06 | 1.08 | 3.49 | 0.00 | 0.00 |
+| 28 | full | 4.12 | 1.01 | 1.02 | 4.60 | 0.03 | 0.03 |
+| 28 | slow | 3.674 | 1.00 | 1.00 | 1.53 | 0.02 | 0.02 |
+| 28 | fast | 1.186 | 1.05 | 1.07 | 3.64 | 0.00 | 0.00 |
+
+**Excess over the floor** (amendment 2; percentile 95% CI over 500 bootstrap replicates; share = replicates with
+excess ≤ 0; OOD ratio CI is the within-replicate ratio, which the shared bias pulls toward 1):
+
+| Layer | part | T4 excess CI | T4 share ≤ 0 | held-out excess CI | held-out share ≤ 0 | OOD ratio CI |
+|---|---|---|---|---|---|---|
+| 4 | full | [-0.309, +0.582] | 0.24 | [-0.303, +0.570] | 0.29 | [1.32, 1.50] |
+| 4 | slow | [-0.155, +0.205] | 0.62 | [-0.151, +0.124] | 0.60 | [1.04, 1.17] |
+| 4 | fast | [-0.294, +0.492] | 0.24 | [-0.278, +0.490] | 0.30 | [1.23, 1.40] |
+| 8 | full | [-0.159, +0.371] | 0.22 | [-0.153, +0.354] | 0.22 | [1.78, 2.03] |
+| 8 | slow | [-0.124, +0.104] | 0.58 | [-0.125, +0.116] | 0.59 | [1.08, 1.19] |
+| 8 | fast | [-0.140, +0.303] | 0.22 | [-0.112, +0.292] | 0.21 | [1.47, 1.65] |
+| 12 | full | [-0.067, +0.298] | 0.10 | [-0.009, +0.348] | 0.03 | [1.91, 2.17] |
+| 12 | slow | [-0.148, +0.095] | 0.63 | [-0.156, +0.106] | 0.63 | [1.09, 1.19] |
+| 12 | fast | [-0.033, +0.228] | 0.08 | [+0.008, +0.265] | 0.02 | [1.58, 1.77] |
+| 16 | full | [-0.022, +0.319] | 0.05 | [+0.059, +0.408] | 0.00 | [2.11, 2.39] |
+| 16 | slow | [-0.136, +0.136] | 0.48 | [-0.122, +0.142] | 0.36 | [1.12, 1.22] |
+| 16 | fast | [-0.017, +0.204] | 0.04 | [+0.031, +0.248] | 0.01 | [1.70, 1.91] |
+| 20 | full | [-0.106, +0.273] | 0.17 | [-0.020, +0.348] | 0.05 | [2.19, 2.49] |
+| 20 | slow | [-0.184, +0.157] | 0.54 | [-0.171, +0.177] | 0.42 | [1.14, 1.23] |
+| 20 | fast | [-0.037, +0.162] | 0.12 | [-0.013, +0.179] | 0.05 | [1.69, 1.92] |
+| 24 | full | [-0.191, +0.248] | 0.41 | [-0.131, +0.290] | 0.27 | [2.69, 3.05] |
+| 24 | slow | [-0.247, +0.138] | 0.72 | [-0.257, +0.120] | 0.72 | [1.19, 1.30] |
+| 24 | fast | [-0.071, +0.130] | 0.24 | [-0.057, +0.143] | 0.18 | [2.07, 2.37] |
+| 28 | full | [-0.228, +0.249] | 0.43 | [-0.187, +0.276] | 0.38 | [2.58, 2.96] |
+| 28 | slow | [-0.251, +0.139] | 0.68 | [-0.278, +0.133] | 0.74 | [1.18, 1.30] |
+| 28 | fast | [-0.066, +0.114] | 0.33 | [-0.052, +0.126] | 0.22 | [2.12, 2.44] |
+
+**All generated samples vs all 5,000 gold blocks** (descriptive; no matched floor): in `kernel_checks_metrics.json`
+under `k2.layers.<L>.all_samples`.
+
+![K-2 departure](figures/kernel_k2_bw_ratio.png)
 
 ## K-3. BW geometry across depth and training
 
-Not run. Optional; only if K-1 and K-2 are done and the Spark is idle.
+Queued on the Spark after K-2 (K-1 and K-2 done, the Spark otherwise idle). This section follows.
 
 ## Cost
 
 - **K-1:** ≈ 2.8 Spark-hours for 19 model-layers (42–44 min for each 5-layer seed-0 run, 17–18 min for each 2-layer
   seed run, about 10 min for `s0_init`).
-- **K-2:** estimated ≈ 0.5 h. **K-1 + K-2 ≈ 3.3 h,** under the 6-hour line.
+- **K-2:** 37 min (18 min of it recomputing E7's states), plus 18 min for amendment 2's bootstrap.
+- **K-1 + K-2 ≈ 3.7 Spark-hours,** under the 6-hour line.
