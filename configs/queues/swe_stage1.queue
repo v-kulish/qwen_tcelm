@@ -1,0 +1,23 @@
+# swe Stage 1 (docs/prereg/swe_stage1.md; addendum §3, pre-approved once §1's regression and the smokes pass):
+# A s0 -> B s0 -> A s1 -> A s2. Each: trunk to 0.8 x screen_25 (kept milestone), decay branch to screen_25, prune the
+# rolling checkpoints, evaluate the decayed export (scripts/swe_eval_h100.sh). Streams on the VM's boot disk (data/swe),
+# verified by sha256 (D-079).
+configs/train/swe/A128.yaml swe_A128_s0 train.stop_at_step=1891 train.init_seed=0
+configs/train/swe/screen_d25_A128.yaml swe_A128_s0_d25 --resume-from runs/swe_A128_s0/checkpoints/step_001891 run.branch_of=swe_A128_s0@1891
+@cmd eval_swe_A128_s0 scripts/swe_eval_h100.sh swe_A128_s0_d25
+@cmd prune_swe_A128_s0 scripts/p6_prune.sh swe_A128_s0 swe_A128_s0_d25
+# H100 throughput on B's streams before B starts (prereg §5; the streams finish uploading during A s0)
+configs/train/swe/tput_b128_0p5b.yaml swe_tput_b128_0p5b train.stop_at_step=50
+configs/train/swe/tput_b64_0p5b.yaml swe_tput_b64_0p5b train.stop_at_step=50
+configs/train/swe/B128.yaml swe_B128_s0 train.stop_at_step=2099 train.init_seed=0
+configs/train/swe/screen_d25_B128.yaml swe_B128_s0_d25 --resume-from runs/swe_B128_s0/checkpoints/step_002099 run.branch_of=swe_B128_s0@2099
+@cmd eval_swe_B128_s0 scripts/swe_eval_h100.sh swe_B128_s0_d25
+@cmd prune_swe_B128_s0 scripts/p6_prune.sh swe_B128_s0 swe_B128_s0_d25
+configs/train/swe/A128.yaml swe_A128_s1 train.stop_at_step=1891 train.init_seed=1
+configs/train/swe/screen_d25_A128.yaml swe_A128_s1_d25 --resume-from runs/swe_A128_s1/checkpoints/step_001891 run.branch_of=swe_A128_s1@1891
+@cmd eval_swe_A128_s1 scripts/swe_eval_h100.sh swe_A128_s1_d25
+@cmd prune_swe_A128_s1 scripts/p6_prune.sh swe_A128_s1 swe_A128_s1_d25
+configs/train/swe/A128.yaml swe_A128_s2 train.stop_at_step=1891 train.init_seed=2
+configs/train/swe/screen_d25_A128.yaml swe_A128_s2_d25 --resume-from runs/swe_A128_s2/checkpoints/step_001891 run.branch_of=swe_A128_s2@1891
+@cmd eval_swe_A128_s2 scripts/swe_eval_h100.sh swe_A128_s2_d25
+@cmd prune_swe_A128_s2 scripts/p6_prune.sh swe_A128_s2 swe_A128_s2_d25

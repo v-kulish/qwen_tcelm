@@ -1,0 +1,113 @@
+# Preregistration: swe Stage 1 (A × 3 seeds + B), the morphology-aware tokenizer at equal documents
+
+**Status:** committed before any Stage-1 run starts. Changes go in as dated amendments below.
+**Sources:**
+- `TASK_tcelm_swe_integration.md` §4;
+- the addendum of 2026-12-07 (§2 screen protocol, §3 Stage 1 pre-approved once §1's regression and the smokes pass,
+  §4 evaluation);
+- D-057 (single-seed policy);
+- `docs/methods_for_swe_llm.md`.
+
+**Data:** the release `swe-data-v1`; streams verified with `sha256sum -c` on the VM before use (D-079).
+
+## 1. Question
+
+Does tokenizer B (morphology-aware, B_128k) give a better model than tokenizer A (byte-level BPE, A_128k) when both
+have read the same documents? Model: 0.5B at 128k vocabulary (`configs/model/swe_0p5b_v128k.yaml`). Everything except
+the tokenizer and its stream is identical.
+
+## 2. Runs
+
+Order on the H100: A s0 → B s0 → A s1 → A s2. Each run is one trunk plus one decay branch.
+
+| Run | Config | Init seed | Trunk to (0.8 × s25) | Decay branch to (s25) |
+|---|---|---|---|---|
+| A s0 | `configs/train/swe/A128.yaml` + `screen_d25_A128.yaml` | 0 | step 1,891 | step 2,364 |
+| B s0 | `configs/train/swe/B128.yaml` + `screen_d25_B128.yaml` | 0 | step 2,099 | step 2,624 |
+| A s1, A s2 | as A s0, with `train.init_seed=1` / `2` | 1 / 2 | 1,891 | 2,364 |
+
+**Schedule:**
+- TCELM's baseline recipe: warmup 500, peak LR 4e-3, global batch 2^20 tokens.
+- The trunk runs at constant LR and keeps its step-0.8 × s25 checkpoint as a milestone, for reuse by a full 10B run
+  (Stage 3).
+- The branch decays 1−sqrt to 0 and ends at the stream's `screen_25` marker step.
+
+**Data parity:**
+- Both streams order the same documents.
+- At the marker's token offset, A and B have read the same 11,327,726,317 bytes. At the whole-step ends used here
+  (2,364 for A, 2,624 for B), the difference is about 1 MB (0.01%), which is reported.
+- No SAG: SAG rows start after 80% of the stream.
+- No metadata (`model.metadata` false).
+- Seeds 1–2 change only the init; the data order is the same.
+
+**In-training validation:** `val_small` every 250 steps. Its curve feeds the byte-equivalent TE.
+
+**Exports:** at each branch end (decayed). The export carries the stream's tokenizer.
+
+## 3. Primary metrics and verdict
+
+**Primary metrics:**
+- Per-document bpb (docval, `tcelm.eval.run docval`) of the decayed export, on the frozen `val` (overall) and `val_sv`
+  (Swedish). Full sets.
+- Exact token bytes from the stream's tokenizer. docval's tokenizer check must pass on the first 200 documents of each
+  set.
+
+**Comparator:** A's 3-seed mean at its screen end. Δ = B − mean(A); negative is better.
+
+**Threshold:** T_S = 2 × SD_S, the sample SD (ddof 1) of A's 3 seeds on set S, as the plan states.
+- **Open point for the planner (flagged in `docs/methods_for_swe_llm.md` §3):** TCELM's preregistered rule for 3
+  seeds was T_S = max(2 × SD_S, range of the 3 seeds), because an SD from 3 values is very uncertain.
+- If the planner amends this before B's verdict is computed, the amendment applies. Either way, both thresholds are
+  reported.
+
+**Verdict (D-057):**
+- **Candidate:** Δ ≤ −T on at least one primary set and Δ < +T on the other.
+- **Negative:** Δ ≥ +T on at least one set, and not a candidate.
+- **Neutral:** otherwise ("no effect at single-run resolution, ±T").
+
+**Also reported:**
+- Δ vs A s0 on paired documents, with a document-bootstrap CI (1,000 resamples);
+- B's place in A's seed range.
+
+## 4. Descriptive readouts (no verdict)
+
+**Bpb breakdowns:**
+- Per-language bpb: `val_{sv,da,nb,nn,is,de,en}`.
+- Old Swedish (`val_sv_old`, 36 documents) and Nynorsk: document-bootstrap CIs; never gated.
+- Per-genre bpb, with `dialogue` and `acad_hum` merged into `other`.
+
+**Byte-equivalent TE** (`tcelm.analysis.te_bytes`):
+- B's `val_small` trunk curve against A's 3-seed mean, with A's leave-one-out band.
+- Bytes from each stream's own `doc_meta.npz`.
+
+**Byte-position bpb** (`tcelm.analysis.doc_bpb sc <id> <export> --sets val val_sv`), next to the token-position bins.
+
+**Undertrained-token use:**
+- The share of `val` target tokens whose training count up to the screen end is below 100, from the stream's own
+  counts up to step s25.
+- The bpb on those tokens, per tokenizer.
+
+**Benchmarks:**
+- The Swedish task set (`src/tcelm/eval/swe_bench/`): zero- and 5-shot log-likelihood.
+- HF path. If HF and internal paths disagree on the A s0 export, the internal path is used.
+- Validated on A s0's export before any comparison (addendum §4).
+- No-regression rule: z < −2 per task against A's seeds; t on 2 df with one-sided p; the comparison count is stated.
+
+**Throughput:** tokens/s and bytes/s per arm.
+
+## 5. Budget and stopping
+
+**Measured on the H100** (`configs/train/swe/tput_*`, 2026-12-07):
+- 0.5B @ 128k: 91,150 tokens/s, 11.5 s/step.
+- A screen ≈ 2,364 × 11.5 s ≈ 7.6 h.
+- B screen ≈ 2,624 steps ≈ 8.4 h (B's own throughput run confirms this before B starts).
+- **Stage 1 ≈ 31 h of training plus ≈ 2 h of evaluation**, against the planner's estimate of ≈ 34 h plus evals.
+
+**Stop and report if:**
+- any training loss is non-finite;
+- a stream fails its checksum;
+- docval's tokenizer check fails.
+
+## 6. Amendments
+
+(none yet)
