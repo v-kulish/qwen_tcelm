@@ -1704,3 +1704,8 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - The control's will run on the H100 too.
   - Blocks 2 and 3 of the Spark's pending queue are dropped. Its gated-scoring and calibration lines moved to the H100
     queue, so the Spark keeps only the D-085 checks.
+- **Storage (D-083 standing approval):** A s2's final decayed checkpoint `swe_A128_s2_d25/step_002364` (22:21) and
+  its trunk `swe_A128_s2/step_001891` (22:32) are on the Spark.
+  - Every file's sha256 matched before deletion on the VM.
+  - `tcelm-fs` has 179 GiB free.
+  - A s2's export stays on the VM.
