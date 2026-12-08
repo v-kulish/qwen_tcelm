@@ -1,0 +1,25 @@
+{
+ "run": "swe_A128_s0_d25",
+ "train_dir": "data/swe/data/tokenized/A_128k/10B/train",
+ "tokens_checked": 2478833664,
+ "n": 8,
+ "sentences": 4823,
+ "sentences_ge8": 1847,
+ "sentences_short": 2976,
+ "hit_ge8": 3,
+ "hit_short": 52,
+ "pairs_with_any_hit": 39,
+ "by_phenomenon": {
+  "ART. NOUN AGR. INDEF.": 1,
+  "PARTICLE OBJ. ORDER": 8,
+  "ADJ. NOUN AGR. GEN.": 2,
+  "ADJ. NOUN AGR. DEF.": 18,
+  "ADJ. NOUN AGR. INDEF.": 2,
+  "ADJ. NOUN AGR. NUM. PL.": 2,
+  "ADJ. NOUN AGR. NUM. SG.": 2,
+  "V3 PP": 3,
+  "V3": 1
+ },
+ "examples_ge8": "3 sentences (not stored: evaluation data, no licence); all three begin with the common phrase 'Under 1990-talet'",
+ "seconds": 867.6
+}
