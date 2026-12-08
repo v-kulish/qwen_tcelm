@@ -1552,3 +1552,6 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - 12:45: `runs/swe_A128_s0_d25/checkpoints/step_002364` (final decayed, 6.7 GB) → Spark;
   - 12:55: `runs/swe_B128_s0_d25/checkpoints/step_002624` (final decayed, 6.7 GB) → Spark;
   - `tcelm-fs` has 60 GiB free, with A s1's decay branch writing.
+  - 14:13: `runs/swe_A128_s1_d25/checkpoints/step_002364` (final decayed) → Spark;
+  - 14:23: `runs/swe_A128_s1/checkpoints/step_001891` (trunk milestone; Stage 3 does not continue A s1) → Spark;
+  - `tcelm-fs` has 78 GiB free, with A s2's trunk writing.
