@@ -1,0 +1,3 @@
+val {'loss': 2.873739562356957, 'bpb': 0.9985325589293749, 'tokens': 22507940, 'bytes': 93453477, 'tokenizer_check': {'docs': 200, 'token_match': 200, 'bytes_match': 200}}
+val_sv {'loss': 2.8227912472817747, 'bpb': 0.9744787674786461, 'tokens': 17653641, 'bytes': 73776018, 'tokenizer_check': {'docs': 200, 'token_match': 200, 'bytes_match': 200}}
+wrote runs/_eval_swe/swe_B128_s0_d25/docval.json
