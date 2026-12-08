@@ -1668,6 +1668,6 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - A s2's H100 numbers enter the verdict only if the A s1 device check matches its Spark result item for item, or
     within differences that change no gated cell.
   - Otherwise A s2 (and the control) are re-scored on the Spark when its GPU is free, and those numbers are used.
-- **Cost:** about 30 min of H100 time before the control starts, so the control's eval moves from ≈ 00:20 to ≈ 01:00.
+- **Cost:** about 30 min of H100 time before the control starts; the control and its eval move back by as much.
 - **Stays on the Spark:** the compatibility check against d33a87e (its reference records are the Spark's), the two
   D-085 smokes, and the minimal-pair default reproduction.
