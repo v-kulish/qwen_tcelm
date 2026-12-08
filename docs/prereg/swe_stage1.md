@@ -236,3 +236,18 @@ identical to A. The replacement pools the noise across tasks and uses a strict p
 - **The planner's prediction,** written before the control is read and not part of any verdict:
   - B − A_control on `val_small` is about +0.003 to +0.010; the control matches or passes B.
   - Level would not surprise; B ahead by ≥ T would.
+
+*Data note (2026-12-08 12:45), before any minimal-pair output:*
+- **swe_blimp:** `swe_blimp_v1.csv` was fetched from `github.com/itsup/swe_blimp` (owner approved; sha256 c0eb7dc4…f287).
+  - The repository has no licence file; its README asks only for the citation.
+  - The file holds 2,600 pairs in 26 phenomena × 100, not the paper's 25 × 100.
+  - Category (i), agreement and definiteness, has 10 phenomena: double definiteness and the article- and
+    adjective-noun agreement sets.
+  - Category (ii) has the other 16. Without RESUMPTION 2 and EMBEDDED V3 OBJ., the read overall score covers 24
+    phenomena (2,400 pairs).
+- **DaLAJ pairs:** 2,054, from the Superlim DaLAJ-GED test file: each erroneous sentence with its error span replaced by
+  the correction.
+  - For insertions, the inserted word gets its spaces, and inserted punctuation attaches to the word on its left.
+- **ScaLA pairs:** not built. Our copy holds the corrupted sentences without the originals, which would need UD
+  Swedish-Talbanken.
+- **Code:** `src/tcelm/eval/minimal_pairs.py`.
