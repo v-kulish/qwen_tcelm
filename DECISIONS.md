@@ -1683,3 +1683,24 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
 - **Cost:** about 30 min of H100 time before the control starts; the control and its eval move back by as much.
 - **Stays on the Spark:** the compatibility check against d33a87e (its reference records are the Spark's), the two
   D-085 smokes, and the minimal-pair default reproduction.
+- **The first H100 entries, 22:09–22:26.** The queue was switched at 21:48 during A s2's eval; its loader check was
+  kept and docval reran.
+  - Run: A s2's job set, and A s1's export again for the device check.
+  - Timing: k = 0 in 4–5 min and k = 5 in about 7 min, against 4 and 22 min on the Spark.
+  - All outputs are at commit 417f56b with a clean tree. The control started at 22:26.
+- **Device check, A s1's export on the H100 against the Spark** (`reports/swe/device_check_A_s1.json`): not identical
+  item for item.
+  - Per-choice log-likelihoods differ by up to 0.56 nats. These are BF16 kernels on two GPUs.
+  - Items that flip correctness:
+    - 40 of 21,796 at k = 0 and 89 at k = 5;
+    - 1 of 2,600 swe_blimp pairs and 1 of 2,054 DaLAJ pairs.
+  - Task metrics move by at most 0.45 binomial SE (k = 5 DaLAJ GED, −0.005).
+- **Criterion (above): changes no gated cell. Met.** Swapping A s1's Spark numbers for its H100 numbers:
+  - leaves every cell's outcome the same under both rules;
+  - moves B's per-cell z by ≤ 0.07;
+  - moves the core-mean z by ≤ 0.015.
+- **Consequences:**
+  - A s2's H100 numbers enter the benchmark rule as the third seed.
+  - The control's will run on the H100 too.
+  - Blocks 2 and 3 of the Spark's pending queue are dropped. Its gated-scoring and calibration lines moved to the H100
+    queue, so the Spark keeps only the D-085 checks.

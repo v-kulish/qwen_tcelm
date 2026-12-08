@@ -1,0 +1,483 @@
+{
+ "run": "swe_A128_s1_d25",
+ "spark": "runs/_swe_bench/stage1",
+ "h100": "runs/_swe_bench/h100",
+ "bench": {
+  "k0": {
+   "swe_hellaswag": {
+    "metric": "acc_norm",
+    "n": 2000,
+    "spark": 0.3145,
+    "h100": 0.3165,
+    "diff": 0.0020000000000000018,
+    "diff_in_se": 0.19263311124380791,
+    "items_flipped": 8,
+    "dll_max": 0.385009765625,
+    "dll_median": 0.0413360595703125
+   },
+   "swe_goldenswag": {
+    "metric": "acc_norm",
+    "n": 1449,
+    "spark": 0.20013802622498275,
+    "h100": 0.20013802622498275,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.3828582763671875,
+    "dll_median": 0.05158233642578125
+   },
+   "swe_arc": {
+    "metric": "acc_norm",
+    "n": 1103,
+    "spark": 0.28014505893019037,
+    "h100": 0.28014505893019037,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.19583511352539062,
+    "dll_median": 0.02332305908203125
+   },
+   "swe_mmlu": {
+    "metric": "acc_norm",
+    "n": 2000,
+    "spark": 0.2555,
+    "h100": 0.2565,
+    "diff": 0.0010000000000000009,
+    "diff_in_se": 0.10253855537679246,
+    "items_flipped": 4,
+    "dll_max": 0.2880096435546875,
+    "dll_median": 0.023450851440429688
+   },
+   "swe_belebele": {
+    "metric": "acc_norm",
+    "n": 854,
+    "spark": 0.3149882903981265,
+    "h100": 0.3161592505854801,
+    "diff": 0.0011709601873536313,
+    "diff_in_se": 0.07366731859081631,
+    "items_flipped": 1,
+    "dll_max": 0.14419174194335938,
+    "dll_median": 0.019544363021850586
+   },
+   "swe_winogrande": {
+    "metric": "acc",
+    "n": 1121,
+    "spark": 0.5298840321141838,
+    "h100": 0.5263157894736842,
+    "diff": -0.003568242640499597,
+    "diff_in_se": -0.23936699489554994,
+    "items_flipped": 16,
+    "dll_max": 0.16863250732421875,
+    "dll_median": 0.01414346694946289
+   },
+   "swe_scala": {
+    "metric": "acc_norm",
+    "n": 1948,
+    "spark": 0.5005133470225873,
+    "h100": 0.5005133470225873,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.07781219482421875,
+    "dll_median": 0.009207487106323242
+   },
+   "swe_swerec": {
+    "metric": "acc_norm",
+    "n": 2000,
+    "spark": 0.514,
+    "h100": 0.5155,
+    "diff": 0.0014999999999999458,
+    "diff_in_se": 0.13421670191331456,
+    "items_flipped": 3,
+    "dll_max": 0.09155082702636719,
+    "dll_median": 0.012628555297851562
+   },
+   "swe_skolprov": {
+    "metric": "acc_norm",
+    "n": 494,
+    "spark": 0.25708502024291496,
+    "h100": 0.25708502024291496,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 2,
+    "dll_max": 0.2811088562011719,
+    "dll_median": 0.022922515869140625
+   },
+   "swe_swedish_facts": {
+    "metric": "acc_norm",
+    "n": 1222,
+    "spark": 0.4509001636661211,
+    "h100": 0.4509001636661211,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 2,
+    "dll_max": 0.14841461181640625,
+    "dll_median": 0.01477658748626709
+   },
+   "swe_gerlangmod": {
+    "metric": "acc_norm",
+    "n": 2000,
+    "spark": 0.9845,
+    "h100": 0.9845,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.3660888671875,
+    "dll_median": 0.022369384765625
+   },
+   "swe_swenli": {
+    "metric": "acc_norm",
+    "n": 288,
+    "spark": 0.2916666666666667,
+    "h100": 0.2916666666666667,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.07438182830810547,
+    "dll_median": 0.011456489562988281
+   },
+   "swe_swesat_synonyms": {
+    "metric": "acc_norm",
+    "n": 703,
+    "spark": 0.3712660028449502,
+    "h100": 0.3741109530583215,
+    "diff": 0.002844950213371278,
+    "diff_in_se": 0.1561263727041034,
+    "items_flipped": 2,
+    "dll_max": 0.1362457275390625,
+    "dll_median": 0.013875961303710938
+   },
+   "swe_dalaj_ged": {
+    "metric": "acc_norm",
+    "n": 2000,
+    "spark": 0.49,
+    "h100": 0.49,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.08237695693969727,
+    "dll_median": 0.009011268615722656
+   },
+   "swe_swefaq": {
+    "metric": "acc_norm",
+    "n": 99,
+    "spark": 0.18181818181818182,
+    "h100": 0.18181818181818182,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.558990478515625,
+    "dll_median": 0.05207061767578125
+   },
+   "swe_argumentation": {
+    "metric": "acc_norm",
+    "n": 1012,
+    "spark": 0.4318181818181818,
+    "h100": 0.4318181818181818,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.10252857208251953,
+    "dll_median": 0.011692047119140625
+   },
+   "swe_swewic": {
+    "metric": "acc_norm",
+    "n": 950,
+    "spark": 0.5021052631578947,
+    "h100": 0.5021052631578947,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.09353446960449219,
+    "dll_median": 0.014632225036621094
+   },
+   "swe_swewinogender": {
+    "metric": "acc_norm",
+    "n": 294,
+    "spark": 0.5612244897959183,
+    "h100": 0.5612244897959183,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 2,
+    "dll_max": 0.11658477783203125,
+    "dll_median": 0.016091346740722656
+   },
+   "swe_swesat10_ord": {
+    "metric": "acc_norm",
+    "n": 109,
+    "spark": 0.41284403669724773,
+    "h100": 0.41284403669724773,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.0833892822265625,
+    "dll_median": 0.014036178588867188
+   },
+   "swe_hp_mek": {
+    "metric": "acc_norm",
+    "n": 150,
+    "spark": 0.8333333333333334,
+    "h100": 0.8333333333333334,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.2907867431640625,
+    "dll_median": 0.04132843017578125
+   }
+  },
+  "k5": {
+   "swe_hellaswag": {
+    "metric": "acc_norm",
+    "n": 2000,
+    "spark": 0.312,
+    "h100": 0.313,
+    "diff": 0.0010000000000000009,
+    "diff_in_se": 0.09652581599987888,
+    "items_flipped": 2,
+    "dll_max": 0.3746337890625,
+    "dll_median": 0.047183990478515625
+   },
+   "swe_goldenswag": {
+    "metric": "acc_norm",
+    "n": 1449,
+    "spark": 0.19944789510006902,
+    "h100": 0.19875776397515527,
+    "diff": -0.0006901311249137565,
+    "diff_in_se": -0.06574402313499134,
+    "items_flipped": 1,
+    "dll_max": 0.4043731689453125,
+    "dll_median": 0.05442047119140625
+   },
+   "swe_arc": {
+    "metric": "acc_norm",
+    "n": 1103,
+    "spark": 0.25929283771532186,
+    "h100": 0.2601994560290118,
+    "diff": 0.0009066183136899331,
+    "diff_in_se": 0.06870584912932665,
+    "items_flipped": 1,
+    "dll_max": 0.19751358032226562,
+    "dll_median": 0.024728775024414062
+   },
+   "swe_mmlu": {
+    "metric": "acc_norm",
+    "n": 2000,
+    "spark": 0.249,
+    "h100": 0.2485,
+    "diff": -0.0005000000000000004,
+    "diff_in_se": -0.05170890725879712,
+    "items_flipped": 1,
+    "dll_max": 0.28890228271484375,
+    "dll_median": 0.024761199951171875
+   },
+   "swe_belebele": {
+    "metric": "acc_norm",
+    "n": 854,
+    "spark": 0.3149882903981265,
+    "h100": 0.3161592505854801,
+    "diff": 0.0011709601873536313,
+    "diff_in_se": 0.07366731859081631,
+    "items_flipped": 1,
+    "dll_max": 0.1836528778076172,
+    "dll_median": 0.020004749298095703
+   },
+   "swe_winogrande": {
+    "metric": "acc",
+    "n": 1121,
+    "spark": 0.5272078501338091,
+    "h100": 0.5325602140945584,
+    "diff": 0.00535236396074934,
+    "diff_in_se": 0.35894043222468486,
+    "items_flipped": 20,
+    "dll_max": 0.1578521728515625,
+    "dll_median": 0.01938486099243164
+   },
+   "swe_scala": {
+    "metric": "acc_norm",
+    "n": 1948,
+    "spark": 0.5025667351129364,
+    "h100": 0.5025667351129364,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 14,
+    "dll_max": 0.10062360763549805,
+    "dll_median": 0.007081747055053711
+   },
+   "swe_swerec": {
+    "metric": "acc_norm",
+    "n": 2000,
+    "spark": 0.5005,
+    "h100": 0.5005,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 10,
+    "dll_max": 0.09910893440246582,
+    "dll_median": 0.010213196277618408
+   },
+   "swe_skolprov": {
+    "metric": "acc_norm",
+    "n": 494,
+    "spark": 0.25708502024291496,
+    "h100": 0.2591093117408907,
+    "diff": 0.0020242914979757276,
+    "diff_in_se": 0.10295052883962603,
+    "items_flipped": 1,
+    "dll_max": 0.30316162109375,
+    "dll_median": 0.025149822235107422
+   },
+   "swe_swedish_facts": {
+    "metric": "acc_norm",
+    "n": 1222,
+    "spark": 0.4844517184942717,
+    "h100": 0.48527004909983634,
+    "diff": 0.0008183306055646322,
+    "diff_in_se": 0.05724063920407117,
+    "items_flipped": 3,
+    "dll_max": 0.20209121704101562,
+    "dll_median": 0.015357017517089844
+   },
+   "swe_gerlangmod": {
+    "metric": "acc_norm",
+    "n": 2000,
+    "spark": 0.983,
+    "h100": 0.9835,
+    "diff": 0.000500000000000056,
+    "diff_in_se": 0.17297517655684508,
+    "items_flipped": 3,
+    "dll_max": 0.496826171875,
+    "dll_median": 0.0475616455078125
+   },
+   "swe_swenli": {
+    "metric": "acc_norm",
+    "n": 288,
+    "spark": 0.4131944444444444,
+    "h100": 0.4131944444444444,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.15764784812927246,
+    "dll_median": 0.014313071966171265
+   },
+   "swe_swesat_synonyms": {
+    "metric": "acc_norm",
+    "n": 703,
+    "spark": 0.31152204836415365,
+    "h100": 0.31152204836415365,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.12446975708007812,
+    "dll_median": 0.012021064758300781
+   },
+   "swe_dalaj_ged": {
+    "metric": "acc_norm",
+    "n": 2000,
+    "spark": 0.4915,
+    "h100": 0.4865,
+    "diff": -0.0050000000000000044,
+    "diff_in_se": -0.4472782318747798,
+    "items_flipped": 18,
+    "dll_max": 0.0678400993347168,
+    "dll_median": 0.0072425901889801025
+   },
+   "swe_swefaq": {
+    "metric": "acc_norm",
+    "n": 99,
+    "spark": 0.09090909090909091,
+    "h100": 0.09090909090909091,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.419403076171875,
+    "dll_median": 0.05821990966796875
+   },
+   "swe_argumentation": {
+    "metric": "acc_norm",
+    "n": 1012,
+    "spark": 0.33893280632411066,
+    "h100": 0.3359683794466403,
+    "diff": -0.0029644268774703386,
+    "diff_in_se": -0.19922846647404432,
+    "items_flipped": 7,
+    "dll_max": 0.15123939514160156,
+    "dll_median": 0.016267046332359314
+   },
+   "swe_swewic": {
+    "metric": "acc_norm",
+    "n": 950,
+    "spark": 0.5336842105263158,
+    "h100": 0.5347368421052632,
+    "diff": 0.001052631578947416,
+    "diff_in_se": 0.0650363200902904,
+    "items_flipped": 5,
+    "dll_max": 0.07122206687927246,
+    "dll_median": 0.00594426691532135
+   },
+   "swe_swewinogender": {
+    "metric": "acc_norm",
+    "n": 294,
+    "spark": 0.5238095238095238,
+    "h100": 0.5306122448979592,
+    "diff": 0.006802721088435382,
+    "diff_in_se": 0.23354968324845715,
+    "items_flipped": 2,
+    "dll_max": 0.15311050415039062,
+    "dll_median": 0.026531219482421875
+   },
+   "swe_swesat10_ord": {
+    "metric": "acc_norm",
+    "n": 109,
+    "spark": 0.3577981651376147,
+    "h100": 0.3577981651376147,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.07812309265136719,
+    "dll_median": 0.010066986083984375
+   },
+   "swe_hp_mek": {
+    "metric": "acc_norm",
+    "n": 150,
+    "spark": 0.8266666666666667,
+    "h100": 0.8266666666666667,
+    "diff": 0.0,
+    "diff_in_se": 0.0,
+    "items_flipped": 0,
+    "dll_max": 0.3402862548828125,
+    "dll_median": 0.0655670166015625
+   }
+  }
+ },
+ "pairs": {
+  "swe_blimp": {
+   "n": 2600,
+   "spark": 0.8209615384615384,
+   "h100": 0.8205769230769231,
+   "pairs_flipped": 1,
+   "dlp_max": 0.1318652629852295,
+   "dlp_median": 0.0
+  },
+  "dalaj_pairs": {
+   "n": 2054,
+   "spark": 0.8943524829600779,
+   "h100": 0.8948393378773125,
+   "pairs_flipped": 1,
+   "dlp_max": 0.3224591314792633,
+   "dlp_median": 0.01147885899990797
+  }
+ },
+ "summary_k0": {
+  "tasks": 20,
+  "items_flipped": 40,
+  "items": 21796,
+  "max_abs_diff_in_se": 0.23936699489554994,
+  "dll_max": 0.558990478515625
+ },
+ "summary_k5": {
+  "tasks": 20,
+  "items_flipped": 89,
+  "items": 21796,
+  "max_abs_diff_in_se": 0.4472782318747798,
+  "dll_max": 0.496826171875
+ }
+}
