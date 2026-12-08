@@ -1,0 +1,21 @@
+# swe Stage 2 DRAFT (prepared 2026-12-08, D-084). Not deployed: Stage 2 waits for the verdict report and the owner's
+# design decision (seeds per arm, arm order). Order as the costed plan: A-cap, B-cap, B64, C (C on B; on B-cap if
+# B-cap beats B: D-027). One seed per arm here; a second seed is a copy of each block with train.init_seed=1 and _s1
+# names. Needs first: the code synced from a clean tree (D-085 fixes), the A-cap / B-cap screen regions and eval sets
+# uploaded (partial-stream test passed), and the queue restarted with set-queue.
+configs/train/swe/Acap128.yaml swe_Acap128_s0 train.stop_at_step=2035 train.init_seed=0
+configs/train/swe/screen_d25_Acap128.yaml swe_Acap128_s0_d25 --resume-from runs/swe_Acap128_s0/checkpoints/step_002035 run.branch_of=swe_Acap128_s0@2035
+@cmd eval_swe_Acap128_s0 scripts/swe_eval_h100.sh swe_Acap128_s0_d25
+@cmd prune_swe_Acap128_s0 scripts/p6_prune.sh swe_Acap128_s0 swe_Acap128_s0_d25
+configs/train/swe/Bcap128.yaml swe_Bcap128_s0 train.stop_at_step=2252 train.init_seed=0
+configs/train/swe/screen_d25_Bcap128.yaml swe_Bcap128_s0_d25 --resume-from runs/swe_Bcap128_s0/checkpoints/step_002252 run.branch_of=swe_Bcap128_s0@2252
+@cmd eval_swe_Bcap128_s0 scripts/swe_eval_h100.sh swe_Bcap128_s0_d25
+@cmd prune_swe_Bcap128_s0 scripts/p6_prune.sh swe_Bcap128_s0 swe_Bcap128_s0_d25
+configs/train/swe/B64.yaml swe_B64_s0 train.stop_at_step=2179 train.init_seed=0
+configs/train/swe/screen_d25_B64.yaml swe_B64_s0_d25 --resume-from runs/swe_B64_s0/checkpoints/step_002179 run.branch_of=swe_B64_s0@2179
+@cmd eval_swe_B64_s0 scripts/swe_eval_h100.sh swe_B64_s0_d25
+@cmd prune_swe_B64_s0 scripts/p6_prune.sh swe_B64_s0 swe_B64_s0_d25
+configs/train/swe/C_B128.yaml swe_C_B128_s0 train.stop_at_step=2099 train.init_seed=0
+configs/train/swe/screen_d25_C_B128.yaml swe_C_B128_s0_d25 --resume-from runs/swe_C_B128_s0/checkpoints/step_002099 run.branch_of=swe_C_B128_s0@2099
+@cmd eval_swe_C_B128_s0 scripts/swe_eval_h100.sh swe_C_B128_s0_d25
+@cmd prune_swe_C_B128_s0 scripts/p6_prune.sh swe_C_B128_s0 swe_C_B128_s0_d25

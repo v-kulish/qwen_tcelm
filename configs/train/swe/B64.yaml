@@ -1,0 +1,19 @@
+# swe Stage 2 arm B64 (prepared 2026-12-08, D-084; not launched: Stage 2 waits for the owner's design decision):
+# stream B_64k/10B, model swe_0p5b_v64k. Full 10B schedule (decay at the stream's own decay marker, step 8715; the
+# stream's total 10897 steps); a screen stops this trunk at 0.8 x screen_25 = step 2179 (a kept milestone) and branches
+# screen_d25_B64.yaml to screen_25 = step 2724. Seeds: train.init_seed and run.name on the queue line (same data
+# order). Launched on the D-085 code, with train.log_doc_masked_flops on (logging only).
+include: [../baseline.yaml, ../../model/swe_0p5b_v64k.yaml]
+run: {name: swe_B64_s0, out_dir: runs}
+data:
+  train_dir: data/swe/data/tokenized/B_64k/10B/train
+  val_dir: data/swe/frozen/eval/B_64k
+  manifest: data/swe/data/tokenized/B_64k/10B/manifest.json
+  tokenizer: swe:B_64k
+  val_sets: [val_small]
+train:
+  total_steps: 10897
+  decay_start: 8715
+  ckpt_milestones: [2179]
+  export_every_tokens: 0.0
+  log_doc_masked_flops: true

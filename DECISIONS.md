@@ -1589,3 +1589,56 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
 - **[owner] Spark GPU:** another project is using the Spark GPU. Every GPU job of this project on the Spark waits for
   the owner's go-ahead, including A s2's and the control's benchmarks, the minimal-pair re-scores, the calibrated
   score and the two smokes.
+
+### D-085 External code audit: the fix series (2026-12-08 18:20–19:00; owner's instruction via the planner's answers §5)
+- **Rule:** fix and smoke-test, re-run nothing earlier (R1 included). New behaviour sits behind flags that are off for
+  every existing config. Each bug was confirmed before its fix (a0082a1).
+- **The eight items:**
+  1. MFU accounting.
+     - (a) Confirmed: "NVIDIA H100 PCIe" matched the SXM key. Fixed with a longest-prefix match. Every device the runs
+       used (GB10, H100 80GB HBM3) resolves as before.
+     - (b) Confirmed: attention FLOPs assumed unmasked context. `train.log_doc_masked_flops` adds
+       `flops_per_token_doc_masked` and `mfu_doc_masked` from the stream's document-masked mean context (16 steps'
+       sequences). The old fields are unchanged.
+  2. Confirmed: auxiliary heads were trained but neither clipped nor counted in `grad_norm`.
+     - `train.clip_aux` clips them with the backbone.
+     - `grad_norm_aux` is logged whenever auxiliary heads exist. `scripts/compat_check.py` lists it as a documented added
+       field; every field the old code logs must still be identical, and any other new field fails the check.
+  3. Confirmed: R2-A's `linear_scan` bmm ran in BF16 under the outer autocast. The R2-A kwarg `fp32_scan` turns
+     autocast off for the scan (≤ 1e-6 of float64; off = bit-identical).
+  4. Confirmed: H6's masked `in_proj_a` rows get no gradient but AdamW's decay. `model.slow_heads.no_decay_masked`
+     restores them after each step (bit-identical).
+  5. Minimal pairs: `--prefix` and `--end pair`, Stage 2's gated scoring (prereg amendment 3).
+     - The defaults build the registered token ids for all 27,924 strings under A_128k and B_128k.
+     - The GPU reproduction of the Stage-1 numbers is pending the owner's go-ahead.
+  6. R1 reader toolkit (the tracked source is `scripts/r1_build_reader.py`; `r1_reader/toolkit.py` is gitignored and was
+     refreshed from it).
+     - The missing final norm before the unembedding is confirmed: top-1 tokens agreed with the model's 83% of the time,
+       100% after the fix.
+     - The norm-order part does not change q / k: scale-then-RMS differs from RMS-then-scale by a per-row scalar, which
+       q_norm / k_norm cancel. It does change the scale of v. The code now follows the model's order.
+     - Tested on a TCELM baseline export; q / k / v / logits match the forward to ≤ 1e-4. `r1_truth/` was not opened.
+  7. Confirmed: TCELM docval counted 327 partial-UTF-8 tokens as U+FFFD.
+     - `--exact-bytes` for docval and `doc_bpb`. Its totals equal `doc_nbytes` on `val_fwe_clean`.
+     - A footnote in `TCELM_results` §1.2: bytes +0.064%, absolute bpb ≈ 0.0006 low, deltas and TE unaffected.
+  8. A launch guard in the trainer.
+     - It refuses tracked changes, or untracked files under `src/` or `configs/train/`, unless `--allow-dirty` (or
+       `TCELM_ALLOW_DIRTY=1`, which the tests set).
+     - When allowed, it writes `git_diff.patch` and `untracked.txt` into the run directory.
+- **Records only:**
+  - H3's realized trunk dose is already in `E2_final.md` §2.2: 0.029, 26% of D*, the logged `ctrl/d_hat` mean over
+    steps 500–1,900. The audit's 0.031 (≈ 28%) does not reproduce from the logs, so no change.
+  - The micro-batch against global-batch dose is D-053.
+- **CPU tests:** 184 pass with the GPU hidden. The one failure, `test_a5_probe_pipeline`, requests a CUDA generator
+  without the gpu marker, so it fails whenever the GPU is hidden; it is not related to this series.
+- **Pending the owner's Spark-GPU go-ahead (another project is using the GPU):**
+  - the full compatibility check against d33a87e (20 training configs, exports and evals; 32 comparisons);
+  - the two 20-step GPU smokes (an E2 auxiliary-loss config with `clip_aux` and `fp32_scan` on; the swe 0.5B config);
+  - the minimal-pair default reproduction.
+- **Nothing is synced to the VM** until Stage 1 (and B s1, if it runs) is done.
+- **Stage 2 prepared, not launched (D-084):**
+  - configs for A-cap, B-cap, B64 and C (C: metadata zeroed after step 2,362, the screen's final 10%), with
+    `log_doc_masked_flops` on;
+  - a draft queue, `configs/queues/swe_stage2.queue.draft`;
+  - `tests/test_partial_stream.py`: the first 27 / 30 shards of A-cap / B-cap reproduce the full streams' batches at
+    the screen's first step, milestone and last step, and a run needing more fails at start.

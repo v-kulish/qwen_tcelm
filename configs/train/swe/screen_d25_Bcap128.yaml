@@ -1,0 +1,11 @@
+# Screen decay branch for Stage-2 arm Bcap128: resume the trunk's step-2252 checkpoint, decay (1-sqrt to 0) over steps
+# 2252..2816, ending at the stream's screen_25 marker step (data parity with Stage 1: the same documents, to within a step).
+#   queue: configs/train/swe/screen_d25_Bcap128.yaml swe_Bcap128_s<k>_d25 --resume-from runs/swe_Bcap128_s<k>/checkpoints/step_002252 run.branch_of=swe_Bcap128_s<k>@2252
+include: [Bcap128.yaml]
+run: {name: swe_Bcap128_s0_d25, branch_of: swe_Bcap128_s0@2252}
+train:
+  total_steps: 2816
+  decay_start: 2252
+  ckpt_milestones: []
+  ckpt_every: 250
+  export_final: true

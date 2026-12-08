@@ -1,0 +1,12 @@
+# Screen decay branch for Stage-2 arm C_B128: resume the trunk's step-2099 checkpoint, decay (1-sqrt to 0) over steps
+# 2099..2624, ending at the stream's screen_25 marker step (data parity with Stage 1: the same documents, to within a step).
+#   queue: configs/train/swe/screen_d25_C_B128.yaml swe_C_B128_s<k>_d25 --resume-from runs/swe_C_B128_s<k>/checkpoints/step_002099 run.branch_of=swe_C_B128_s<k>@2099
+include: [C_B128.yaml]
+run: {name: swe_C_B128_s0_d25, branch_of: swe_C_B128_s0@2099}
+train:
+  total_steps: 2624
+  decay_start: 2099
+  ckpt_milestones: []
+  ckpt_every: 250
+  export_final: true
+  meta_zero_after: 2362  # C: the screen's untagged final 10% (stage plan, HS-3), as the stream's own cooldown in 10B
