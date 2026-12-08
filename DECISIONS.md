@@ -1642,3 +1642,32 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - a draft queue, `configs/queues/swe_stage2.queue.draft`;
   - `tests/test_partial_stream.py`: the first 27 / 30 shards of A-cap / B-cap reproduce the full streams' batches at
     the screen's first step, milestone and last step, and a run needing more fails at start.
+
+### D-086 swe benchmarks on the H100 while the Spark GPU is busy (2026-12-08 20:30–20:50; owner)
+- **Owner, 20:30:** "you can maybe run those jobs on H100 after A s2 eval". The Spark GPU is in use by another project
+  until tonight (D-084).
+- **Where the code runs:** a separate eval checkout on the VM, `/mnt/tcelm/evalcode`, at this branch's commits.
+  - The training tree `/mnt/tcelm/repo` stays at f587e35 with a clean `git status`, so the control trains on Stage 1's
+    code, as D-085 requires.
+  - The benchmark data (`data/swe_bench`, the DaLAJ test parquet) is copied into the checkout's gitignored `data/`; it
+    stays on our own machines.
+  - Job script: `scripts/swe_bench_h100.sh`. Its commands and settings are the Spark's: batch 16, float32 log-softmax,
+    per-item output.
+- **Queue:** Stage 1's queue with extra `@cmd` entries, at `runs/_queues/swe_stage1.queue` (gitignored, so the tree
+  stays clean; same queue name, so every finished marker carries over). Loaded with `set-queue` during A s2's eval,
+  which is resumable, so no training run is interrupted.
+  - After A s2's prune, before the control:
+    - A s2: k = 0 and k = 5 benchmarks; minimal pairs under the registered, end-token and gated scorings; the
+      calibrated k = 0 score.
+    - A s1's export re-run on the H100 (k = 0, k = 5, minimal pairs) as a device check against its Spark results.
+  - After the control's prune:
+    - the control's job set;
+    - the gated scoring and the calibrated score for A s0, A s1 and B s0.
+  - A failure is recorded in `runs/_swe_bench/h100/FAILED_<name>` and does not stop the queue.
+- **Device rule:** A s0, A s1 and B s0 were scored on the Spark (GB10).
+  - A s2's H100 numbers enter the verdict only if the A s1 device check matches its Spark result item for item, or
+    within differences that change no gated cell.
+  - Otherwise A s2 (and the control) are re-scored on the Spark when its GPU is free, and those numbers are used.
+- **Cost:** about 30 min of H100 time before the control starts, so the control's eval moves from ≈ 00:20 to ≈ 01:00.
+- **Stays on the Spark:** the compatibility check against d33a87e (its reference records are the Spark's), the two
+  D-085 smokes, and the minimal-pair default reproduction.
