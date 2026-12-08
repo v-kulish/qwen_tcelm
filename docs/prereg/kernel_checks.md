@@ -366,3 +366,18 @@ validation; one final RFF pass per distinct chosen γ_ker; 36 MLP fits), ≈ 3 S
     by chance about one time in three per measure, D-074, so isolated exceedances are not read). At 1B (one seed),
     differences are listed relative to the baseline's split-half floor at that layer.
 - **Cost:** ≈ 1–2 min per model, 9 models.
+
+### Amendment 4 (2026-12-08 05:00, post hoc: after K-1′'s output; descriptive only): the linear increment at every γ
+
+- **Why.**
+  - K-1′'s rule compares each family's increment with Δ_lin at the family's own validation-chosen γ (planner §3: γ
+    chosen separately for m and μφ). The checklist rule adopted from the planner's §2 states bounds "at matched γ".
+  - At k = 8 the two families' choices are near-ties: the validation R² at γ = 0.5 and γ = 0.8 differ by ≤ 0.0003 for
+    both. Δ_lin(8) is 0.0001–0.0003 where 0.5 wins (L24) and 0.0012–0.0013 where 0.8 wins (L28).
+  - The 1.5 × Δ_lin(8) bound failed for the RFF at 5 model-layers; at 4 of them γ_ker = 0.8 while γ_lin = 0.5.
+- **What.** K-1′'s linear pass, unchanged (same data, positions, targets, moments and ridge path), re-run at all 15
+  model-layers, keeping the test R² of m_γ and of [z; m_γ] at all six γ of N7's grid for every target
+  (`k1plin` → `k1p_lin_L<l>.json`). Reported: Δ_lin(k; γ) at every γ, and each nonlinear increment next to Δ_lin at the
+  same γ. The re-run's values at γ_lin must equal K-1′'s Δ_lin (a check that the pass is the same).
+- **What it does not change.** K-1′'s verdict is the pre-registered rule's, computed as written (Amendment 3). This
+  table is descriptive. Cost ≈ 1 min per model-layer.
