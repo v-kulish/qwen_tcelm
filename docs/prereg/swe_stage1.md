@@ -270,10 +270,10 @@ scoring.*
 - **For Stage 2's gated swe_blimp cell, the scoring needs the planner's decision before any Stage-2 output.** The
   proposal is `--end eos`. The registered Stage-1 scoring is not changed here.
 
-*Addition to the post-hoc note (2026-12-08 18:40; planner's answers `TASK_answers_2026-12-08_eve.md` §1):* the
+*Addition to the post-hoc note (2026-12-08 18:03; planner's answers `TASK_answers_2026-12-08_eve.md` §1):* the
 registered scoring (summed log-probability with no end term) was the planner's specification (noon answers §B3d).
 
-### Amendment 3 (2026-12-08 18:40; planner's answers `TASK_answers_2026-12-08_eve.md` §3a, §3b; owner). Committed before any of A s2's benchmark or minimal-pair output exists.
+### Amendment 3 (2026-12-08 18:03; planner's answers `TASK_answers_2026-12-08_eve.md` §3a, §3b; owner). Committed before any of A s2's benchmark or minimal-pair output exists.
 
 **State at commit:**
 - A s2 is in its trunk (step ≈ 1,300 of 1,891). It has no export and no benchmark output.
