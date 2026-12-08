@@ -1,10 +1,14 @@
-# Kernel checks: K-1, K-1b, K-2, K-3
+# Kernel checks: K-1, K-1b, K-2, K-3, K-1′ and the K-3 fingerprints
 
-- **Task:** the planner's `TASK_kernel_checks_2026-12-07.md`.
-- **Preregistration:** `docs/prereg/kernel_checks.md`, with Amendment 1 (per-block feature scaling; the RFF test),
-  both committed before any analysis output.
+- **Task:** the planner's `TASK_kernel_checks_2026-12-07.md`; K-1′ and the fingerprints from its answers,
+  `TASK_answers_kernel_checks_2026-12-08.md` §3–§4.
+- **Preregistration:** `docs/prereg/kernel_checks.md`.
+  - Amendment 1 (per-block feature scaling; the RFF test): committed before any analysis output.
+  - Amendment 2 (K-2's bootstrap): post hoc, descriptive.
+  - Amendment 3 (K-1′ and the fingerprints): committed before their output.
+  - Amendment 4 (K-1′'s linear increment at every γ): post hoc, descriptive.
 - **Code:** `src/tcelm/analysis/kernel.py`, `src/tcelm/analysis/kernel_checks.py`, `scripts/kernel_checks_report.py`;
-  CPU tests `tests/test_kernel.py` (11 pass).
+  CPU tests `tests/test_kernel.py` (14 pass).
 - **Outputs:** `reports/kernel_checks_metrics.json`, `reports/figures/kernel_*.png`. Raw stage outputs stay in
   `analysis_cache/kernel/` (not in git).
 - **Machine:** the Spark, through the shared queue, below the swe Stage-1 jobs.
@@ -15,6 +19,8 @@
 | K-1b | G(k) ≥ 0.01 for some k ≥ 4 at L24 or L28, in all five seeds | **no kernel history gain** |
 | K-2 | descriptive (departure layer = first layer > 3 × floor) | **no departure layer**; generated ≈ floor (1.00–1.13 ×) |
 | K-3 | descriptive, optional | attention blocks move the state distribution most; training shifts more than it reshapes as it goes on |
+| K-1′ | Amendment 3: nonlinear increments ≤ 0.005 and ≤ 1.5 × Δ_lin (shallow), or ≥ 0.005 and ≥ 3 × Δ_lin (lookahead), k = 4, 8 | **inconclusive** (no nonlinear lookahead; the k = 8 ratio bound fails at 5 cells, all ≤ 0.0008; 1 at matched γ) |
+| K-3 fingerprints | descriptive (Amendment 3) | S1's final step is 5.4 × larger, not smaller; H4 and H6 inside the seed band, each with one structured departure |
 
 ---
 
@@ -371,6 +377,289 @@ under `k2.layers.<L>.all_samples`.
 
 ![K-3 depth](figures/kernel_k3_depth.png)
 
+## K-1′. Lookahead in A1's setting, with two nonlinear readouts (Amendment 3)
+
+**Question** (planner §3). The consolidated report will say that lookahead is one token deep, for nonlinear readouts
+too. Does that hold in A1's own setting (residual targets, γ chosen on validation)? And does it hold with a second
+nonlinear family, since K-1's random-feature readout chose its widest bandwidth and is close to linear?
+
+**Set-up** (Amendment 3; data, positions and coordinates as in K-1):
+- **Model-layers (15):** `s0_2.5B_d` and `s0_10B_d` at L20, L24 and L28; seeds 1–4 (2.5B) at L24 and L28; `s0_init`
+  at L28.
+- **Targets:**
+  - A1's residual targets e_{t+k} = z_{t+k} − μ_doc for k ∈ {1, 4, 8};
+  - the block target (the mean of the next 16 states minus m_t at γ = 0.95, fixed);
+  - shuffled-document versions of each.
+- **History:** γ per target, chosen on validation from N7's grid {0.5, 0.8, 0.9, 0.95, 0.98, 0.99}, separately for the
+  linear history m (γ_lin) and the kernel history μφ (γ_ker). The MLP uses γ_lin.
+- **Readouts:**
+  - (i) linear ridge;
+  - (ii) RFF at K-1's σ (2 × σ_med), D = 8,192;
+  - (iii) MLP on [z_t; m_t]: hidden width 1,024, GELU; AdamW; early stopping on the validation documents; 3 restarts,
+    the best on validation reported.
+- **Measure:** the state's increment over the history, Δ_F(k) = R²_F(state + history) − R²_F(history alone), on test
+  documents.
+- **Run:** 15 model-layers in 2.8 Spark-hours: ≈ 11 min each, of which ≈ 9 min RFF and ≈ 2 min MLP.
+
+### Rule (pre-registered)
+
+k = 4 and k = 8; decision layers 20, 24 and 28.
+- **"Shallow, confirmed for nonlinear readouts":** for the RFF and the MLP, at every tested model-layer,
+  Δ_F(k) ≤ 0.005 **and** Δ_F(k) ≤ 1.5 × Δ_lin(k).
+- **"Nonlinear lookahead":** for some family, some k and some layer, Δ_F(k) ≥ 0.005 **and** Δ_F(k) ≥ 3 × Δ_lin(k), in
+  every 2.5B seed tested at that layer.
+- **Otherwise "inconclusive".**
+- **Control:** shuffled targets, full RFF and full MLP readouts, R² < 0.005, or K-1′ stops.
+- **Prereg note:** at k = 8 the 1.5 × Δ_lin bound sits at the readouts' noise level. Seed spread and MLP restart
+  spread are reported; the verdict is the rule's.
+
+### Verdict: inconclusive — no nonlinear lookahead; the k = 8 ratio bound fails at 5 cells, all of size ≤ 0.0008
+
+- **Controls pass.**
+  - Shuffled targets: full-readout R² ≤ −0.0006 (RFF) and ≤ −0.0016 (MLP) at every model-layer.
+  - Untrained model: every increment between −0.0010 and +0.0006.
+- **"Nonlinear lookahead" fails on the absolute bar, everywhere.** The largest nonlinear increment at k = 4 or 8 is
+  0.0022 (the MLP, e_{t+8}, `s0_2.5B_d` L20), under half of 0.005.
+- **"Shallow, confirmed" holds at k = 4 in all 14 trained model-layers.**
+  - The RFF adds less than the linear readout: Δ_rff(4) = −0.0003 to +0.0011, against Δ_lin(4) = 0.0011–0.0018.
+  - The MLP matches it: Δ_mlp(4) ≤ 1.09 × Δ_lin(4).
+- **It fails at k = 8, for the RFF only, at 5 cells.** The MLP stays ≤ 1.39 × Δ_lin(8) everywhere.
+
+  | cell | Δ_rff(8) | Δ_lin(8) | bound 1.5 × Δ_lin | γ_lin / γ_ker |
+  |---|---|---|---|---|
+  | `s0_2.5B_d` L24 | 0.00034 | 0.00020 | 0.00030 | 0.5 / 0.8 |
+  | `s2_2.5B_d` L24 | 0.00073 | 0.00019 | 0.00028 | 0.5 / 0.8 |
+  | `s3_2.5B_d` L24 | 0.00078 | 0.00018 | 0.00027 | 0.5 / 0.8 |
+  | `s4_2.5B_d` L24 | 0.00076 | 0.00022 | 0.00033 | 0.5 / 0.8 |
+  | `s0_10B_d` L28 | 0.00059 | 0.00011 | 0.00017 | 0.5 / 0.5 |
+
+### Why the k = 8 bound fails: near-tied γ choices (Amendment 4, post hoc, descriptive)
+
+- **Δ_lin(8) depends steeply on γ.** At every trained model-layer it is 0.0001–0.0003 at γ = 0.5, 0.0012–0.0016 at
+  0.8 and 0.007–0.009 at 0.95.
+  - The increment at k = 8 mostly measures what a slow history misses about recent tokens.
+  - Which γ wins on validation decides whether the bound is ≈ 0.0003 or ≈ 0.002.
+- **At k = 8 the γ choice is a near-tie.** The validation R² at γ = 0.5 and γ = 0.8 differ by ≤ 0.0003 for the linear
+  history and ≤ 0.0007 for the kernel history.
+  - At L24, in all five 2.5B seeds, the two families fell on opposite sides: γ_lin = 0.5, γ_ker = 0.8.
+  - So the RFF's increment at γ = 0.8 was held to a bound set by the linear increment at γ = 0.5.
+- **At matched γ, four of the five failures disappear.** At L24, Δ_lin(8) at the RFF's γ (0.8) is 0.0015–0.0016. The
+  RFF's 0.0003–0.0008 is 0.2–0.5 × of it.
+  - The re-run reproduces K-1′'s Δ_lin at γ_lin exactly (largest difference 0.0).
+  - It is the same pass, keeping every γ.
+- **One cell fails at matched γ:** `s0_10B_d` L28, both γ = 0.5. Δ_rff(8) = 0.00059 against Δ_lin(8) = 0.00011, over
+  the bound by 0.0004.
+  - For scale, the five-seed SD of Δ_rff(8) at L24 is 0.0002, so this is about two seed SDs. At L28 the 2.5B seeds
+    agree within 0.00006, at 0.00084–0.00090, all under their bound.
+  - The RFF's increment on shuffled targets is −0.0004 to −0.0006: a negative offset, not a spread.
+  - There is no seed band at 10B.
+- **MLP restart spread** (test R², range over the three restarts): ≤ 0.0004 at k = 4 and ≤ 0.0002 at k = 8 (medians
+  0.0001).
+
+### Reading
+
+- **No nonlinear lookahead, in A1's own setting.**
+  - Two nonlinear families find nothing beyond the linear increment at k = 4.
+  - At k = 8 every increment is ≤ 0.0022 (MLP) and ≤ 0.0009 (RFF).
+  - The claim "lookahead is one token deep, for nonlinear readouts too" now rests on a measurement, not a ratio.
+- **The verdict is "inconclusive", by the rule's letter.**
+  - The 1.5 × Δ_lin(8) bound fails at five cells (as the prereg warned, at the noise level).
+  - Four of them come from comparing families at different, near-tied γ.
+  - The fifth is a 0.0006 increment at `s0_10B_d` L28.
+- **For future rules:** the matched-γ wording now in the checklist would have compared at one γ. Here it would have
+  left one failing cell, 0.0004 over a bound of 0.0002. A ratio bound on an increment that small needs an absolute
+  floor (for example, "or ≤ 0.001").
+- **Descriptive, beyond the rule:**
+  - At k = 1 the RFF adds +0.003–0.004 over linear (0.025–0.029 against 0.021–0.027), as in K-1. The MLP does not:
+    0.023–0.025, below the linear value at L20 and L24 and above it at L28.
+  - On the block target, the increments are linear 0.047–0.053, RFF 0.052–0.059 and MLP 0.045–0.056.
+
+### Tables
+
+**Increments** (test R²; γ chosen on validation; "shuffled max" is the full readout's R² on shuffled targets):
+
+| Model | Layer | γ_lin (4 / 8) | γ_ker (4 / 8) | Δ_lin(4) | Δ_rff(4) | Δ_mlp(4) | Δ_lin(8) | Δ_rff(8) | Δ_mlp(8) | Δ_lin(1) | Δ_rff(1) | Δ_mlp(1) | block lin / rff / mlp | shuffled max rff / mlp |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| s0_2.5B_d | 20 | 0.5 / 0.8 | 0.5 / 0.8 | +0.0018 | +0.0011 | +0.0007 | +0.0016 | +0.0002 | +0.0022 | +0.0267 | +0.0294 | +0.0228 | +0.0518 / +0.0562 / +0.0537 | -0.0007 / -0.0019 |
+| s0_2.5B_d | 24 | 0.5 / 0.5 | 0.5 / 0.8 | +0.0015 | +0.0006 | +0.0011 | +0.0002 | +0.0003 | -0.0002 | +0.0248 | +0.0286 | +0.0241 | +0.0509 / +0.0562 / +0.0524 | -0.0009 / -0.0022 |
+| s0_2.5B_d | 28 | 0.5 / 0.8 | 0.5 / 0.8 | +0.0012 | -0.0000 | +0.0013 | +0.0013 | +0.0009 | +0.0016 | +0.0214 | +0.0249 | +0.0243 | +0.0473 / +0.0526 / +0.0463 | -0.0012 / -0.0025 |
+| s0_10B_d | 20 | 0.5 / 0.8 | 0.5 / 0.8 | +0.0016 | +0.0009 | +0.0008 | +0.0016 | +0.0005 | +0.0020 | +0.0260 | +0.0293 | +0.0230 | +0.0528 / +0.0571 / +0.0548 | -0.0006 / -0.0019 |
+| s0_10B_d | 24 | 0.5 / 0.5 | 0.5 / 0.5 | +0.0014 | +0.0003 | +0.0011 | +0.0001 | +0.0001 | -0.0003 | +0.0247 | +0.0287 | +0.0242 | +0.0524 / +0.0572 / +0.0537 | -0.0008 / -0.0022 |
+| s0_10B_d | 28 | 0.5 / 0.5 | 0.5 / 0.5 | +0.0011 | -0.0003 | +0.0009 | +0.0001 | +0.0006 | -0.0001 | +0.0210 | +0.0250 | +0.0239 | +0.0484 / +0.0530 / +0.0473 | -0.0011 / -0.0024 |
+| s1_2.5B_d | 24 | 0.5 / 0.5 | 0.5 / 0.8 | +0.0015 | +0.0007 | +0.0007 | +0.0003 | +0.0003 | -0.0001 | +0.0239 | +0.0277 | +0.0230 | +0.0532 / +0.0585 / +0.0551 | -0.0008 / -0.0021 |
+| s1_2.5B_d | 28 | 0.5 / 0.8 | 0.5 / 0.8 | +0.0012 | -0.0000 | +0.0013 | +0.0012 | +0.0009 | +0.0016 | +0.0214 | +0.0250 | +0.0246 | +0.0470 / +0.0525 / +0.0451 | -0.0012 / -0.0025 |
+| s2_2.5B_d | 24 | 0.5 / 0.5 | 0.5 / 0.8 | +0.0014 | +0.0005 | +0.0011 | +0.0002 | +0.0007 | -0.0002 | +0.0241 | +0.0277 | +0.0234 | +0.0526 / +0.0576 / +0.0535 | -0.0008 / -0.0021 |
+| s2_2.5B_d | 28 | 0.5 / 0.8 | 0.5 / 0.8 | +0.0012 | -0.0001 | +0.0011 | +0.0012 | +0.0009 | +0.0015 | +0.0211 | +0.0247 | +0.0242 | +0.0468 / +0.0521 / +0.0457 | -0.0012 / -0.0025 |
+| s3_2.5B_d | 24 | 0.5 / 0.5 | 0.5 / 0.8 | +0.0015 | +0.0004 | +0.0013 | +0.0002 | +0.0008 | -0.0002 | +0.0243 | +0.0279 | +0.0235 | +0.0516 / +0.0565 / +0.0522 | -0.0009 / -0.0023 |
+| s3_2.5B_d | 28 | 0.5 / 0.8 | 0.5 / 0.8 | +0.0012 | -0.0000 | +0.0013 | +0.0013 | +0.0009 | +0.0015 | +0.0212 | +0.0248 | +0.0235 | +0.0477 / +0.0531 / +0.0457 | -0.0012 / -0.0025 |
+| s4_2.5B_d | 24 | 0.5 / 0.5 | 0.5 / 0.8 | +0.0015 | +0.0005 | +0.0014 | +0.0002 | +0.0008 | -0.0001 | +0.0243 | +0.0281 | +0.0242 | +0.0534 / +0.0588 / +0.0555 | -0.0010 / -0.0023 |
+| s4_2.5B_d | 28 | 0.5 / 0.8 | 0.5 / 0.8 | +0.0012 | -0.0001 | +0.0012 | +0.0013 | +0.0008 | +0.0016 | +0.0211 | +0.0247 | +0.0244 | +0.0470 / +0.0524 / +0.0457 | -0.0012 / -0.0025 |
+| s0_init | 28 | 0.98 / 0.98 | 0.98 / 0.98 | -0.0000 | -0.0004 | -0.0003 | -0.0001 | -0.0005 | -0.0003 | +0.0005 | +0.0006 | +0.0005 | +0.0001 / +0.0001 / -0.0010 | -0.0009 / -0.0016 |
+
+Absolute test R² of the readouts (history-only / full), residual targets:
+
+| Model | Layer | target | ridge m / [z; m] | RFF μφ / [φ; μφ] | MLP m / [z; m] |
+|---|---|---|---|---|---|
+| s0_2.5B_d | 20 | res4 | 0.0606 / 0.0623 | 0.0690 / 0.0701 | 0.0742 / 0.0749 |
+| s0_2.5B_d | 20 | res8 | 0.0268 / 0.0284 | 0.0300 / 0.0302 | 0.0279 / 0.0301 |
+| s0_2.5B_d | 24 | res4 | 0.0583 / 0.0598 | 0.0664 / 0.0669 | 0.0688 / 0.0699 |
+| s0_2.5B_d | 24 | res8 | 0.0269 / 0.0271 | 0.0298 / 0.0302 | 0.0294 / 0.0292 |
+| s0_2.5B_d | 28 | res4 | 0.0540 / 0.0552 | 0.0608 / 0.0608 | 0.0607 / 0.0620 |
+| s0_2.5B_d | 28 | res8 | 0.0249 / 0.0262 | 0.0269 / 0.0278 | 0.0245 / 0.0261 |
+| s0_10B_d | 20 | res4 | 0.0621 / 0.0637 | 0.0698 / 0.0707 | 0.0743 / 0.0751 |
+| s0_10B_d | 20 | res8 | 0.0272 / 0.0288 | 0.0300 / 0.0305 | 0.0283 / 0.0303 |
+| s0_10B_d | 24 | res4 | 0.0589 / 0.0603 | 0.0657 / 0.0659 | 0.0672 / 0.0683 |
+| s0_10B_d | 24 | res8 | 0.0269 / 0.0271 | 0.0287 / 0.0288 | 0.0287 / 0.0284 |
+| s0_10B_d | 28 | res4 | 0.0543 / 0.0555 | 0.0598 / 0.0595 | 0.0593 / 0.0602 |
+| s0_10B_d | 28 | res8 | 0.0250 / 0.0251 | 0.0261 / 0.0267 | 0.0254 / 0.0253 |
+| s1_2.5B_d | 24 | res4 | 0.0624 / 0.0640 | 0.0710 / 0.0717 | 0.0746 / 0.0754 |
+| s1_2.5B_d | 24 | res8 | 0.0290 / 0.0292 | 0.0321 / 0.0324 | 0.0320 / 0.0319 |
+| s1_2.5B_d | 28 | res4 | 0.0539 / 0.0551 | 0.0608 / 0.0607 | 0.0607 / 0.0620 |
+| s1_2.5B_d | 28 | res8 | 0.0250 / 0.0262 | 0.0270 / 0.0279 | 0.0246 / 0.0262 |
+| s2_2.5B_d | 24 | res4 | 0.0603 / 0.0618 | 0.0679 / 0.0683 | 0.0704 / 0.0715 |
+| s2_2.5B_d | 24 | res8 | 0.0276 / 0.0277 | 0.0299 / 0.0306 | 0.0298 / 0.0296 |
+| s2_2.5B_d | 28 | res4 | 0.0534 / 0.0546 | 0.0600 / 0.0599 | 0.0599 / 0.0610 |
+| s2_2.5B_d | 28 | res8 | 0.0248 / 0.0260 | 0.0267 / 0.0276 | 0.0242 / 0.0257 |
+| s3_2.5B_d | 24 | res4 | 0.0586 / 0.0601 | 0.0659 / 0.0664 | 0.0682 / 0.0695 |
+| s3_2.5B_d | 24 | res8 | 0.0271 / 0.0273 | 0.0293 / 0.0301 | 0.0289 / 0.0287 |
+| s3_2.5B_d | 28 | res4 | 0.0547 / 0.0559 | 0.0616 / 0.0615 | 0.0616 / 0.0628 |
+| s3_2.5B_d | 28 | res8 | 0.0251 / 0.0263 | 0.0271 / 0.0280 | 0.0246 / 0.0262 |
+| s4_2.5B_d | 24 | res4 | 0.0623 / 0.0638 | 0.0704 / 0.0709 | 0.0732 / 0.0746 |
+| s4_2.5B_d | 24 | res8 | 0.0287 / 0.0289 | 0.0312 / 0.0319 | 0.0310 / 0.0309 |
+| s4_2.5B_d | 28 | res4 | 0.0544 / 0.0556 | 0.0612 / 0.0612 | 0.0613 / 0.0624 |
+| s4_2.5B_d | 28 | res8 | 0.0252 / 0.0264 | 0.0273 / 0.0281 | 0.0247 / 0.0263 |
+| s0_init | 28 | res4 | 0.0001 / 0.0001 | -0.0002 / -0.0006 | -0.0013 / -0.0015 |
+| s0_init | 28 | res8 | 0.0001 / -0.0000 | -0.0002 / -0.0007 | -0.0012 / -0.0016 |
+
+**Amendment 4: the linear increment at every γ** (each nonlinear increment beside Δ_lin at the same γ: the RFF at γ_ker,
+the MLP at γ_lin):
+
+| Model | Layer | target | γ_lin / γ_ker | Δ_lin at γ_lin | Δ_lin at γ_ker | Δ_rff (at γ_ker) | Δ_mlp (at γ_lin) | Δ_lin at γ = 0.5 / 0.8 / 0.9 / 0.95 |
+|---|---|---|---|---|---|---|---|---|
+| s0_10B_d | 20 | res4 | 0.5 / 0.5 | +0.00162 | +0.00162 | +0.00089 | +0.00083 | +0.00162 / +0.00886 / +0.01813 / +0.02908 |
+| s0_10B_d | 20 | res8 | 0.8 / 0.8 | +0.00161 | +0.00161 | +0.00046 | +0.00200 | +0.00023 / +0.00161 / +0.00425 / +0.00825 |
+| s0_10B_d | 24 | res4 | 0.5 / 0.5 | +0.00138 | +0.00138 | +0.00026 | +0.00112 | +0.00138 / +0.00823 / +0.01742 / +0.02849 |
+| s0_10B_d | 24 | res8 | 0.5 / 0.5 | +0.00013 | +0.00013 | +0.00010 | -0.00032 | +0.00013 / +0.00148 / +0.00422 / +0.00847 |
+| s0_10B_d | 28 | res4 | 0.5 / 0.5 | +0.00115 | +0.00115 | -0.00028 | +0.00092 | +0.00115 / +0.00732 / +0.01587 / +0.02616 |
+| s0_10B_d | 28 | res8 | 0.5 / 0.5 | +0.00011 | +0.00011 | +0.00059 | -0.00013 | +0.00011 / +0.00130 / +0.00384 / +0.00776 |
+| s0_2.5B_d | 20 | res4 | 0.5 / 0.5 | +0.00175 | +0.00175 | +0.00107 | +0.00070 | +0.00175 / +0.00861 / +0.01737 / +0.02776 |
+| s0_2.5B_d | 20 | res8 | 0.8 / 0.8 | +0.00159 | +0.00159 | +0.00016 | +0.00221 | +0.00027 / +0.00159 / +0.00409 / +0.00790 |
+| s0_2.5B_d | 24 | res4 | 0.5 / 0.5 | +0.00149 | +0.00149 | +0.00055 | +0.00111 | +0.00149 / +0.00793 / +0.01665 / +0.02712 |
+| s0_2.5B_d | 24 | res8 | 0.5 / 0.8 | +0.00020 | +0.00146 | +0.00034 | -0.00019 | +0.00020 / +0.00146 / +0.00407 / +0.00809 |
+| s0_2.5B_d | 28 | res4 | 0.5 / 0.5 | +0.00123 | +0.00123 | -0.00003 | +0.00131 | +0.00123 / +0.00717 / +0.01542 / +0.02532 |
+| s0_2.5B_d | 28 | res8 | 0.8 / 0.8 | +0.00126 | +0.00126 | +0.00090 | +0.00157 | +0.00016 / +0.00126 / +0.00369 / +0.00745 |
+| s0_init | 28 | res4 | 0.98 / 0.98 | -0.00004 | -0.00004 | -0.00039 | -0.00026 | -0.00007 / -0.00007 / -0.00006 / -0.00005 |
+| s0_init | 28 | res8 | 0.98 / 0.98 | -0.00010 | -0.00010 | -0.00048 | -0.00034 | -0.00009 / -0.00009 / -0.00010 / -0.00010 |
+| s1_2.5B_d | 24 | res4 | 0.5 / 0.5 | +0.00154 | +0.00154 | +0.00066 | +0.00072 | +0.00154 / +0.00831 / +0.01758 / +0.02872 |
+| s1_2.5B_d | 24 | res8 | 0.5 / 0.8 | +0.00025 | +0.00163 | +0.00032 | -0.00009 | +0.00025 / +0.00163 / +0.00446 / +0.00877 |
+| s1_2.5B_d | 28 | res4 | 0.5 / 0.5 | +0.00120 | +0.00120 | -0.00004 | +0.00131 | +0.00120 / +0.00705 / +0.01522 / +0.02506 |
+| s1_2.5B_d | 28 | res8 | 0.8 / 0.8 | +0.00125 | +0.00125 | +0.00086 | +0.00157 | +0.00017 / +0.00125 / +0.00367 / +0.00742 |
+| s2_2.5B_d | 24 | res4 | 0.5 / 0.5 | +0.00144 | +0.00144 | +0.00047 | +0.00107 | +0.00144 / +0.00823 / +0.01738 / +0.02838 |
+| s2_2.5B_d | 24 | res8 | 0.5 / 0.8 | +0.00019 | +0.00155 | +0.00073 | -0.00019 | +0.00019 / +0.00155 / +0.00430 / +0.00851 |
+| s2_2.5B_d | 28 | res4 | 0.5 / 0.5 | +0.00117 | +0.00117 | -0.00014 | +0.00106 | +0.00117 / +0.00693 / +0.01502 / +0.02480 |
+| s2_2.5B_d | 28 | res8 | 0.8 / 0.8 | +0.00122 | +0.00122 | +0.00089 | +0.00154 | +0.00013 / +0.00122 / +0.00362 / +0.00735 |
+| s3_2.5B_d | 24 | res4 | 0.5 / 0.5 | +0.00146 | +0.00146 | +0.00041 | +0.00131 | +0.00146 / +0.00800 / +0.01680 / +0.02748 |
+| s3_2.5B_d | 24 | res8 | 0.5 / 0.8 | +0.00018 | +0.00148 | +0.00078 | -0.00020 | +0.00018 / +0.00148 / +0.00412 / +0.00824 |
+| s3_2.5B_d | 28 | res4 | 0.5 / 0.5 | +0.00123 | +0.00123 | -0.00004 | +0.00126 | +0.00123 / +0.00730 / +0.01570 / +0.02577 |
+| s3_2.5B_d | 28 | res8 | 0.8 / 0.8 | +0.00129 | +0.00129 | +0.00087 | +0.00154 | +0.00015 / +0.00129 / +0.00377 / +0.00759 |
+| s4_2.5B_d | 24 | res4 | 0.5 / 0.5 | +0.00152 | +0.00152 | +0.00055 | +0.00136 | +0.00152 / +0.00849 / +0.01795 / +0.02934 |
+| s4_2.5B_d | 24 | res8 | 0.5 / 0.8 | +0.00022 | +0.00164 | +0.00076 | -0.00008 | +0.00022 / +0.00164 / +0.00451 / +0.00891 |
+| s4_2.5B_d | 28 | res4 | 0.5 / 0.5 | +0.00120 | +0.00120 | -0.00005 | +0.00119 | +0.00120 / +0.00711 / +0.01536 / +0.02527 |
+| s4_2.5B_d | 28 | res8 | 0.8 / 0.8 | +0.00127 | +0.00127 | +0.00084 | +0.00163 | +0.00016 / +0.00127 / +0.00372 / +0.00748 |
+
+![K-1′ increments](figures/kernel_k1p_increments.png)
+
+## K-3 fingerprints: depth profiles of the intervention exports (Amendment 3; descriptive)
+
+**Question** (planner §4). Did an intervention change *where* the state distribution moves across depth? And (4a) is
+the large, mean-dominated final step the block carrying the unigram prior for the linear head?
+
+**Set-up:**
+- **Profile:** K-3's depth profile, unchanged: adjacent-layer BW² with its mean and Bures terms and the split-half floor.
+- **Added:** the mean direction's share of the state norm at each layer, √(1 − tr Σ / 1,024) = |μ| / √E|h|².
+  RMS-normalized states have |h|² = 1,024. This is analogous to S-e's measure, not identical with it.
+- **1B tokens (stable phase, step 954, one seed each):** S1 (`hs_s1_1.0B_s`, trainable output bias initialized to log
+  unigram frequency) and S2 (`hs_s2_1.0B_s`, mimetic attention init), against seed 0 (`s0_1.0B_s`).
+  - No seed band exists at 1B, so differences are read against the baseline's split-half floor.
+- **2.5B tokens (decayed):** H4 (`a1_h4_2.5B_d`, context register into layer 15) and H6 (`a2_h6_2.5B_d`, two
+  protected slow heads per DeltaNet layer), against the five-seed band (`s0_2.5B_d` … `s4_2.5B_d`, [min, max]).
+  - With five seeds, a sixth exchangeable model falls outside [min, max] one time in three per measure. That is
+    ≈ 19 of 56 step-measures by chance, so isolated exceedances are not read.
+- **Run:** 10 min on the Spark for nine models.
+
+### 4a. Does S1's final step shrink, and its mean share fall? No.
+
+| Model (1B tokens, step 954) | final step 27 → 28: BW² | mean term | Bures term | mean share | ÷ median middle step (13–26) | mean-direction norm share L27 / L28 |
+|---|---|---|---|---|---|---|
+| seed 0 | 22.49 | 10.23 | 12.26 | 0.45 | 1.8 | 0.611 / 0.666 |
+| S1 (output bias) | **122.34** | 62.79 | 59.55 | 0.51 | **9.2** | 0.476 / 0.622 |
+| S2 (mimetic init) | 25.53 | 12.97 | 12.56 | 0.51 | 1.8 | 0.595 / 0.669 |
+
+- **S1's final step is 5.4 × seed 0's** (+99.9, or 24 × the floor at layer 28).
+  - Both terms grow (mean × 6.1, Bures × 4.9), so its mean share does not fall (0.51 against 0.45).
+  - Relative to its own middle steps it is 9.2 × the median, against seed 0's 1.8 ×.
+  - S2's final step matches seed 0's (25.5, share 0.51).
+- **The mean direction carries less of the state before the last block in S1** (0.48 of the norm at layer 27, against
+  0.61), and the last block restores most of it (0.62 at layer 28, against 0.67).
+- **The prior did leave S1's final state.** The head-start screen measured S1's mean state logits against log p0 at
+  slope 0.022, against seed 0's 1.022 (`reports/headstart/notes.md`). S-e's own mean-direction share fell from 0.661
+  to 0.571 there. That measure is taken after the final norm, so it is close to ours but not identical.
+- **Reading:** S1's final state no longer encodes the prior, yet its last block's step is larger, not smaller. Its
+  mean term grew too. So the large, mean-dominated final step is not mainly the block carrying the unigram prior for
+  the linear head. Whatever the last block moves along the mean in S1, it is not the prior.
+- **Limits:**
+  - One seed, at 1B tokens in the stable phase.
+  - At this point seed 0's own final step is small: 1.8 × its middle steps, mean share 0.45. That is far from the
+    2.5B decayed models' 19–32 × and 0.79–0.82. So the phenomenon 4a asks about is only weakly present in the
+    baseline it is tested against.
+- **S1 changes the whole profile, not only the end:**
+  - the embedding step is larger (0 → 1: +48 × floor);
+  - 9 of the 10 early steps from 1 → 2 to 10 → 11 are smaller, by 2.3–20 × floor;
+  - the final step is larger.
+
+### 4b. Each intervention against its baseline
+
+- **H4 and H6 at the final step:** inside the seed band. BW² 137.1 and 144.4 (band 130.8–174.1); mean share 0.80 and
+  0.81 (band 0.79–0.82).
+- **Exceedances:** H4 14 of 56 step-measures, H6 17 of 56. Both are at the level expected by chance (≈ 19), so only
+  structured runs are read.
+- **H4: the register's entry step.** The step into layer 15, where the register writes, is the only step where H4's
+  BW² is above the band, and its mean share is above the band there too: BW² 9.02 (band 5.90–8.29), mean share 0.159 (band 0.116–0.143). Several later steps
+  are slightly smaller than the band (BW² at 19 → 20, 21 → 22, 22 → 23 and 24 → 25).
+- **H6: the first DeltaNet blocks.**
+  - Step 1 → 2 is above the band in both measures: BW² 72.7 (band 33.3–60.9), mean share 0.34 (band 0.07–0.26).
+  - Step 2 → 3 is above the band in BW² (28.2 against 16.9–27.1).
+  - This fits a change made in every DeltaNet layer that shows most where the state is still being built.
+  - H6's mean share is also below the band at all 8 steps from 18 → 19 to 25 → 26.
+- **Common to both arms:** the mean share is below the band at 5 of the 6 steps from 17 → 18 to 22 → 23, in both H4
+  and H6. A pattern both arms share is not evidence about either intervention.
+- **S2 (1B):** differs from seed 0 mainly in the first two steps (0 → 1: −23 × floor; 1 → 2: −16 × floor). It stays
+  within 3.3 × floor after that, with a matching final step.
+- **As a standard fingerprint:** `python -m tcelm.analysis.kernel_checks k3m <models>` takes ≈ 1 min per model. It
+  gives the profile, the floors and the norm share. Future architecture arms, the D0–D3 decoders included, can be read
+  against the five-seed band at 2.5B.
+
+### Tables
+
+| Model | final step BW² | mean term | Bures term | mean share | ÷ median middle step | mean-direction norm share (L28) |
+|---|---|---|---|---|---|---|
+| s0_1.0B_s | 22.49 | 10.23 | 12.26 | 0.45 | 1.8 | 0.666 |
+| hs_s1_1.0B_s | 122.34 | 62.79 | 59.55 | 0.51 | 9.2 | 0.622 |
+| hs_s2_1.0B_s | 25.53 | 12.97 | 12.56 | 0.51 | 1.8 | 0.669 |
+| s0_2.5B_d | 130.81 | 104.52 | 26.29 | 0.80 | 19.3 | 0.753 |
+| s1_2.5B_d | 135.91 | 109.36 | 26.55 | 0.80 | 23.7 | 0.783 |
+| s2_2.5B_d | 174.08 | 140.17 | 33.92 | 0.81 | 26.3 | 0.776 |
+| s3_2.5B_d | 147.31 | 116.80 | 30.51 | 0.79 | 28.7 | 0.798 |
+| s4_2.5B_d | 150.98 | 123.45 | 27.53 | 0.82 | 31.7 | 0.776 |
+| a1_h4_2.5B_d | 137.13 | 109.18 | 27.95 | 0.80 | 24.2 | 0.780 |
+| a2_h6_2.5B_d | 144.39 | 116.48 | 27.91 | 0.81 | 24.3 | 0.785 |
+| s0_10B_d | 39.98 | 26.47 | 13.51 | 0.66 | 10.9 | 0.851 |
+
+The every-step lists (2.5B arms outside the seed band; 1B arms beyond the baseline's floor) are in
+`reports/kernel_checks_metrics.json` under `k3_fingerprints`.
+
+![K-3 fingerprints](figures/kernel_k3_fingerprints.png)
+
 ## Cost
 
 - **K-1:** ≈ 2.8 Spark-hours for 19 model-layers (42–44 min for each 5-layer seed-0 run, 17–18 min for each 2-layer
@@ -378,3 +667,6 @@ under `k2.layers.<L>.all_samples`.
 - **K-2:** 37 min (18 min of it recomputing E7's states), plus 18 min for amendment 2's bootstrap.
 - **K-1 + K-2 ≈ 3.7 Spark-hours,** under the 6-hour line.
 - **K-3:** 6 min.
+- **K-1′:** 2.8 Spark-hours for 15 model-layers (≈ 11 min each), plus 1 min for Amendment 4's linear re-run.
+- **K-3 fingerprints:** 10 min for nine models.
+- **All kernel checks:** ≈ 6.8 Spark-hours, each run when the Spark was otherwise idle.

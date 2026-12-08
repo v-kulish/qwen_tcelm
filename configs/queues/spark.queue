@@ -541,3 +541,14 @@ k2_bw .venv/bin/python -m tcelm.analysis.kernel_checks k2
 k2_excess .venv/bin/python -m tcelm.analysis.kernel_checks k2boot
 k3_depth .venv/bin/python -m tcelm.analysis.kernel_checks k3 depth
 k3_train .venv/bin/python -m tcelm.analysis.kernel_checks k3 train
+# kernel checks amendment 3 (planner answers 2026-12-08): K-3 depth fingerprints (S1, S2 vs seed 0 at 1B; H4, H6 + 2.5B seed band), then K-1′
+k3m_fingerprints .venv/bin/python -m tcelm.analysis.kernel_checks k3m s0_1.0B_s,hs_s1_1.0B_s,hs_s2_1.0B_s,a1_h4_2.5B_d,a2_h6_2.5B_d,s1_2.5B_d,s2_2.5B_d,s3_2.5B_d,s4_2.5B_d
+k1p_s0_2.5B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1p s0_2.5B_d 20,24,28
+k1p_s0_10B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1p s0_10B_d 20,24,28
+k1p_s1_2.5B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1p s1_2.5B_d 24,28
+k1p_s2_2.5B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1p s2_2.5B_d 24,28
+k1p_s3_2.5B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1p s3_2.5B_d 24,28
+k1p_s4_2.5B_d .venv/bin/python -m tcelm.analysis.kernel_checks k1p s4_2.5B_d 24,28
+k1p_s0_init .venv/bin/python -m tcelm.analysis.kernel_checks k1p s0_init 28
+# kernel checks amendment 4 (post hoc, descriptive): K-1′'s linear increment at every γ
+k1p_lingrid .venv/bin/python -m tcelm.analysis.kernel_checks k1plin s0_2.5B_d 20,24,28 && .venv/bin/python -m tcelm.analysis.kernel_checks k1plin s0_10B_d 20,24,28 && for s in 1 2 3 4; do .venv/bin/python -m tcelm.analysis.kernel_checks k1plin s${s}_2.5B_d 24,28 || exit 1; done && .venv/bin/python -m tcelm.analysis.kernel_checks k1plin s0_init 28

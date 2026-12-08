@@ -4,8 +4,9 @@
 - First drafted 2026-12-06 under decision D-071 D7 (`DECISIONS.md`), then finalized on the planner's answers of
   2026-12-07 (§6 there). The program at this scale is closed (§7); tag `tcelm-interventions-2026-12`.
 - It is a synthesis of existing results only: no new analysis, training or GPU work went into it.
-- **Addendum 2026-12-08** (planner's answers to the kernel checks): the nonlinear-readout result in §2.2, one pending row
-  in §5.1 and one index row in §6. Nothing else changed.
+- **Addendum 2026-12-08** (planner's answers to the kernel checks): the nonlinear-readout result in §2.2, with K-1′
+  added once it ran; one §5.1 row (K-1′ and the K-3 fingerprints, now done); one index row in §6. Nothing else
+  changed.
 - Every number is quoted from the file cited next to it. Where a handout and a primary report differ, the primary
   report is used.
 
@@ -287,9 +288,15 @@ parameters. It is the main reason the future-state auxiliary losses of E2 had no
     increment at k = 4, and adds nothing at k ≥ 8, in all five 2.5B seeds and at 10B (layers 20–28).
   - The rule's "≤ 0.005" bound came from A1's residual targets with γ chosen on validation. The task fixed γ = 0.95 and
     raw targets, where the linear increment alone is 4–5 × the bound.
-  - A matched re-run in A1's own setting, with a second nonlinear family (an MLP readout), is in progress (K-1′).
-  - Sources: `reports/kernel_checks.md` (K-1), `reports/kernel_checks_planner_report.md` §3,
-    `docs/prereg/kernel_checks.md`.
+  - **K-1′, the matched re-run in A1's own setting** (residual targets, γ on validation; RFF and MLP readouts):
+    inconclusive by its rule; no nonlinear lookahead.
+    - At k = 4, neither nonlinear family adds anything over the linear increment: RFF ≤ 0.61 ×, MLP ≤ 1.09 ×
+      Δ_lin = 0.0011–0.0018.
+    - At k = 8 every increment is ≤ 0.0022.
+    - The k = 8 ratio bound (≤ 1.5 × Δ_lin) failed at 5 cells, all ≤ 0.0008. Four of them come from near-tied γ
+      choices that differed between the families; at matched γ one remains (`s0_10B_d` L28, 0.0006).
+  - Sources: `reports/kernel_checks.md` (K-1, K-1′), `reports/kernel_checks_planner_report.md` §3,
+    `reports/kernel_checks_k1p_note.md`, `docs/prereg/kernel_checks.md`.
 
 ### 2.3 DeltaNet memory is limited by overwriting, not decay
 
@@ -809,7 +816,7 @@ From the S1 / S2 round (`reports/handout_2026-12-06_eve.md` §2; `reports/headst
 | **R1** blind head-reading study | ground truth sealed; the reader was not started; **parked** (not started by Monday 2026-12-07, as ruled) | `DECISIONS.md` D-048, D-066, D-071 D5, D-074 Q7 |
 | EJ secondary measures | the N7 parts ran and are consistent with the call (ρ 0.25–0.29; `reports/EJ_baseline_verdict.md`, secondary addendum); the eigenvalue-split ranges and operator-statistic CIs are not implemented (new code; none changes the call) | `DECISIONS.md` D-063, D-066 |
 | H6 paired X5 differences | not run (optional, ≈ 50 min of Spark; needs seed 0's per-document curves) | `reports/h6_a2/h6_note.md` |
-| Kernel check K-1′ (lookahead in A1's setting, RFF and MLP readouts) and K-3 depth fingerprints of the intervention exports | running on the Spark (planner answers of 2026-12-08); results go to `reports/kernel_checks.md` | `docs/prereg/kernel_checks.md` amendment 3 |
+| Kernel check K-1′ (lookahead in A1's setting, RFF and MLP readouts) and K-3 depth fingerprints of the intervention exports | **done 2026-12-08:** K-1′ inconclusive by its rule, no nonlinear lookahead (§2.2); fingerprints descriptive: S1's final step is 5.4 × larger, not smaller, though its final state no longer encodes the prior; H4 and H6 are inside the seed band, each with one structured departure (H4 at its register's entry step 14 → 15, H6 at the first DeltaNet steps) | `reports/kernel_checks.md`, `reports/kernel_checks_k1p_note.md`; `docs/prereg/kernel_checks.md` amendments 3–4 |
 | Training checkpoints | the E2 pilot's rolling checkpoints were deleted (D-075). The closed arms' 12 checkpoints (H1–H4, H6 trunks and d2.5B ends, S1, S2) were deleted on 2026-12-07 after a clean export check, to make room for the swe_llm runs (D-079). Every export and every baseline milestone is kept | `DECISIONS.md` D-075, D-079 |
 
 X1 (done, `reports/X1_note.md`): the SmolLM2 intermediate branches use RoPE θ 1e4 and 2,048 positions, while the
@@ -872,7 +879,7 @@ comparisons with the finals include that stage (`DECISIONS.md` D-064).
 | Capacity checks C-1, C-2 | `reports/a_track/capacity_note.md`, `reports/a_track/capacity_checks.md` |
 | HS-12 pre-check | `reports/hs12/hs12_precheck.md` |
 | Head-start screens (S1, S2) | `reports/headstart/notes.md`, `reports/headstart/fingerprints.md`; prereg `docs/prereg/headstart_screens.md` |
-| Kernel checks (K-1, K-1b, K-2, K-3; addendum 2026-12-08) | `reports/kernel_checks.md`, `reports/kernel_checks_planner_report.md`; prereg `docs/prereg/kernel_checks.md` |
+| Kernel checks (K-1, K-1b, K-2, K-3, K-1′, K-3 fingerprints; addendum 2026-12-08) | `reports/kernel_checks.md`, `reports/kernel_checks_planner_report.md`, `reports/kernel_checks_k1p_note.md`; prereg `docs/prereg/kernel_checks.md` |
 | TE readout, all arms | `reports/te_summary.md` |
 | Energy reranking (E7) | `reports/E7_phaseB.md`; prereg `docs/prereg/E7.md` |
 | Planning handouts (summaries) | `reports/handout_2026-12-04_pm.md`, `_2026-12-04_eve.md`, `_2026-12-05.md`, `_2026-12-05_eve.md`, `_2026-12-06.md`, `_2026-12-06_pm.md`, `_2026-12-06_eve.md` (closing) |

@@ -260,6 +260,311 @@ def k3_figure(dep: dict, path: Path) -> None:
     plt.close(fig)
 
 
+# ===================================================================================== amendment 3
+K1P_SEEDS = [f"s{i}_2.5B_d" for i in range(5)]
+FAMS = ("rff", "mlp")
+
+
+def load_k1p() -> dict:
+    out = {}
+    for f in sorted(ROOT.glob("*/k1p_L*.json")):
+        r = json.loads(f.read_text())
+        out.setdefault(r["model"], {})[r["layer"]] = r
+    return out
+
+
+def k1p_verdict(kp: dict) -> dict:
+    """Amendment 3 rule (k = 4, 8 = res4, res8; decision layers 20 / 24 / 28)."""
+    need = [(m, l) for m in SEED0 for l in DEC] + [(m, l) for m in K1P_SEEDS for l in (24, 28)]
+    missing = [f"{m}@L{l}" for m, l in need if l not in kp.get(m, {})]
+    if missing:
+        return {"complete": False, "missing": missing}
+    inc = lambda m, l, t, f: kp[m][l]["increments"][t][f"d_{f}"]
+    shallow_fail = {}
+    for m, l in sorted(set(need)):
+        for t in ("res4", "res8"):
+            for f in FAMS:
+                v, lin = inc(m, l, t, f), inc(m, l, t, "lin")
+                if not (v <= 0.005 and v <= 1.5 * lin):
+                    shallow_fail[f"{m}@L{l}/{t}/{f}"] = {"inc": v, "d_lin": lin, "bound": min(0.005, 1.5 * lin)}
+    tested = {20: ["s0_2.5B_d"], 24: K1P_SEEDS, 28: K1P_SEEDS}
+    look = {f"L{L}/{t}/{f}": all(inc(m, L, t, f) >= 0.005 and inc(m, L, t, f) >= 3 * inc(m, L, t, "lin") for m in ms)
+            for L, ms in tested.items() for t in ("res4", "res8") for f in FAMS}
+    v = ("nonlinear lookahead" if any(look.values()) else
+         "shallow, confirmed for nonlinear readouts" if not shallow_fail else "inconclusive")
+    shuffle_fail = [f"{m}@L{l}" for m in kp for l in kp[m] if not kp[m][l]["shuffle_ok"]]
+    noise = {}
+    for L in (24, 28):
+        for t in ("res1", "res4", "res8", "block"):
+            for f in ("lin",) + FAMS:
+                vals = [inc(m, L, t, f) for m in K1P_SEEDS]
+                noise[f"L{L}/{t}/{f}"] = {"mean": float(np.mean(vals)), "sd": float(np.std(vals, ddof=1)),
+                                          "min": min(vals), "max": max(vals)}
+    spread = {}
+    for m in kp:
+        for l in kp[m]:
+            for t in ("res4", "res8"):
+                rs = kp[m][l]["mlp"]["restarts"][t]
+                spread[f"{m}@L{l}/{t}"] = {k: max(q["test_r2"] for q in v) - min(q["test_r2"] for q in v)
+                                           for k, v in rs.items()}
+    return {"complete": True, "verdict": v, "shuffle_fail": shuffle_fail, "shallow_failing": shallow_fail,
+            "lookahead_by": look, "seed_noise": noise, "mlp_restart_range": spread}
+
+
+def k1p_tables(kp: dict) -> str:
+    order = [m for m in SEED0 + K1P_SEEDS[1:] + ["s0_init"] if m in kp]
+    L = ["| Model | Layer | γ_lin (4 / 8) | γ_ker (4 / 8) | Δ_lin(4) | Δ_rff(4) | Δ_mlp(4) | Δ_lin(8) | Δ_rff(8) | "
+         "Δ_mlp(8) | Δ_lin(1) | Δ_rff(1) | Δ_mlp(1) | block lin / rff / mlp | shuffled max rff / mlp |", "|" + "---|" * 15]
+    for m in order:
+        for l in sorted(kp[m]):
+            r = kp[m][l]
+            i = r["increments"]
+            gl, gk = r["linear"]["gamma"], r["rff"]["gamma"]
+            f = lambda t, k: f"{i[t][k]:+.4f}"
+            sc = r["shuffle_control"]
+            L.append(f"| {m} | {l} | {gl['res4']} / {gl['res8']} | {gk['res4']} / {gk['res8']} | {f('res4', 'd_lin')} | "
+                     f"{f('res4', 'd_rff')} | {f('res4', 'd_mlp')} | {f('res8', 'd_lin')} | {f('res8', 'd_rff')} | "
+                     f"{f('res8', 'd_mlp')} | {f('res1', 'd_lin')} | {f('res1', 'd_rff')} | {f('res1', 'd_mlp')} | "
+                     f"{f('block', 'd_lin')} / {f('block', 'd_rff')} / {f('block', 'd_mlp')} | "
+                     f"{max(sc['rff'].values()):+.4f} / {max(sc['mlp'].values()):+.4f} |")
+    L += ["", "Absolute test R² of the readouts (history-only / full), residual targets:", "",
+          "| Model | Layer | target | ridge m / [z; m] | RFF μφ / [φ; μφ] | MLP m / [z; m] |", "|" + "---|" * 6]
+    for m in order:
+        for l in sorted(kp[m]):
+            r = kp[m][l]
+            for t in ("res4", "res8"):
+                a, b_, c = r["linear"]["r2"][t], r["rff"]["r2"][t], r["mlp"]["r2"][t]
+                L.append(f"| {m} | {l} | {t} | {a['m']:.4f} / {a['zm']:.4f} | {b_['mphi']:.4f} / {b_['phimphi']:.4f} | "
+                         f"{c['m']:.4f} / {c['zm']:.4f} |")
+    return "\n".join(L)
+
+
+def load_k1p_lin() -> dict:
+    """Amendment 4: K-1''s linear pass at every gamma (k1p_lin_L<l>.json)."""
+    out = {}
+    for f in sorted(ROOT.glob("*/k1p_lin_L*.json")):
+        r = json.loads(f.read_text())
+        out.setdefault(r["model"], {})[r["layer"]] = r
+    return out
+
+
+def k1p_matched(kp: dict, kl: dict) -> dict:
+    """Amendment 4 (post hoc, descriptive): each nonlinear increment against Delta_lin at the same gamma (the RFF at
+    gamma_ker, the MLP at gamma_lin), with the rule's bounds read at matched gamma. The verdict stays the rule's."""
+    rows, same, fails = [], [], {}
+    for m in kp:
+        for l in sorted(kp[m]):
+            if l not in kl.get(m, {}):
+                continue
+            r, bg = kp[m][l], kl[m][l]["by_gamma_test"]
+            dl = lambda g, t: bg[str(g)][t]["zm"] - bg[str(g)][t]["m"]
+            for t in ("res4", "res8"):
+                gl, gk = r["linear"]["gamma"][t], r["rff"]["gamma"][t]
+                same.append(abs(dl(gl, t) - r["increments"][t]["d_lin"]))
+                row = {"model": m, "layer": l, "target": t, "gamma_lin": gl, "gamma_ker": gk,
+                       "d_lin_at_gamma_lin": dl(gl, t), "d_lin_at_gamma_ker": dl(gk, t),
+                       "d_rff": r["increments"][t]["d_rff"], "d_mlp": r["increments"][t]["d_mlp"],
+                       "d_lin_by_gamma": {g: dl(g, t) for g in bg}}
+                if m != "s0_init":
+                    for f, ref in (("rff", row["d_lin_at_gamma_ker"]), ("mlp", row["d_lin_at_gamma_lin"])):
+                        v = row[f"d_{f}"]
+                        if not (v <= 0.005 and v <= 1.5 * ref):
+                            fails[f"{m}@L{l}/{t}/{f}"] = {"inc": v, "d_lin_matched": ref, "bound": min(0.005, 1.5 * ref)}
+                rows.append(row)
+    return {"rows": rows, "max_abs_diff_vs_k1p_d_lin": max(same) if same else None,
+            "shallow_bounds_failing_at_matched_gamma": fails}
+
+
+def k1p_matched_table(M: dict) -> str:
+    L = ["| Model | Layer | target | γ_lin / γ_ker | Δ_lin at γ_lin | Δ_lin at γ_ker | Δ_rff (at γ_ker) | Δ_mlp (at γ_lin) | "
+         "Δ_lin at γ = 0.5 / 0.8 / 0.9 / 0.95 |", "|" + "---|" * 9]
+    for r in M["rows"]:
+        g = r["d_lin_by_gamma"]
+        L.append(f"| {r['model']} | {r['layer']} | {r['target']} | {r['gamma_lin']} / {r['gamma_ker']} | "
+                 f"{r['d_lin_at_gamma_lin']:+.5f} | {r['d_lin_at_gamma_ker']:+.5f} | {r['d_rff']:+.5f} | {r['d_mlp']:+.5f} | "
+                 + " / ".join(f"{g[k]:+.5f}" for k in ("0.5", "0.8", "0.9", "0.95")) + " |")
+    return "\n".join(L)
+
+
+def k1p_figure(kp: dict, path: Path, kl: dict | None = None) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    kl = kl or {}
+
+    def val(m, L, t, fam):
+        if fam != "lin_ker":
+            return kp[m][L]["increments"][t][f"d_{fam}"]
+        if L not in kl.get(m, {}):
+            return None
+        g = kl[m][L]["by_gamma_test"][str(kp[m][L]["rff"]["gamma"][t])][t]
+        return g["zm"] - g["m"]
+
+    fams = [("lin", "linear ridge", 0, "o"), ("rff", "RFF (kernel)", 1, "o"), ("mlp", "MLP", 2, "o")]
+    off = {"lin": -0.6, "rff": 0.0, "mlp": 0.6}
+    if kl:
+        fams.insert(1, ("lin_ker", "linear at the RFF's γ (amd. 4)", 0, "o"))
+        off = {"lin": -0.75, "lin_ker": -0.25, "rff": 0.25, "mlp": 0.75}
+    fig, axes = plt.subplots(1, 3, figsize=(12, 3.6))
+    for ax, t in zip(axes, ("res1", "res4", "res8")):
+        for fam, lab, ci, mk in fams:
+            xs, ys, lo, hi = [], [], [], []
+            for L in (20, 24, 28):
+                ms = ["s0_2.5B_d"] if L == 20 else K1P_SEEDS
+                v = [val(m, L, t, fam) for m in ms if m in kp and L in kp[m]]
+                v = [x for x in v if x is not None]
+                if v:
+                    xs.append(L + off[fam])
+                    ys.append(float(np.mean(v)))
+                    lo.append(min(v))
+                    hi.append(max(v))
+            hollow = fam == "lin_ker"
+            ax.errorbar(xs, ys, yerr=[np.subtract(ys, lo), np.subtract(hi, ys)], fmt=mk, color=SERIES[ci], ms=5,
+                        capsize=3, lw=1.5, label=lab, mfc="white" if hollow else SERIES[ci], mew=1.5)
+        if t != "res1":
+            ax.axhline(0.005, color=INK["muted"], lw=1, ls=":")
+        ax.axhline(0, color=INK["grid"], lw=1)
+        ax.set_xticks([20, 24, 28])
+        ax.set_title(f"residual target e(t+{t[3:]})", color=INK["text"], fontsize=10)
+        ax.set_xlabel("layer (2.5B: seed 0 at 20; 5-seed mean and range at 24, 28)", color=INK["muted"], fontsize=8)
+        ax.grid(axis="y", color=INK["grid"], lw=0.6)
+        for s_ in ("top", "right"):
+            ax.spines[s_].set_visible(False)
+    axes[0].set_ylabel("test R² increment of the state", color=INK["muted"])
+    axes[1].legend(fontsize=7, frameon=False)
+    fig.suptitle("K-1′: increment of z_t over the history, in A1's setting (γ on N7's grid; dotted = 0.005)",
+                 fontsize=9, color=INK["muted"])
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def depth_profiles() -> dict:
+    """Every K-3 depth profile: k3_depth.json (s0_2.5B_d, s0_10B_d) and amendment 3's k3_depth_<model>.json."""
+    out = {}
+    if (ROOT / "k3_depth.json").exists():
+        d = json.loads((ROOT / "k3_depth.json").read_text())
+        for m in ("s0_2.5B_d", "s0_10B_d"):
+            if m in d:
+                e = dict(d[m])
+                e["mean_norm_share"] = {l: max(0.0, 1 - v / 1024) ** 0.5 for l, v in e["trace_cov"].items()}
+                out[m] = e
+    for f in sorted(ROOT.glob("k3_depth_*.json")):
+        e = json.loads(f.read_text())
+        out[e["model"]] = e
+    return out
+
+
+MID = list(range(13, 27))  # steps into layers 13..26
+
+
+def fingerprint_summary(P: dict) -> dict:
+    res = {"final_step": {}, "exceed_2p5B": {}, "diff_1B": {}}
+    for m, e in P.items():
+        a = e["adjacent"]["27-28"]
+        mid = float(np.median([e["adjacent"][f"{l - 1}-{l}"]["bw2"] for l in MID]))
+        res["final_step"][m] = {"bw2": a["bw2"], "mean": a["mean"], "bures": a["bures"], "mean_share": a["mean_share"],
+                                "ratio_to_mid_median": a["bw2"] / mid, "mid_median": mid,
+                                "norm_share_L28": e["mean_norm_share"]["28"]}
+    seeds = [m for m in K1P_SEEDS if m in P]
+    if len(seeds) == 5:
+        for arm in ("a1_h4_2.5B_d", "a2_h6_2.5B_d"):
+            if arm not in P:
+                continue
+            ex = []
+            for l in range(1, 29):
+                k = f"{l - 1}-{l}"
+                for key in ("bw2", "mean_share"):
+                    band = [P[s]["adjacent"][k][key] for s in seeds]
+                    v = P[arm]["adjacent"][k][key]
+                    if v < min(band) or v > max(band):
+                        ex.append({"step": k, "measure": key, "arm": v, "band": [min(band), max(band)]})
+            res["exceed_2p5B"][arm] = ex
+    if "s0_1.0B_s" in P:
+        base = P["s0_1.0B_s"]
+        for arm in ("hs_s1_1.0B_s", "hs_s2_1.0B_s"):
+            if arm not in P:
+                continue
+            rows = []
+            for l in range(1, 29):
+                k = f"{l - 1}-{l}"
+                d = P[arm]["adjacent"][k]["bw2"] - base["adjacent"][k]["bw2"]
+                fl = base["floor"][str(l)]["bw2"]
+                rows.append({"step": k, "diff": d, "floor": fl, "diff_over_floor": d / fl,
+                             "mean_share_arm": P[arm]["adjacent"][k]["mean_share"],
+                             "mean_share_base": base["adjacent"][k]["mean_share"]})
+            res["diff_1B"][arm] = rows
+    return res
+
+
+def fingerprint_tables(P: dict, S: dict) -> str:
+    order = [m for m in ("s0_1.0B_s", "hs_s1_1.0B_s", "hs_s2_1.0B_s", "s0_2.5B_d", "s1_2.5B_d", "s2_2.5B_d",
+                         "s3_2.5B_d", "s4_2.5B_d", "a1_h4_2.5B_d", "a2_h6_2.5B_d", "s0_10B_d") if m in P]
+    L = ["| Model | final step BW² | mean term | Bures term | mean share | ÷ median middle step | mean-direction norm share "
+         "(L28) |", "|" + "---|" * 7]
+    for m in order:
+        f = S["final_step"][m]
+        L.append(f"| {m} | {f['bw2']:.2f} | {f['mean']:.2f} | {f['bures']:.2f} | {f['mean_share']:.2f} | "
+                 f"{f['ratio_to_mid_median']:.1f} | {f['norm_share_L28']:.3f} |")
+    for arm, ex in S["exceed_2p5B"].items():
+        L += ["", f"{arm}: steps outside the five-seed [min, max] ({len(ex)} of 56 step-measures):", ""]
+        L += [f"- {e['step']} {e['measure']}: {e['arm']:.3f} (band {e['band'][0]:.3f} … {e['band'][1]:.3f})" for e in ex]
+    for arm, rows in S["diff_1B"].items():
+        big = [r for r in rows if abs(r["diff_over_floor"]) > 1]
+        L += ["", f"{arm} vs s0_1.0B_s: steps with |ΔBW²| > the baseline's floor ({len(big)} of 28):", ""]
+        L += [f"- {r['step']}: {r['diff']:+.2f} ({r['diff_over_floor']:+.1f} × floor); mean share "
+              f"{r['mean_share_arm']:.2f} vs {r['mean_share_base']:.2f}" for r in big]
+    return "\n".join(L)
+
+
+def fingerprint_figure(P: dict, path: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    x = list(range(1, 29))
+    fig, axes = plt.subplots(2, 2, figsize=(12, 7), sharex=True)
+    panels = [("2.5B tokens (decayed)", ["a1_h4_2.5B_d", "a2_h6_2.5B_d"], K1P_SEEDS),
+              ("1B tokens (stable phase, one seed each)", ["hs_s1_1.0B_s", "hs_s2_1.0B_s"], ["s0_1.0B_s"])]
+    lab = {"a1_h4_2.5B_d": "H4 (register)", "a2_h6_2.5B_d": "H6 (slow heads)", "hs_s1_1.0B_s": "S1 (output bias)",
+           "hs_s2_1.0B_s": "S2 (mimetic init)", "s0_1.0B_s": "seed 0"}
+    for col, (title, arms, base) in enumerate(panels):
+        for row, key in enumerate(("bw2", "mean_share")):
+            ax = axes[row, col]
+            for L in ATTN_INTO:
+                ax.axvspan(L - 0.5, L + 0.5, color=INK["grid"], alpha=0.5, lw=0)
+            bs = [m for m in base if m in P]
+            if len(bs) > 1:
+                band = np.array([[P[m]["adjacent"][f"{l - 1}-{l}"][key] for l in x] for m in bs])
+                ax.fill_between(x, band.min(0), band.max(0), color=INK["muted"], alpha=0.25, lw=0,
+                                label=f"{len(bs)} baseline seeds (range)")
+            elif bs:
+                ax.plot(x, [P[bs[0]]["adjacent"][f"{l - 1}-{l}"][key] for l in x], color=INK["muted"], lw=2,
+                        label=lab.get(bs[0], bs[0]))
+            for i, a in enumerate(arms):
+                if a in P:  # one fixed colour per arm across panels
+                    ax.plot(x, [P[a]["adjacent"][f"{l - 1}-{l}"][key] for l in x], color=SERIES[2 * col + i], lw=1.8,
+                            marker="o", ms=3, label=lab[a])
+            if key == "bw2":
+                ax.set_yscale("log")
+                ax.set_title(title, color=INK["text"], fontsize=10)
+            else:
+                ax.set_ylim(0, 1)
+                ax.set_xlabel("into layer l (grey = GatedAttn block)", color=INK["muted"])
+            ax.set_ylabel("adjacent BW²" if key == "bw2" else "mean term / BW²", color=INK["muted"])
+            ax.set_xticks([1, 4, 8, 12, 16, 20, 24, 28])
+            ax.grid(axis="y", color=INK["grid"], lw=0.6)
+            for s_ in ("top", "right"):
+                ax.spines[s_].set_visible(False)
+            ax.legend(fontsize=7, frameon=False)
+    fig.suptitle("K-3 fingerprints: adjacent-layer BW² of RMS-normalized states (probe_id)", fontsize=9,
+                 color=INK["muted"])
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
 def main() -> None:
     figs = Path("reports/figures")
     figs.mkdir(parents=True, exist_ok=True)
@@ -302,6 +607,32 @@ def main() -> None:
         print(k3_tables(k3.get("k3_depth"), k3.get("k3_train")))
         if "k3_depth" in k3:
             k3_figure(k3["k3_depth"], figs / "kernel_k3_depth.png")
+    kp = load_k1p()
+    if kp:
+        v = k1p_verdict(kp)
+        metrics["k1p"] = {"verdict": v, "runs": {m: {str(l): {k: r[k] for k in ("sigma", "sigma_mult", "increments",
+                                                                                "shuffle_control", "shuffle_ok")}
+                                                     | {"linear": {k: r["linear"][k] for k in ("gamma", "r2", "d_lin")},
+                                                        "rff": {k: r["rff"][k] for k in ("gamma", "r2", "d_rff")},
+                                                        "mlp": {k: r["mlp"][k] for k in ("r2", "d_mlp", "restarts")}}
+                                                     for l, r in ls.items()} for m, ls in kp.items()}}
+        print(json.dumps({k: v[k] for k in v if k not in ("seed_noise", "mlp_restart_range")}, indent=1)[:3000])
+        print(k1p_tables(kp))
+        kl = load_k1p_lin()
+        if kl:
+            M = k1p_matched(kp, kl)
+            metrics["k1p"]["matched_gamma_amendment4"] = M
+            print("amendment 4: max |Δ_lin(γ_lin) − K-1′ Δ_lin| =", M["max_abs_diff_vs_k1p_d_lin"])
+            print("amendment 4: bounds failing at matched γ:", json.dumps(M["shallow_bounds_failing_at_matched_gamma"], indent=1))
+            print(k1p_matched_table(M))
+        k1p_figure(kp, figs / "kernel_k1p_increments.png", kl)
+    P = depth_profiles()
+    if any(m not in ("s0_2.5B_d", "s0_10B_d") for m in P):
+        S = fingerprint_summary(P)
+        metrics["k3_fingerprints"] = {"summary": S, "profiles": {m: e for m, e in P.items()
+                                                                if m not in ("s0_2.5B_d", "s0_10B_d")}}
+        print(fingerprint_tables(P, S))
+        fingerprint_figure(P, figs / "kernel_k3_fingerprints.png")
     Path("reports/kernel_checks_metrics.json").write_text(json.dumps(metrics, indent=1))
 
 

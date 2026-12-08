@@ -381,3 +381,6 @@ validation; one final RFF pass per distinct chosen γ_ker; 36 MLP fits), ≈ 3 S
   same γ. The re-run's values at γ_lin must equal K-1′'s Δ_lin (a check that the pass is the same).
 - **What it does not change.** K-1′'s verdict is the pre-registered rule's, computed as written (Amendment 3). This
   table is descriptive. Cost ≈ 1 min per model-layer.
+- **Correction (05:15, after the diagnostic; wording only):** the "Why" above says the validation gap between γ = 0.5
+  and 0.8 at k = 8 is ≤ 0.0003 for both families. That holds for the linear history (≤ 0.0003). For the kernel
+  history it is ≤ 0.0007. The design is unchanged.
