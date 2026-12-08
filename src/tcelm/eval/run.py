@@ -415,13 +415,13 @@ def run_bench(args) -> dict:
                   tokenizer=get_tokenizer(spec).hf_tokenizer(), backend="causal", batch_size=args.batch_size,
                   softmax_dtype=args.softmax_dtype or None)
         out = lm_eval.simple_evaluate(model=lm, tasks=args.tasks, num_fewshot=args.num_fewshot, batch_size=args.batch_size,
-                                      limit=args.limit or None, log_samples=False, task_manager=_task_manager(args))
+                                      limit=args.limit or None, log_samples=bool(getattr(args, "per_item", "")), task_manager=_task_manager(args))
     else:  # TCELM exports: unchanged
         model_args = f"pretrained={args.model},dtype=bfloat16" + (f",revision={args.revision}" if args.revision else "") \
             + (f",softmax_dtype={args.softmax_dtype}" if args.softmax_dtype else "")
         out = lm_eval.simple_evaluate(model="hf", model_args=model_args,
                                       tasks=args.tasks, num_fewshot=args.num_fewshot, batch_size=args.batch_size,
-                                      limit=args.limit or None, log_samples=False, task_manager=_task_manager(args))
+                                      limit=args.limit or None, log_samples=bool(getattr(args, "per_item", "")), task_manager=_task_manager(args))
     res = {"model": args.model, "revision": args.revision, "limit": args.limit, "tasks": {}, "seconds": 0}
     if args.softmax_dtype:
         res["softmax_dtype"] = args.softmax_dtype
@@ -433,9 +433,32 @@ def run_bench(args) -> dict:
                            "value": r.get(metric) if metric else None,
                            "stderr": r.get(metric.replace(",", "_stderr,")) if metric else None,
                            "all": {k: v for k, v in r.items() if isinstance(v, (int, float))}}
+    if getattr(args, "per_item", ""):
+        res["per_item"] = write_per_item(args.per_item, out)
     res["versions"] = {"lm_eval": getattr(lm_eval, "__version__", None)}
     res["seconds"] = round(time.time() - t0, 1)
     return res
+
+
+def write_per_item(path: str, out: dict) -> dict:
+    """Per-item benchmark records (swe prereg amendment 2 §4): one JSON line per task item with the log-likelihood of
+    every choice, the gold index and lm-eval's per-item metrics; gzip-compressed. Needs simple_evaluate(...,
+    log_samples=True); the aggregate results are unaffected."""
+    import gzip
+
+    n = 0
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        for task, samples in sorted((out.get("samples") or {}).items()):
+            for s in samples:
+                ll = [float(r[0]) if isinstance(r, (list, tuple)) else float(r) for r in s["filtered_resps"]]
+                doc = s.get("doc") or {}
+                rec = {"task": task, "doc_id": int(s["doc_id"]), "id": doc.get("id"), "key": doc.get("key"),
+                       "gold": doc.get("gold"), "ll": ll}
+                rec.update({m: float(s[m]) for m in s.get("metrics", []) if isinstance(s.get(m), (int, float))})
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                n += 1
+    return {"path": str(path), "items": n}
 
 
 class _OurModelForLmEval(torch.nn.Module):
@@ -496,7 +519,7 @@ def run_bench_internal(args) -> dict:
     lm = HFLM(pretrained=wrapper, tokenizer=tok, backend="causal", batch_size=args.batch_size, max_length=4096,
               softmax_dtype=args.softmax_dtype or None)
     out = lm_eval.simple_evaluate(model=lm, tasks=args.tasks, num_fewshot=args.num_fewshot, batch_size=args.batch_size,
-                                  limit=args.limit or None, log_samples=False, task_manager=_task_manager(args))
+                                  limit=args.limit or None, log_samples=bool(getattr(args, "per_item", "")), task_manager=_task_manager(args))
     res = {"model": args.model, "path": "internal (our model code via HFLM)", "limit": args.limit, "tasks": {}}
     if args.softmax_dtype:
         res["softmax_dtype"] = args.softmax_dtype
@@ -508,6 +531,8 @@ def run_bench_internal(args) -> dict:
                            "value": r.get(metric) if metric else None,
                            "stderr": r.get(metric.replace(",", "_stderr,")) if metric else None,
                            "all": {k: v for k, v in r.items() if isinstance(v, (int, float))}}
+    if getattr(args, "per_item", ""):
+        res["per_item"] = write_per_item(args.per_item, out)
     res["versions"] = {"lm_eval": getattr(lm_eval, "__version__", None)}
     res["seconds"] = round(time.time() - t0, 1)
     return res
@@ -544,6 +569,8 @@ def main():
                     "log-likelihood sums; \"\" = lm-eval's default, the logits' dtype (TCELM, BF16); float32 for "
                     "swe_bench (BF16 sums tie on long continuations)")
     ap.add_argument("--batch-size", default="16")
+    ap.add_argument("--per-item", default="", help="bench / bench-internal: write per-item log-likelihoods and "
+                    "metrics to this .jsonl.gz (swe prereg amendment 2); \"\" = off (default, unchanged)")
     a = ap.parse_args()
     from tcelm.utils import limit_gpu_memory
 

@@ -196,3 +196,25 @@ def test_state_analyses_large_vocab(tmp_path, vocab, dtype):
     e0 = model.embed_tokens(tokens[0].cuda()).float().detach()
     res = J.influence_from_fn(fn, e0, targets=[L - 1], distances=[0, 1, 4, 16], R=2, layers=[mc.n_layers])
     assert np.isfinite(res[mc.n_layers]).all() and res[mc.n_layers][0, 0] > 0
+
+
+def test_write_per_item_records(tmp_path):
+    """Per-item benchmark records (swe prereg amendment 2): one line per item, choice log-likelihoods in order, the gold
+    index and lm-eval's per-item metrics; lm-eval's (ll, is_greedy) tuples and bare floats both read."""
+    import gzip
+
+    from tcelm.eval.run import write_per_item
+
+    out = {"samples": {
+        "swe_swerec": [{"doc_id": 0, "doc": {"id": "r0", "key": "k0", "gold": 2}, "target": 2,
+                        "filtered_resps": [(-3.5, False), (-2.0, True), (-1.25, False)],
+                        "metrics": ["acc", "acc_norm"], "acc": 1.0, "acc_norm": 0.0}],
+        "swe_winogrande": [{"doc_id": 3, "doc": {"id": "w3", "gold": 1}, "target": "x",
+                            "filtered_resps": [-7.0, -6.5], "metrics": ["acc"], "acc": 1.0}]}}
+    r = write_per_item(str(tmp_path / "p.jsonl.gz"), out)
+    rows = [json.loads(l) for l in gzip.open(r["path"], "rt", encoding="utf-8")]
+    assert r["items"] == 2 and [x["task"] for x in rows] == ["swe_swerec", "swe_winogrande"]
+    assert rows[0] == {"task": "swe_swerec", "doc_id": 0, "id": "r0", "key": "k0", "gold": 2,
+                       "ll": [-3.5, -2.0, -1.25], "acc": 1.0, "acc_norm": 0.0}
+    assert rows[1]["ll"] == [-7.0, -6.5] and rows[1]["gold"] == 1 and "acc_norm" not in rows[1]
+    assert write_per_item(str(tmp_path / "e.jsonl.gz"), {"results": {}})["items"] == 0

@@ -141,7 +141,7 @@ Order on the H100: A s0 → B s0 → A s1 → A s2. Each run is one trunk plus o
 0.8 × s25 stop checkpoint is a milestone (`update == stop_at` in the trainer) and is kept with its optimizer state.
 Stage 3 and this control continue from it.
 
-### Amendment 2 (2026-12-08 12:50; planner's answers `TASK_answers_2026-12-08_noon.md` §B1, §B3; owner). Committed before any of A s1's benchmark output exists.
+### Amendment 2 (2026-12-08 12:37; planner's answers `TASK_answers_2026-12-08_noon.md` §B1, §B3; owner). Committed before any of A s1's benchmark output exists.
 
 **State at commit:**
 - A s0 and B s0 are evaluated, docval and benchmarks.
