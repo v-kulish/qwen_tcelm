@@ -1589,6 +1589,18 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
 - **[owner] Spark GPU:** another project is using the Spark GPU. Every GPU job of this project on the Spark waits for
   the owner's go-ahead, including A s2's and the control's benchmarks, the minimal-pair re-scores, the calibrated
   score and the two smokes.
+- **Storage option 2, moves done (18:14–21:00):** all 18 TCELM baseline checkpoint directories are on the Spark. For
+  each, every file's sha256 matched the VM's and the file lists were equal before the directory was deleted on the
+  VM.
+  - Decayed finals:
+    - `baseline_s{0,1,2,3,4}_d2p5B/step_002384`;
+    - `baseline_s{0,1,2}_d5B/step_004769`.
+  - Trunk milestones:
+    - `baseline_s{0,1,2,3,4}/step_001907`;
+    - `baseline_s{0,1,2}/step_003815`;
+    - `baseline_s0/step_007629` and `step_009537`.
+  - About 5.4 GiB each, 96 GiB in total on the Spark (639 GiB free on its disk afterwards). `tcelm-fs` went from
+    71 GiB free to 155 GiB.
 
 ### D-085 External code audit: the fix series (2026-12-08 18:05–18:28; owner's instruction via the planner's answers §5)
 - **Rule:** fix and smoke-test, re-run nothing earlier (R1 included). New behaviour sits behind flags that are off for
