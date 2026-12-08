@@ -1548,3 +1548,7 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
     candidate or neutral at equal documents and storage has room.
   - Otherwise stop the instance (keep the disk) and wait for review. That applies if B is negative, or any Stage-1
     check fails (export reload, tokenizer checks, the control's data parity).
+- **Moves under D-083's storage approval** (each file sha256-verified on the Spark before the VM copy was deleted):
+  - 12:45: `runs/swe_A128_s0_d25/checkpoints/step_002364` (final decayed, 6.7 GB) → Spark;
+  - 12:55: `runs/swe_B128_s0_d25/checkpoints/step_002624` (final decayed, 6.7 GB) → Spark;
+  - `tcelm-fs` has 60 GiB free, with A s1's decay branch writing.
