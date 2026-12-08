@@ -269,3 +269,56 @@ scoring.*
   (`--end eos`, the probability of the complete sentence), and with "." then the end token (`--end period`).
 - **For Stage 2's gated swe_blimp cell, the scoring needs the planner's decision before any Stage-2 output.** The
   proposal is `--end eos`. The registered Stage-1 scoring is not changed here.
+
+*Addition to the post-hoc note (2026-12-08 18:40; planner's answers `TASK_answers_2026-12-08_eve.md` §1):* the
+registered scoring (summed log-probability with no end term) was the planner's specification (noon answers §B3d).
+
+### Amendment 3 (2026-12-08 18:40; planner's answers `TASK_answers_2026-12-08_eve.md` §3a, §3b; owner). Committed before any of A s2's benchmark or minimal-pair output exists.
+
+**State at commit:**
+- A s2 is in its trunk (step ≈ 1,300 of 1,891). It has no export and no benchmark output.
+- A s0's, A s1's and B s0's benchmarks and minimal pairs are evaluated and have been read.
+
+#### §4 the no-regression rule: two noise pools
+
+- **Decided after B s0's benchmark output had been read,** on the structure of A's seed noise only.
+  - With A's two seeds at k = 5, the label-word tasks' between-seed variance is 3–8.5 × binomial: the seeds shift their
+    label priors.
+  - The other tasks have a median of 0.22 × binomial.
+  - A single pool makes the label cells too strict and the others too lenient.
+- **The rule:** φ is estimated separately for the label-word tasks (amendment 2's six) and for the other tasks. Each is
+  floored at 1.
+  - At k = 0 only the other tasks are gated, so only their pool is used.
+  - At k = 5 both pools are used.
+  - Each cell's SE uses its own pool's φ. The core-18 mean's SE is √((1 + 1/3) Σ_t φ_pool(t) p̄_t(1 − p̄_t)/n_t) / m.
+  - Everything else is amendment 2's: the SE formula, z < −3, the 34 cells, the core-18 means.
+- **Stage 1 reports both rules,** each with its false-alarm simulation from A's three seeds:
+  - the registered single-pool rule (amendment 2);
+  - the two-pool rule.
+- **From Stage 2 on, the two-pool rule is the rule.**
+- **Code:** `scripts/swe_bench_rule.py` computes both; tests in `tests/test_swe_bench_rule.py`.
+
+#### §4 swe_blimp and DaLAJ pairs: the gated scoring from Stage 2
+
+- **The context:** the fixed sentence **"Här är en mening."** at the document start, replacing the lone EOS. A lone EOS
+  at position 0 never occurs in training.
+  - The sentence is scored after the context and one space: tokens(context + " " + sentence).
+  - The context's own tokens must be a prefix of that encoding. This was checked on every swe_blimp and DaLAJ-pair
+    sentence for A_128k, B_128k, B_64k, Acap_128k and Bcap_128k: no exception.
+  - Only the target sentence's tokens and its ending are scored.
+  - The same text is used for every tokenizer.
+- **The ending:**
+  - "." is added to both sentences of a pair only if neither ends with final punctuation (. ! ?).
+  - Then the end-of-document token is appended and scored.
+  - For DaLAJ pairs whose correction is the final punctuation, the "." stays where it belongs, and the end token
+    removes the prefix artifact.
+- **Unchanged:** the read set (RESUMPTION 2 and EMBEDDED V3 OBJ. reported apart), the categories, float32 log-softmax
+  summed in float64.
+- **Command:** `python -m tcelm.eval.minimal_pairs --end pair --prefix "Här är en mening."`. The defaults (`--end none`,
+  no `--prefix`) remain the registered Stage-1 scoring. Their token ids are identical to the registered construction
+  for all 27,924 scored strings under A_128k and B_128k.
+- **Before Stage 2:**
+  - all five Stage-1 exports are re-scored with it;
+  - A's three seeds under it are Stage 2's comparator;
+  - the Stage-1 report gives B's numbers under all four scorings (registered, end token, "." + end token, gated),
+    descriptively.

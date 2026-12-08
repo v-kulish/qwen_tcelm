@@ -14,6 +14,10 @@ same fixed choice list; LABEL_TASKS below, from amendment 2).
 Simulation (an arm identical to A): per task, excess seed variance τ²_t = max(0, s²_t − p̄(1 − p̄)/n); each of the m
 A-seeds and the arm draws a true accuracy p ~ N(p̄, τ²) (clipped to [0.001, 0.999]) and then Binomial(n, p) / n; the
 rule is applied to the draw; P(any gated cell flags) over all cells and per k.
+Two pools (prereg amendment 3; the planner's answers 2026-12-08 eve §3b): φ is estimated separately for the label-word
+tasks and for the other tasks, each floored at 1 (at k = 0 only the other pool is gated); each cell's SE uses its own
+pool's φ, and the core-18 mean's SE sums φ_pool(t) p̄(1 − p̄)/n over its tasks. Everything else as amendment 2. Stage 1
+reports both rules, each with its simulation; from Stage 2 the two-pool rule is the rule.
 """
 from __future__ import annotations
 
@@ -41,7 +45,12 @@ def gated(k: int) -> list[str]:
     return [t for t in TASKS if k == 5 or t not in LABEL_TASKS]
 
 
-def rule(ref: list[dict], arm: dict, k: int) -> dict:
+def pool_of(t: str, pools: str) -> str:
+    return "label" if (pools == "two" and t in LABEL_TASKS) else "all"
+
+
+def rule(ref: list[dict], arm: dict, k: int, pools: str = "single") -> dict:
+    """pools: "single" (amendment 2, registered for Stage 1) or "two" (amendment 3)."""
     m = len(ref)
     tasks = gated(k)
     pbar = {t: float(np.mean([r[t][0] for r in ref])) for t in tasks}
@@ -49,25 +58,28 @@ def rule(ref: list[dict], arm: dict, k: int) -> dict:
     n = {t: ref[0][t][1] for t in tasks}
     bvar = {t: max(pbar[t] * (1 - pbar[t]), 1e-12) / n[t] for t in tasks}
     ratio = {t: s2[t] / bvar[t] for t in tasks}
-    phi = max(1.0, float(np.mean(list(ratio.values()))))
+    phis = {g: max(1.0, float(np.mean([ratio[t] for t in tasks if pool_of(t, pools) == g])))
+            for g in sorted({pool_of(t, pools) for t in tasks})}
+    phi_t = {t: phis[pool_of(t, pools)] for t in tasks}
+    phi = phis["all"] if pools == "single" else phis
     cells = {}
     for t in tasks:
-        se = math.sqrt(phi * bvar[t] * (1 + 1 / m))
+        se = math.sqrt(phi_t[t] * bvar[t] * (1 + 1 / m))
         z = (arm[t][0] - pbar[t]) / se
         cells[t] = {"arm": arm[t][0], "ref_mean": pbar[t], "ref_sd": math.sqrt(s2[t]), "n": n[t], "se": se, "z": z,
-                    "regress": bool(z < Z_FLAG), "seed_to_binomial_var": ratio[t]}
+                    "regress": bool(z < Z_FLAG), "seed_to_binomial_var": ratio[t], "pool": pool_of(t, pools)}
     core = [t for t in tasks if TASKS[t]["group"] == "core"]
     M = len(core)
     mean_arm = float(np.mean([arm[t][0] for t in core]))
     mean_ref = float(np.mean([pbar[t] for t in core]))
-    se_mean = math.sqrt(phi * (1 + 1 / m) * sum(bvar[t] for t in core)) / M
-    return {"k": k, "phi": phi, "gated_tasks": len(tasks), "cells": cells,
+    se_mean = math.sqrt((1 + 1 / m) * sum(phi_t[t] * bvar[t] for t in core)) / M
+    return {"k": k, "pools": pools, "phi": phi, "gated_tasks": len(tasks), "cells": cells,
             "regressions": [t for t in tasks if cells[t]["regress"]],
             "core_mean": {"tasks": M, "arm": mean_arm, "ref": mean_ref, "diff": mean_arm - mean_ref, "se": se_mean,
                           "z": (mean_arm - mean_ref) / se_mean}}
 
 
-def simulate(ref_by_k: dict, sims: int = 20000, seed: int = 0) -> dict:
+def simulate(ref_by_k: dict, sims: int = 20000, seed: int = 0, pools: str = "single") -> dict:
     rng = np.random.default_rng(seed)
     any_all = np.zeros(sims, dtype=bool)
     per_k = {}
@@ -84,13 +96,17 @@ def simulate(ref_by_k: dict, sims: int = 20000, seed: int = 0) -> dict:
         pb = A.mean(1)
         bv = np.maximum(pb * (1 - pb), 1e-12) / n
         ratio = A.var(1, ddof=1) / bv
-        phi = np.maximum(1.0, ratio.mean(1))[:, None]
+        lab = np.array([pool_of(t, pools) == "label" for t in tasks])
+        phi = np.ones_like(ratio)
+        for sel in (lab, ~lab):
+            if sel.any():
+                phi[:, sel] = np.maximum(1.0, ratio[:, sel].mean(1))[:, None]
         z = (X - pb) / np.sqrt(phi * bv * (1 + 1 / m))
         flag = (z < Z_FLAG).any(1)
         per_k[k] = {"p_any_flag": float(flag.mean()), "mean_flags": float((z < Z_FLAG).sum(1).mean()),
                     "cells": len(tasks)}
         any_all |= flag
-    return {"sims": sims, "p_any_flag_all_cells": float(any_all.mean()), "per_k": per_k,
+    return {"sims": sims, "pools": pools, "p_any_flag_all_cells": float(any_all.mean()), "per_k": per_k,
             "cells": sum(v["cells"] for v in per_k.values())}
 
 
@@ -104,15 +120,18 @@ def main():
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     ref = {0: [primary(p) for p in a.ref_k0], 5: [primary(p) for p in a.ref_k5]}
-    res = {"label_tasks": LABEL_TASKS, "z_flag": Z_FLAG,
-           "k0": rule(ref[0], primary(a.arm_k0), 0), "k5": rule(ref[5], primary(a.arm_k5), 5),
-           "simulation": simulate(ref, a.sims)}
-    res["regressions"] = [f"{t}@k{k}" for k in (0, 5) for t in res[f"k{k}"]["regressions"]]
+    arm = {0: primary(a.arm_k0), 5: primary(a.arm_k5)}
+    res = {"label_tasks": LABEL_TASKS, "z_flag": Z_FLAG}
+    for pools in ("single", "two"):  # single: amendment 2 (registered for Stage 1); two: amendment 3
+        r = {f"k{k}": rule(ref[k], arm[k], k, pools) for k in (0, 5)}
+        r["simulation"] = simulate(ref, a.sims, pools=pools)
+        r["regressions"] = [f"{t}@k{k}" for k in (0, 5) for t in r[f"k{k}"]["regressions"]]
+        res[pools] = r
     if a.out:
         Path(a.out).write_text(json.dumps(res, indent=1))
-    print(json.dumps({"regressions": res["regressions"], "phi": {k: res[f"k{k}"]["phi"] for k in (0, 5)},
-                      "core_mean": {k: res[f"k{k}"]["core_mean"] for k in (0, 5)},
-                      "false_alarm": res["simulation"]}, indent=1))
+    print(json.dumps({p: {"regressions": res[p]["regressions"], "phi": {k: res[p][f"k{k}"]["phi"] for k in (0, 5)},
+                          "core_mean": {k: res[p][f"k{k}"]["core_mean"] for k in (0, 5)},
+                          "false_alarm": res[p]["simulation"]} for p in ("single", "two")}, indent=1))
 
 
 if __name__ == "__main__":
