@@ -666,6 +666,74 @@ The every-step lists (2.5B arms outside the seed band; 1B arms beyond the baseli
 
 ![K-3 fingerprints](figures/kernel_k3_fingerprints.png)
 
+## K-3 follow-ups F1 and F2 (planner's answers 2026-12-08 noon; descriptive)
+
+- **Run:** `k3m` on the Spark, 15:35–15:41, ≈ 70 s per model. The states and measures are the same as for the
+  fingerprints above. "Middle steps" are 12 → 13 to 25 → 26, as in the tables above.
+- **Every-step lists:** `reports/kernel_checks_followups.json`.
+
+### F1. Does the decay make the large final step? Mostly, yes.
+
+| Model | final step 27 → 28: BW² | mean term | Bures term | mean share | ÷ median middle step | norm share L28 |
+|---|---|---|---|---|---|---|
+| s0_1.0B_s (stable) | 22.49 | 10.23 | 12.26 | 0.45 | 1.8 | 0.666 |
+| s0_2.0B_s (stable; the 2.5B branch's start) | 40.16 | 22.49 | 17.68 | 0.56 | 6.1 | 0.777 |
+| s0_2.5B_d (decayed) | 130.81 | 104.52 | 26.29 | 0.80 | 19.3 | 0.753 |
+| s0_8.0B_s (stable; the 10B decay's start) | 18.73 | 10.99 | 7.75 | 0.59 | 5.9 | 0.873 |
+| s0_10B_d (decayed) | 39.98 | 26.47 | 13.51 | 0.66 | 10.9 | 0.851 |
+
+- **2.0B trunk → 2.5B decayed:**
+  - the final step grows 3.3 × (+29 × the trunk's floor at layer 28);
+  - its mean term grows 4.6 × and its Bures term 1.5 ×, so the mean share rises from 0.56 to 0.80.
+- **8.0B → 10B:** the final step grows 2.1 × (+8.2 × floor); the mean term 2.4 ×, the mean share 0.59 → 0.66.
+- **The rest of the profile barely moves.** Only the embedding step 0 → 1 also changes by more than 5 floors (+21 at
+  2.5B, −8 at 10B). The other 26 steps stay within 5.
+- **Mean-direction norm share at layer 28 falls in both decays** (0.777 → 0.753, 0.873 → 0.851). At 2.5B the earlier
+  layers rise (layer 8: 0.727 → 0.766). At 10B layers 0–27 move by at most 0.013.
+- **Reading:**
+  - In the stable phase the final step is already several times the middle ones (6 × at 2B and 8B, 1.8 × at 1B).
+  - The decay then multiplies it by 2–3, mostly through its mean term.
+  - So the five-seed band describes decayed models. A stable-phase export should be read against a stable-phase
+    reference, not against the band.
+- **Limits:** seed 0 only, two trunk/decay pairs.
+
+### F2. The 17 → 23 dip shared by H4 and H6
+
+- **Provenance.**
+  - All nine 2.5B models (five seeds, four arms) were trained on `tcelm-a`.
+  - The four arms use init seed 0, as seed 0 does; seeds 1–4 use init seeds 1–4.
+  - The seeds ran at commits 9f9e826, e8eb317 and a5524c0 (Dec 1–2). The arms ran at later commits:
+    - 85d2611 for E2 H1 (`r3_main_lref`);
+    - 6c570c6 for E2 H3c (R2-A with the dose controller; dirty tree);
+    - 860f98e for H4 and H6.
+  - Between 85d2611 and 860f98e, `model/` and `train/` only gain lines (72 + 15 insertions, no deletions).
+  - Whether the interventions-off path reproduces the baseline at these commits was not re-tested here.
+- **Two E2 arms against the five-seed band:**
+
+  | Arm | step-measures outside [min, max] (of 56; ≈ 19 by chance) | mean share below the band, 17 → 18 to 22 → 23 (of 6) | norm-share layers outside (of 29) |
+  |---|---|---|---|
+  | H4 | 14 | 5 | 0 |
+  | H6 | 17 | 5 | 0 |
+  | E2 H3c | 18 | 4 | **15** |
+  | E2 H1 | 17 | **0** | 2 |
+
+- **The dip is not specific to H4 and H6.**
+  - E2 H3c shows it at 4 of the 6 steps. E2 H1 does not show it at any.
+  - Neither the init seed nor the host explains it: seed 0 has the same init seed and does not dip, and every model ran
+    on the same host.
+  - It stays unattributed.
+- **Also shared:**
+  - The mean share at 2 → 3 is below the band in all four arms.
+  - At 1 → 2 it is above the band in H6, H3c and H1.
+- **E2 H3c's own departure:**
+  - Its mean-direction norm share is above the band at 15 of 29 layers (layers 2–11, 17–19 and 23; layer 8: 0.836
+    against 0.744–0.804). H4 and H6 have none above.
+  - Its final step is inside the band (150.8; mean share 0.82).
+- **E2 H1's own departure: the large final step is split over the last two layers.**
+  - 26 → 27 is 71.1 (band 12.5–24.8) and 27 → 28 is 61.6 (band 130.8–174.1).
+  - Their sum, 132.7, is below the band's (155.6–186.6).
+  - 23 → 24 is also above the band (24.7, band 8.4–16.9).
+
 ## Cost
 
 - **K-1:** ≈ 2.8 Spark-hours for 19 model-layers (42–44 min for each 5-layer seed-0 run, 17–18 min for each 2-layer
@@ -675,4 +743,5 @@ The every-step lists (2.5B arms outside the seed band; 1B arms beyond the baseli
 - **K-3:** 6 min.
 - **K-1′:** 2.8 Spark-hours for 15 model-layers (≈ 11 min each), plus 1 min for Amendment 4's linear re-run.
 - **K-3 fingerprints:** 10 min for nine models.
+- **F1 / F2:** 5 min for four models.
 - **All kernel checks:** ≈ 6.8 Spark-hours, each run when the Spark was otherwise idle.
