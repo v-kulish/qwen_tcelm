@@ -3,6 +3,8 @@
   python -m tcelm.analysis.kernel_checks k1 <model> <layers>    -> analysis_cache/kernel/<model>/k1_L<l>.json
   python -m tcelm.analysis.kernel_checks k2                      -> analysis_cache/kernel/k2/{states_L<l>.pt, k2.json}
   python -m tcelm.analysis.kernel_checks k3 <depth|train>        -> analysis_cache/kernel/k3_<part>.json
+  python -m tcelm.analysis.kernel_checks k1p <model> <layers>   -> analysis_cache/kernel/<model>/k1p_L<l>.json (amd. 3)
+  python -m tcelm.analysis.kernel_checks k3m <m1,m2,...>         -> analysis_cache/kernel/k3_depth_<model>.json (amd. 3)
 
 K-1 (per model and layer): whitened PCA-256 refitted on the probe_id train documents (positions t >= 1); positions
 32 <= t <= 495; one pass per (sigma, D) accumulates the moments of X = [z_t | m_t | phi(z_t) | muphi_t] against every
@@ -281,6 +283,300 @@ def k1(cfg: dict, model_id: str, layers: list[int]) -> None:
         r["provenance"] = env_fingerprint()
         (root / f"k1_L{l}.json").write_text(json.dumps(r, indent=1))
         torch.cuda.empty_cache()
+
+
+# ===================================================================================== K-1' (amendment 3)
+K1P_RES = [1, 4, 8]
+K1P_GROUPS = [f"res{k}" for k in K1P_RES] + ["block"] + [f"shuf_res{k}" for k in K1P_RES] + ["shuf_block"]
+K1P_REAL = K1P_GROUPS[:4]
+K1P_D = 8192
+MLP_WIDTH, MLP_LR, MLP_BS, MLP_EPOCHS, MLP_PATIENCE, MLP_SEEDS = 1024, 1e-3, 4096, 30, 3, (0, 1, 2)
+
+
+def build_targets_p(z, mu_doc, m95, zs, mu_docs, m95s) -> torch.Tensor:
+    """K-1' targets in K1P_GROUPS order: residual e_{t+k} = z_{t+k} - mu_doc (k in K1P_RES), the block target
+    mean(z_{t+1..t+16}) - m95_t, and the same for the shuffled partners (zs, mu_docs, m95s).
+    z, m95 [b, 512, 256], mu_doc [b, 256] -> [b * (T1 - T0), 8 * 256] (document-major rows)."""
+    t = torch.arange(T0, T1, device=z.device)
+    cs, css = torch.cumsum(z, 1), torch.cumsum(zs, 1)
+    blk = (cs[:, t + 16] - cs[:, t]) / 16 - m95[:, t]
+    blks = (css[:, t + 16] - css[:, t]) / 16 - m95s[:, t]
+    parts = [z[:, t + k] - mu_doc[:, None] for k in K1P_RES] + [blk]
+    parts += [zs[:, t + k] - mu_docs[:, None] for k in K1P_RES] + [blks]
+    return torch.cat(parts, -1).reshape(-1, len(K1P_GROUPS) * DZ)
+
+
+def _k1p_targets(z_all, m95_all, mu_doc_all, docs, partners):
+    return build_targets_p(z_all[docs], mu_doc_all[docs], m95_all[docs], z_all[partners], mu_doc_all[partners],
+                           m95_all[partners])
+
+
+def choose_gamma(val_r2: dict, targets=K1P_REAL) -> dict:
+    """val_r2: {gamma: {target: validation R^2 of the history-only readout}} -> {target: gamma}, ties to the first
+    gamma in N7's order; every shuffled target takes its real target's gamma."""
+    out = {t: max(N7_GAMMAS, key=lambda g: (val_r2[g][t], -N7_GAMMAS.index(g))) for t in targets}
+    out.update({f"shuf_{t}": out[t] for t in targets})
+    return out
+
+
+def k1p_linear(z_all, m95_all, mu_doc_all, idx, pi, batch_docs=64) -> dict:
+    """(i) Linear: one pass with X = [z | m_gamma for N7's grid]; gamma_lin per target by the m-only validation R^2."""
+    Ms = {g: K.ema_matrix(z_all.shape[1], g, "cuda") for g in N7_GAMMAS}
+    p, q = DZ * (1 + len(N7_GAMMAS)), len(K1P_GROUPS) * DZ
+    moms, shift = {}, None
+    for s in SPLITS:
+        for c in range(0, len(idx[s]), batch_docs):
+            d, ds = idx[s][c:c + batch_docs], pi[s][c:c + batch_docs]
+            z = z_all[d]
+            Xc = torch.cat([z[:, T0:T1]] + [K.ema(z, g, Ms[g])[:, T0:T1] for g in N7_GAMMAS], -1).reshape(-1, p)
+            Yc = _k1p_targets(z_all, m95_all, mu_doc_all, d, ds)
+            if shift is None:
+                shift = (Xc.mean(0), Yc.mean(0))
+                moms = {sp: K.SplitMoments(p, q, shift[0], shift[1]) for sp in SPLITS}
+            moms[s].add(Xc, Yc)
+    groups = {g: torch.arange(i * DZ, (i + 1) * DZ) for i, g in enumerate(K1P_GROUPS)}
+    zc = torch.arange(DZ)
+    per_g = {}
+    for j, g in enumerate(N7_GAMMAS):
+        mc = torch.arange(DZ * (1 + j), DZ * (2 + j))
+        cols, rel = _cols_blocks([zc, mc])
+        per_g[g] = {"m": K.ridge_path(moms["train"], moms["val"], moms["test"], mc, groups, blocks=[torch.arange(DZ)]),
+                    "zm": K.ridge_path(moms["train"], moms["val"], moms["test"], cols, groups, blocks=rel)}
+    gam = choose_gamma({g: {t: per_g[g]["m"][t]["val_r2"] for t in K1P_REAL} for g in N7_GAMMAS})
+    out = {"gamma": gam, "by_gamma_val_m": {str(g): {t: per_g[g]["m"][t]["val_r2"] for t in K1P_REAL} for g in N7_GAMMAS}}
+    out["r2"] = {t: {"m": per_g[gam[t]]["m"][t]["test_r2"], "zm": per_g[gam[t]]["zm"][t]["test_r2"]} for t in K1P_GROUPS}
+    out["d_lin"] = {t: out["r2"][t]["zm"] - out["r2"][t]["m"] for t in K1P_GROUPS}
+    return out
+
+
+def k1p_rff(z_all, m95_all, mu_doc_all, idx, pi, sigma: float, batch_docs=32) -> dict:
+    """(ii) RFF, D = 8,192 at K-1's sigma. Selection pass (train, val): one SplitMoments per gamma of X = muphi_gamma;
+    gamma_ker per target by the muphi-only validation R^2. Then one pass per distinct chosen gamma with
+    X = [phi | muphi_gamma] on all splits; readouts muphi and [phi; muphi]."""
+    W, b = K.rff_params(DZ, K1P_D, device="cuda")
+    Ms = {g: K.ema_matrix(z_all.shape[1], g, "cuda") for g in N7_GAMMAS}
+    q = len(K1P_GROUPS) * DZ
+    groups = {g: torch.arange(i * DZ, (i + 1) * DZ) for i, g in enumerate(K1P_GROUPS)}
+    real = {g: groups[g] for g in K1P_REAL}
+    sel, shift = {}, {}
+    for s in ("train", "val"):
+        for c in range(0, len(idx[s]), batch_docs):
+            d, ds = idx[s][c:c + batch_docs], pi[s][c:c + batch_docs]
+            phi = K.rff(z_all[d], W, b, sigma)
+            Yc = _k1p_targets(z_all, m95_all, mu_doc_all, d, ds)
+            for g in N7_GAMMAS:
+                Xc = K.ema(phi, g, Ms[g])[:, T0:T1].reshape(-1, K1P_D)
+                if g not in sel:
+                    shift[g] = (Xc.mean(0), Yc.mean(0))
+                    sel[g] = {sp: K.SplitMoments(K1P_D, q, *shift[g]) for sp in ("train", "val")}
+                sel[g][s].add(Xc, Yc)
+                del Xc
+            del phi
+    val = {}
+    allc = torch.arange(K1P_D)
+    for g in N7_GAMMAS:
+        r = K.ridge_path(sel[g]["train"], sel[g]["val"], sel[g]["val"], allc, real, blocks=[allc])
+        val[g] = {t: r[t]["val_r2"] for t in K1P_REAL}
+        del sel[g]
+        torch.cuda.empty_cache()
+    gam = choose_gamma(val)
+    out = {"sigma": sigma, "D": K1P_D, "gamma": gam, "by_gamma_val_mphi": {str(g): val[g] for g in N7_GAMMAS},
+           "r2": {}, "lam_rel": {}}
+    for g in sorted({gam[t] for t in K1P_REAL}):
+        moms, sh = {}, None
+        for s in SPLITS:
+            for c in range(0, len(idx[s]), batch_docs):
+                d, ds = idx[s][c:c + batch_docs], pi[s][c:c + batch_docs]
+                phi = K.rff(z_all[d], W, b, sigma)
+                Xc = torch.cat([phi[:, T0:T1], K.ema(phi, g, Ms[g])[:, T0:T1]], -1).reshape(-1, 2 * K1P_D)
+                del phi
+                Yc = _k1p_targets(z_all, m95_all, mu_doc_all, d, ds)
+                if sh is None:
+                    sh = (Xc.mean(0), Yc.mean(0))
+                    moms = {sp: K.SplitMoments(2 * K1P_D, q, *sh) for sp in SPLITS}
+                moms[s].add(Xc, Yc)
+                del Xc
+        mine = [t for t in K1P_GROUPS if gam[t] == g]
+        gsel = {t: groups[t] for t in mine}
+        phic, mphic = torch.arange(K1P_D), torch.arange(K1P_D, 2 * K1P_D)
+        r_m = K.ridge_path(moms["train"], moms["val"], moms["test"], mphic, gsel, blocks=[torch.arange(K1P_D)])
+        cols, rel = _cols_blocks([phic, mphic])
+        r_f = K.ridge_path(moms["train"], moms["val"], moms["test"], cols, gsel, blocks=rel)
+        for t in mine:
+            out["r2"][t] = {"mphi": r_m[t]["test_r2"], "phimphi": r_f[t]["test_r2"]}
+            out["lam_rel"][t] = {"mphi": r_m[t]["lam_rel"], "phimphi": r_f[t]["lam_rel"]}
+        del moms
+        torch.cuda.empty_cache()
+    out["d_rff"] = {t: out["r2"][t]["phimphi"] - out["r2"][t]["mphi"] for t in K1P_GROUPS}
+    return out
+
+
+def _r2(pred_fn, X: torch.Tensor, Y: torch.Tensor, bs: int = 32768) -> float:
+    """Variance-weighted R^2 = 1 - sum SSE / sum SST, SST about this split's own mean (float64 sums)."""
+    sse = 0.0
+    for i in range(0, X.shape[0], bs):
+        sse += float(((pred_fn(X[i:i + bs]) - Y[i:i + bs]).double() ** 2).sum())
+    sst = float(((Y.double() - Y.double().mean(0)) ** 2).sum())
+    return 1.0 - sse / sst
+
+
+def mlp_fit(Xtr, Ytr, Xva, Yva, Xte, Yte, seeds=MLP_SEEDS, width=MLP_WIDTH, lr=MLP_LR, bs=MLP_BS,
+            max_epochs=MLP_EPOCHS, patience=MLP_PATIENCE) -> dict:
+    """(iii) One-hidden-layer GELU MLP readout (amendment 3): AdamW, MSE summed over output dimensions, early stopping on
+    validation R^2 (patience), best-validation weights; restarts over `seeds`, the best on validation reported.
+    Inputs and targets are used as given (standardize / centre them first). Returns test R^2 and every restart."""
+    import copy
+
+    import torch.nn as nn
+
+    dev = Xtr.device
+    tf32 = torch.backends.cuda.matmul.allow_tf32
+    torch.backends.cuda.matmul.allow_tf32 = True
+    try:
+        runs = []
+        for seed in seeds:
+            torch.manual_seed(seed)
+            gen = torch.Generator(device=dev).manual_seed(seed)
+            net = nn.Sequential(nn.Linear(Xtr.shape[1], width), nn.GELU(), nn.Linear(width, Ytr.shape[1])).to(dev)
+            opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=0.0)
+            best_v, best_state, best_ep, bad, ep = -float("inf"), None, -1, 0, 0
+            for ep in range(max_epochs):
+                net.train()
+                perm = torch.randperm(Xtr.shape[0], device=dev, generator=gen)
+                for i in range(0, Xtr.shape[0], bs):
+                    bi = perm[i:i + bs]
+                    loss = ((net(Xtr[bi]) - Ytr[bi]) ** 2).sum(1).mean()
+                    opt.zero_grad(set_to_none=True)
+                    loss.backward()
+                    opt.step()
+                net.eval()
+                with torch.no_grad():
+                    v = _r2(net, Xva, Yva)
+                if v > best_v:
+                    best_v, best_state, best_ep, bad = v, copy.deepcopy(net.state_dict()), ep, 0
+                else:
+                    bad += 1
+                    if bad >= patience:
+                        break
+            net.load_state_dict(best_state)
+            net.eval()
+            with torch.no_grad():
+                te = _r2(net, Xte, Yte)
+            runs.append({"seed": seed, "val_r2": best_v, "test_r2": te, "best_epoch": best_ep, "epochs_run": ep + 1})
+            del net, opt, best_state
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = tf32
+    best = max(runs, key=lambda r: r["val_r2"])
+    return {"val_r2": best["val_r2"], "test_r2": best["test_r2"], "seed": best["seed"], "restarts": runs}
+
+
+def _block_std(blocks_tr: list, blocks_other: list) -> list:
+    """Centre every block on its train column means and scale it by one factor to unit mean column variance (train)."""
+    out = []
+    for tr_b, others in zip(blocks_tr, blocks_other):
+        mu = tr_b.mean(0)
+        sc = float(tr_b.var(0).mean().sqrt())
+        out.append([(x - mu) / sc for x in [tr_b] + others])
+    return out
+
+
+def target_rows(z_all, m95_all, mu_doc_all, docs, partners, group: str) -> torch.Tensor:
+    """One K-1' target group's rows [len(docs) * (T1 - T0), 256]; the same values as its build_targets_p columns."""
+    shuf = group.startswith("shuf_")
+    base = group[5:] if shuf else group
+    d = partners if shuf else docs
+    z = z_all[d]
+    t = torch.arange(T0, T1, device=z.device)
+    if base == "block":
+        cs = torch.cumsum(z, 1)
+        y = (cs[:, t + 16] - cs[:, t]) / 16 - m95_all[d][:, t]
+    else:
+        y = z[:, t + int(base[3:])] - mu_doc_all[d][:, None]
+    return y.reshape(-1, DZ)
+
+
+def k1p_mlp(z_all, m95_all, mu_doc_all, idx, pi, gamma_lin: dict) -> dict:
+    """(iii) MLP readouts per target: [z; m_gamma_lin] and m_gamma_lin alone; the shuffled target with [z; m]."""
+    rows = lambda a, s: a[idx[s]][:, T0:T1].reshape(-1, a.shape[-1])
+    with torch.no_grad():
+        zs_ = _block_std([rows(z_all, "train")], [[rows(z_all, "val"), rows(z_all, "test")]])[0]
+    out = {"r2": {}, "restarts": {}}
+    for g in sorted({gamma_lin[t] for t in K1P_REAL}):
+        with torch.no_grad():
+            m_all = K.ema(z_all, g)
+            mm_ = _block_std([rows(m_all, "train")], [[rows(m_all, "val"), rows(m_all, "test")]])[0]
+            del m_all
+            full = [torch.cat([a, b_], 1) for a, b_ in zip(zs_, mm_)]
+        for t in [t for t in K1P_REAL if gamma_lin[t] == g]:
+            for tt in (t, f"shuf_{t}"):
+                with torch.no_grad():
+                    ys = [target_rows(z_all, m95_all, mu_doc_all, idx[s], pi[s], tt) for s in SPLITS]
+                    mu, sc = ys[0].mean(0), float(ys[0].var(0).mean().sqrt())
+                    ys = [(y - mu) / sc for y in ys]
+                fits = {"zm": mlp_fit(full[0], ys[0], full[1], ys[1], full[2], ys[2])}
+                if not tt.startswith("shuf_"):
+                    fits["m"] = mlp_fit(mm_[0], ys[0], mm_[1], ys[1], mm_[2], ys[2])
+                out["r2"][tt] = {k: v["test_r2"] for k, v in fits.items()}
+                out["restarts"][tt] = {k: v["restarts"] for k, v in fits.items()}
+                del ys
+        del mm_, full
+        torch.cuda.empty_cache()
+    out["d_mlp"] = {t: out["r2"][t]["zm"] - out["r2"][t]["m"] for t in K1P_REAL}
+    return out
+
+
+def k1p_layer(cfg: dict, model_id: str, layer: int, z16: torch.Tensor) -> dict:
+    t0 = time.time()
+    ps = X.probe_sets(cfg)
+    split = np.asarray(ps["pid_probe_split"]).astype(str)
+    idx = {s: np.flatnonzero(split == s) for s in SPLITS}
+    pi = {s: idx[s][K.derangement(len(idx[s]), seed=K.RFF_SEED + i)] for i, s in enumerate(SPLITS)}
+    k1r = json.loads((out_root(cfg) / model_id / f"k1_L{layer}.json").read_text())
+    sigma = k1r["sigma_med"] * k1r["sigma_mult"]
+    with torch.no_grad():
+        z_all = z16.to("cuda", torch.float32)
+        m95_all = K.ema(z_all, GAMMA)
+        mu_doc_all = z_all.mean(1)
+        out = {"model": model_id, "layer": layer, "positions": [T0, T1 - 1], "sigma": sigma,
+               "sigma_mult": k1r["sigma_mult"], "n_docs": {s: int(len(idx[s])) for s in SPLITS}}
+        ts = time.time()
+        out["linear"] = k1p_linear(z_all, m95_all, mu_doc_all, idx, pi)
+        out["linear"]["seconds"] = round(time.time() - ts, 1)
+        ts = time.time()
+        out["rff"] = k1p_rff(z_all, m95_all, mu_doc_all, idx, pi, sigma)
+        out["rff"]["seconds"] = round(time.time() - ts, 1)
+        torch.cuda.empty_cache()
+    ts = time.time()
+    out["mlp"] = k1p_mlp(z_all, m95_all, mu_doc_all, idx, pi, out["linear"]["gamma"])
+    out["mlp"]["seconds"] = round(time.time() - ts, 1)
+    out["increments"] = {t: {"d_lin": out["linear"]["d_lin"][t], "d_rff": out["rff"]["d_rff"][t],
+                             "d_mlp": out["mlp"]["d_mlp"][t]} for t in K1P_REAL}
+    out["shuffle_control"] = {"rff": {t: out["rff"]["r2"][t]["phimphi"] for t in K1P_GROUPS if t.startswith("shuf_")},
+                              "mlp": {t: out["mlp"]["r2"][t]["zm"] for t in K1P_GROUPS if t.startswith("shuf_")}}
+    out["shuffle_ok"] = bool(max(max(v.values()) for v in out["shuffle_control"].values()) < 0.005)
+    out["seconds"] = round(time.time() - t0, 1)
+    inc = out["increments"]
+    print(f"{model_id} L{layer}: " + " ".join(f"{t} lin {inc[t]['d_lin']:+.4f} rff {inc[t]['d_rff']:+.4f} "
+                                             f"mlp {inc[t]['d_mlp']:+.4f}" for t in ("res4", "res8"))
+          + f" | shuffle ok {out['shuffle_ok']} ({out['seconds']:.0f} s)", flush=True)
+    return out
+
+
+def k1p(cfg: dict, model_id: str, layers: list[int]) -> None:
+    from tcelm.utils import env_fingerprint
+
+    root = out_root(cfg) / model_id
+    todo = [l for l in layers if not (root / f"k1p_L{l}.json").exists()]
+    if not todo:
+        return print(f"skip k1p {model_id} {layers}")
+    Z = k1_coords(cfg, model_id, todo)
+    for l in todo:
+        r = k1p_layer(cfg, model_id, l, Z[l])
+        r["provenance"] = env_fingerprint()
+        (root / f"k1p_L{l}.json").write_text(json.dumps(r, indent=1))
+        torch.cuda.empty_cache()
+        if not r["shuffle_ok"]:
+            raise SystemExit(f"K-1' shuffled control failed at {model_id} L{l}: stop (amendment 3)")
 
 # ===================================================================================== K-2
 K2_LAYERS = [4, 8, 12, 16, 20, 24, 28]
@@ -580,6 +876,35 @@ def k3(cfg: dict, part: str) -> None:
     path.write_text(json.dumps(res, indent=1))
 
 
+def k3_models(cfg: dict, models: list[str]) -> None:
+    """Amendment 3: K-3's depth profile per model -> k3_depth_<model>.json: adjacent-layer BW² (mean / Bures terms),
+    the split-half floor, tr Sigma, and the mean direction's share of the state norm sqrt(1 - tr Sigma / d)."""
+    from tcelm.utils import env_fingerprint
+
+    root = out_root(cfg)
+    layers = list(range(X.N_LAYERS))
+    for m in models:
+        path = root / f"k3_depth_{m}.json"
+        if path.exists():
+            print(f"skip {path}")
+            continue
+        t0 = time.time()
+        mo = k3_moments(cfg, m, layers)
+        d = mo[0]["all"][2].shape[0]
+        tr = {l: float(torch.trace(mo[l]["all"][2])) for l in layers}
+        res = {"model": m, "states": "h / rms(h), raw basis; probe_id, t >= 1; floor = document halves", "d": d,
+               "adjacent": {f"{l}-{l + 1}": K.bw2(mo[l]["all"][1], mo[l]["all"][2], mo[l + 1]["all"][1],
+                                                  mo[l + 1]["all"][2]) for l in layers[:-1]},
+               "floor": {str(l): K.bw2(mo[l]["A"][1], mo[l]["A"][2], mo[l]["B"][1], mo[l]["B"][2]) for l in layers},
+               "trace_cov": {str(l): tr[l] for l in layers},
+               "mean_norm_share": {str(l): float(max(0.0, 1 - tr[l] / d) ** 0.5) for l in layers},
+               "seconds": round(time.time() - t0, 1), "provenance": env_fingerprint()}
+        path.write_text(json.dumps(res, indent=1))
+        print(m, "final step", round(res["adjacent"]["27-28"]["bw2"], 3), "mean share",
+              round(res["adjacent"]["27-28"]["mean_share"], 3), "norm share L28",
+              round(res["mean_norm_share"]["28"], 3), f"({res['seconds']:.0f} s)", flush=True)
+
+
 if __name__ == "__main__":
     cfg = X.load_cfg()
     cmd = sys.argv[1]
@@ -591,5 +916,9 @@ if __name__ == "__main__":
         k2_boot(cfg)
     elif cmd == "k3":
         k3(cfg, sys.argv[2])
+    elif cmd == "k1p":
+        k1p(cfg, sys.argv[2], [int(x) for x in sys.argv[3].split(",")])
+    elif cmd == "k3m":
+        k3_models(cfg, sys.argv[2].split(","))
     else:
         raise SystemExit(f"unknown stage {cmd}")

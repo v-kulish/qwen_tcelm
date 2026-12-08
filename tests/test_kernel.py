@@ -251,3 +251,63 @@ def test_k2_excess():
     assert e["heldout"]["excess_ci"][0] < 0 < e["heldout"]["excess_ci"][1]
     assert abs(e["ood"]["ratio_ci"][0] - 3) < 1e-9 and abs(e["ood"]["ratio_ci"][1] - 3) < 1e-9
     assert e["t4"]["share_excess_le0"] == 0.0 and e["t4"]["bw2_ci"][0] > 3.9
+
+
+def test_k1p_targets_and_gamma():
+    from tcelm.analysis import kernel as K
+    from tcelm.analysis import kernel_checks as KC
+
+    g = torch.Generator().manual_seed(11)
+    z_all = torch.randn(5, 512, KC.DZ, generator=g)
+    m95 = K.ema(z_all, KC.GAMMA)
+    mu = z_all.mean(1)
+    docs, partners = np.array([0, 2, 3]), np.array([2, 3, 0])
+    Y = KC._k1p_targets(z_all, m95, mu, docs, partners)
+    assert Y.shape == (3 * (KC.T1 - KC.T0), len(KC.K1P_GROUPS) * KC.DZ)
+    for j, grp in enumerate(KC.K1P_GROUPS):
+        rows = KC.target_rows(z_all, m95, mu, docs, partners, grp)
+        assert torch.allclose(rows, Y[:, j * KC.DZ:(j + 1) * KC.DZ], atol=1e-5), grp
+    # residual e_{t+4} of document 2 at t = T0; block target equals K-1's
+    r4 = KC.K1P_GROUPS.index("res4")
+    n = KC.T1 - KC.T0
+    assert torch.allclose(Y[n, r4 * KC.DZ:(r4 + 1) * KC.DZ], z_all[2, KC.T0 + 4] - mu[2], atol=1e-5)
+    y1 = KC.build_targets(z_all[docs], m95[docs], mu[docs], z_all[partners], m95[partners])
+    bj, bk = KC.GROUPS.index("block"), KC.K1P_GROUPS.index("block")
+    assert torch.allclose(y1[:, bj * KC.DZ:(bj + 1) * KC.DZ], Y[:, bk * KC.DZ:(bk + 1) * KC.DZ], atol=1e-5)
+    # shuffled residual comes from the partner document
+    s4 = KC.K1P_GROUPS.index("shuf_res4")
+    assert torch.allclose(Y[0, s4 * KC.DZ:(s4 + 1) * KC.DZ], z_all[2, KC.T0 + 4] - mu[2], atol=1e-5)
+    # gamma choice: best validation value, ties to N7's order, shuffled targets inherit
+    val = {gm: {t: 0.1 for t in KC.K1P_REAL} for gm in KC.N7_GAMMAS}
+    val[0.8]["res4"] = 0.3
+    ch = KC.choose_gamma(val)
+    assert ch["res4"] == 0.8 and ch["shuf_res4"] == 0.8 and ch["res1"] == KC.N7_GAMMAS[0]
+
+
+def test_mlp_fit_readout():
+    from tcelm.analysis import kernel_checks as KC
+
+    g = torch.Generator().manual_seed(3)
+    n = 3000
+    x = torch.randn(n, 6, generator=g)
+    y = torch.stack([torch.sin(2 * x[:, 0]), x[:, 1] * x[:, 2], x[:, 3] ** 2 - 1], 1)
+    y = y + 0.1 * torch.randn(n, 3, generator=g)
+    y = (y - y[:2000].mean(0)) / y[:2000].std()
+    sp = [slice(0, 2000), slice(2000, 2500), slice(2500, 3000)]
+    kw = dict(width=64, lr=3e-3, bs=256, max_epochs=40, patience=5)
+    r = KC.mlp_fit(x[sp[0]], y[sp[0]], x[sp[1]], y[sp[1]], x[sp[2]], y[sp[2]], **kw)
+    # linear least squares on the same split, for reference
+    A = torch.cat([x[sp[0]], torch.ones(2000, 1)], 1)
+    B = torch.linalg.lstsq(A, y[sp[0]]).solution
+    lin = KC._r2(lambda u: torch.cat([u, torch.ones(u.shape[0], 1)], 1) @ B, x[sp[2]], y[sp[2]])
+    assert lin < 0.1 and r["test_r2"] > lin + 0.4
+    assert len(r["restarts"]) == 3 and r["val_r2"] == max(q["val_r2"] for q in r["restarts"])
+    assert all(q["best_epoch"] < q["epochs_run"] for q in r["restarts"])
+    r2 = KC.mlp_fit(x[sp[0]], y[sp[0]], x[sp[1]], y[sp[1]], x[sp[2]], y[sp[2]], **kw)
+    assert abs(r2["test_r2"] - r["test_r2"]) < 1e-6  # deterministic restarts
+    noise = torch.randn(n, 3, generator=g)
+    rn = KC.mlp_fit(x[sp[0]], noise[sp[0]], x[sp[1]], noise[sp[1]], x[sp[2]], noise[sp[2]], **kw)
+    assert rn["test_r2"] < 0.02
+    # block standardization: train-centred, unit mean column variance per block
+    (a, b_), = KC._block_std([x[:2000] * 5 + 1], [[x[2000:] * 5 + 1]])
+    assert torch.allclose(a.mean(0), torch.zeros(6), atol=1e-5) and abs(float(a.var(0).mean()) - 1) < 1e-4
