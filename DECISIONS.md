@@ -1555,3 +1555,37 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - 14:13: `runs/swe_A128_s1_d25/checkpoints/step_002364` (final decayed) → Spark;
   - 14:23: `runs/swe_A128_s1/checkpoints/step_001891` (trunk milestone; Stage 3 does not continue A s1) → Spark;
   - `tcelm-fs` has 78 GiB free, with A s2's trunk writing.
+
+### D-084 Planner's answers to the 17:45 report (2026-12-08 18:10; owner, `TASK_answers_2026-12-08_eve.md`)
+- **Accepted by the planner:** the kernel close-out, F1, F2, the verdict arithmetic, the proxy control, amendment 2,
+  the per-item outputs, the minimal-pair work, the paired documents and the undertrained-token analysis.
+  - Records added: F1's line in `TCELM_results` §5.1; H1's split final step in F2's note; "the registered swe_blimp
+    scoring was the planner's specification" under the prereg's post-hoc note.
+- **A s0's resume at step 309 (§2):** checked from records before the control.
+  - Data and continuity pass. The commit changes (7384391 → f587e35), but the training path is identical.
+  - The control runs as queued (`reports/swe/stage1_A_s0_resume_check.md`).
+- **Prereg amendment 3 (2b1b4b6, 18:03), before any A s2 benchmark or minimal-pair output:**
+  - two noise pools in the benchmark rule (label-word tasks apart). Stage 1 reports both rules; Stage 2 uses two pools.
+  - Stage 2's gated minimal-pair scoring: the context "Här är en mening.", "." only where neither sentence has final
+    punctuation, then the end token.
+- **Optional items:** the calibrated k = 0 label-word score, yes (Spark idle time, descriptive); ScaLA pairs, not now.
+- **[owner] B s1 (≈ 8.4 GPU-h, pre-approved by the planner's answers): on hold.** The owner has not decided; it is
+  not queued.
+- **[owner] Stage 2 waits** for the verdict report (and B s1, if it runs). The owner decides its design.
+  - Prepared now, with no change on the VM: Stage 2's screen configs and queue lines, and the partial-stream loader
+    test.
+- **[owner] Storage, option 2:** TCELM's baseline checkpoints (≈ 105 GiB, 18 checkpoint directories, no copy on the
+  Spark) move to the Spark, each sha256-verified before deletion on the VM, as D-083. Started 18:05. The moves are
+  listed below as they finish.
+  - The A-cap / B-cap screen regions are uploaded only once Stage 2's design is approved and the partial-stream test
+    passes.
+- **Seed-noise diagnostics** from the logs (CPU), reported with the verdict.
+- **External code audit (§5), owner's instruction:**
+  - fix and smoke-test the bugs, with new behaviour behind flags that are off for every existing config;
+  - re-run nothing earlier;
+  - the compatibility check against d33a87e must stay identical;
+  - nothing is synced to the VM until Stage 1 (and B s1, if it runs) is done.
+  - One DECISIONS entry follows the fix series.
+- **[owner] Spark GPU:** another project is using the Spark GPU. Every GPU job of this project on the Spark waits for
+  the owner's go-ahead, including A s2's and the control's benchmarks, the minimal-pair re-scores, the calibrated
+  score and the two smokes.

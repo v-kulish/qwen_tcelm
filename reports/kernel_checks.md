@@ -750,7 +750,8 @@ The every-step lists (2.5B arms outside the seed band; 1B arms beyond the baseli
   - Its mean-direction norm share is above the band at 15 of 29 layers (layers 2–11, 17–19 and 23; layer 8: 0.836
     against 0.744–0.804). H4 and H6 have none above.
   - Its final step is inside the band (150.8; mean share 0.82).
-- **E2 H1's own departure: the large final step is split over the last two layers.**
+- **E2 H1's own departure: the large final step is split over the last two layers.** It is the only arm that reshapes
+  the last two layers.
   - 26 → 27 is 71.1 (band 12.5–24.8) and 27 → 28 is 61.6 (band 130.8–174.1).
   - Their sum, 132.7, is below the band's (155.6–186.6).
   - 23 → 24 is also above the band (24.7, band 8.4–16.9).
