@@ -1506,3 +1506,8 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - It runs from a watcher on the VM (`/home/tcelm/early_prune.sh`), with no queue change and no restart.
 - **Expected:** ≈ 54 GiB free before A s2, ≈ 27 GiB at the end of Stage 1.
 - **Stage 2** (≈ 80 GiB) needs a storage decision: `reports/planner_report_2026-12-08.md` §C item 5.
+- **Outcome (12:25):**
+  - All four checkpoints are on the Spark, every file matching by sha256, and are deleted on the VM.
+  - A s1's trunk was pruned at 12:10, keeping step 1,891.
+  - `tcelm-fs` has 66 GiB free during A s1's decay branch, against a peak need of ≈ 26 GiB.
+  - The watcher waits for A s2's trunk next.
