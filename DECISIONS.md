@@ -1488,3 +1488,21 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - Applied with one `set-queue`, which restarts the job service; the running trunk resumes from its stop checkpoint.
 - **TCELM wrap-up** (§6): the results report, a reports index, the checklist rules, and the tag
   `tcelm-interventions-2026-12` on `e0-baseline`.
+
+### D-082 H100 disk: the throughput checkpoints move to the Spark, and the Stage-1 trunks are pruned early (2026-12-08 11:45; owner)
+- **Found (11:32):** `tcelm-fs` had 18 GiB free of 256.
+  - A s1's decay branch needed ≈ 33 GiB more: the trunk milestone, up to 4 rolling decay checkpoints at the 20-min
+    cadence, and the final checkpoint with its export.
+  - The queue deletes the trunk's 3 rolling checkpoints only after the eval.
+  - Without action the branch would have failed with a full disk around 12:45, and A s2 and the control the same way.
+- **Owner, for the four throughput runs' step-50 checkpoints** (`swe_tput_{a128_0p5b,a128_1b,b128_0p5b,b64_0p5b}`,
+  31 GiB): "download to spark and delete from VM".
+  - Each file is fetched with sha256 verification into `runs/<run>/checkpoints/step_000050/` on the Spark.
+  - A run's checkpoint is deleted on the VM only when all its files match.
+- **Early trunk prune** (proposed with the fix):
+  - `scripts/p6_prune.sh` runs on each Stage-1 trunk (A s1, A s2, the control) as soon as its stop marker exists,
+    instead of after the eval.
+  - It is the same deletion of rolling checkpoints; milestones are kept.
+  - It runs from a watcher on the VM (`/home/tcelm/early_prune.sh`), with no queue change and no restart.
+- **Expected:** ≈ 54 GiB free before A s2, ≈ 27 GiB at the end of Stage 1.
+- **Stage 2** (≈ 80 GiB) needs a storage decision: `reports/planner_report_2026-12-08.md` §C item 5.

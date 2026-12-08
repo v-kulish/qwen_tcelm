@@ -626,6 +626,9 @@ the large, mean-dominated final step the block carrying the unigram prior for th
 - **H4: the register's entry step.** The step into layer 15, where the register writes, is the only step where H4's
   BW² is above the band, and its mean share is above the band there too: BW² 9.02 (band 5.90–8.29), mean share 0.159 (band 0.116–0.143). Several later steps
   are slightly smaller than the band (BW² at 19 → 20, 21 → 22, 22 → 23 and 24 → 25).
+  - *Correction (2026-12-08 12:00):* H6 is also just above the band in BW² at 14 → 15 (8.48), so the BW² excess at
+    this step is shared by both arms, though larger in H4. What is H4's own there is the mean share (H6: 0.120, inside
+    the band). The full step table is in `reports/planner_report_2026-12-08.md`, Table T5.
 - **H6: the first DeltaNet blocks.**
   - Step 1 → 2 is above the band in both measures: BW² 72.7 (band 33.3–60.9), mean share 0.34 (band 0.07–0.26).
   - Step 2 → 3 is above the band in BW² (28.2 against 16.9–27.1).
