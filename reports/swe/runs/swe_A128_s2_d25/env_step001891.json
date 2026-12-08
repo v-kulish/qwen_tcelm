@@ -1,0 +1,90 @@
+{
+  "git": {
+    "commit": "f587e3587738f88fd972636e34379ce688a172bb",
+    "dirty": false
+  },
+  "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+  "libraries": {
+    "python": "3.12.3",
+    "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "fla": "0.6.0",
+    "transformers": "5.23.0",
+    "flash_attn": null,
+    "lm_eval": "0.4.13",
+    "numpy": "2.5.5",
+    "tokenizers": "0.23.3",
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "device_capability": [
+      9,
+      0
+    ],
+    "device_count": 1
+  },
+  "world_size": 1,
+  "micro_batch_seqs": 8,
+  "grad_accum": 32,
+  "data_manifest_hash": "5726ab6c3c95dbdbe2f76815cbe28d12c9108f6e2d52c8ac52696b06547aafbb",
+  "accounting": {
+    "total_params": 557460944,
+    "backbone_params": 557460944,
+    "embedding_params": 131072000,
+    "aux_params": 0,
+    "train_flops_per_token_backbone": 3777810432.0,
+    "train_flops_per_token_aux": 0.0,
+    "flops_per_token_teacher": 0.0,
+    "train_flops_per_token_total": 3777810432.0,
+    "detail": {
+      "matmul_params": 557137920,
+      "fwd_flops_per_token": 1259270144.0,
+      "train_flops_per_token": 3777810432.0,
+      "attn_mean_ctx": 2048.5,
+      "attention_share": 0.09328354567898021,
+      "deltanet_share": 0.02185799459404955
+    }
+  },
+  "peak_bf16_flops_total": 989000000000000.0,
+  "argv": [
+    "/mnt/tcelm/repo/src/tcelm/train/trainer.py",
+    "--config",
+    "configs/train/swe/screen_d25_A128.yaml",
+    "run.resume=runs/swe_A128_s2/checkpoints/step_001891",
+    "run.name=swe_A128_s2_d25",
+    "train.ckpt_every_minutes=20",
+    "run.branch_of=swe_A128_s2@1891"
+  ],
+  "resume_from": "runs/swe_A128_s2/checkpoints/step_001891",
+  "hostname": "tcelm-a",
+  "start_step": 1891,
+  "end_step": 2364,
+  "decay_start": 1891,
+  "lineage": [
+    "runs/swe_A128_s2/checkpoints/step_001891"
+  ],
+  "branch_of": "swe_A128_s2@1891",
+  "stop_at_step": 0,
+  "init_seed": 0,
+  "init_param_fingerprint": null,
+  "resume_check": {
+    "checkpoint": "runs/swe_A128_s2/checkpoints/step_001891",
+    "step": 1891,
+    "ckpt_step": 1891,
+    "ckpt_lr": 0.004,
+    "schedule_lr_at_step": 0.004,
+    "lr_match": true,
+    "ckpt_next_logical_seq": 484096,
+    "data_position_match": true,
+    "ckpt_optim_fingerprint": "a10a33c73e5845531ac5862c13fd177f96a6257ff4d623ab89a6f116d71bee01",
+    "loaded_optim_fingerprint": "a10a33c73e5845531ac5862c13fd177f96a6257ff4d623ab89a6f116d71bee01",
+    "optim_match": true,
+    "model_fingerprint": "e0a23810b1fdb495fe8d91f9804b41135630d4c56504ac3f526d1752b28158db"
+  },
+  "data_check": {
+    "step0_batch_sha256": "27941c7c47ac11dc1c4acdf66f00b0ef77d931a218052e9ac3fb4cb614deabdc",
+    "start_step_batch_sha256": "a7f2bb1499786b32a47709d424ce245c80915f5162b56ce10f974bc8d64e8b8b"
+  }
+}

@@ -1,0 +1,137 @@
+model:
+  vocab_size: 128000
+  d_model: 1024
+  n_layers: 28
+  layer_pattern:
+  - linear
+  - linear
+  - linear
+  - full
+  ffn_dim: 3072
+  norm_eps: 1.0e-06
+  tie_embeddings: true
+  max_seq_len: 4096
+  n_heads: 8
+  n_kv_heads: 2
+  head_dim: 256
+  rope_theta: 10000000.0
+  partial_rotary_factor: 0.25
+  dn_num_k_heads: 8
+  dn_num_v_heads: 8
+  dn_head_k_dim: 128
+  dn_head_v_dim: 128
+  dn_conv_kernel: 4
+  init_std: 0.02
+  dn_A_min: 0.01
+  dn_A_max: 16.0
+  dn_dt_min: 0.001
+  dn_dt_max: 0.1
+  dn_dt_floor: 0.0001
+  mimetic_attn:
+    enabled: false
+    alpha1: 0.9014
+    beta1: 0.433
+    alpha2: 0.7071
+    beta2: 0.7071
+    v_scale: 1.0
+    o_scale: 1.0
+  attn_backend: auto
+  dn_backend: fla
+  conv_backend: fla
+  gated_norm_backend: fla
+  mtp:
+    enabled: false
+    num_layers: 1
+    loss_weight: 0.3
+  logit_prior:
+    enabled: false
+    beta: 0.0
+    learnable: false
+    counts_path: data/unigram_counts.npz
+    counts_key: all
+    smoothing: 1.0
+  extra_mlp_params: 0
+  context_register:
+    enabled: false
+    read_layer: 14
+    half_lives:
+    - 16
+    - 32
+    - 64
+    - 128
+    - 256
+    - 512
+    group_dim: 64
+    no_memory: false
+  slow_heads:
+    enabled: false
+    heads:
+    - 6
+    - 7
+    half_life: 256.0
+    beta_scale: 0.1
+  output_bias:
+    enabled: false
+    counts_path: data/unigram_counts.npz
+    counts_key: all
+    smoothing: 1.0
+    center: true
+  metadata: false
+  meta_genre_rows: 12
+  meta_era_rows: 8
+data:
+  train_dir: data/swe/data/tokenized/A_128k/10B/train
+  val_dir: data/swe/frozen/eval/A_128k
+  manifest: data/swe/data/tokenized/A_128k/10B/manifest.json
+  seq_len: 4096
+  global_batch_seqs: 256
+  micro_batch_seqs: 0
+  skip_ranges: []
+  val_sets:
+  - val_small
+  synthetic: false
+  tokenizer: swe:A_128k
+  tokenizer_loader: ''
+train:
+  total_steps: 2364
+  warmup_steps: 500
+  decay_start: 1891
+  decay_frac: 0.2
+  decay_shape: 1-sqrt
+  peak_lr: 0.004
+  min_lr: 0.0
+  beta1: 0.9
+  beta2: 0.95
+  eps: 1.0e-08
+  weight_decay: 0.1
+  grad_clip: 1.0
+  z_loss: 0.0001
+  ce_chunk_tokens: 8192
+  init_seed: 0
+  precision: bf16
+  compile: true
+  activation_checkpointing: false
+  deterministic: false
+  ckpt_every: 250
+  ckpt_keep: 3
+  ckpt_milestones: []
+  ckpt_every_minutes: 20.0
+  export_every_tokens: 0.0
+  export_final: true
+  log_every: 1
+  diag_every: 100
+  val_every: 250
+  val_max_tokens: 0
+  wandb: false
+  wandb_project: tcelm
+  stop_after_steps: 0
+  stop_at_step: 0
+  e2_monitor_every: 0
+  init_from: ''
+  meta_zero_after: -1
+aux: []
+run:
+  name: swe_A128_s2_d25
+  out_dir: runs
+  resume: runs/swe_A128_s2/checkpoints/step_001891
+  branch_of: swe_A128_s2@1891
