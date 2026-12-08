@@ -67,6 +67,10 @@ models:
   # model list or pair loop includes them.
   a1_h4_2.5B_d: {export: runs/a1_ctx_register_d2p5B/exports/final_2.49981B_decayed_step002384, config: runs/a1_ctx_register_d2p5B/config.resolved.yaml, step: 2384}
   a2_h6_2.5B_d: {export_glob: runs/a2_slow_heads_d2p5B/exports/*_decayed_step*, config: runs/a2_slow_heads_d2p5B/config.resolved.yaml, step: 2384}
+  # Kernel-check F2 (planner's answers 2026-12-08 noon §A4): two E2 arms' decayed d2.5B exports, for K-3's depth fingerprint
+  # only (non-seed runs against the five-seed band); the arm's own resolved config.
+  e2_h3c_2.5B_d: {export: runs/e2_h3_r2a_ctrl_d2p5B/exports/final_2.49981B_decayed_step002384, config: runs/e2_h3_r2a_ctrl_d2p5B/config.resolved.yaml, step: 2384}
+  e2_h1_2.5B_d: {export: runs/e2_r3_main_lref_d2p5B/exports/final_2.49981B_decayed_step002384, config: runs/e2_r3_main_lref_d2p5B/config.resolved.yaml, step: 2384}
   # Head-start screens (docs/prereg/headstart_screens.md; D-071): the 1B-token exports at step 954 (same step as
   # s0_1.0B_s), with the screen's own resolved config (the output bias is built from it). Fingerprints only
   # (scripts/hs_fingerprints.py); no E1 model list or pair loop includes them.
