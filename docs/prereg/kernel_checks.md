@@ -284,3 +284,85 @@ points):
 - **Check:** the recomputed raw-BW² percentiles must equal `k2.json`'s CIs (same draws).
 - The original CIs stay in `k2.json` and are reported with this caveat.
 - The departure-layer rule (point estimates, > 3 × floor) is unchanged.
+
+### Amendment 3 (2026-12-08, before any K-1′ or K-3-follow-up output): K-1′ in A1's setting with an MLP readout; K-3 depth fingerprints of the intervention exports
+
+**Source:** the planner's answers `TASK_answers_kernel_checks_2026-12-08.md` §3–§4. Spark only, below every job that
+gates H100 time (the swe_llm stages included).
+
+**Record (planner §2):** K-1's outcome stands as "inconclusive (rule mis-specified by the planner). Substantively,
+kernel ≈ linear from k = 4 on." K-1′ is a new measurement with its own rule; it does not re-decide K-1.
+
+#### K-1′: lookahead in A1's setting, two nonlinear families
+
+- **Models and layers (15 model-layers):** `s0_2.5B_d` and `s0_10B_d` at L20, L24 and L28; `s1_2.5B_d` … `s4_2.5B_d`
+  at L24 and L28; `s0_init` at L28 (untrained control).
+- **Data, positions and coordinates:** exactly K-1's (cached z: whitened PCA-256 refitted on the train documents;
+  positions 32–495; 1,200 / 300 / 500 documents).
+- **Targets:**
+  - A1's residual targets e_{t+k} = z_{t+k} − μ_doc for k ∈ {1, 4, 8} (μ_doc = the document's mean over its 512
+    positions);
+  - the block target mean(z_{t+1…t+16}) − m_t, with m_t at γ = 0.95 as in K-1 (R2-A's target; fixed, so the target
+    does not depend on the history chosen below);
+  - their shuffled-document versions (K-1's derangement).
+- **History, chosen per target on validation from N7's grid {0.5, 0.8, 0.9, 0.95, 0.98, 0.99}:**
+  - γ_lin by the validation R² of the ridge readout on m_γ alone (as N7 and K-1's descriptive grid);
+  - γ_ker by the validation R² of the ridge readout on μφ_γ alone;
+  - each shuffled target uses its real target's γ.
+- **Readouts:**
+  - **(i) linear:** ridge as in K-1. Δ_lin(k) = R²([z; m_γlin]) − R²(m_γlin).
+  - **(ii) RFF:** K-1's validation-chosen σ for that model-layer (2 × σ_med at every K-1′ layer), D = 8,192 (K-1's
+    D = 8,192 draw), ridge as in K-1. Δ_rff(k) = R²([φ(z); μφ_γker]) − R²(μφ_γker).
+  - **(iii) MLP:** input [z_t; m_γlin,t], each block centred on train means and scaled by one factor to unit mean column
+    variance (as the ridge). One hidden layer of width 1,024, GELU; output 256 (target centred on its train mean).
+    - Loss: mean squared error summed over the 256 dimensions (the variance-weighted R² objective).
+    - AdamW, learning rate 1e-3, weight decay 0, batch 4,096 rows reshuffled every epoch, at most 30 epochs.
+    - Validation R² after every epoch; early stopping with patience 3; the best-validation epoch's weights are kept.
+    - 3 restarts (seeds 0, 1, 2); the restart with the best validation R² is reported, on test.
+    - Δ_mlp(k) = R²_MLP([z; m_γlin]) − R²_MLP(m_γlin), the history-only MLP trained the same way.
+    - TF32 matmuls are allowed for MLP training only.
+- **R²:** on test documents, variance-weighted over the 256 dimensions, as in K-1.
+- **Controls:**
+  - shuffled targets: the full RFF readout [φ; μφ] and the full MLP [z; m] must have test R² < 0.005 for every target
+    at every model-layer, or K-1′ stops and the problem is reported;
+  - the untrained model at L28, for reference.
+
+**Rule** (k = 4 and k = 8, i.e. e_{t+4} and e_{t+8}; decision layers 20, 24 and 28):
+- **"Shallow, confirmed for nonlinear readouts":** for both families F ∈ {RFF, MLP}, k ∈ {4, 8}, and every tested
+  model-layer, Δ_F(k) ≤ 0.005 **and** Δ_F(k) ≤ 1.5 × Δ_lin(k).
+  - Tested model-layers: `s0_2.5B_d` and `s0_10B_d` at L20, L24 and L28, and all five 2.5B seeds at L24 and L28.
+- **"Nonlinear lookahead":** for some family F, some k ∈ {4, 8} and some layer L, Δ_F(k) ≥ 0.005 **and**
+  Δ_F(k) ≥ 3 × Δ_lin(k), in every 2.5B seed tested at L (seed 0 at L20; seeds 0–4 at L24 and L28). `s0_10B_d` is
+  reported alongside. Reported to the planner at once, at the top of the note.
+- **Otherwise "inconclusive".**
+- **Note, not a rule change:** in K-1's descriptive grid, A1-setting Δ_lin(8) is 0.0001–0.0016, so at k = 8 the
+  1.5 × Δ_lin bound sits at the noise level of the readouts. Reported alongside, descriptive only: the seed SD of every
+  increment over the five 2.5B seeds at L24 and L28, and the MLP's spread over its 3 restarts. The note says whether a
+  failed bound lies within that noise; the verdict is the rule's.
+- **Descriptive:** k = 1 and the block target, the absolute R² of every readout, and the chosen γ values.
+
+**Cost estimate:** ≈ 10–14 min per model-layer (one linear grid pass; one RFF pass over the six γ values on train and
+validation; one final RFF pass per distinct chosen γ_ker; 36 MLP fits), ≈ 3 Spark-hours for 15 model-layers.
+
+#### K-3 follow-ups: depth fingerprints (descriptive; planner §4)
+
+- **Measure:** K-3's depth profile unchanged (RMS-normalized states, raw 1,024-d basis, `probe_id`, positions t ≥ 1;
+  BW² between adjacent layers 0 → 1 … 27 → 28 with mean and Bures terms; split-half floor per layer). Added: the
+  mean direction's share of the state norm at each layer, √(1 − tr Σ / 1,024) = |μ| / √E|h|² (RMS-normalized
+  states have |h|² = 1,024). It is analogous to, not identical with, S-e's measure.
+- **Models:**
+  - **4a / 4b at 1B tokens:** `hs_s1_1.0B_s` (S1, trainable log-unigram output bias, step 954) and `hs_s2_1.0B_s`
+    (S2, mimetic attention init, step 954), against `s0_1.0B_s` (seed 0, step 954). Stable phase, one seed each.
+  - **4b at 2.5B tokens:** `a1_h4_2.5B_d` (H4, context register into layer 15) and `a2_h6_2.5B_d` (H6, protected slow
+    heads), against `s0_2.5B_d` (K-3's existing profile).
+  - **Seed band at 2.5B:** `s1_2.5B_d` … `s4_2.5B_d`, so the 2.5B arms are read against five seeds (checklist: circuit
+    placement against a seed band). No seed band exists at 1B (stable-phase exports exist for seed 0 only).
+- **Reported (no rule):**
+  - **4a:** for S1, S2 and seed 0 at 1B, the final step 27 → 28: BW², mean term, Bures term, mean share, and its ratio
+    to the model's own median step over steps into layers 13–26 (scale-free); and the mean-direction norm share at
+    layer 28. The question: does S1's final step shrink and its mean share fall?
+  - **4b:** each arm's profile against its baseline, step by step. At 2.5B, steps where the arm lies outside the
+    five-seed [min, max] of the adjacent BW² or the mean share are listed (with five seeds, a sixth model falls outside
+    by chance about one time in three per measure, D-074, so isolated exceedances are not read). At 1B (one seed),
+    differences are listed relative to the baseline's split-half floor at that layer.
+- **Cost:** ≈ 1–2 min per model, 9 models.
