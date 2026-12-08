@@ -1590,7 +1590,7 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   the owner's go-ahead, including A s2's and the control's benchmarks, the minimal-pair re-scores, the calibrated
   score and the two smokes.
 
-### D-085 External code audit: the fix series (2026-12-08 18:20–19:00; owner's instruction via the planner's answers §5)
+### D-085 External code audit: the fix series (2026-12-08 18:05–18:28; owner's instruction via the planner's answers §5)
 - **Rule:** fix and smoke-test, re-run nothing earlier (R1 included). New behaviour sits behind flags that are off for
   every existing config. Each bug was confirmed before its fix (a0082a1).
 - **The eight items:**

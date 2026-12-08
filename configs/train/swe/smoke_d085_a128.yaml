@@ -1,0 +1,11 @@
+# D-085 GPU smoke (the planner's answers 2026-12-08 eve §5): 20 steps of the swe 0.5B smoke on A_128k with
+# train.log_doc_masked_flops on. Check: finite losses; mfu_doc_masked logged (scripts/d085_smoke_check.py).
+include: [smoke_a128.yaml]
+run: {name: swe_smoke_d085_a128}
+train:
+  total_steps: 20
+  warmup_steps: 5
+  diag_every: 10
+  val_every: 0
+  export_final: false
+  log_doc_masked_flops: true
