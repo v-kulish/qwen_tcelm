@@ -699,15 +699,32 @@ The every-step lists (2.5B arms outside the seed band; 1B arms beyond the baseli
 
 ### F2. The 17 → 23 dip shared by H4 and H6
 
-- **Provenance.**
-  - All nine 2.5B models (five seeds, four arms) were trained on `tcelm-a`.
-  - The four arms use init seed 0, as seed 0 does; seeds 1–4 use init seeds 1–4.
-  - The seeds ran at commits 9f9e826, e8eb317 and a5524c0 (Dec 1–2). The arms ran at later commits:
-    - 85d2611 for E2 H1 (`r3_main_lref`);
-    - 6c570c6 for E2 H3c (R2-A with the dose controller; dirty tree);
-    - 860f98e for H4 and H6.
-  - Between 85d2611 and 860f98e, `model/` and `train/` only gain lines (72 + 15 insertions, no deletions).
-  - Whether the interventions-off path reproduces the baseline at these commits was not re-tested here.
+- **Provenance** (trunks and decay branches; each run's resolved config and environment record):
+  - **The same for all nine 2.5B models** (five seeds, four arms):
+    - the machine (`tcelm-a`) and container; torch 2.14.0, fla 0.6.0, no flash-attn package;
+    - one GPU, 8 sequences × 32 accumulation steps;
+    - the data order: the same step-0 and branch-start batch hashes. Seed 0's records predate the hashes; its data
+      manifest hash matches.
+    - precision, optimizer and schedule settings: no config difference outside the interventions.
+  - **Init seed:** 0 for the four arms, as for seed 0; seeds 1–4 use 1–4.
+  - **Parameters beyond the shared backbone:**
+    - H4's register (+0.79M);
+    - the auxiliary heads of H3c (1.6M) and H1 (6.8M);
+    - none for H6.
+  - **Commits:** the seeds ran at 9f9e826, e8eb317 and a5524c0 (Dec 1–2). The arms ran later (Dec 4–5), from dirty
+    trees except H1:
+
+    | Arm | trunk | decay branch |
+    |---|---|---|
+    | H4 | 6c570c6 (dirty) | 860f98e (dirty) |
+    | H6 | 860f98e (dirty) | 860f98e (dirty) |
+    | E2 H3c (R2-A with the dose controller) | 6c570c6 (dirty) | 6c570c6 (dirty) |
+    | E2 H1 (`r3_main_lref`) | f7c355b (clean) | 85d2611 (clean) |
+
+  - **Code between the seeds and the arms:** from a5524c0 to each arm's commits, `model/`, `train/` and `data/` only gain
+    lines, apart from two checkpoint-saving calls in the trainer.
+  - **Not known:** what the dirty trees held, and whether the interventions-off path reproduces the baseline at these
+    commits (not re-tested here).
 - **Two E2 arms against the five-seed band:**
 
   | Arm | step-measures outside [min, max] (of 56; ≈ 19 by chance) | mean share below the band, 17 → 18 to 22 → 23 (of 6) | norm-share layers outside (of 29) |
@@ -721,7 +738,11 @@ The every-step lists (2.5B arms outside the seed band; 1B arms beyond the baseli
   - E2 H3c shows it at 4 of the 6 steps. E2 H1 does not show it at any.
   - Neither the init seed nor the host explains it: seed 0 has the same init seed and does not dip, and every model ran
     on the same host.
-  - It stays unattributed.
+  - **The three arms that dip ran from dirty trees; H1, which does not, from clean ones.**
+    - With four arms this may be chance.
+    - What the trees held is not recorded.
+  - **Under the planner's §A4 reading,** the dip is not in every non-seed run and no procedural difference is found.
+    So it is recorded as shared and unexplained, and left.
 - **Also shared:**
   - The mean share at 2 → 3 is below the band in all four arms.
   - At 1 → 2 it is above the band in H6, H3c and H1.
