@@ -140,3 +140,99 @@ Order on the H100: A s0 → B s0 → A s1 → A s2. Each run is one trunk plus o
 **Trunk checkpoints:** the queue's prune step (`scripts/p6_prune.sh`) deletes only rolling checkpoints. Every run's
 0.8 × s25 stop checkpoint is a milestone (`update == stop_at` in the trainer) and is kept with its optimizer state.
 Stage 3 and this control continue from it.
+
+### Amendment 2 (2026-12-08 12:50; planner's answers `TASK_answers_2026-12-08_noon.md` §B1, §B3; owner). Committed before any of A s1's benchmark output exists.
+
+**State at commit:**
+- A s0 and B s0 are evaluated, docval and benchmarks.
+- A s1 is in its decay branch; it has no export yet.
+- Nothing below has been computed on any run.
+
+#### §4 benchmarks, label-word tasks
+
+- **Definition, applied mechanically to `data/swe_bench/<task>/test.jsonl`:** a task is a label-word task when every
+  item has the same fixed list of choice strings.
+- **That gives six tasks:**
+
+  | Task | Fixed choices |
+  |---|---|
+  | argumentation | för / emot / ingetdera |
+  | DaLAJ | ja / nej |
+  | ScaLA | ja / nej |
+  | SweNLI | ja / kanske / nej |
+  | SweRec | positiv / neutral / negativ |
+  | SweWiC | ja / nej |
+
+  - All other tasks have item-specific choices; Winogrande uses partial scoring.
+- **Label-word tasks are gated at k = 5 only.** Their k = 0 results are reported, flagged, and never gated.
+- **Optional, descriptive:** a calibrated k = 0 score for the label-word tasks. It uses contextual calibration (Zhao et
+  al., 2021) or PMI against a content-free prompt (Holtzman et al., 2021), at one extra scoring pass per label.
+
+#### §4 the no-regression rule, replaced
+
+The registered per-task rule (z < −2 against A's 3 seeds, t on 2 df) would flag ≈ 4.5 of 40 cells for an arm
+identical to A. The replacement pools the noise across tasks and uses a strict per-cell threshold.
+
+1. **Gated cells:**
+   - every task at k = 5 (20);
+   - the 14 non-label tasks at k = 0.
+   - That is 34 cells. From Stage 2, swe_blimp adds one zero-shot cell (below).
+2. **Noise per k:** φ_k = max(1, mean over that k's gated tasks of s²_t ÷ [p̄_t(1 − p̄_t)/n_t]).
+   - s²_t is the sample variance (ddof 1) of A's 3 seeds on task t.
+   - p̄_t is their mean; n_t is the number of items.
+3. **Per cell:** SE_t = √(φ_k · p̄_t(1 − p̄_t)/n_t · (1 + 1/3)) and z = (arm − p̄_t) / SE_t. **A cell regresses if
+   z < −3.**
+4. **Primary metric per task:** as in `src/tcelm/eval/swe_bench/__init__.py`. HF path, float32 sums, as amendment 1.
+5. **Reported, descriptive:** the core-18 mean at k = 5, and at k = 0 without the label-word tasks. Each has its
+   pooled SE: √(φ_k (1 + 1/3) Σ_t p̄_t(1 − p̄_t)/n_t) / m.
+6. **Required check:** once A s2's benchmarks are in, the false-alarm rate of this rule is simulated with A's actual
+   per-task spread, and reported next to the rule's result for B.
+   - The simulation draws an arm identical to A: per-seed true accuracies with A's excess seed variance, then binomial
+     items.
+   - It counts P(any cell flags) over the 34 cells, from ≥ 10,000 draws.
+   - The planner's calibration: 0.04–0.10 for seed noise 0–2 × binomial; 0.18 for noise varying from 0 to 2.5 × across
+     tasks.
+
+#### §4 per-item outputs
+
+- **From A s1 on,** every benchmark run saves per-item log-likelihoods and correctness next to its aggregate JSON.
+- **A s0's and B s0's benchmarks are re-run with per-item output** when the Spark is idle, below Stage 1's own jobs.
+  The aggregates must reproduce exactly.
+- **Use:** paired, descriptive comparisons. Not part of any rule.
+
+#### §4 swe_blimp, Swedish minimal pairs (descriptive in Stage 1; gated from Stage 2)
+
+- **Data:** the Swedish Benchmark of Linguistic Minimal Pairs (Sjons, Heinat & Kurfali, LREC 2026): 25 phenomena × 100
+  pairs.
+  - Evaluation only, gitignored like the other benchmark data. The license is recorded when the data is fetched.
+  - An 8-gram overlap check against the training streams is reported.
+- **Primary score:** per pair, the summed log-probability of each full sentence, in float32.
+  - Both arms score with the same context prefix: the end-of-document token their streams use between documents.
+  - Every token of the sentence is scored.
+  - A pair is correct when the well-formed sentence has the higher sum.
+  - The per-token mean is not used, because it changes with how each tokenizer splits the differing word.
+- **Secondary:** the per-byte mean, for the three resumption phenomena.
+- **Read:**
+  - overall accuracy;
+  - two category means: (i) agreement and definiteness, (ii) word order and dependencies;
+  - single phenomena, descriptive only.
+  - RESUMPTION2 and EMBEDDED V3 OBJ. are reported separately and never read for differences between arms.
+- **Stage 1:** all five exports, descriptive.
+- **From Stage 2:** one gated zero-shot cell under the pooled rule.
+- **Also, if our copies hold the original sentence for each erroneous one:** minimal-pair versions of DaLAJ and ScaLA,
+  scored the same way, descriptive.
+
+#### §2 the equal-compute control: the queued version runs
+
+- **The planner's preferred control is "A-replay":** same documents, same steps.
+  - It needs a new loader option, and a code sync to the VM while Stage 1 runs.
+  - It also needs a change to the control's queue lines. The VM's queue reads its file once, so that means restarting
+    the job service.
+  - The planner's condition was that the running queue not be touched. So it does not run.
+- **The control runs as queued** (amendment 1): A s0's trunk continued 1,891 → 2,099, decayed to 2,624.
+  - It reads ≈ 11% new documents beyond `screen_25` instead of repeats.
+  - It is reported as the proxy for "same documents, same steps": "how much of B's gain is extra updates".
+  - If it matches B within T, the report flags it and the owner decides about Stage 3 (D-083).
+- **The planner's prediction,** written before the control is read and not part of any verdict:
+  - B − A_control on `val_small` is about +0.003 to +0.010; the control matches or passes B.
+  - Level would not surprise; B ahead by ≥ T would.
