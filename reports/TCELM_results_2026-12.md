@@ -295,6 +295,13 @@ parameters. It is the main reason the future-state auxiliary losses of E2 had no
     - At k = 8 every increment is ≤ 0.0022.
     - The k = 8 ratio bound (≤ 1.5 × Δ_lin) failed at 5 cells, all ≤ 0.0008. Four of them come from near-tied γ
       choices that differed between the families; at matched γ one remains (`s0_10B_d` L28, 0.0006).
+    - At matched γ, 13 of the 14 trained model-layers are within "shallow". The exception (`s0_10B_d` L28, k = 8) is
+      0.0006 in absolute size.
+    - The cross-γ comparison came from the planner's design: K-1′ chose γ per family, and the rule compared each family
+      with Δ_lin at the linear γ. That is the comparison the checklist's matched-γ rule, adopted the same day, says
+      not to make.
+    - The kernel line is closed (≈ 6.8 Spark-hours in all); no more kernel compute unless a new question needs it
+      (planner's answers 2026-12-08 noon §A1).
   - Sources: `reports/kernel_checks.md` (K-1, K-1′), `reports/kernel_checks_planner_report.md` §3,
     `reports/kernel_checks_k1p_note.md`, `docs/prereg/kernel_checks.md`.
 

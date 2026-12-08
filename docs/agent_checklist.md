@@ -36,6 +36,12 @@ when they are decided; never weaken one without a recorded decision.
   over from another setting. K-1's "≤ 0.005" came from A1's residual targets with γ chosen on validation; at the task's
   γ = 0.95 and raw targets the linear increment alone was 4–5 × the bound, so the rule could not pass for any readout.
   [planner answers to the kernel checks, 2026-12-08 §2]
+- **A ratio bound applies only where its reference is ≥ 0.001 and ≥ 4 × the reference's seed SD.** Below that, the
+  rule uses its absolute bound alone. (K-1′'s k = 8 bound sat on a linear increment of ≈ 0.0002, at the noise level.)
+  Prospective; K-1′'s verdict stays as recorded. [planner answers 2026-12-08 noon §A2]
+- **Families that choose hyperparameters separately are compared at matched hyperparameters.** For the ratio,
+  re-evaluate the reference at each family's chosen value, and report the separately chosen values next to it.
+  (K-1′ held the RFF at γ = 0.8 to the linear increment at γ = 0.5.) [planner answers 2026-12-08 noon §A2]
 
 ## Every dose number
 - Name its **parameter group**, its **batch convention** (per micro-batch of n sequences, median; or the global batch

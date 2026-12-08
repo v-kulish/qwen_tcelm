@@ -604,6 +604,9 @@ the large, mean-dominated final step the block carrying the unigram prior for th
 - **The prior did leave S1's final state.** The head-start screen measured S1's mean state logits against log p0 at
   slope 0.022, against seed 0's 1.022 (`reports/headstart/notes.md`). S-e's own mean-direction share fell from 0.661
   to 0.571 there. That measure is taken after the final norm, so it is close to ours but not identical.
+- **Record (planner's answers 2026-12-08 noon §A3):** the hypothesis that the large, mean-dominated final step is
+  mostly the last block carrying the unigram prior is falsified at 1B (one seed, stable phase). What the step is stays
+  open.
 - **Reading:** S1's final state no longer encodes the prior, yet its last block's step is larger, not smaller. Its
   mean term grew too. So the large, mean-dominated final step is not mainly the block carrying the unigram prior for
   the linear head. Whatever the last block moves along the mean in S1, it is not the prior.

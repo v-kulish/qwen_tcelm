@@ -248,3 +248,18 @@ A 2% rule on 8 sequences is noisier than its tolerance.
 
 **Budget:** the VM ran 13:36–16:42, ≈ 3.1 GPU-h. The round is ≈ 6.6 GPU-h, within the ≈ 6.7 approved (6.1 + 0.6).
 **Disk:** S2's rolling checkpoints were pruned; the step-1,000 checkpoint is kept.
+
+## 2026-12-08: S1 in the K-3 depth fingerprint (kernel checks 4a; descriptive)
+
+- **The planner's hypothesis is falsified at 1B** (one seed, stable phase). It was: "the large, mean-dominated final step
+  is mostly the last block carrying the unigram prior for the linear head".
+  - S1 removed the prior from the final state (mean-logit slope against log p0: 0.022, against seed 0's 1.022).
+  - Yet its final step 27 → 28 is 5.4 × seed 0's (BW² 122.3 against 22.5).
+- **S1 moves work from the first layers to the last:**
+  - its early steps are smaller (9 of the 10 steps from 1 → 2 to 10 → 11, by 2.3–20 × floor);
+  - its build-up of the mean direction is deferred to the last step: norm share 0.476 → 0.622 at L27 → L28, against
+    seed 0's 0.611 → 0.666.
+- **What the step is remains open.** Untested candidates: reformatting into the tied-embedding geometry; a scale channel
+  through the final RMSNorm; an effect of the LR decay.
+- Source: `reports/kernel_checks.md` (K-3 fingerprints, 4a); `reports/planner_report_2026-12-08.md` Tables T4, T6.
+

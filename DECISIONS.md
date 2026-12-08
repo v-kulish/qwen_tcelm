@@ -1511,3 +1511,40 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - A s1's trunk was pruned at 12:10, keeping step 1,891.
   - `tcelm-fs` has 66 GiB free during A s1's decay branch, against a peak need of ≈ 26 GiB.
   - The watcher waits for A s2's trunk next.
+
+### D-083 Planner's answers to the 12:00 report (2026-12-08 12:45; owner, `TASK_answers_2026-12-08_noon.md`)
+- **Kernel line closed** (≈ 6.8 Spark-hours).
+  - K-1′'s record takes two added sentences: 13 of 14 trained model-layers are within "shallow" at matched γ, and the
+    cross-γ comparison came from the planner's design.
+  - Two checklist clauses: a ratio bound needs a reference ≥ 0.001 and ≥ 4 × its seed SD; families with separately
+    chosen hyperparameters are compared at matched values.
+  - 4a falsifies the "final step = unigram prior" hypothesis at 1B.
+  - Two follow-ups, descriptive, Spark idle time only:
+    - F1: the final step before and after the decay, on checkpoints or exports already on the Spark;
+    - F2: a provenance check on the shared 17 → 23 dip, then `k3m` on up to two E2-arm exports.
+- **Stage 1:** the protocol is unchanged. Prereg amendment 2 (06392d4) was committed before any A s1 benchmark output.
+  - Label-word tasks (argumentation, DaLAJ, ScaLA, SweNLI, SweRec, SweWiC) are gated at k = 5 only.
+  - The no-regression rule is replaced by the pooled-noise rule (z < −3, 34 cells), with its false-alarm rate simulated
+    from A's spread after A s2.
+  - Per-item benchmark outputs from A s1 on.
+  - swe_blimp: descriptive in Stage 1, gated from Stage 2.
+- **The control runs as queued.**
+  - The planner's "A-replay" (same documents, same steps) needs a restart of the VM's job service to change the
+    control's queue lines. That breaks the planner's "without touching the running queue" condition.
+  - It is reported as the proxy for "how much of B's gain is extra updates".
+- **[owner] Stage 3 selection:** on the registered verdict at equal documents. GPU cost is reported, never decides.
+  - If the control matches B within T, the report flags it and the owner decides whether B goes on.
+  - Stage 3's runs are defined in documents.
+- **[owner] Storage:** (a) and (b) are approved: final decayed checkpoints, and the trunks Stage 3 will not continue,
+  move to the Spark with sha256 verification before deletion on the VM.
+  - The order: A s0's and B s0's finals now; A s1's final and trunk after its eval; then A s2's; the control's trunk
+    after Stage 1.
+  - **Standing approval for Stage 2:** those two kinds of file move after eval without file-by-file approval, each with
+    a `DECISIONS.md` line. Anything else still needs the owner.
+  - (c), growing `tcelm-fs`: not now.
+- **[owner] Stage 2:**
+  - The order is as in the costed plan, with no per-arm equal-compute controls (B64 included).
+  - Conditional pre-approval: Stage 2 (≈ 35 GPU-h) may start right after the control's docval eval, if B is a
+    candidate or neutral at equal documents and storage has room.
+  - Otherwise stop the instance (keep the disk) and wait for review. That applies if B is negative, or any Stage-1
+    check fails (export reload, tokenizer checks, the control's data parity).
