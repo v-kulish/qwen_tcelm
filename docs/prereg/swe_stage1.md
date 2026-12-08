@@ -251,3 +251,21 @@ identical to A. The replacement pools the noise across tasks and uses a strict p
 - **ScaLA pairs:** not built. Our copy holds the corrupted sentences without the originals, which would need UD
   Swedish-Talbanken.
 - **Code:** `src/tcelm/eval/minimal_pairs.py`.
+
+*Post-hoc note (2026-12-08 14:55), after B s0's swe_blimp output was read: a token-prefix artifact in the registered
+scoring.*
+- **The registered scoring sums the sentence's own tokens, with no end term.** When one sentence's tokens are a prefix
+  of the other's, the prefix always has the higher sum.
+  - B_128k splits agreement endings into their own tokens ("stolt | a" against "stolt"). So in 123 swe_blimp pairs the
+    ill-formed sentence is a token prefix of the well-formed one, and B cannot win them; A_128k has 6.
+  - Pairs in the other direction are won by construction: 241 for B (145 in the read set), 99 for A (3 in the read
+    set).
+  - On the pairs where neither sentence is a prefix of the other, A s0 and B s0 score the same: 0.823 and 0.822 (read
+    set).
+  - B's model assigns the agreement ending ≈ 0.98 probability in the examples checked, which the registered score
+    cannot see.
+- **DaLAJ pairs:** 27 pairs (a missing final punctuation mark) are prefix pairs for both tokenizers alike.
+- **Descriptive, alongside the registered number:** re-scoring with the end-of-document token appended and scored
+  (`--end eos`, the probability of the complete sentence), and with "." then the end token (`--end period`).
+- **For Stage 2's gated swe_blimp cell, the scoring needs the planner's decision before any Stage-2 output.** The
+  proposal is `--end eos`. The registered Stage-1 scoring is not changed here.

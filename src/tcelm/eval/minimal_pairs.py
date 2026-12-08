@@ -11,6 +11,11 @@ Scoring (comparable across tokenizers):
 - a pair is correct when the well-formed sentence has the higher sum; an exact tie counts 0.5;
 - secondary: the per-byte mean (sum / UTF-8 bytes of the sentence), for the resumption phenomena.
 Batches hold sentences of equal token length only, so nothing is padded (no attention mask is needed).
+Termination (--end, 2026-12-08 post hoc): without a scored end, a sentence whose tokens are a prefix of the other's always
+has the higher sum (adding a token can only lower it). A morphology-aware tokenizer splits agreement endings into their
+own tokens ("stolt | a" against "stolt"), so the ill-formed sentence is often a token prefix of the well-formed one and
+the registered scoring cannot credit the agreement. --end eos scores the end-of-document token as well (the
+probability of the complete sentence); --end period appends "." first.
 Model: the export's HF weights in BF16 (the HF path, as the swe benchmarks).
 
 swe_blimp (Sjons, Heinat & Kurfali, LREC 2026; data/swe_bench/swe_blimp/swe_blimp_v1.csv, evaluation only, no licence
@@ -125,8 +130,10 @@ def summarize(rows: list[dict], set_name: str) -> dict:
     return res
 
 
-def hf_scorer(model_dir: str, batch_size: int = 128):
-    """Summed log-probabilities from the export's HF weights, with the export's own tokenizer (swe adapter or HF)."""
+def hf_scorer(model_dir: str, batch_size: int = 128, end: str = "none"):
+    """Summed log-probabilities from the export's HF weights, with the export's own tokenizer (swe adapter or HF).
+    end: "none" (the registered scoring: the sentence's own tokens), "eos" (the end-of-document token appended and
+    scored: the probability of the sentence as a complete string), or "period" ("." appended, then the end token)."""
     import torch
     from transformers import AutoModelForCausalLM
 
@@ -147,7 +154,9 @@ def hf_scorer(model_dir: str, batch_size: int = 128):
 
     @torch.no_grad()
     def sum_logprobs(sents: list[str]) -> list[tuple[float, int]]:
-        ids = [[eos] + encode(s) for s in sents]
+        tail = {"none": lambda s: encode(s), "eos": lambda s: encode(s) + [eos],
+                "period": lambda s: encode(s + ".") + [eos]}[end]
+        ids = [[eos] + tail(s) for s in sents]
         out = [None] * len(sents)
         by_len = {}
         for i, x in enumerate(ids):
@@ -173,12 +182,14 @@ def main(argv=None):
     ap.add_argument("--per-item", default="")
     ap.add_argument("--batch-size", type=int, default=128)
     ap.add_argument("--raw", default="", help="dalaj_pairs: swe_llm raw data root (default: the builder's)")
+    ap.add_argument("--end", default="none", choices=["none", "eos", "period"],
+                    help="sentence termination scored after the sentence (default none = the registered scoring)")
     a = ap.parse_args(argv)
     t0 = time.time()
     items = load_blimp() if a.set == "swe_blimp" else load_dalaj_pairs(Path(a.raw) if a.raw else None)
-    fn, spec = hf_scorer(a.model, a.batch_size)
+    fn, spec = hf_scorer(a.model, a.batch_size, a.end)
     rows = score_items(items, fn)
-    res = {"model": a.model, "set": a.set, "tokenizer": spec, "pairs": len(rows), **summarize(rows, a.set)}
+    res = {"model": a.model, "set": a.set, "tokenizer": spec, "end": a.end, "pairs": len(rows), **summarize(rows, a.set)}
     if a.per_item:
         Path(a.per_item).parent.mkdir(parents=True, exist_ok=True)
         with gzip.open(a.per_item, "wt", encoding="utf-8") as f:
