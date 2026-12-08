@@ -266,7 +266,7 @@ points):
   - The D = 8,192 stability check is what tests whether that readout has converged. Its result is reported per model
     and layer, and the report states the readout family the verdict covers.
 
-### Amendment 2 (2026-12-08 00:20, post hoc: after K-2's output; descriptive only): K-2's uncertainty
+### Amendment 2 (2026-12-08 00:05, post hoc: after K-2's output; descriptive only): K-2's uncertainty
 
 **Found in K-2's output:**
 - The percentile CIs on BW² do not contain the point estimates. Example: full part at layer 16, T4 BW² 2.29 with CI
