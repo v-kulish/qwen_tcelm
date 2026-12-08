@@ -1,0 +1,70 @@
+{
+ "model": "runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364",
+ "set": "dalaj_pairs",
+ "tokenizer": "swe:A_128k",
+ "end": "eos",
+ "pairs": 2054,
+ "all": {
+  "n": 2054,
+  "acc": 0.9001947419668939,
+  "se": 0.006613703593304085
+ },
+ "groups": {
+  "dalaj": {
+   "n": 2054,
+   "acc": 0.9001947419668939,
+   "se": 0.006613703593304085
+  }
+ },
+ "per_item": "runs/_swe_bench/stage1/swe_A128_s0_d25_dalaj_pairs_end-eos.items.jsonl.gz",
+ "seconds": 16.4,
+ "provenance": {
+  "git": {
+   "commit": "8d49b9d570b0c344765e884b3c938cdfe770cb50",
+   "dirty": true
+  },
+  "container_digest": null,
+  "libraries": {
+   "python": "3.12.3",
+   "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+   "machine": "aarch64",
+   "torch": "2.14.0+cu130",
+   "triton": "3.8.0",
+   "fla": "0.6.0",
+   "transformers": "5.23.0",
+   "flash_attn": null,
+   "lm_eval": "0.4.13",
+   "numpy": "2.5.5",
+   "tokenizers": "0.23.3",
+   "cuda": "13.0",
+   "cudnn": 92400,
+   "device_name": "NVIDIA GB10",
+   "device_capability": [
+    12,
+    1
+   ],
+   "device_count": 1
+  },
+  "hostname": "spark-e63b",
+  "driver": "580.173.02",
+  "torch_build": {
+   "version": "2.14.0+cu130",
+   "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+   "cuda": "13.0"
+  },
+  "argv": [
+   "/home/dianegative/qwen_tcelm/src/tcelm/eval/minimal_pairs.py",
+   "--model",
+   "runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364",
+   "--set",
+   "dalaj_pairs",
+   "--end",
+   "eos",
+   "--out",
+   "runs/_swe_bench/stage1/swe_A128_s0_d25_dalaj_pairs_end-eos.json",
+   "--per-item",
+   "runs/_swe_bench/stage1/swe_A128_s0_d25_dalaj_pairs_end-eos.items.jsonl.gz"
+  ],
+  "finished_at": "2026-12-08T15:02:00"
+ }
+}
