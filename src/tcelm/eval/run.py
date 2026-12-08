@@ -340,9 +340,14 @@ def run_docval_internal(args) -> dict:
         from tcelm.eval.export_hf import TOKENIZER
 
         tok = AutoTokenizer.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1])
-        tok_bytes = np.array([len(tok.convert_tokens_to_string([t]).encode("utf-8")) for t in
-                              tok.convert_ids_to_tokens(list(range(len(tok))))], dtype=np.int64)
-        tok_bytes[0] = 0
+        if getattr(args, "exact_bytes", False):  # audit item 7 (D-085): exact ByteLevel bytes (= doc_nbytes)
+            from tcelm.tokenizer import SmolLM2Tokenizer
+
+            tok_bytes = SmolLM2Tokenizer().token_bytes(legacy=False)
+        else:  # TCELM's registered rule: 327 partial-UTF-8 tokens count U+FFFD's 3 bytes (bytes +0.064%)
+            tok_bytes = np.array([len(tok.convert_tokens_to_string([t]).encode("utf-8")) for t in
+                                  tok.convert_ids_to_tokens(list(range(len(tok))))], dtype=np.int64)
+            tok_bytes[0] = 0
     res = {"ckpt": str(args.ckpt), "protocol": "doc", **({"tokenizer": tdir} if tdir else {}), "sets": {}}
     for name in args.sets:
         vs = ValStream(cfg.data.val_dir, name)
@@ -558,6 +563,8 @@ def main():
     ap.add_argument("--tokenizer", default="", help="tokenizer dir (docval: default data.tokenizer; hfval)")
     ap.add_argument("--tokenizer-loader", default="", help='"module:function" (docval: default data.tokenizer_loader)')
     ap.add_argument("--check-docs", type=int, default=200, help="docval: documents re-encoded from texts.parquet")
+    ap.add_argument("--exact-bytes", action="store_true", help="docval, TCELM exports: exact ByteLevel token bytes "
+                    "(= the stream's doc_nbytes) instead of TCELM's registered convert_tokens_to_string rule (D-085)")
     ap.add_argument("--no-long", action="store_true")
     ap.add_argument("--no-freq", action="store_true")
     ap.add_argument("--no-ece", action="store_true")

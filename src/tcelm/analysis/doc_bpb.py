@@ -47,7 +47,13 @@ def byte_offsets(doc_tokens: np.ndarray, tb: np.ndarray) -> np.ndarray:
     return np.cumsum(b) - b
 
 
-def tok_bytes() -> np.ndarray:
+def tok_bytes(exact: bool = False) -> np.ndarray:
+    """TCELM's per-token bytes. exact (audit item 7, D-085; off by default): exact ByteLevel bytes, which sum to the
+    stream's doc_nbytes; the registered rule counts 327 partial-UTF-8 tokens as U+FFFD (3 bytes), +0.064% bytes."""
+    if exact:
+        from tcelm.tokenizer import SmolLM2Tokenizer
+
+        return SmolLM2Tokenizer().token_bytes(legacy=False)
     from transformers import AutoTokenizer
 
     from tcelm.eval.export_hf import TOKENIZER
@@ -148,10 +154,10 @@ def zero_decay(model, layers_1based):
             mixer.gdr = orig
 
 
-def stage_sb(model_id: str, max_docs: int = 4000) -> dict:
+def stage_sb(model_id: str, max_docs: int = 4000, tb=None) -> dict:
     t0 = time.time()
     model = X.load_model(X.load_cfg(), model_id)
-    tb = tok_bytes()
+    tb = tok_bytes() if tb is None else tb
     res = {"model": model_id, "set": "val_fwe_clean", "max_docs": max_docs, "conditions": {}}
     for name, layers in (("baseline", []), ("zero_decay_L1-3", [1, 2, 3]), ("zero_decay_L5_15_17", [5, 15, 17])):
         with zero_decay(model, layers):
@@ -167,9 +173,9 @@ def stage_sb(model_id: str, max_docs: int = 4000) -> dict:
     return res
 
 
-def stage_sc(model_id: str, export: str | None = None, sets=None) -> dict:
+def stage_sc(model_id: str, export: str | None = None, sets=None, tb=None) -> dict:
     t0 = time.time()
-    val_dir, tb = None, None
+    val_dir = None
     if export:  # an E2 / H-arm / swe export not in configs/e1.yaml
         from tcelm.eval.run import load_model
         from tcelm.model.model import set_compile
@@ -215,6 +221,8 @@ if __name__ == "__main__":
     from tcelm.utils import env_fingerprint
 
     argv = sys.argv[1:]
+    exact = "--exact-bytes" in argv  # D-085: TCELM's exact bytes (off by default)
+    argv = [x for x in argv if x != "--exact-bytes"]
     sets = None
     if "--sets" in argv:
         k = argv.index("--sets")
@@ -224,6 +232,9 @@ if __name__ == "__main__":
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():
         print(f"skip {out}"); sys.exit(0)
-    r = stage_sb(m) if st == "sb" else stage_sc(m, argv[2] if len(argv) > 2 else None, sets)
+    r = stage_sb(m, tb=tok_bytes(True) if exact else None) if st == "sb" else \
+        stage_sc(m, argv[2] if len(argv) > 2 else None, sets, tb=tok_bytes(True) if exact else None)
+    if exact:
+        r["exact_bytes"] = True
     r["provenance"] = env_fingerprint()
     out.write_text(json.dumps(r, indent=1))

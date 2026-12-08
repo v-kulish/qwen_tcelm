@@ -17,10 +17,24 @@ PEAK_BF16_FLOPS = {
 
 
 def peak_flops(device_name: str) -> float:
-    for k, v in PEAK_BF16_FLOPS.items():
-        if device_name.startswith(k):
-            return v
-    return float("nan")
+    """The longest matching name prefix (audit item 1a: "NVIDIA H100 PCIe" used to match "NVIDIA H100", the SXM value;
+    every device the runs used so far, "NVIDIA GB10" and "NVIDIA H100 80GB HBM3", resolves as before)."""
+    keys = [k for k in PEAK_BF16_FLOPS if device_name.startswith(k)]
+    return PEAK_BF16_FLOPS[max(keys, key=len)] if keys else float("nan")
+
+
+def stream_mean_ctx(source, seq_ids) -> float:
+    """Mean number of visible keys per query under document masking over the given training sequences: a document
+    segment of L tokens in a sequence contributes L (L + 1) / 2 key visits over its L queries (audit item 1b)."""
+    import numpy as np
+
+    visits, queries = 0.0, 0
+    for i in seq_ids:
+        _, cu = source.sequence(int(i))
+        L = np.diff(cu).astype(np.float64)
+        visits += float((L * (L + 1) / 2).sum())
+        queries += int(L.sum())
+    return visits / max(queries, 1)
 
 
 def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None = None) -> dict:

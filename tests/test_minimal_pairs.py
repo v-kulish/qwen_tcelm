@@ -34,3 +34,52 @@ def test_dalaj_correction_spacing():
     assert f("Är de verkligen viktigaste", 16, 16, "det") == "Är de verkligen det viktigaste"
     assert f("deras byrå där giftermålet", 11, 11, ",") == "deras byrå, där giftermålet"
     assert f("Även Europeiska Kommissionen har", 16, 28, "kommissionen") == "Även Europeiska kommissionen har"
+
+
+def test_ended_texts_pair_rule():
+    """Stage 2's gated ending (prereg amendment 3): "." on both only where neither sentence has final punctuation."""
+    assert M.ended_texts("en katt", "ett katt", "pair") == ("en katt.", "ett katt.")
+    assert M.ended_texts("Han kom.", "Han kom", "pair") == ("Han kom.", "Han kom")  # DaLAJ: the correction is the "."
+    assert M.ended_texts("Kom hit!", "Kom hit?", "pair") == ("Kom hit!", "Kom hit?")
+    assert M.ended_texts("a", "b", "none") == ("a", "b") and M.ended_texts("a", "b", "eos") == ("a", "b")
+    assert M.ended_texts("a", "b.", "period") == ("a.", "b..")
+
+
+def _toy_encode(s):
+    return [ord(c) % 50 + 1 for c in s]
+
+
+def test_build_ids_prefix_and_default():
+    ids, c = M.build_ids("ab", _toy_encode, 0)
+    assert ids == [0] + _toy_encode("ab") and c == 1  # the registered scoring: lone EOS, nothing appended
+    ids, c = M.build_ids("ab", _toy_encode, 0, add_eos=True)
+    assert ids[-1] == 0 and c == 1
+    ids, c = M.build_ids("ab.", _toy_encode, 0, prefix="Här.", add_eos=True)
+    assert c == len(_toy_encode("Här.")) and ids == _toy_encode("Här. ab.") + [0]
+    import pytest
+    with pytest.raises(ValueError):  # a context that does not tokenize as a prefix is refused
+        M.build_ids("x", lambda s: [len(s)], 0, prefix="ab")
+
+
+def test_sum_scored_identical_and_context_excluded():
+    import torch
+
+    g = torch.Generator().manual_seed(0)
+    emb = torch.randn(60, 60, generator=g)
+
+    def logits_fn(x):  # a causal toy model: each position's logits depend on the tokens so far
+        h = emb[x].cumsum(1)
+        return h @ emb.T
+
+    a, c = M.build_ids("en katt.", _toy_encode, 0, prefix="Här.", add_eos=True)
+    b, _ = M.build_ids("en katt.", _toy_encode, 0, prefix="Här.", add_eos=True)
+    d, _ = M.build_ids("ett katt.", _toy_encode, 0, prefix="Här.", add_eos=True)
+    out = M.sum_scored(logits_fn, [a, b, d], [c, c, c], device="cpu")
+    assert out[0] == out[1]  # identical sentences score identically
+    assert out[0][1] == len(a) - c  # the context tokens are not counted
+    lp = torch.log_softmax(logits_fn(torch.tensor([a]))[:, :-1].float(), -1)[0]
+    ref = sum(float(lp[p - 1, a[p]]) for p in range(c, len(a)))
+    assert abs(out[0][0] - ref) < 1e-6
+    rows = M.score_items([{"id": "s", "group": "V3", "good": "en katt", "bad": "en katt"}],
+                         lambda ss: [(-1.0, 1) for _ in ss], "pair")
+    assert rows[0]["correct"] == 0.5

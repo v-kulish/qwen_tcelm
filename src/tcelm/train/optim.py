@@ -36,6 +36,26 @@ def build_optimizer(model: nn.Module, tcfg) -> torch.optim.Optimizer:
                              lr=tcfg.peak_lr, betas=(tcfg.beta1, tcfg.beta2), eps=tcfg.eps, fused=fused)
 
 
+def slow_head_rows(model: nn.Module) -> list:
+    """(in_proj_a weight, masked row indices) of every Gated DeltaNet layer with H6's slow heads on (audit item 4)."""
+    out = []
+    for m in model.modules():
+        if getattr(m, "slow", None) is not None and hasattr(m, "slow_mask") and hasattr(m, "in_proj_a"):
+            out.append((m.in_proj_a.weight, m.slow_mask.nonzero().squeeze(1)))
+    return out
+
+
+def snapshot_rows(rows: list) -> list:
+    return [(w, idx, w.detach()[idx].clone()) for w, idx in rows]
+
+
+@torch.no_grad()
+def restore_rows(snap: list) -> None:
+    """Put the snapshot rows back after an optimizer step: rows with no gradient then also skip AdamW's decay."""
+    for w, idx, v in snap:
+        w[idx] = v
+
+
 def wsd_lr(update: int, peak: float, warmup: int, decay_start: int, total: int, min_lr: float = 0.0,
            shape: str = "1-sqrt") -> float:
     """LR for the `update`-th optimizer update (1-based).

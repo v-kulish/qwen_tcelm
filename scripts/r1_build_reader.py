@@ -55,8 +55,8 @@ ROOT = Path(__file__).resolve().parent
 
 
 class Subject:
-    def __init__(self, name: str):
-        d = ROOT / "subjects" / name
+    def __init__(self, name: str, path: str | None = None):
+        d = Path(path) if path else ROOT / "subjects" / name  # path: any export directory (tests use a baseline export)
         self.cfg = json.loads((d / "config.json").read_text())
         self.w = {k.removeprefix("model."): v.float() for k, v in load_file(str(d / "model.safetensors")).items()}
         from tokenizers import Tokenizer
@@ -64,6 +64,7 @@ class Subject:
         c = self.cfg
         self.H, self.KV, self.D = c["num_attention_heads"], c["num_key_value_heads"], c["head_dim"]
         self.E = self.w["embed_tokens.weight"]
+        self.eps = float(c.get("rms_norm_eps", 1e-6))
 
     def layer_types(self):
         return list(self.cfg["layer_types"])
@@ -82,6 +83,26 @@ class Subject:
     def _ln(self, layer):
         return 1.0 + self.w[f"layers.{layer}.input_layernorm.weight"]
 
+    def _rmsnorm(self, x, scale):
+        """The model's RMSNorm: divide by the RMS first, then scale (2026-12-08 fix: the scale used to come first)."""
+        return x / x.pow(2).mean(-1, keepdim=True).add(self.eps).sqrt() * scale
+
+    def unembed(self, x):
+        """Logits of residual-stream vectors x [n, d]: the final norm, then the tied unembedding (2026-12-08 fix: the
+        final norm used to be left out)."""
+        return self._rmsnorm(x, 1.0 + self.w["norm.weight"]) @ self.E.T
+
+    def qk_from_resid(self, layer, head, x):
+        """q and k of one head (after q_norm / k_norm, before RoPE) from residual-stream vectors x [n, d]."""
+        h = self.attn_head_weights(layer, head)
+        x = self._rmsnorm(x, self._ln(layer))
+        q, k = x @ h["W_q"].T, x @ h["W_k"].T
+        return self._rmsnorm(q, h["q_norm"]), self._rmsnorm(k, h["k_norm"])
+
+    def v_from_resid(self, layer, head, x):
+        """v of one head's KV group from residual-stream vectors x [n, d]."""
+        return self._rmsnorm(x, self._ln(layer)) @ self.attn_head_weights(layer, head)["W_v"].T
+
     def attn_head_weights(self, layer: int, head: int) -> dict:
         p = f"layers.{layer}.self_attn."
         qg = self.w[p + "q_proj.weight"].view(self.H, 2 * self.D, -1)[head]
@@ -92,13 +113,7 @@ class Subject:
                 "q_norm": 1.0 + self.w[p + "q_norm.weight"], "k_norm": 1.0 + self.w[p + "k_norm.weight"], "kv_group": g}
 
     def _qk(self, layer, head, ids):
-        h = self.attn_head_weights(layer, head)
-        x = self.E[ids] * self._ln(layer)
-        x = x / x.pow(2).mean(-1, keepdim=True).add(1e-6).sqrt()
-        q, k = x @ h["W_q"].T, x @ h["W_k"].T
-        q = q / q.pow(2).mean(-1, keepdim=True).add(1e-6).sqrt() * h["q_norm"]
-        k = k / k.pow(2).mean(-1, keepdim=True).add(1e-6).sqrt() * h["k_norm"]
-        return q, k
+        return self.qk_from_resid(layer, head, self.E[ids])
 
     def qk_circuit(self, layer, head, ids_q, ids_k):
         q, _ = self._qk(layer, head, torch.as_tensor(ids_q))
@@ -113,9 +128,8 @@ class Subject:
 
     def ov_circuit(self, layer, head, ids, top=10):
         h = self.attn_head_weights(layer, head)
-        x = self.E[torch.as_tensor(ids)] * self._ln(layer)
-        out = (x @ h["W_v"].T) @ h["W_o"].T  # [n, d] written to the residual
-        logits = out @ self.E.T
+        out = self.v_from_resid(layer, head, self.E[torch.as_tensor(ids)]) @ h["W_o"].T  # [n, d] written to the residual
+        logits = self.unembed(out)
         return {self.tokens([int(t)]): [self.tokens([int(j)]) for j in logits[r].topk(top).indices] for r, t in enumerate(ids)}
 
     def rope_profile(self, layer, head):

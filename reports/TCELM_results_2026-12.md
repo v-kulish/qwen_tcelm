@@ -118,6 +118,11 @@ The model is "Qwen3.5-like": it follows the `qwen3_5_text` reference layout exac
   D-009, D-031).
 - **Validation sets:** `val_fwe` / `val_fwe_clean`, `val_cosmo`, `val_web_raw`, and `val_long` (PG-19 books, for
   per-position loss) (`DECISIONS.md` D-005; `reports/E0_baseline.md` §2).
+  - *Footnote (2026-12-08, D-085):* TCELM's bpb counts each token's bytes through `convert_tokens_to_string`, which
+    turns 327 partial-UTF-8 tokens into U+FFFD (3 bytes). The byte totals are therefore 0.064% above the exact UTF-8
+    bytes (`val_fwe_clean`), so every absolute TCELM bpb here is ≈ 0.0006 low. Deltas, seed SDs and TE are
+    unaffected: all runs share the same byte count. `--exact-bytes` gives the exact count; the registered numbers keep
+    the old rule.
 - **Benchmarks:** 8 tasks through lm-eval: HellaSwag, ARC-E, ARC-C, PIQA, WinoGrande, OpenBookQA, LAMBADA, SciQ. They
   are used only as a no-regression check, because none resolves the seed spread (§4.3) (`reports/E0_baseline.md` §4).
 

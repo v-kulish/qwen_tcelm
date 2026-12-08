@@ -6,6 +6,8 @@ import torch
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 # FP32 Triton dots default to TF32; tests that check FP32 tolerances need IEEE fp32 (training uses BF16).
 os.environ.setdefault("TRITON_F32_DEFAULT", "ieee")
+# Tests train synthetic runs from the working tree: the trainer's dirty-tree guard (audit item 8, D-085) is for real runs.
+os.environ.setdefault("TCELM_ALLOW_DIRTY", "1")
 
 
 def pytest_collection_modifyitems(config, items):

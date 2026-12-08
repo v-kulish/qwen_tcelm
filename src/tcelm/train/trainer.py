@@ -27,7 +27,7 @@ from tcelm.hooks.aux import AuxLossRegistry
 from tcelm.hooks.flops import accounting_report, peak_flops
 from tcelm.model.model import TCELM, mtp_labels_from
 from tcelm.train import checkpoint as C
-from tcelm.train.optim import build_optimizer, param_groups, wsd_lr
+from tcelm.train.optim import build_optimizer, param_groups, restore_rows, slow_head_rows, snapshot_rows, wsd_lr
 from tcelm.utils import atomic_write_json, container_digest, git_info, library_versions, model_fingerprint, \
     nvidia_smi_q, optimizer_fingerprint
 
@@ -198,6 +198,18 @@ def evaluate(model, cfg: Config, device, sets: list[str], max_tokens: int = 0, m
             out[key] = {"loss": nll_sum / n_tok, "bpb": nll_sum / math.log(2) / float(nbytes), "tokens": n_tok}
     raw.train(was)
     return out
+
+
+def clip_gradients(shared_params: list, aux_params: list, max_norm: float, clip_aux: bool = False):
+    """-> (grad_norm, grad_norm_aux). grad_norm: clip_grad_norm_ over the backbone (the model's parameters) as before,
+    or, with clip_aux (audit item 2, D-085), over the backbone and the auxiliary heads together. grad_norm_aux: the
+    auxiliary heads' gradient norm before clipping (None when there are no auxiliary heads)."""
+    gn_aux = None
+    if aux_params:
+        gs = [p.grad.detach().float().norm() for p in aux_params if p.grad is not None]
+        gn_aux = torch.stack(gs).norm() if gs else torch.zeros(())
+    params = list(shared_params) + list(aux_params) if clip_aux else shared_params
+    return torch.nn.utils.clip_grad_norm_(params, max_norm), gn_aux
 
 
 # ======================================================================================= main loop
@@ -376,6 +388,17 @@ def train(cfg: Config) -> dict:
     dev_name = torch.cuda.get_device_name()
     acct = accounting_report(model, cfg.data.seq_len, aux)
     peak = peak_flops(dev_name) * world
+    flops_dm = None
+    if cfg.train.log_doc_masked_flops:  # audit item 1b (D-085): attention FLOPs at the stream's document-masked context
+        from tcelm.hooks.flops import stream_mean_ctx
+
+        probe_steps = sorted({int(x) for x in np.linspace(0, max(total - 1, 0), 16)})
+        mc = stream_mean_ctx(source, [i for st in probe_steps for i in plan.step_sequences(st)])
+        flops_dm = accounting_report(model, cfg.data.seq_len, aux, mean_ctx=mc)["train_flops_per_token_total"]
+        acct = dict(acct, flops_per_token_doc_masked=flops_dm, mean_ctx_doc_masked=mc)
+    aux_trainable = [p for p in aux.parameters() if p.requires_grad]  # audit item 2: trained by the optimizer
+    masked_rows = slow_head_rows(model) if (cfg.model.slow_heads.enabled and cfg.model.slow_heads.no_decay_masked) \
+        else []  # audit item 4
     if is_main:
         env = {"git": git_info(), "container_digest": container_digest(), "libraries": library_versions(),
                "world_size": world, "micro_batch_seqs": micro, "grad_accum": accum, "data_manifest_hash": mhash,
@@ -595,8 +618,11 @@ def train(cfg: Config) -> dict:
                         and update >= aux.schedules[_name].warmup_steps:
                     dose_rec.update(_m.dose_update(dose_rec["dose/ratio_backbone"]))
         model.release_weights()
-        grad_norm = torch.nn.utils.clip_grad_norm_(shared_params, cfg.train.grad_clip)
+        grad_norm, gn_aux = clip_gradients(shared_params, aux_trainable, cfg.train.grad_clip, cfg.train.clip_aux)
+        row_snap = snapshot_rows(masked_rows) if masked_rows else None
         optimizer.step()
+        if row_snap:
+            restore_rows(row_snap)
         optimizer.zero_grad(set_to_none=True)
         if len(aux):
             for _m in aux.losses.values():
@@ -613,6 +639,10 @@ def train(cfg: Config) -> dict:
                "tokens_per_s": tps / step_time, "mfu": acct["train_flops_per_token_total"] * tps / step_time / peak,
                "mem_alloc_gb": torch.cuda.max_memory_allocated() / 2**30,
                "mem_reserved_gb": torch.cuda.memory_reserved() / 2**30, "time": time.time()}
+        if gn_aux is not None:
+            rec["grad_norm_aux"] = gn_aux.item()
+        if flops_dm is not None:
+            rec["mfu_doc_masked"] = flops_dm * tps / step_time / peak
         if model.mtp is not None:
             rec["mtp_ce"] = mtp_acc.item()
         for k, v in aux_acc.items():
@@ -786,12 +816,49 @@ def _synthetic_stream(cfg: Config):
     return TokenStream(d)
 
 
+def launch_guard(cfg, allow_dirty: bool, repo_root: Path | None = None) -> dict:
+    """Audit item 8 (D-085): refuse to train from a dirty tree unless allowed (--allow-dirty or TCELM_ALLOW_DIRTY=1).
+    Dirty = changes to tracked files, or untracked files under src/ or configs/train/ (code a run could import or
+    read). When allowed, the run directory gets git_diff.patch (git diff HEAD) and untracked.txt (every untracked,
+    not ignored file); a clean tree writes nothing. Returns what was found."""
+    import subprocess
+
+    root = Path(repo_root) if repo_root else Path(__file__).resolve().parents[3]
+
+    def git(*args) -> str | None:
+        try:
+            return subprocess.check_output(["git", *args], cwd=root, stderr=subprocess.DEVNULL).decode()
+        except Exception:
+            return None
+
+    tracked = git("status", "--porcelain", "--untracked-files=no")
+    if tracked is None:  # not a git checkout (e.g. an unpacked copy): nothing to check
+        return {"git": False}
+    untracked = [f for f in (git("ls-files", "--others", "--exclude-standard") or "").splitlines() if f]
+    code = [f for f in untracked if f.startswith(("src/", "configs/train/"))]
+    dirty = bool(tracked.strip()) or bool(code)
+    if dirty and not allow_dirty:
+        raise SystemExit("[trainer] refusing to train from a dirty tree (" + (
+            f"tracked changes: {len(tracked.splitlines())}" if tracked.strip() else "") + (
+            f" untracked code: {code[:5]}" if code else "") + "); commit, or pass --allow-dirty (TCELM_ALLOW_DIRTY=1) "
+            "to record the diff in the run directory")
+    if dirty and int(os.environ.get("RANK", "0")) == 0:
+        run_dir = Path(cfg.run.out_dir) / cfg.run.name
+        run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / "git_diff.patch").write_text(git("diff", "HEAD") or "")
+        (run_dir / "untracked.txt").write_text("\n".join(untracked) + ("\n" if untracked else ""))
+    return {"git": True, "dirty": dirty, "tracked_changes": bool(tracked.strip()), "untracked_code": code}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
+    ap.add_argument("--allow-dirty", action="store_true",
+                    help="train from a dirty tree; git_diff.patch and untracked.txt go into the run directory")
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args(argv)
     cfg = load_config(a.config, a.overrides)
+    launch_guard(cfg, a.allow_dirty or os.environ.get("TCELM_ALLOW_DIRTY", "") == "1")
     from tcelm.utils import limit_gpu_memory
 
     frac = limit_gpu_memory()

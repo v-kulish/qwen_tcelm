@@ -12,6 +12,9 @@ versions run from this directory (same configs, data and exports), so the only d
   2), so it cannot show identity; every other kernel is the training one. Pass = identical per-step training
   records (loss, grad norm, every logged diagnostic) and identical step-0 parameter fingerprints. The baseline also
   runs twice on the new code, to show the comparison is meaningful (the run is deterministic).
+  Fields the new code adds by design (ADDED_FIELDS; D-085: `grad_norm_aux`, logged for configs with auxiliary heads)
+  are listed per config and do not fail the check; every field the old code logs must be identical, and any other
+  new field fails it.
 - export: re-export real exports (baseline, H4 register with tcelm_extra, H6 slow heads, S1 output bias, S2) from
   their weights with both versions. Pass = every file byte-identical.
 - eval: the packed protocol (internal), the per-document protocol (docval) and both benchmark paths (bench = lm-eval
@@ -50,6 +53,9 @@ TRAIN_OVERRIDES = ["model.attn_backend=sdpa_math", "data.synthetic=true", "data.
                    "train.export_final=false", "train.export_every_tokens=0", "train.stop_at_step=0"]
 # timing / memory / host fields differ run to run by nature
 VOLATILE = {"time", "elapsed", "step_time", "wall_time", "tokens_per_s", "mfu", "data_time", "seconds"}
+
+
+ADDED_FIELDS = {"grad_norm_aux"}  # D-085 (audit item 2): logged whenever auxiliary heads exist; not in older records
 
 
 def volatile(k: str) -> bool:
@@ -133,6 +139,12 @@ def part_train(old_src: Path, new_src: Path, configs: list) -> dict:
                 res[ver]["records"], res[ver]["env"] = train_records(od / name)
             shutil.rmtree(od / name / "checkpoints", ignore_errors=True)  # the final-step checkpoint (5.5 GB), not needed
         ok = all(res[v]["rc"] == 0 for v in res)
+        added = sorted({k for r in res.get("new", {}).get("records", {}).values() for k in r} -
+                       {k for r in res.get("old", {}).get("records", {}).values() for k in r}) if ok else []
+        if ok and set(added) <= ADDED_FIELDS:  # compare on the old code's fields; the documented additions are listed
+            for v in [x for x in res if x != "old"]:
+                res[v]["records"] = {st: {k: x for k, x in r.items() if k not in ADDED_FIELDS}
+                                     for st, r in res[v]["records"].items()}
         same = ok and res["old"]["records"] == res["new"]["records"] and res["old"]["env"] == res["new"]["env"]
         diff = []
         if ok and not same:
@@ -145,7 +157,8 @@ def part_train(old_src: Path, new_src: Path, configs: list) -> dict:
                      "keys_per_step": len(next(iter(res["new"].get("records", {0: {}}).values()))),
                      "loss": {v: [res[v]["records"][s]["loss"] for s in sorted(res[v]["records"])] for v in res
                               if "records" in res[v]},
-                     "init_fp_equal": ok and res["old"]["env"] == res["new"]["env"], "diff": diff[:20]}
+                     "init_fp_equal": ok and res["old"]["env"] == res["new"]["env"], "diff": diff[:20],
+                     "added_fields": added}
         if "new_repeat" in res and ok:
             out[name]["deterministic"] = res["new"]["records"] == res["new_repeat"]["records"]
         print(f"train {name}: {'PASS' if same else 'FAIL'} {out[name]['rc']}", flush=True)

@@ -45,8 +45,13 @@ def linear_scan(a: torch.Tensor, u: torch.Tensor, chunk: int = 64) -> torch.Tens
     return part.reshape(-1, k)[:n]
 
 
-def doc_running_mean(y: torch.Tensor, cu_seqlens: torch.Tensor, gamma: float) -> torch.Tensor:
-    """Causal running mean of y [n, k] with m = y at each document start (cu_seqlens [docs + 1])."""
+def doc_running_mean(y: torch.Tensor, cu_seqlens: torch.Tensor, gamma: float, fp32_scan: bool = False) -> torch.Tensor:
+    """Causal running mean of y [n, k] with m = y at each document start (cu_seqlens [docs + 1]).
+    fp32_scan (audit item 3): run the scan with autocast off, so its bmm is float32 (under an outer BF16 autocast it
+    would run in BF16); off = as before."""
+    if fp32_scan:
+        with torch.autocast(y.device.type, enabled=False):
+            return doc_running_mean(y.float(), cu_seqlens, gamma)
     n = y.shape[0]
     start = torch.zeros(n, dtype=torch.bool, device=y.device)
     start[cu_seqlens[:-1].long()] = True
@@ -55,11 +60,12 @@ def doc_running_mean(y: torch.Tensor, cu_seqlens: torch.Tensor, gamma: float) ->
     return linear_scan(a, u)
 
 
-def block_residual_targets(y: torch.Tensor, cu_seqlens: torch.Tensor, block: int = 16, gamma: float = 0.95):
+def block_residual_targets(y: torch.Tensor, cu_seqlens: torch.Tensor, block: int = 16, gamma: float = 0.95,
+                           fp32_scan: bool = False):
     """-> (positions idx [m], targets [m, k] = normalize(mean y_{t+1..t+block} - m_t), m_t [n, k])."""
     n = y.shape[0]
     y = y.float()
-    m = doc_running_mean(y, cu_seqlens, gamma)
+    m = doc_running_mean(y, cu_seqlens, gamma, fp32_scan)
     idx = same_doc(cu_seqlens, n, block).nonzero().squeeze(1)  # t and t + block in one document
     cs = torch.cat([torch.zeros(1, y.shape[1], device=y.device), y.cumsum(0)])  # cs[i] = sum y[:i]
     fut = (cs[idx + block + 1] - cs[idx + 1]) / block
@@ -72,11 +78,13 @@ class ResidualBlockLoss(FutureStateLoss):
 
     name = "residual_block"
 
-    def __init__(self, model_cfg=None, block: int = 16, gamma: float = 0.95, controller: dict | None = None, **kw):
+    def __init__(self, model_cfg=None, block: int = 16, gamma: float = 0.95, controller: dict | None = None,
+                 fp32_scan: bool = False, **kw):
         kw["horizons"], kw["horizon_weights"] = [block], [1.0]
         kw.setdefault("weight_sum_norm", False)
         super().__init__(model_cfg, **kw)
         self.block, self.gamma = int(block), float(gamma)
+        self._fp32_scan = bool(fp32_scan)  # audit item 3 (D-085); off for every existing config
         # realized-dose controller (D-054, amendments of 2026-12-04): its state lives in buffers, so it is saved in every
         # checkpoint with the aux module and restored on resume; the trainer reads ctrl_lam as this loss's weight
         self.controller = dict(controller) if controller else None
@@ -109,7 +117,7 @@ class ResidualBlockLoss(FutureStateLoss):
         else:
             hs = self._src(h_raw)
         y = self.proj(hs).detach()  # targets and the running mean carry no gradient
-        idx, tgt, _ = block_residual_targets(y, batch.cu_seqlens, self.block, self.gamma)
+        idx, tgt, _ = block_residual_targets(y, batch.cu_seqlens, self.block, self.gamma, self._fp32_scan)
         n = y.shape[0]
         if self.shuffle_targets:  # R2's shuffled-target control: targets from the next row, same offset and mask
             rows = len(batch.seq_ids)

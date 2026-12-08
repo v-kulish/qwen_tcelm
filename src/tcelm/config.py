@@ -64,6 +64,9 @@ class SlowHeadsConfig:
     heads: list = field(default_factory=lambda: [6, 7])
     half_life: float = 256.0
     beta_scale: float = 0.1
+    # audit item 4 (D-085): the masked heads' in_proj_a rows get no gradient, only AdamW's weight decay; True restores
+    # them after each optimizer step, so they stay at their initial values. Off for every existing config.
+    no_decay_masked: bool = False
 
 
 @dataclass
@@ -215,6 +218,12 @@ class TrainConfig:
     # swellm R4: metadata ids forced to 0 for updates after this step (-1 = never), e.g. = decay_start in a decay
     # branch taken before the stream's own metadata-free cooldown
     meta_zero_after: int = -1
+    # audit item 2 (D-085): clip the auxiliary heads' gradients together with the backbone's (one global norm). Off:
+    # the backbone alone is clipped, as before. grad_norm_aux (the heads' gradient norm) is logged either way.
+    clip_aux: bool = False
+    # audit item 1b (D-085): also log flops_per_token_doc_masked / mfu_doc_masked, with attention FLOPs from the
+    # stream's mean visible context under document masking. Off: only the existing (unmasked) fields.
+    log_doc_masked_flops: bool = False
 
 
 @dataclass
