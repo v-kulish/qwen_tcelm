@@ -5,6 +5,7 @@
   python -m tcelm.analysis.kernel_checks k3 <depth|train>        -> analysis_cache/kernel/k3_<part>.json
   python -m tcelm.analysis.kernel_checks k1p <model> <layers>   -> analysis_cache/kernel/<model>/k1p_L<l>.json (amd. 3)
   python -m tcelm.analysis.kernel_checks k3m <m1,m2,...>         -> analysis_cache/kernel/k3_depth_<model>.json (amd. 3)
+  python -m tcelm.analysis.kernel_checks k1plin <model> <layers> -> analysis_cache/kernel/<model>/k1p_lin_L<l>.json (amd. 4)
 
 K-1 (per model and layer): whitened PCA-256 refitted on the probe_id train documents (positions t >= 1); positions
 32 <= t <= 495; one pass per (sigma, D) accumulates the moments of X = [z_t | m_t | phi(z_t) | muphi_t] against every
@@ -346,6 +347,8 @@ def k1p_linear(z_all, m95_all, mu_doc_all, idx, pi, batch_docs=64) -> dict:
     out = {"gamma": gam, "by_gamma_val_m": {str(g): {t: per_g[g]["m"][t]["val_r2"] for t in K1P_REAL} for g in N7_GAMMAS}}
     out["r2"] = {t: {"m": per_g[gam[t]]["m"][t]["test_r2"], "zm": per_g[gam[t]]["zm"][t]["test_r2"]} for t in K1P_GROUPS}
     out["d_lin"] = {t: out["r2"][t]["zm"] - out["r2"][t]["m"] for t in K1P_GROUPS}
+    out["by_gamma_test"] = {str(g): {t: {"m": per_g[g]["m"][t]["test_r2"], "zm": per_g[g]["zm"][t]["test_r2"]}
+                                     for t in K1P_GROUPS} for g in N7_GAMMAS}  # amendment 4 (descriptive)
     return out
 
 
@@ -577,6 +580,32 @@ def k1p(cfg: dict, model_id: str, layers: list[int]) -> None:
         torch.cuda.empty_cache()
         if not r["shuffle_ok"]:
             raise SystemExit(f"K-1' shuffled control failed at {model_id} L{l}: stop (amendment 3)")
+
+def k1p_lin(cfg: dict, model_id: str, layers: list[int]) -> None:
+    """Amendment 4 (post hoc, descriptive): K-1''s linear pass alone, keeping every gamma's test R^2."""
+    from tcelm.utils import env_fingerprint
+
+    root = out_root(cfg) / model_id
+    todo = [l for l in layers if not (root / f"k1p_lin_L{l}.json").exists()]
+    if not todo:
+        return print(f"skip k1plin {model_id} {layers}")
+    Z = k1_coords(cfg, model_id, todo)
+    ps = X.probe_sets(cfg)
+    split = np.asarray(ps["pid_probe_split"]).astype(str)
+    idx = {s: np.flatnonzero(split == s) for s in SPLITS}
+    pi = {s: idx[s][K.derangement(len(idx[s]), seed=K.RFF_SEED + i)] for i, s in enumerate(SPLITS)}
+    for l in todo:
+        t0 = time.time()
+        with torch.no_grad():
+            z_all = Z[l].to("cuda", torch.float32)
+            r = k1p_linear(z_all, K.ema(z_all, GAMMA), z_all.mean(1), idx, pi)
+        r.update(model=model_id, layer=l, seconds=round(time.time() - t0, 1), provenance=env_fingerprint())
+        (root / f"k1p_lin_L{l}.json").write_text(json.dumps(r, indent=1))
+        print(f"{model_id} L{l}: " + " ".join(f"res8@{g} {v['res8']['zm'] - v['res8']['m']:+.5f}"
+                                             for g, v in r["by_gamma_test"].items()), flush=True)
+        del z_all
+        torch.cuda.empty_cache()
+
 
 # ===================================================================================== K-2
 K2_LAYERS = [4, 8, 12, 16, 20, 24, 28]
@@ -918,6 +947,8 @@ if __name__ == "__main__":
         k3(cfg, sys.argv[2])
     elif cmd == "k1p":
         k1p(cfg, sys.argv[2], [int(x) for x in sys.argv[3].split(",")])
+    elif cmd == "k1plin":
+        k1p_lin(cfg, sys.argv[2], [int(x) for x in sys.argv[3].split(",")])
     elif cmd == "k3m":
         k3_models(cfg, sys.argv[2].split(","))
     else:
