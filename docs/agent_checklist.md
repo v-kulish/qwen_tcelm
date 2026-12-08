@@ -31,6 +31,12 @@ when they are decided; never weaken one without a recorded decision.
   - It reads only the new log bytes, and on abort stops the watchdog, then the job, then the VM
     (`scripts/hs_abort_watch.py`). [D-074; planner 2026-12-07 §6]
 
+## Every pre-registered rule
+- **State bounds relative to the linear baseline** at matched γ, target and coordinates, not as absolute numbers carried
+  over from another setting. K-1's "≤ 0.005" came from A1's residual targets with γ chosen on validation; at the task's
+  γ = 0.95 and raw targets the linear increment alone was 4–5 × the bound, so the rule could not pass for any readout.
+  [planner answers to the kernel checks, 2026-12-08 §2]
+
 ## Every dose number
 - Name its **parameter group**, its **batch convention** (per micro-batch of n sequences, median; or the global batch
   of n sequences) and whether **λ is included**. [D-053 standing rule]
