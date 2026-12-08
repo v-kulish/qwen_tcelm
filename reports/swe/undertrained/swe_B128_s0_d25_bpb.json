@@ -1,0 +1,67 @@
+{
+ "run": "swe_B128_s0_d25",
+ "export": "runs/swe_B128_s0_d25/exports/final_2.75146B_decayed_step002624",
+ "bands": {
+  "lt100": {
+   "tokens": 440,
+   "bytes": 4328,
+   "share_targets": 1.9548657051689315e-05,
+   "share_bytes": 4.631181352407038e-05,
+   "bpb": 1.400144072775799,
+   "loss": 9.546249105171723
+  },
+  "100_999": {
+   "tokens": 92804,
+   "bytes": 739736,
+   "share_targets": 0.004123167202329489,
+   "share_bytes": 0.0079155535325882,
+   "bpb": 1.0632843343423666,
+   "loss": 5.874689745778609
+  },
+  "ge1000": {
+   "tokens": 22414696,
+   "bytes": 92709413,
+   "share_targets": 0.9958572841406188,
+   "share_bytes": 0.9920381346538877,
+   "bpb": 0.9979968880824551,
+   "loss": 2.861182936413005
+  }
+ },
+ "seconds": 1333.9,
+ "all_bpb": 0.9985322985237581,
+ "provenance": {
+  "git": {
+   "commit": "2a702c8c0dc88cf37735102f8d1df4aecf4827d8",
+   "dirty": true
+  },
+  "container_digest": null,
+  "libraries": {
+   "python": "3.12.3",
+   "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+   "machine": "aarch64",
+   "torch": "2.14.0+cu130",
+   "triton": "3.8.0",
+   "fla": "0.6.0",
+   "transformers": "5.23.0",
+   "flash_attn": null,
+   "lm_eval": "0.4.13",
+   "numpy": "2.5.5",
+   "tokenizers": "0.23.3",
+   "cuda": "13.0",
+   "cudnn": 92400,
+   "device_name": "NVIDIA GB10",
+   "device_capability": [
+    12,
+    1
+   ],
+   "device_count": 1
+  },
+  "hostname": "spark-e63b",
+  "driver": "580.173.02",
+  "torch_build": {
+   "version": "2.14.0+cu130",
+   "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+   "cuda": "13.0"
+  }
+ }
+}
