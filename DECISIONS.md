@@ -1709,3 +1709,33 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - Every file's sha256 matched before deletion on the VM.
   - `tcelm-fs` has 179 GiB free.
   - A s2's export stays on the VM.
+
+### D-087 Stage 2 arm B64, seed 0, on the H100 overnight (2026-12-08 23:10; owner)
+- **Owner:** "i will be back around 10am, so we might as well run on h100 the whole night, so keep it busy, you can
+  queue B64".
+- **Runs after Stage 1's queue on the H100:** B64 s0's trunk to step 2,179 (0.8 × screen_25), its decay branch to
+  2,724 (screen_25), the eval, the prune, then the benchmark job set (D-086).
+- **On Stage 1's code, with no sync:**
+  - The VM's training tree stays at f587e35 with a clean `git status`. B64's configs are not on the VM.
+  - So the queue lines use B128's committed configs with B64's model, stream and schedule as overrides:
+    `model.vocab_size=64000`, the B_64k stream, val and manifest paths, the `swe:B_64k` tokenizer, and the step
+    counts.
+  - Resolved with f587e35's loader, they equal `configs/train/swe/B64.yaml` and `screen_d25_B64.yaml` (resolved at
+    HEAD) in all 114 fields.
+  - The only difference: the three D-085 fields, which f587e35 does not have.
+    - `clip_aux` and `no_decay_masked` are off in both.
+    - `log_doc_masked_flops` (logging only) is off here.
+  - B64 therefore trains on exactly the code A and B trained on, and does not wait for the D-085 compatibility check.
+- **Data:** the B_64k 10B stream is complete on the VM: 123 shards, 23 GB, the same as the Spark's copy.
+- **Queue:**
+  - The new lines go into the gitignored queue file, staged as a new file and renamed; the running loop keeps the
+    old file.
+  - They are loaded with `set-queue` at the first restartable entry after the control's training: its eval or the
+    benchmark entries.
+  - If Stage 1's queue has already finished, its DONE marker is renamed first.
+- **Timing:** the control's training started ≈ 22:50, after a ≈ 25 min start-up.
+  - The control, its eval and the benchmark entries end ≈ 02:30.
+  - B64 trains at ≈ 11 s / step (the throughput run: 10.65 s): trunk ≈ 7 h, decay ≈ 1.7 h.
+  - B64's eval and benchmarks should end around noon.
+- **Not a Stage 2 launch:** the design (arms, seeds, gate) is still the owner's, after the verdict report. B s1 stays
+  on hold.
