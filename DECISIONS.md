@@ -1769,3 +1769,5 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - `tcelm-fs` has 172 GiB free.
   - Kept on the VM: A s0's trunk (step 1,891) and B s0's trunk (step 2,099), which Stage 3 continues, and every export.
 - **Report:** `reports/planner_report_2026-12-09_stage1_verdict.md`.
+- **[owner] B s1, asked after the report (02:00): "Not now".** It stays on hold and is not queued; the H100 runs
+  only B64 s0's queue entries.
