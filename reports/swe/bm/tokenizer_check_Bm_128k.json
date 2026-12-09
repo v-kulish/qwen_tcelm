@@ -1,0 +1,89 @@
+{
+ "date": "2026-12-09T18:37:01",
+ "docs_per_tokenizer": 200,
+ "results": [
+  {
+   "tokenizer": "Bm_128k",
+   "set": "val",
+   "kind": "Bm",
+   "vocab_size": 128000,
+   "val_docs": 13574,
+   "dtype": "uint32",
+   "provenance": {
+    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/Bm_128k",
+    "kind": "Bm",
+    "case_markers": false,
+    "vocab_size": 128000,
+    "files_sha256_16": {
+     "checks.json": "eb8a3398e77eda24",
+     "tokb_lexicon.pkl": "c2316930d8e1561b",
+     "tokbm_meta.json": "f1acc5df65afc535",
+     "tokbm_state.json": "73c4fca216dcccdd",
+     "tokenizer.json": "9ddabb285050d4ce"
+    },
+    "swellm_src": "/home/dianegative/qwen_tcelm/data/swellm_src/561d6b4/src",
+    "swellm_commit": "561d6b4"
+   },
+   "docval": {
+    "docs": 200,
+    "token_match": 200,
+    "bytes_match": 200
+   },
+   "lm_eval_path": {
+    "docs": 200,
+    "encode_match": 200,
+    "batched_call_match": 200,
+    "decode_round_trip": 200,
+    "first_mismatch_doc": null
+   },
+   "token_bytes": {
+    "specials_zero": true,
+    "total_bytes_checked": 967877
+   },
+   "pass": true,
+   "seconds": 12.8
+  },
+  {
+   "tokenizer": "Bm_128k",
+   "set": "val_sv",
+   "kind": "Bm",
+   "vocab_size": 128000,
+   "val_docs": 8338,
+   "dtype": "uint32",
+   "provenance": {
+    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/Bm_128k",
+    "kind": "Bm",
+    "case_markers": false,
+    "vocab_size": 128000,
+    "files_sha256_16": {
+     "checks.json": "eb8a3398e77eda24",
+     "tokb_lexicon.pkl": "c2316930d8e1561b",
+     "tokbm_meta.json": "f1acc5df65afc535",
+     "tokbm_state.json": "73c4fca216dcccdd",
+     "tokenizer.json": "9ddabb285050d4ce"
+    },
+    "swellm_src": "/home/dianegative/qwen_tcelm/data/swellm_src/561d6b4/src",
+    "swellm_commit": "561d6b4"
+   },
+   "docval": {
+    "docs": 200,
+    "token_match": 200,
+    "bytes_match": 200
+   },
+   "lm_eval_path": {
+    "docs": 200,
+    "encode_match": 200,
+    "batched_call_match": 200,
+    "decode_round_trip": 200,
+    "first_mismatch_doc": null
+   },
+   "token_bytes": {
+    "specials_zero": true,
+    "total_bytes_checked": 1250344
+   },
+   "pass": true,
+   "seconds": 14.1
+  }
+ ],
+ "all_pass": true
+}

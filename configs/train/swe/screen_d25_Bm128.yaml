@@ -1,0 +1,11 @@
+# Screen decay branch for arm Bm128: resume the trunk's step-1912 checkpoint, decay (1-sqrt to 0) over steps 1912..2390, ending
+# at the stream's screen_25 marker step (data parity: every arm has read the same documents, to within one step).
+#   queue: configs/train/swe/screen_d25_Bm128.yaml swe_Bm128_s<k>_d25 --resume-from runs/swe_Bm128_s<k>/checkpoints/step_001912 run.branch_of=swe_Bm128_s<k>@1912
+include: [Bm128.yaml]
+run: {name: swe_Bm128_s0_d25, branch_of: swe_Bm128_s0@1912}
+train:
+  total_steps: 2390
+  decay_start: 1912
+  ckpt_milestones: []
+  ckpt_every: 250
+  export_final: true

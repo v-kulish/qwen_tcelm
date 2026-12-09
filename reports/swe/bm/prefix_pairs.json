@@ -1,0 +1,51 @@
+{
+ "check": "prefix_pairs",
+ "date": "2026-12-09T18:35:56",
+ "swellm_root": "/home/dianegative/swe_llm",
+ "swellm_src": "/home/dianegative/qwen_tcelm/data/swellm_src/561d6b4/src",
+ "A_128k": {
+  "kind": "A",
+  "encoder": "HFTok",
+  "pairs": 2600,
+  "ill_formed_is_prefix": 6,
+  "well_formed_is_prefix": 99,
+  "read_ill_formed_is_prefix": 6,
+  "read_well_formed_is_prefix": 3
+ },
+ "B_128k": {
+  "kind": "B",
+  "encoder": "TokB",
+  "pairs": 2600,
+  "ill_formed_is_prefix": 123,
+  "well_formed_is_prefix": 241,
+  "read_ill_formed_is_prefix": 123,
+  "read_well_formed_is_prefix": 145
+ },
+ "B_64k": {
+  "kind": "B",
+  "encoder": "TokB",
+  "pairs": 2600,
+  "ill_formed_is_prefix": 113,
+  "well_formed_is_prefix": 237,
+  "read_ill_formed_is_prefix": 113,
+  "read_well_formed_is_prefix": 141
+ },
+ "Bm_128k": {
+  "kind": "Bm",
+  "encoder": "TokBm",
+  "pairs": 2600,
+  "ill_formed_is_prefix": 50,
+  "well_formed_is_prefix": 156,
+  "read_ill_formed_is_prefix": 50,
+  "read_well_formed_is_prefix": 60
+ },
+ "Bm_64k": {
+  "kind": "Bm",
+  "encoder": "TokBm",
+  "pairs": 2600,
+  "ill_formed_is_prefix": 80,
+  "well_formed_is_prefix": 197,
+  "read_ill_formed_is_prefix": 80,
+  "read_well_formed_is_prefix": 101
+ }
+}

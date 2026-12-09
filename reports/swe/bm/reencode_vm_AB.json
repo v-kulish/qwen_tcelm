@@ -1,0 +1,82 @@
+{
+ "date": "2026-12-09T17:47:12",
+ "host": "tcelm-a",
+ "results": [
+  {
+   "tokenizer": "A_128k",
+   "set": "val",
+   "docs": 13574,
+   "tokens": 20265983,
+   "bit_identical": true,
+   "first_mismatch_token": null,
+   "encoder": "HFTok",
+   "provenance": {
+    "tokenizer": "/home/tcelm/swe_llm/frozen/tokenizers/A_128k",
+    "kind": "A",
+    "case_markers": false,
+    "vocab_size": 128000,
+    "files_sha256_16": {
+     "checks.json": "2146303d382ecfdd",
+     "swellm_meta.json": "775d676c68cd75b9",
+     "tokenizer.json": "d7171a97fbf20f1b",
+     "tokenizer_config.json": "3701cf839ed953d5"
+    },
+    "swellm_src": "/home/tcelm/swe_llm/src",
+    "swellm_commit": ""
+   },
+   "seconds": 6.8
+  },
+  {
+   "tokenizer": "B_128k",
+   "set": "val",
+   "docs": 13574,
+   "tokens": 22524178,
+   "bit_identical": true,
+   "first_mismatch_token": null,
+   "encoder": "TokB",
+   "provenance": {
+    "tokenizer": "/home/tcelm/swe_llm/frozen/tokenizers/B_128k",
+    "kind": "B",
+    "case_markers": false,
+    "vocab_size": 128000,
+    "files_sha256_16": {
+     "checks.json": "d1dab6415d9b81a0",
+     "tokb_lexicon.pkl": "c2316930d8e1561b",
+     "tokb_meta.json": "8c8377516610afa3",
+     "tokb_state.json": "eb3d16aa93a0779e",
+     "tokenizer.json": "44c3097d2169bcf9"
+    },
+    "swellm_src": "/home/tcelm/swe_llm/src",
+    "swellm_commit": ""
+   },
+   "seconds": 21.0
+  },
+  {
+   "tokenizer": "B_64k",
+   "set": "val",
+   "docs": 13574,
+   "tokens": 23372137,
+   "bit_identical": true,
+   "first_mismatch_token": null,
+   "encoder": "TokB",
+   "provenance": {
+    "tokenizer": "/home/tcelm/swe_llm/frozen/tokenizers/B_64k",
+    "kind": "B",
+    "case_markers": false,
+    "vocab_size": 64000,
+    "files_sha256_16": {
+     "checks.json": "a5e761d30c001c4c",
+     "tokb_lexicon.pkl": "beac5ecb3e26ad2f",
+     "tokb_meta.json": "c4dfb8ad067546af",
+     "tokb_state.json": "110d34739e690322",
+     "tokenizer.json": "f709b8083c0799bc"
+    },
+    "swellm_src": "/home/tcelm/swe_llm/src",
+    "swellm_commit": ""
+   },
+   "seconds": 20.2
+  }
+ ],
+ "all_identical": true,
+ "note": "swellm 0.2.0 at 561d6b4 in /home/tcelm/swe_llm/src on the VM (provenance commit empty: the checkout at 9745874 predates the SWELLM_COMMIT reader)"
+}

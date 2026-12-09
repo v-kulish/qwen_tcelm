@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NAMES = ["A_128k", "A_64k", "Acap_128k", "B_128k", "B_64k", "Bcap_128k"]
 
 
-def check(name: str, n_docs: int) -> dict:
+def check(name: str, n_docs: int, set_name: str = "val") -> dict:
     import pyarrow.parquet as pq
     import torch
 
@@ -36,15 +36,15 @@ def check(name: str, n_docs: int) -> dict:
     t0 = time.time()
     vdir = swellm_root() / "frozen" / "eval" / name
     spec = f"swe:{name}"
-    vs = ValStream(vdir, "val")
+    vs = ValStream(vdir, set_name)
     tok = load_tokenizer(spec)
     tb = token_bytes(spec, tok)
-    res = {"tokenizer": name, "kind": tok.kind, "vocab_size": tok.vocab_size, "val_docs": len(vs.doc_starts),
+    res = {"tokenizer": name, "set": set_name, "kind": tok.kind, "vocab_size": tok.vocab_size, "val_docs": len(vs.doc_starts),
            "dtype": str(vs.dtype), "provenance": tok.provenance()}
-    res["docval"] = tokenizer_check(vs, vdir, "val", tok, tb, n_docs)
+    res["docval"] = tokenizer_check(vs, vdir, set_name, tok, tb, n_docs)
     # lm-eval path: the HF tokenizer object HFLM receives
     hf = tok.hf_tokenizer()
-    texts = pq.read_table(vdir / "val.texts.parquet", columns=["text"]).column("text").to_pylist()[:n_docs]
+    texts = pq.read_table(vdir / f"{set_name}.texts.parquet", columns=["text"]).column("text").to_pylist()[:n_docs]
     ends = np.append(vs.doc_starts[1:], vs.n_tokens)
     enc_ok = call_ok = rt_ok = 0
     first_bad = None
@@ -82,17 +82,19 @@ def main():
     ap.add_argument("--docs", type=int, default=10000)
     ap.add_argument("--tokenizers", nargs="+", default=NAMES)
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--sets", nargs="+", default=["val"], help="eval sets (default val, as before)")
     ap.add_argument("--out", default="reports/swe/tokenizer_check.json")
     a = ap.parse_args()
     with ProcessPoolExecutor(a.workers) as ex:
-        results = list(ex.map(check, a.tokenizers, [a.docs] * len(a.tokenizers)))
+        jobs = [(t, s) for t in a.tokenizers for s in a.sets]
+        results = list(ex.map(check, [j[0] for j in jobs], [a.docs] * len(jobs), [j[1] for j in jobs]))
     out = {"date": time.strftime("%Y-%m-%dT%H:%M:%S"), "docs_per_tokenizer": a.docs, "results": results,
            "all_pass": all(r["pass"] for r in results)}
     p = ROOT / a.out
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(out, indent=1))
     for r in results:
-        print(f"{r['tokenizer']:10s} {'PASS' if r['pass'] else 'FAIL'} docval {r['docval']} lm-eval {r['lm_eval_path']} "
+        print(f"{r['tokenizer']:10s} {r['set']:8s} {'PASS' if r['pass'] else 'FAIL'} docval {r['docval']} lm-eval {r['lm_eval_path']} "
               f"{r['seconds']} s")
     print(f"ALL PASS: {out['all_pass']} -> {p}")
 

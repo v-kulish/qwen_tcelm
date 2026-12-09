@@ -1,0 +1,10 @@
+# Screen decay branch for arm Bm64 (prepared, not queued): resume the trunk's step-2035 checkpoint, decay over 2035..2544.
+#   queue: configs/train/swe/screen_d25_Bm64.yaml swe_Bm64_s<k>_d25 --resume-from runs/swe_Bm64_s<k>/checkpoints/step_002035 run.branch_of=swe_Bm64_s<k>@2035
+include: [Bm64.yaml]
+run: {name: swe_Bm64_s0_d25, branch_of: swe_Bm64_s0@2035}
+train:
+  total_steps: 2544
+  decay_start: 2035
+  ckpt_milestones: []
+  ckpt_every: 250
+  export_final: true

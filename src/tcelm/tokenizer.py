@@ -7,8 +7,10 @@
   tok.hf_tokenizer()  -> a transformers PreTrainedTokenizerFast for lm-eval's HFLM whose encoding is tok.encode
 
 Swe tokenizers (`SweTokenizer`): encoding goes through swe_llm's own offline encoder, the code that packed the streams
-(`swellm.tokload.load`: tokenizer B's `TokB` for B / B-cap, the case-marker wrapper for A-cap, the plain HF
-tokenizer.json for A), so evaluation-time encodings equal the packed training and validation tokens. Decoding goes
+(`swellm.tokload.load`: tokenizer B's `TokB` for B / B-cap, swellm 0.2.0's `TokBm` for Bm (D-059 in swe_llm's log), the
+case-marker wrapper for A-cap, the plain HF tokenizer.json for A), so evaluation-time encodings equal the packed training
+and validation tokens. For the B family (B, B-cap, Bm) tokenizer.json decodes every id exactly but is not the encoder:
+the encoder's class is asserted wherever one is loaded (`assert_encoder`). Decoding goes
 through the directory's tokenizer.json (HF ByteLevel, exact for every id), with the case markers re-applied for the
 cap tokenizers. swe_llm's src/ is found through $SWELLM_SRC, else ~/swe_llm/src (the repository at tag swe-data-v1;
 `provenance()` records its commit).
@@ -64,10 +66,35 @@ def resolve_tokenizer_dir(spec: str | os.PathLike) -> Path:
     return Path(s)
 
 
+# The B family's encoders (planner's task 2026-12-09 eve §3.2): a directory with this state file must load as this class;
+# its tokenizer.json encodes differently. Bm (swellm 0.2.0) is additive: A's and B's paths are unchanged.
+B_FAMILY = {"tokb_state.json": ("swellm.tokb.encoder", "TokB"), "tokbm_state.json": ("swellm.tokb.bm", "TokBm")}
+
+
 def is_swe_tokenizer_dir(path: str | os.PathLike) -> bool:
     p = resolve_tokenizer_dir(path)
     return (p / "tokenizer.json").exists() and any((p / f).exists() for f in (
-        "tokb_state.json", "case_markers.json", "swellm_meta.json"))
+        "tokb_state.json", "tokbm_state.json", "case_markers.json", "swellm_meta.json"))
+
+
+def b_family_encoder(path: str | os.PathLike) -> tuple[str, str] | None:
+    """(module, class) of the encoder a B-family directory must load as; None for A / A-cap / TCELM."""
+    p = resolve_tokenizer_dir(path)
+    for f in ("tokbm_state.json", "tokb_state.json"):  # Bm first: its directory holds no tokb_state.json, but be explicit
+        if (p / f).exists():
+            return B_FAMILY[f]
+    return None
+
+
+def assert_encoder(path: str | os.PathLike, enc) -> None:
+    """Raise unless `enc` is the encoder a B-family directory needs (no-op for other directories)."""
+    want = b_family_encoder(path)
+    if want is None:
+        return
+    got = (type(enc).__module__, type(enc).__name__)
+    if got != want:
+        raise TypeError(f"{path}: B-family tokenizer loaded as {got[0]}.{got[1]}, expected {want[0]}.{want[1]} "
+                        f"(tokenizer.json is not this tokenizer's encoder)")
 
 
 def exact_token_bytes(tokenizer_json: str | os.PathLike, vocab_size: int) -> np.ndarray:
@@ -83,6 +110,17 @@ def exact_token_bytes(tokenizer_json: str | os.PathLike, vocab_size: int) -> np.
     return out
 
 
+def check_stream_tokenizer(train_dir: str | os.PathLike, spec: str) -> None:
+    """Training reads token ids only, so it loads no encoder; the guard there is that the stream was packed by the
+    configured tokenizer (its stream_meta.json names the directory). No-op for streams that name none (TCELM)."""
+    sm = Path(train_dir) / "stream_meta.json"
+    if not spec or not sm.exists():
+        return
+    packed = json.loads(sm.read_text()).get("tokenizer")
+    if packed and resolve_tokenizer_dir(packed).resolve() != resolve_tokenizer_dir(spec).resolve():
+        raise SystemExit(f"data.tokenizer {spec} is not the tokenizer that packed {train_dir} ({packed})")
+
+
 class SweTokenizer:
     def __init__(self, path: str | os.PathLike, src: str | os.PathLike | None = None):
         self.spec = str(path)
@@ -95,13 +133,15 @@ class SweTokenizer:
         from swellm.tokload import load
 
         self.inner = load(self.path)
+        assert_encoder(self.path, self.inner)
         self.hf = Tokenizer.from_file(str(self.path / "tokenizer.json"))
         self.vocab_size = int(self.inner.vocab_size)
-        self.kind = ("B" if (self.path / "tokb_state.json").exists() else
+        self.kind = ("Bm" if (self.path / "tokbm_state.json").exists() else
+                     "B" if (self.path / "tokb_state.json").exists() else
                      "A-cap" if (self.path / "case_markers.json").exists() else "A")
-        st = self.path / "tokb_state.json"
-        self.case_markers = (self.kind == "A-cap" or (self.kind == "B" and bool(json.loads(st.read_text()).get(
-            "case_markers", False))))
+        st = self.path / ("tokbm_state.json" if self.kind == "Bm" else "tokb_state.json")
+        self.case_markers = (self.kind == "A-cap" or (self.kind in ("B", "Bm") and bool(json.loads(
+            st.read_text()).get("case_markers", False))))
         self.eos_id = 0
         self.special_ids = sorted({i for i, a in self.hf.get_added_tokens_decoder().items() if a.special} | {0})
         self._bytes = None
@@ -127,9 +167,11 @@ class SweTokenizer:
     def provenance(self) -> dict:
         files = {f.name: hashlib.sha256(f.read_bytes()).hexdigest()[:16] for f in sorted(self.path.iterdir())
                  if f.is_file() and f.suffix in (".json", ".pkl")}
+        pin = self.src.parent / "SWELLM_COMMIT"  # a pinned copy of swellm's src/ (not a git checkout) names its commit
         try:
-            commit = subprocess.run(["git", "-C", str(self.src), "describe", "--tags", "--always", "--dirty"],
-                                    capture_output=True, text=True, timeout=10).stdout.strip()
+            commit = pin.read_text().split()[0] if pin.exists() else subprocess.run(
+                ["git", "-C", str(self.src), "describe", "--tags", "--always", "--dirty"],
+                capture_output=True, text=True, timeout=10).stdout.strip()
         except Exception:  # noqa: BLE001 (provenance only)
             commit = ""
         return {"tokenizer": str(self.path), "kind": self.kind, "case_markers": self.case_markers,

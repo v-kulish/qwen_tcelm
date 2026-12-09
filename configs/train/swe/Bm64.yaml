@@ -1,0 +1,17 @@
+# swe arm Bm64 (planner's task 2026-12-09 eve §3.4: prepared, resolved and diffed; NOT queued, owner's decision): B64's
+# recipe and model (swe_0p5b_v64k) on tokenizer Bm_64k and its partial stream Bm_64k/10B_screen25 (uint16). Steps from
+# the stream's manifest: screen_25 = 2544, trunk end round(0.8 x 2544) = 2035; the trunk's schedule is the screen's
+# (see Bm128.yaml). D-085's logging fields off, as in the B64 s0 run as trained (D-087).
+include: [../baseline.yaml, ../../model/swe_0p5b_v64k.yaml]
+run: {name: swe_Bm64_s0, out_dir: runs}
+data:
+  train_dir: data/swe/data/tokenized/Bm_64k/10B_screen25/train
+  val_dir: data/swe/frozen/eval/Bm_64k
+  manifest: data/swe/data/tokenized/Bm_64k/10B_screen25/manifest.json
+  tokenizer: swe:Bm_64k
+  val_sets: [val_small]
+train:
+  total_steps: 2544
+  decay_start: 2035
+  ckpt_milestones: [2035]
+  export_every_tokens: 0.0

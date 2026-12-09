@@ -1,0 +1,21 @@
+# swe arm Bm128 (planner's task 2026-12-09 eve §3.4): A128's recipe and model (swe_0p5b_v128k, 557M) on tokenizer Bm_128k
+# (swe_llm's D-059, swellm 0.2.0; frozen/ADDENDUM_bm.json) and its partial stream Bm_128k/10B_screen25 (the 10B list's
+# documents in order up to screen_25 plus the list's margin; the manifest carries `partial` and no markers after
+# screen_25). Steps from the stream's manifest, as for A, B and B64 (floor(tokens to screen_25 / 2^20) = 2390; trunk end
+# round(0.8 x 2390) = 1912). The partial manifest has no 10B schedule, so this trunk's schedule is the screen's
+# (decay_start 1912, total 2390); the LR through the trunk's last update (1912) equals A128's trunk (warmup, then peak).
+# A screen stops this trunk at step 1912 (a kept milestone) and branches screen_d25_Bm128.yaml to screen_25 = step 2390.
+# D-085's logging fields stay off, as for A128.
+include: [../baseline.yaml, ../../model/swe_0p5b_v128k.yaml]
+run: {name: swe_Bm128_s0, out_dir: runs}
+data:
+  train_dir: data/swe/data/tokenized/Bm_128k/10B_screen25/train
+  val_dir: data/swe/frozen/eval/Bm_128k
+  manifest: data/swe/data/tokenized/Bm_128k/10B_screen25/manifest.json
+  tokenizer: swe:Bm_128k
+  val_sets: [val_small]
+train:
+  total_steps: 2390
+  decay_start: 1912
+  ckpt_milestones: [1912]
+  export_every_tokens: 0.0

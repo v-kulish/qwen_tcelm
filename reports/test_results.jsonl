@@ -143,3 +143,8 @@
 {"test": "T5", "time": "2026-12-08T18:22:13", "device": "cpu", "dtype": "uint16", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
 {"test": "T5", "time": "2026-12-08T18:22:13", "device": "cpu", "dtype": "uint32", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
 {"test": "T6", "time": "2026-12-08T18:22:13", "device": "cpu", "n_windows": 105, "worst_abs_dev_pp": 0.19580599999999837, "min_fwe": 0.84993907, "max_fwe": 0.85195806}
+{"test": "hooks_schedule", "time": "2026-12-09T18:42:34", "device": "cpu", "decay_start": 7630, "n_decay": 217, "n_no_decay": 156}
+{"test": "T4", "time": "2026-12-09T18:47:31", "device": "cpu", "module": 476720592, "total": 476720592, "embedding": 50331648, "attention_layer": 16779776, "deltanet_layer": 14710928, "body": 426388944}
+{"test": "T5", "time": "2026-12-09T18:47:31", "device": "cpu", "dtype": "uint16", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T5", "time": "2026-12-09T18:47:31", "device": "cpu", "dtype": "uint32", "steps": [0, 3, 7], "segments": [60, 62, 59], "configs": "(4,1),(4,2),(2,8),(1,32),(8,4)", "status": "pass"}
+{"test": "T6", "time": "2026-12-09T18:47:32", "device": "cpu", "n_windows": 105, "worst_abs_dev_pp": 0.19580599999999837, "min_fwe": 0.84993907, "max_fwe": 0.85195806}

@@ -1,0 +1,230 @@
+{
+ "check": "evalsets",
+ "date": "2026-12-09T18:35:12",
+ "swellm_root": "/home/dianegative/swe_llm",
+ "swellm_src": "/home/dianegative/qwen_tcelm/data/swellm_src/561d6b4/src",
+ "tokenizer": "frozen/tokenizers/Bm_64k",
+ "sets": {
+  "val": {
+   "n_docs": 13574,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 21805134,
+   "sets_json_n_tokens": 21805134,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_small": {
+   "n_docs": 3245,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 5483182,
+   "sets_json_n_tokens": 5483182,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_sv": {
+   "n_docs": 8338,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 16659142,
+   "sets_json_n_tokens": 16659142,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_da": {
+   "n_docs": 1538,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 1150782,
+   "sets_json_n_tokens": 1150782,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_nb": {
+   "n_docs": 854,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 776100,
+   "sets_json_n_tokens": 776100,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_nn": {
+   "n_docs": 193,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 196822,
+   "sets_json_n_tokens": 196822,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_is": {
+   "n_docs": 231,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 271764,
+   "sets_json_n_tokens": 271764,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_de": {
+   "n_docs": 529,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 549937,
+   "sets_json_n_tokens": 549937,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_en": {
+   "n_docs": 1891,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 2200587,
+   "sets_json_n_tokens": 2200587,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_sv_old": {
+   "n_docs": 36,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 1196392,
+   "sets_json_n_tokens": 1196392,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_genre_web": {
+   "n_docs": 7120,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 11971790,
+   "sets_json_n_tokens": 11971790,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_genre_news": {
+   "n_docs": 2360,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 1190554,
+   "sets_json_n_tokens": 1190554,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_genre_blog_forum": {
+   "n_docs": 1030,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 1613321,
+   "sets_json_n_tokens": 1613321,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_genre_admin_legal": {
+   "n_docs": 904,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 3815120,
+   "sets_json_n_tokens": 3815120,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_genre_reference": {
+   "n_docs": 2039,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 1235184,
+   "sets_json_n_tokens": 1235184,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_genre_academic": {
+   "n_docs": 83,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 1316773,
+   "sets_json_n_tokens": 1316773,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_genre_acad_hum": {
+   "n_docs": 1,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 2057,
+   "sets_json_n_tokens": 2057,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_genre_fiction": {
+   "n_docs": 30,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 543569,
+   "sets_json_n_tokens": 543569,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_genre_dialogue": {
+   "n_docs": 2,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 12149,
+   "sets_json_n_tokens": 12149,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  },
+  "val_genre_unk": {
+   "n_docs": 5,
+   "ids_equal_A": true,
+   "doc_nbytes_equal_A": true,
+   "doc_hash_equal_A": true,
+   "n_tokens": 104617,
+   "sets_json_n_tokens": 104617,
+   "eos_ends_every_doc": true,
+   "max_id_below_vocab": true,
+   "pass": true
+  }
+ },
+ "pass": true
+}

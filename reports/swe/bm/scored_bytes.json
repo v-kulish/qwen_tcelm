@@ -1,0 +1,43 @@
+{
+ "A_128k": {
+  "doc_nbytes": 93513613,
+  "first_token_bytes": 47311,
+  "later_window_first_bytes": 10492,
+  "later_windows": 2286,
+  "predicted_scored": 93455810,
+  "docval_scored": 93455810,
+  "exact": true,
+  "mean_first_token_bytes": 3.485
+ },
+ "B_128k": {
+  "doc_nbytes": 93513613,
+  "first_token_bytes": 49268,
+  "later_window_first_bytes": 10868,
+  "later_windows": 2663,
+  "predicted_scored": 93453477,
+  "docval_scored": 93453477,
+  "exact": true,
+  "mean_first_token_bytes": 3.63
+ },
+ "B_64k": {
+  "doc_nbytes": 93513613,
+  "first_token_bytes": 41759,
+  "later_window_first_bytes": 11235,
+  "later_windows": 2797,
+  "predicted_scored": 93460619,
+  "docval_scored": 93460619,
+  "exact": true,
+  "mean_first_token_bytes": 3.076
+ },
+ "Bm_128k": {
+  "doc_nbytes": 93513613,
+  "first_token_bytes": 47657,
+  "later_window_first_bytes": 10416,
+  "later_windows": 2317,
+  "predicted_scored": 93455540,
+  "docval_scored": null,
+  "exact": null,
+  "mean_first_token_bytes": 3.511
+ },
+ "rule": "docval scores tokens 2..L of every 4096-token window of every document: scored bytes = doc_nbytes - bytes of each document's first token - bytes of the first token of each later window"
+}

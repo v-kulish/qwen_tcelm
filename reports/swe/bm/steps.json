@@ -1,0 +1,53 @@
+{
+ "check": "steps",
+ "date": "2026-12-09T18:33:52",
+ "swellm_root": "/home/dianegative/swe_llm",
+ "swellm_src": "/home/dianegative/qwen_tcelm/data/swellm_src/561d6b4/src",
+ "A_128k": {
+  "tokens_to_screen_25": 2479246161,
+  "manifest_step": 2364,
+  "floor": 2364,
+  "round": 2364,
+  "fraction": 0.393,
+  "trunk_end": 1891,
+  "decay_steps": 473
+ },
+ "B_128k": {
+  "tokens_to_screen_25": 2751665159,
+  "manifest_step": 2624,
+  "floor": 2624,
+  "round": 2624,
+  "fraction": 0.192,
+  "trunk_end": 2099,
+  "decay_steps": 525
+ },
+ "B_64k": {
+  "tokens_to_screen_25": 2856712269,
+  "manifest_step": 2724,
+  "floor": 2724,
+  "round": 2724,
+  "fraction": 0.373,
+  "trunk_end": 2179,
+  "decay_steps": 545
+ },
+ "Bm_128k": {
+  "tokens_to_screen_25": 2507048876,
+  "manifest_step": 2390,
+  "floor": 2390,
+  "round": 2391,
+  "fraction": 0.908,
+  "trunk_end": 1912,
+  "decay_steps": 478
+ },
+ "Bm_64k": {
+  "tokens_to_screen_25": 2667965673,
+  "manifest_step": 2544,
+  "floor": 2544,
+  "round": 2544,
+  "fraction": 0.37,
+  "trunk_end": 2035,
+  "decay_steps": 509
+ },
+ "function": "decay end = manifest screen_25 step = floor(tokens / 2^20); trunk end = round(0.8 x decay end); floor and round agree for A, B and B64",
+ "floor_equals_manifest": true
+}

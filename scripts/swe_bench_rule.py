@@ -49,7 +49,7 @@ def pool_of(t: str, pools: str) -> str:
     return "label" if (pools == "two" and t in LABEL_TASKS) else "all"
 
 
-def rule(ref: list[dict], arm: dict, k: int, pools: str = "single") -> dict:
+def rule(ref: list[dict], arm: dict, k: int, pools: str = "single", z_flag: float = Z_FLAG) -> dict:
     """pools: "single" (amendment 2, registered for Stage 1) or "two" (amendment 3)."""
     m = len(ref)
     tasks = gated(k)
@@ -67,7 +67,7 @@ def rule(ref: list[dict], arm: dict, k: int, pools: str = "single") -> dict:
         se = math.sqrt(phi_t[t] * bvar[t] * (1 + 1 / m))
         z = (arm[t][0] - pbar[t]) / se
         cells[t] = {"arm": arm[t][0], "ref_mean": pbar[t], "ref_sd": math.sqrt(s2[t]), "n": n[t], "se": se, "z": z,
-                    "regress": bool(z < Z_FLAG), "seed_to_binomial_var": ratio[t], "pool": pool_of(t, pools)}
+                    "regress": bool(z < z_flag), "seed_to_binomial_var": ratio[t], "pool": pool_of(t, pools)}
     core = [t for t in tasks if TASKS[t]["group"] == "core"]
     M = len(core)
     mean_arm = float(np.mean([arm[t][0] for t in core]))
@@ -79,7 +79,7 @@ def rule(ref: list[dict], arm: dict, k: int, pools: str = "single") -> dict:
                           "z": (mean_arm - mean_ref) / se_mean}}
 
 
-def simulate(ref_by_k: dict, sims: int = 20000, seed: int = 0, pools: str = "single") -> dict:
+def simulate(ref_by_k: dict, sims: int = 20000, seed: int = 0, pools: str = "single", z_flag: float = Z_FLAG) -> dict:
     rng = np.random.default_rng(seed)
     any_all = np.zeros(sims, dtype=bool)
     per_k = {}
@@ -102,11 +102,11 @@ def simulate(ref_by_k: dict, sims: int = 20000, seed: int = 0, pools: str = "sin
             if sel.any():
                 phi[:, sel] = np.maximum(1.0, ratio[:, sel].mean(1))[:, None]
         z = (X - pb) / np.sqrt(phi * bv * (1 + 1 / m))
-        flag = (z < Z_FLAG).any(1)
-        per_k[k] = {"p_any_flag": float(flag.mean()), "mean_flags": float((z < Z_FLAG).sum(1).mean()),
+        flag = (z < z_flag).any(1)
+        per_k[k] = {"p_any_flag": float(flag.mean()), "mean_flags": float((z < z_flag).sum(1).mean()),
                     "cells": len(tasks)}
         any_all |= flag
-    return {"sims": sims, "pools": pools, "p_any_flag_all_cells": float(any_all.mean()), "per_k": per_k,
+    return {"sims": sims, "pools": pools, "z_flag": z_flag, "p_any_flag_all_cells": float(any_all.mean()), "per_k": per_k,
             "cells": sum(v["cells"] for v in per_k.values())}
 
 
@@ -114,17 +114,37 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ref-k0", nargs="+", required=True)
     ap.add_argument("--ref-k5", nargs="+", required=True)
-    ap.add_argument("--arm-k0", required=True)
-    ap.add_argument("--arm-k5", required=True)
+    ap.add_argument("--arm-k0", default="")
+    ap.add_argument("--arm-k5", default="")
     ap.add_argument("--sims", type=int, default=20000)
     ap.add_argument("--out", default="")
+    ap.add_argument("--z-flag", type=float, default=Z_FLAG, help="flag threshold (default -3, Stage 1's)")
+    ap.add_argument("--calibrate-fa", type=float, default=0.0,
+                    help="no arm: the least strict threshold, on a 0.05 grid from -3, whose simulated two-pool "
+                         "false-alarm rate (any gated cell, both k) is at most this (planner's task 2026-12-09 eve §4.2)")
     a = ap.parse_args()
     ref = {0: [primary(p) for p in a.ref_k0], 5: [primary(p) for p in a.ref_k5]}
+    if a.calibrate_fa:
+        grid = []
+        z = Z_FLAG
+        while True:
+            row = {p: simulate(ref, a.sims, pools=p, z_flag=round(z, 2))["p_any_flag_all_cells"] for p in ("single", "two")}
+            grid.append({"z_flag": round(z, 2), **row})
+            print(json.dumps(grid[-1]))
+            if row["two"] <= a.calibrate_fa or z < -6:
+                break
+            z -= 0.05
+        res = {"target_two_pool_fa": a.calibrate_fa, "sims": a.sims, "seed": 0, "z_flag": grid[-1]["z_flag"],
+               "two_pool_fa": grid[-1]["two"], "single_pool_fa": grid[-1]["single"], "stage1_z_flag": Z_FLAG,
+               "stage1_fa": grid[0], "grid": grid, "ref_k0": a.ref_k0, "ref_k5": a.ref_k5}
+        if a.out:
+            Path(a.out).write_text(json.dumps(res, indent=1))
+        return
     arm = {0: primary(a.arm_k0), 5: primary(a.arm_k5)}
-    res = {"label_tasks": LABEL_TASKS, "z_flag": Z_FLAG}
+    res = {"label_tasks": LABEL_TASKS, "z_flag": a.z_flag}
     for pools in ("single", "two"):  # single: amendment 2 (registered for Stage 1); two: amendment 3
-        r = {f"k{k}": rule(ref[k], arm[k], k, pools) for k in (0, 5)}
-        r["simulation"] = simulate(ref, a.sims, pools=pools)
+        r = {f"k{k}": rule(ref[k], arm[k], k, pools, a.z_flag) for k in (0, 5)}
+        r["simulation"] = simulate(ref, a.sims, pools=pools, z_flag=a.z_flag)
         r["regressions"] = [f"{t}@k{k}" for k in (0, 5) for t in r[f"k{k}"]["regressions"]]
         res[pools] = r
     if a.out:

@@ -111,6 +111,20 @@ def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bf
         (out / "tokenizer_config.json").write_text(tc.read_text() if tc.exists() else json.dumps(
             {"tokenizer_class": "PreTrainedTokenizerFast", "bos_token": None, "eos_token": eos,
              "pad_token": eos, "model_max_length": mc.max_seq_len}, indent=2))
+        if (tdir / "tokbm_state.json").exists():  # Bm (planner's task 2026-12-09 eve §3.6): the export carries its encoder
+            import hashlib
+
+            from tcelm.tokenizer import SweTokenizer
+
+            SweTokenizer(tdir)  # asserts the encoder's class (TokBm), so the copied directory is known to load
+            dst = out / "tokenizer_swe"
+            dst.mkdir(exist_ok=True)
+            tok_files = {}
+            for f in sorted(tdir.iterdir()):
+                if f.is_file():
+                    shutil.copy(f, dst / f.name)
+                    tok_files[f.name] = hashlib.sha256((dst / f.name).read_bytes()).hexdigest()
+            meta = {**(meta or {}), "tokenizer_dir": "tokenizer_swe", "tokenizer_files_sha256": tok_files}
     else:
         AutoTokenizer.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1]).save_pretrained(out)
     extras = {k: v.detach().to(dtype).contiguous() for k, v in sd.items() if k.startswith(EXTRA_PREFIXES)}

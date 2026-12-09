@@ -83,15 +83,20 @@ def load_tokenizer(path: str | Path, loader: str = ""):
     """The tokenizer in directory `path`: `loader` ("module:function", e.g. swellm.tokload:load) called with the
     directory, else tokenizers.Tokenizer.from_file(<path>/tokenizer.json) without added special tokens. The result
     has encode(str) -> list[int], decode(ids) -> str and vocab_size."""
-    from tcelm.tokenizer import SweTokenizer, is_swe_tokenizer_dir, resolve_tokenizer_dir
+    from tcelm.tokenizer import SweTokenizer, assert_encoder, b_family_encoder, is_swe_tokenizer_dir, \
+        resolve_tokenizer_dir
 
     if loader:
         import importlib
 
         mod, fn = loader.split(":")
-        return getattr(importlib.import_module(mod), fn)(resolve_tokenizer_dir(path))
+        tok = getattr(importlib.import_module(mod), fn)(resolve_tokenizer_dir(path))
+        assert_encoder(path, tok)  # a B-family directory must load as its encoder (planner's task 2026-12-09 eve §3.2)
+        return tok
     if is_swe_tokenizer_dir(path):  # swe integration §1.3: the adapter (swellm's offline encoder, tokenizer.json decode)
         return SweTokenizer(path)
+    if b_family_encoder(path) is not None:  # unreachable (is_swe_tokenizer_dir covers it); never fall back to tokenizer.json
+        raise TypeError(f"{path}: B-family tokenizer directory without tokenizer.json")
     path = resolve_tokenizer_dir(path)
     from types import SimpleNamespace
 

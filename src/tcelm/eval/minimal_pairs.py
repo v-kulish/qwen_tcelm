@@ -234,9 +234,12 @@ def main(argv=None):
                          "pair = Stage 2's gated ending, prereg amendment 3)")
     ap.add_argument("--prefix", default="", help="context sentence before each scored sentence (default: a lone EOS, "
                     f"the registered scoring); Stage 2's gated scoring uses {STAGE2_PREFIX!r}")
+    ap.add_argument("--limit", type=int, default=0, help="score only the first N pairs (smokes; default 0 = all)")
     a = ap.parse_args(argv)
     t0 = time.time()
     items = load_blimp() if a.set == "swe_blimp" else load_dalaj_pairs(Path(a.raw) if a.raw else None)
+    if a.limit:
+        items = items[:a.limit]
     fn, spec = hf_scorer(a.model, a.batch_size, a.end, a.prefix)
     rows = score_items(items, fn, a.end)
     res = {"model": a.model, "set": a.set, "tokenizer": spec, "end": a.end, "prefix": a.prefix, "pairs": len(rows),

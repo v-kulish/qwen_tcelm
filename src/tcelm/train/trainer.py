@@ -292,6 +292,10 @@ def train(cfg: Config) -> dict:
     else:
         stream = TokenStream(cfg.data.train_dir, metadata=cfg.model.metadata)
         mhash = manifest_hash(cfg.data.manifest)
+        if cfg.data.tokenizer:  # swe: the stream was packed by data.tokenizer (planner's task 2026-12-09 eve §3.2)
+            from tcelm.tokenizer import check_stream_tokenizer
+
+            check_stream_tokenizer(cfg.data.train_dir, cfg.data.tokenizer)
     source = SequenceSource(stream, cfg.data.seq_len)
     plan = BatchPlan(cfg.data.global_batch_seqs, cfg.data.skip_ranges)
     micro = auto_micro_batch(cfg, world)

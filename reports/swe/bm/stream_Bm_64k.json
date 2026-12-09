@@ -1,0 +1,66 @@
+{
+ "check": "stream",
+ "date": "2026-12-09T18:35:09",
+ "swellm_root": "/home/dianegative/swe_llm",
+ "swellm_src": "/home/dianegative/qwen_tcelm/data/swellm_src/561d6b4/src",
+ "stream": "Bm_64k/10B_screen25",
+ "partial": {
+  "upto_doc": 2249903,
+  "marker": "screen_25",
+  "marker_pos": 2185493,
+  "marker_byte_offset": 11327726317,
+  "margin_frac": 0.029429961674992285,
+  "end_byte_offset": 11661101186,
+  "of_rows": 8899105,
+  "note": "partial stream: the first upto_doc units of the frozen list, in its order; markers after them are omitted"
+ },
+ "n_docs": 2249903,
+ "n_tokens": 2746514541,
+ "dtype": "uint16",
+ "vocab_size": 64000,
+ "tokenizer": "frozen/tokenizers/Bm_64k",
+ "doc_ids_equal_A": true,
+ "doc_meta_equal_A": {
+  "source": true,
+  "fid": true,
+  "row": true,
+  "n_bytes": true,
+  "genre": true,
+  "era": true
+ },
+ "screen_25": {
+  "doc_ordinal": 2185493,
+  "A_doc_ordinal": 2185493,
+  "byte_offset": 11327726317,
+  "A_byte_offset": 11327726317,
+  "manifest_marker_byte_offset": 11327726317,
+  "same": true
+ },
+ "tokens": {
+  "shards": 28,
+  "n_tokens": 2746514541,
+  "manifest_n_tokens": 2746514541,
+  "max_id": 63999,
+  "all_below_vocab": true,
+  "eos": 2249904,
+  "eos_expected": 2249904,
+  "doc_index_len": 2249903,
+  "doc_index_monotone": true,
+  "doc_index_last_below_n_tokens": true
+ },
+ "loader_error": "stream has 670535 sequences; run needs up to 670719",
+ "loader": {
+  "n_sequences": 670535,
+  "steps_available": 2619,
+  "trunk 0..stop+probe": true,
+  "branch": true,
+  "refuses end 2620": true
+ },
+ "batch_sha256": {
+  "0": "4c94bbb4218a6ff3087c2dabf2bb3b4801a9ca89c2c648fed7a5a07b95f1d3a3",
+  "2035": "dbdc0866fc8bcc06ec4ddca15c277688b242f2f910f08de4f74accbfdbb229bf",
+  "2543": "d0a2f87d5d233d888ce46105a6fd0928ab8d43ff3dc20ee603c2cf5e140e6cd1"
+ },
+ "pass": true,
+ "seconds": 2.6
+}
