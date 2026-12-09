@@ -1,0 +1,33 @@
+{
+ "old_code": "efce81e (Stage 1, scored A s0 on the Spark)",
+ "device": "H100",
+ "summaries_identical": true,
+ "items_identical": true,
+ "n_items": 2600,
+ "all": {
+  "n": 2600,
+  "acc": 0.813076923076923,
+  "se": 0.007645582943933817
+ },
+ "overall": {
+  "n": 2400,
+  "acc": 0.82125,
+  "se": 0.007820870515805768
+ },
+ "vs_spark": {
+  "tokens_identical": true,
+  "max_abs_lp_diff": 0.15440189838409424,
+  "correct_flips": 0,
+  "spark_all": {
+   "n": 2600,
+   "acc": 0.813076923076923,
+   "se": 0.007645582943933817
+  },
+  "spark_overall": {
+   "n": 2400,
+   "acc": 0.82125,
+   "se": 0.007820870515805768
+  }
+ },
+ "pass": true
+}

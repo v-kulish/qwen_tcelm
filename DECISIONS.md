@@ -1800,3 +1800,54 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - Every file's sha256 matched, and the file lists were equal, before deletion on the VM. `tcelm-fs`: 171 GiB free.
   - B64's trunk `swe_B64_s0/step_002179` stays on the VM until the owner decides whether Stage 3 continues it.
 - **Report:** `reports/planner_report_2026-12-09_B64_s0.md`.
+
+### D-090 The planner's evening task: the D-085 checks and the Bm screen on the H100 (2026-12-09 18:20; owner)
+- **Source:** `TASK_tcelm_swe_2026-12-09_eve.md` (the planner), with the data agent's `BM_TOKENIZER_REPORT.md`; the
+  owner approves it by forwarding.
+  - **Approved:** the H100 queue (§2) up to 12 GPU-h; the CPU work in §3, §5 and §6.
+  - **Not approved:** uploading or training Bm_64k; B s1, Bm s1, A-cap, B-cap, C; any deletion; the Prelude scorecard.
+  - **Every GPU job runs on the H100.** The Spark GPU stays reserved: the D-085 checks moved from
+    `configs/queues/spark_gpu_pending.queue` to the H100 (job 1). Nothing of ours goes into `spark.queue`.
+  - Standing (§7.6–7): B64's trunk stays on the VM; no D-083 moves to the Spark while the VM has ≥ 60 GiB free.
+- **Job 1, the D-085 checks (H100, 18:27 – 19:19 CET; 0.87 GPU-h):** from a separate checkout, `/mnt/tcelm/code_d085` at 9745874
+  (`scripts/d085_h100.sh`); the training tree stayed at f587e35. Both sides of every comparison on the H100.
+  - The minimal-pair default reproduction on A s0's export: Stage 1's code (efce81e, which scored A s0 on the Spark)
+    and this code give identical results item for item (2,600 pairs). Against the Spark's numbers: the same tokens,
+    0 changed outcomes, max |Δ log-probability| 0.15 (D-086's device rule).
+  - The two 20-step smokes pass: E2 H3 with `clip_aux` and `fp32_scan` (`grad_norm_aux` logged every step); swe 0.5B on
+    A_128k with `log_doc_masked_flops` (`mfu_doc_masked` logged, mean document-masked context 1,092 tokens).
+  - The compatibility check against d33a87e: **32 / 32 pass** (20 training configs: identical per-step records and initial fingerprints, the baseline deterministic on repeat; 5 re-exports byte-identical; 7 evaluations identical). `grad_norm_aux` is the only added field, as documented. Records: `reports/swe/d085_h100/`.
+- **Bm integration (§3; CPU, the Spark):**
+  - The hand-off: 314 / 314 sha256 OK on the Spark; Bm_128k's 156 lines (tokenizer, eval sets, stream, addendum)
+    re-verified on the VM after the copy. `~/swe_llm` read only.
+  - swellm 0.2.0 pinned: a copy of swe_llm's `src/` and `configs/` at 561d6b4 (`data/swellm_src/561d6b4` on the Spark,
+    used through `SWELLM_SRC`; the VM's swe_llm copy now carries it, the old `src` kept as `src.swe-data-v1`).
+  - Adapters (additive; A's and B's paths unchanged): `tcelm.tokenizer` recognizes `tokbm_state.json` (kind Bm) and
+    asserts the encoder's class for the B family wherever one is loaded (`assert_encoder`: TokB / TokBm, never the
+    directory's tokenizer.json): docval and `load_tokenizer` (with or without a loader), benchmarks, minimal pairs, the
+    calibration. Training loads no encoder; the trainer now refuses a stream whose `stream_meta.json` names another
+    tokenizer than `data.tokenizer`. A Bm export carries its tokenizer directory (`tokenizer_swe/`, with the lexicon)
+    and records the files' sha256. Before this, `load_tokenizer` would have silently encoded a Bm directory with its
+    tokenizer.json.
+  - Checks (`reports/swe/bm/`): Bm_128k and Bm_64k streams: documents equal A's (all 2,249,903 ids and metadata),
+    screen_25 at byte 11,327,726,317 in both, ids below the vocabulary, EOS 2,249,904, the loader accepts the trunk and
+    the branch and refuses a run past step 2,461 (Bm_64k: 2,619). Eval sets: ids, byte counts and hashes equal A's
+    in all 20 val sets; tokenizer check 200 / 200 on `val` and `val_sv` (docval and lm-eval paths); full `val`
+    re-encodes bit-identical (Bm_128k, Bm_64k on the Spark; A_128k, B_128k and B_64k on the VM under 0.2.0). swe_blimp prefix pairs
+    reproduce the data agent's counts: A 6 / 99 (read set 6 / 3), B128 123 / 241 (123 / 145), Bm_128k 50 / 156
+    (50 / 60), Bm_64k 80 / 197 (80 / 101).
+  - Steps: the manifest's (floor of tokens to screen_25 / 2^20), which gave A 2,364, B 2,624, B64 2,724: Bm_128k 2,390
+    (rounding: 2,391), trunk end 1,912; Bm_64k 2,544 / 2,035.
+  - Configs `Bm128.yaml` / `screen_d25_Bm128.yaml` resolve to A128's but for the name, tokenizer, stream and step fields;
+    `Bm64.yaml` / `screen_d25_Bm64.yaml` resolve to the B64 run as trained (D-087) but for those and the queue-line
+    fields; prepared, not queued.
+- **Registered before launch:** `docs/prereg/swe_Bm.md` (this commit; code 3d959f4): Stage 1's verdict rule unchanged; the two-pool
+  benchmark rule at z < −3.65 (simulated false alarms 0.099 per arm, against 0.166 at −3).
+- **The VM's training tree** moved from f587e35 to this entry's commit (clean) after job 1 passed; the eval checkout too.
+- **Job 2–3 queue** (`runs/_queues/swe_bm.queue`, loaded right after this commit): the Bm smoke, Bm_128k s0 (trunk to
+  1,912, decay to 2,390), the evaluation and the benchmarks, then a dispatcher for the optional jobs 4, 5 and 7
+  (`runs/_queues/swe_post.list`, filled while Bm trains). No prune entries: rolling checkpoints stay until the owner
+  decides.
+- **The planner's addendum** (`TASK_tcelm_addendum_2026-12-09_eve.md`, forwarded by the owner, 19:20): approves the
+  CPU work in its §1–§3 (a weight-spectrum audit with WeightWatcher in a separate environment, a tokenizer robustness
+  test, the metric-validation analysis after Bm s0) and the optional H100 job 7 (≤ 1 GPU-h); the GPU cap becomes 13 h.

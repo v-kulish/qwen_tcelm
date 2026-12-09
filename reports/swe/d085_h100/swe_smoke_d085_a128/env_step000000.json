@@ -1,0 +1,74 @@
+{
+  "git": {
+    "commit": "97458744828c32d491cb4d9b01ca8ad54d830cfb",
+    "dirty": false
+  },
+  "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+  "libraries": {
+    "python": "3.12.3",
+    "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "fla": "0.6.0",
+    "transformers": "5.23.0",
+    "flash_attn": null,
+    "lm_eval": "0.4.13",
+    "numpy": "2.5.5",
+    "tokenizers": "0.23.3",
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "device_capability": [
+      9,
+      0
+    ],
+    "device_count": 1
+  },
+  "world_size": 1,
+  "micro_batch_seqs": 4,
+  "grad_accum": 4,
+  "data_manifest_hash": "5726ab6c3c95dbdbe2f76815cbe28d12c9108f6e2d52c8ac52696b06547aafbb",
+  "accounting": {
+    "total_params": 557460944,
+    "backbone_params": 557460944,
+    "embedding_params": 131072000,
+    "aux_params": 0,
+    "train_flops_per_token_backbone": 3777810432.0,
+    "train_flops_per_token_aux": 0.0,
+    "flops_per_token_teacher": 0.0,
+    "train_flops_per_token_total": 3777810432.0,
+    "detail": {
+      "matmul_params": 557137920,
+      "fwd_flops_per_token": 1259270144.0,
+      "train_flops_per_token": 3777810432.0,
+      "attn_mean_ctx": 2048.5,
+      "attention_share": 0.09328354567898021,
+      "deltanet_share": 0.02185799459404955
+    },
+    "flops_per_token_doc_masked": 3613177446.0,
+    "mean_ctx_doc_masked": 1091.509521484375
+  },
+  "peak_bf16_flops_total": 989000000000000.0,
+  "argv": [
+    "/mnt/tcelm/code_d085/src/tcelm/train/trainer.py",
+    "--config",
+    "configs/train/swe/smoke_d085_a128.yaml",
+    "run.out_dir=runs/_smoke"
+  ],
+  "resume_from": "None",
+  "hostname": "tcelm-a",
+  "start_step": 0,
+  "end_step": 20,
+  "decay_start": 16,
+  "lineage": [],
+  "branch_of": "",
+  "stop_at_step": 0,
+  "init_seed": 0,
+  "init_param_fingerprint": "781edd6e95f3d8c6dfe5dc3e17a65bf34c1f563702c1256cf825239ef2a0790c",
+  "resume_check": null,
+  "data_check": {
+    "step0_batch_sha256": "0b0e5494791f521378ab097e0ed8c6a5d749bdfd4beca1dbc02bf0db6b34e0d5",
+    "start_step_batch_sha256": "0b0e5494791f521378ab097e0ed8c6a5d749bdfd4beca1dbc02bf0db6b34e0d5"
+  }
+}

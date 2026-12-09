@@ -1,0 +1,18 @@
+{
+ "run": "runs/_smoke/swe_smoke_d085_a128",
+ "steps": 20,
+ "finite": true,
+ "fields": {
+  "mfu_doc_masked": 20
+ },
+ "last": {
+  "loss": 8.788799134826661,
+  "grad_norm": 1.913114070892334,
+  "mfu_doc_masked": 0.1252738711015718
+ },
+ "accounting_doc_masked": {
+  "flops_per_token_doc_masked": 3613177446.0,
+  "mean_ctx_doc_masked": 1091.509521484375
+ },
+ "pass": true
+}
