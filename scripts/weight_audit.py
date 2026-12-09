@@ -53,9 +53,11 @@ def slug(name: str) -> str:
 def resolve(spec: str) -> Path | None:
     if spec.startswith("ckpt:"):
         ck = ROOT / spec[5:]
+        exp = SCRATCH / "exports" / ck.parent.parent.name / ck.name
+        if (exp / "model.safetensors").exists():  # exported elsewhere (the VM's trunks: CPU export there, fetched)
+            return exp
         if not (ck / "model.pt").exists():
             return None
-        exp = SCRATCH / "exports" / ck.parent.parent.name / ck.name
         if not (exp / "model.safetensors").exists():  # bf16 export on the CPU (the GPU stays untouched)
             env = {**os.environ, "CUDA_VISIBLE_DEVICES": ""}
             subprocess.run([str(ROOT / ".venv/bin/python"), "-m", "tcelm.eval.export_hf", "--ckpt", str(ck), "--out",
