@@ -1,0 +1,203 @@
+{
+ "model": "/mnt/tcelm/repo/runs/swe_A128_s0_ec_d/exports/final_2.75146B_decayed_step002624",
+ "items": "/mnt/tcelm/repo/runs/_swe_bench/h100/swe_A128_s0_ec_d_k0.items.jsonl.gz",
+ "tokenizer": "swe:A_128k",
+ "content_free": [
+  "N/A",
+  "",
+  "[MASK]"
+ ],
+ "tasks": {
+  "swe_argumentation": {
+   "n": 1012,
+   "acc_raw": 0.2826086956521739,
+   "acc_calibrated": 0.3409090909090909,
+   "se": 0.014900529298124179,
+   "p_cf": [
+    0.9008813923896498,
+    0.009483546447180002,
+    0.0896350611631701
+   ],
+   "pred_share_raw": [
+    1012,
+    0,
+    0
+   ],
+   "pred_share_calibrated": [
+    507,
+    11,
+    494
+   ],
+   "gold_share": [
+    286,
+    289,
+    437
+   ],
+   "acc_registered": 0.2826086956521739,
+   "check_raw_equals_registered": true
+  },
+  "swe_dalaj_ged": {
+   "n": 2000,
+   "acc_raw": 0.51,
+   "acc_calibrated": 0.4725,
+   "se": 0.011163416815652813,
+   "p_cf": [
+    0.8294837287541142,
+    0.17051627124588578
+   ],
+   "pred_share_raw": [
+    2000,
+    0
+   ],
+   "pred_share_calibrated": [
+    1499,
+    501
+   ],
+   "gold_share": [
+    1020,
+    980
+   ],
+   "acc_registered": 0.51,
+   "check_raw_equals_registered": true
+  },
+  "swe_scala": {
+   "n": 1948,
+   "acc_raw": 0.49948665297741274,
+   "acc_calibrated": 0.5046201232032854,
+   "se": 0.011328097721075112,
+   "p_cf": [
+    0.8294837287541142,
+    0.17051627124588578
+   ],
+   "pred_share_raw": [
+    1948,
+    0
+   ],
+   "pred_share_calibrated": [
+    1718,
+    230
+   ],
+   "gold_share": [
+    973,
+    975
+   ],
+   "acc_registered": 0.49948665297741274,
+   "check_raw_equals_registered": true
+  },
+  "swe_swenli": {
+   "n": 288,
+   "acc_raw": 0.5694444444444444,
+   "acc_calibrated": 0.3576388888888889,
+   "se": 0.028243319886401278,
+   "p_cf": [
+    0.5732216954014464,
+    0.004722368281042235,
+    0.4220559363175114
+   ],
+   "pred_share_raw": [
+    278,
+    0,
+    10
+   ],
+   "pred_share_calibrated": [
+    50,
+    228,
+    10
+   ],
+   "gold_share": [
+    168,
+    91,
+    29
+   ],
+   "acc_registered": 0.5694444444444444,
+   "check_raw_equals_registered": true
+  },
+  "swe_swerec": {
+   "n": 2000,
+   "acc_raw": 0.51,
+   "acc_calibrated": 0.4275,
+   "se": 0.011062182198824967,
+   "p_cf": [
+    0.5153015912980861,
+    0.05037781718912204,
+    0.43432059151279184
+   ],
+   "pred_share_raw": [
+    1945,
+    0,
+    55
+   ],
+   "pred_share_calibrated": [
+    1473,
+    413,
+    114
+   ],
+   "gold_share": [
+    983,
+    249,
+    768
+   ],
+   "acc_registered": 0.51,
+   "check_raw_equals_registered": true
+  },
+  "swe_swewic": {
+   "n": 950,
+   "acc_raw": 0.4978947368421053,
+   "acc_calibrated": 0.5042105263157894,
+   "se": 0.01622156691335218,
+   "p_cf": [
+    0.8296663367857371,
+    0.170333663214263
+   ],
+   "pred_share_raw": [
+    950,
+    0
+   ],
+   "pred_share_calibrated": [
+    812,
+    138
+   ],
+   "gold_share": [
+    473,
+    477
+   ],
+   "acc_registered": 0.4978947368421053,
+   "check_raw_equals_registered": true
+  }
+ },
+ "provenance": {
+  "git": {
+   "commit": "417f56bf06ef04968002ebfcb445b0462ba615d7",
+   "dirty": false
+  },
+  "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+  "libraries": {
+   "python": "3.12.3",
+   "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+   "machine": "x86_64",
+   "torch": "2.14.0+cu130",
+   "triton": "3.8.0",
+   "fla": "0.6.0",
+   "transformers": "5.23.0",
+   "flash_attn": null,
+   "lm_eval": "0.4.13",
+   "numpy": "2.5.5",
+   "tokenizers": "0.23.3",
+   "cuda": "13.0",
+   "cudnn": 92400,
+   "device_name": "NVIDIA H100 80GB HBM3",
+   "device_capability": [
+    9,
+    0
+   ],
+   "device_count": 1
+  },
+  "hostname": "tcelm-a",
+  "driver": "580.196.07",
+  "torch_build": {
+   "version": "2.14.0+cu130",
+   "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+   "cuda": "13.0"
+  }
+ }
+}

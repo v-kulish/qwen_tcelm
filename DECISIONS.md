@@ -1739,3 +1739,33 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - B64's eval and benchmarks should end around noon.
 - **Not a Stage 2 launch:** the design (arms, seeds, gate) is still the owner's, after the verdict report. B s1 stays
   on hold.
+
+### D-088 swe Stage 1 complete: the verdict and the control (2026-12-09 01:31; registered rule, amendment 1)
+- **Stage 1's H100 queue finished at 01:31,** with no FAILED marker:
+  - the control (A s0's trunk continued 1,891 → 2,099, decayed to 2,624, B's schedule), its eval and its benchmark
+    job set;
+  - the gated scoring and the calibrated score for A s0, A s1 and B s0 (D-086).
+  B64 s0 (D-087) started at 01:24 on f587e35, clean.
+- **Verdict (docval, floored rule; the unfloored one is the same): B is a candidate.**
+  - `val`: Δ = B − mean(A) = −0.00309, T = 0.00275.
+  - `val_sv`: Δ = −0.00286, T = 0.00312.
+  - B is below all three A seeds on both sets.
+  - Descriptive: t = −1.94 / −1.59 on 2 df (B as a fourth draw from A).
+- **The control (the queued proxy; descriptive):**
+  - `val_small` 0.99114, `val` 0.98818, `val_sv` 0.96332.
+  - B − control = +0.0107 / +0.0104 / +0.0112. The planner's prediction was +0.003 to +0.010 on `val_small`.
+  - At equal compute A is ahead. Stage 3 selects at equal documents, so the verdict stands.
+  - Byte-equivalent TE at the decayed endpoints, with the control as A's 1.11 × bytes point: 1.02 (1.01–1.03 by A
+    seed).
+- **Benchmarks:** no regression for B under either rule (the lowest two-pool z is −1.08; 9265cde's message gave −1.10,
+  the value with A s1's H100 numbers swapped in).
+  - The control under the same rule: no regression; core means within ±0.008 of A.
+- **The gated minimal-pair scoring (amendment 3), all five exports on the H100:**
+  - swe_blimp read set: A 0.848 / 0.855 / 0.833, control 0.851, B 0.859;
+  - DaLAJ pairs: A 0.902 / 0.902 / 0.901, control 0.905, B 0.912.
+- **Storage (D-083 standing approval):** the control's final decayed checkpoint `swe_A128_s0_ec_d/step_002624` (01:45)
+  and its trunk `swe_A128_s0_ec/step_002099` (01:56) are on the Spark.
+  - Every file's sha256 matched, and the file lists were equal, before deletion on the VM.
+  - `tcelm-fs` has 172 GiB free.
+  - Kept on the VM: A s0's trunk (step 1,891) and B s0's trunk (step 2,099), which Stage 3 continues, and every export.
+- **Report:** `reports/planner_report_2026-12-09_stage1_verdict.md`.
