@@ -1851,3 +1851,39 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
 - **The planner's addendum** (`TASK_tcelm_addendum_2026-12-09_eve.md`, forwarded by the owner, 19:20): approves the
   CPU work in its §1–§3 (a weight-spectrum audit with WeightWatcher in a separate environment, a tokenizer robustness
   test, the metric-validation analysis after Bm s0) and the optional H100 job 7 (≤ 1 GPU-h); the GPU cap becomes 13 h.
+
+### D-091 Bm_128k s0 launched; the WeightWatcher wrapper tagged; the post-Bm jobs staged (2026-12-09 19:21–19:37)
+- **The VM:** the training tree and the eval checkout fast-forwarded from f587e35 / be14499's parent to be14499
+  (clean, D-090's commit). The pinned swellm 0.2.0 sits in the VM's swe_llm copy (`src`; the old one kept as
+  `src.swe-data-v1`, SWELLM_COMMIT 561d6b4). Bm_128k's `val` and `val_small` re-encode bit-identically on the VM
+  with the registered code (TokBm). The queue `runs/_queues/swe_bm.queue` loaded 19:21; the watchdog runs on the Spark
+  (preemption restart; before-stop fetch).
+- **The smoke (job 2)**, criteria from `docs/prereg/swe_Bm.md` §5:
+  - A's config on be14499: the step-0 and step-309 batch hashes and the initial-parameter fingerprint equal A s0's;
+    step-1 loss bit-identical (11.92296776); max |Δloss| 3.1e-4 and max relative Δ grad norm 0.16% over 20 steps.
+  - Bm_128k, 20 steps: finite; step-1 loss 11.92630 (A s0 11.92297, +0.0033); median step time 11.438 s against the A
+    smoke's 11.426 s (×1.001); the LR of every step equal to A's.
+  - The export carries `tokenizer_swe/` with the hand-off's sha256 (lexicon included); reloaded, docval on 50
+    `val_small` documents passes the tokenizer check 50 / 50; the embedded directory loads as TokBm and encodes the 50
+    documents as packed.
+  - The scoring path: the first attempt failed on setup, not code: the training tree had no `data/swe_bench` link (the
+    benchmark data lives in the eval checkout). I added `data/swe_bench` and `data/raw_decontam` links (gitignored;
+    the tree stays clean); the job service restarted on its own a minute later and reran only that part: gated minimal pairs on 50 swe_blimp pairs through `swe:Bm_128k` (TokBm) and `swe_swesat_synonyms` at k = 5 (50 items) complete with finite scores. The script's own k = 5 finiteness test read the wrong key and passed vacuously; the result file, read directly, is finite (acc_norm 0.12 after 20 steps). All four parts passed; training started 19:34:41 (11.56 s per step).
+- **The WeightWatcher wrapper** (addendum §1.1): `tcelm.analysis.weight_spectra`, tag `weight-spectra-v1` (9082edf),
+  environment `~/envs/tcelm_ww` (weightwatcher 0.7.7, no torch; separate from the shared venv). It agrees with
+  WeightWatcher's own `analyze()` on swe A s0's export to 1.7e-13 in α (175 matrices). The Prelude agent pinned the
+  tag (P9b). The compatibility check is unaffected: nothing imports the module.
+- **The any-model harness** (§6.3): `--doc-start` for `tcelm.eval.run bench` and `tcelm.eval.minimal_pairs` (off by
+  default), `tcelm.eval.swe_harness` (2ab0c2b). Its reproduction test on B64's export runs as job 5; the tag waits for
+  it.
+- **Post-Bm H100 jobs** (`runs/_queues/swe_post.list`, from `/mnt/tcelm/code_post` at 2ab0c2b; ≤ 2 GPU-h, cap 13):
+  job 5 (export logit equivalence for the four X-c exports; the harness reproduction), job 7 (robustness in bits),
+  job 4 (per-token losses on 12 shared spike batches and their neighbours). TCELM s0's 10B decayed export copied to
+  the VM for job 5 (sha256 equal).
+- **The spike investigation (§5; CPU):** `reports/swe/spike_sources.md`. The spikes come from the text: B128's and
+  B64's spike batches carry 45% and 41% of their tokens from A's spike-batch documents (null ≈ 1%). One source drives
+  them, `swedish_pd` (public-domain Swedish books, median 461 kB): no shared A spike in a batch with ≤ 10% of it,
+  5.9–14.9% above; 29 of A's 34 shared spikes, 35 of B128's 44 and 39 of B64's 48 spikes sit in batches with > 10%.
+  Not one bad book (29 and 40 different books, alike in text features) and not long documents as such. Candidate rule
+  (not applied; the owner's decision, later stages only): split `swedish_pd` into ≤ 32 kB pieces and interleave them
+  (nothing removed; ≈ 12,300 pieces in the screen region). The filter alternative removes 852 documents, 379 MB (3.35%).

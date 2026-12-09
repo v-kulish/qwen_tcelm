@@ -1,0 +1,57 @@
+{
+ "date": "2026-12-09T18:21:08",
+ "host": "tcelm-a",
+ "results": [
+  {
+   "tokenizer": "Bm_128k",
+   "set": "val",
+   "docs": 13574,
+   "tokens": 20495270,
+   "bit_identical": true,
+   "first_mismatch_token": null,
+   "encoder": "TokBm",
+   "provenance": {
+    "tokenizer": "/home/tcelm/swe_llm/frozen/tokenizers/Bm_128k",
+    "kind": "Bm",
+    "case_markers": false,
+    "vocab_size": 128000,
+    "files_sha256_16": {
+     "checks.json": "eb8a3398e77eda24",
+     "tokb_lexicon.pkl": "c2316930d8e1561b",
+     "tokbm_meta.json": "f1acc5df65afc535",
+     "tokbm_state.json": "73c4fca216dcccdd",
+     "tokenizer.json": "9ddabb285050d4ce"
+    },
+    "swellm_src": "/home/tcelm/swe_llm/src",
+    "swellm_commit": "561d6b4"
+   },
+   "seconds": 23.7
+  },
+  {
+   "tokenizer": "Bm_128k",
+   "set": "val_small",
+   "docs": 3245,
+   "tokens": 5152496,
+   "bit_identical": true,
+   "first_mismatch_token": null,
+   "encoder": "TokBm",
+   "provenance": {
+    "tokenizer": "/home/tcelm/swe_llm/frozen/tokenizers/Bm_128k",
+    "kind": "Bm",
+    "case_markers": false,
+    "vocab_size": 128000,
+    "files_sha256_16": {
+     "checks.json": "eb8a3398e77eda24",
+     "tokb_lexicon.pkl": "c2316930d8e1561b",
+     "tokbm_meta.json": "f1acc5df65afc535",
+     "tokbm_state.json": "73c4fca216dcccdd",
+     "tokenizer.json": "9ddabb285050d4ce"
+    },
+    "swellm_src": "/home/tcelm/swe_llm/src",
+    "swellm_commit": "561d6b4"
+   },
+   "seconds": 16.8
+  }
+ ],
+ "all_identical": true
+}

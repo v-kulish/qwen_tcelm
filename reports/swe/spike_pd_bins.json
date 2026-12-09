@@ -1,0 +1,47 @@
+{
+ "bins": [
+  {
+   "pd_share": "0",
+   "batches": 864,
+   "shared_spikes": 5,
+   "rate_shared": 0.0058,
+   "any_seed_spikes": 5
+  },
+  {
+   "pd_share": "(0, 0.05]",
+   "batches": 165,
+   "shared_spikes": 0,
+   "rate_shared": 0.0,
+   "any_seed_spikes": 1
+  },
+  {
+   "pd_share": "(0.05, 0.1]",
+   "batches": 94,
+   "shared_spikes": 0,
+   "rate_shared": 0.0,
+   "any_seed_spikes": 2
+  },
+  {
+   "pd_share": "(0.1, 0.15]",
+   "batches": 119,
+   "shared_spikes": 7,
+   "rate_shared": 0.0588,
+   "any_seed_spikes": 8
+  },
+  {
+   "pd_share": "(0.15, 0.2]",
+   "batches": 82,
+   "shared_spikes": 12,
+   "rate_shared": 0.1463,
+   "any_seed_spikes": 12
+  },
+  {
+   "pd_share": "(0.2, 1.0]",
+   "batches": 67,
+   "shared_spikes": 10,
+   "rate_shared": 0.1493,
+   "any_seed_spikes": 10
+  }
+ ],
+ "note": "A trunk batches 500..1890 (0-based), swedish_pd token share per batch from doc_meta; shared = spiked in all three A seeds"
+}
