@@ -1,0 +1,83 @@
+{
+  "git": {
+    "commit": "f587e3587738f88fd972636e34379ce688a172bb",
+    "dirty": false
+  },
+  "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+  "libraries": {
+    "python": "3.12.3",
+    "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "fla": "0.6.0",
+    "transformers": "5.23.0",
+    "flash_attn": null,
+    "lm_eval": "0.4.13",
+    "numpy": "2.5.5",
+    "tokenizers": "0.23.3",
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "device_capability": [
+      9,
+      0
+    ],
+    "device_count": 1
+  },
+  "world_size": 1,
+  "micro_batch_seqs": 8,
+  "grad_accum": 32,
+  "data_manifest_hash": "34d52bd88140199552e87dcc48681d47b45efdf0a23262094a8554a0e1bdef50",
+  "accounting": {
+    "total_params": 491924944,
+    "backbone_params": 491924944,
+    "embedding_params": 65536000,
+    "aux_params": 0,
+    "train_flops_per_token_backbone": 3384594432.0,
+    "train_flops_per_token_aux": 0.0,
+    "flops_per_token_teacher": 0.0,
+    "train_flops_per_token_total": 3384594432.0,
+    "detail": {
+      "matmul_params": 491601920,
+      "fwd_flops_per_token": 1128198144.0,
+      "train_flops_per_token": 3384594432.0,
+      "attn_mean_ctx": 2048.5,
+      "attention_share": 0.10412105765704929,
+      "deltanet_share": 0.024397416487861198
+    }
+  },
+  "peak_bf16_flops_total": 989000000000000.0,
+  "argv": [
+    "/mnt/tcelm/repo/src/tcelm/train/trainer.py",
+    "--config",
+    "configs/train/swe/B128.yaml",
+    "run.name=swe_B64_s0",
+    "train.ckpt_every_minutes=20",
+    "train.stop_at_step=2179",
+    "train.init_seed=0",
+    "model.vocab_size=64000",
+    "data.train_dir=data/swe/data/tokenized/B_64k/10B/train",
+    "data.val_dir=data/swe/frozen/eval/B_64k",
+    "data.manifest=data/swe/data/tokenized/B_64k/10B/manifest.json",
+    "data.tokenizer=swe:B_64k",
+    "train.total_steps=10897",
+    "train.decay_start=8715",
+    "train.ckpt_milestones=[2179]"
+  ],
+  "resume_from": "None",
+  "hostname": "tcelm-a",
+  "start_step": 0,
+  "end_step": 2179,
+  "decay_start": 8715,
+  "lineage": [],
+  "branch_of": "",
+  "stop_at_step": 2179,
+  "init_seed": 0,
+  "init_param_fingerprint": "3191dd15303c92cb06d0fe50abe6660d9f3bd3470eda45a1bca8f1657a4fa60c",
+  "resume_check": null,
+  "data_check": {
+    "step0_batch_sha256": "fcc6fc297220108b30ee8c745d2bdf6c9ee569f9590fecce633d8498c4f30022",
+    "start_step_batch_sha256": "fcc6fc297220108b30ee8c745d2bdf6c9ee569f9590fecce633d8498c4f30022"
+  }
+}

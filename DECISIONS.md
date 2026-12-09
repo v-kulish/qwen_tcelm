@@ -1771,3 +1771,32 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
 - **Report:** `reports/planner_report_2026-12-09_stage1_verdict.md`.
 - **[owner] B s1, asked after the report (02:00): "Not now".** It stays on hold and is not queued; the H100 runs
   only B64 s0's queue entries.
+
+### D-089 Stage 2 arm B64 s0: results (2026-12-09 10:11; descriptive, owner's design pending)
+- **The run (D-087):** f587e35, clean, vocabulary 64,000 (`B_64k`).
+  - Same documents as A and B128, in 2,724 steps: 3.8 % more tokens per document.
+  - Trunk 01:24 → 08:03 (step 2,179), decay → 09:43, eval and benchmarks done 10:11. No preemptions.
+  - The watchdog fetched the export and records, then stopped the VM (10:15).
+  - Loader check 2.5e-6; tokenizer checks 200/200.
+- **Held-out bpb (docval):**
+  - `val` 1.00029 (B64 − mean A −0.00133; B64 − B128 +0.00176);
+  - `val_sv` 0.97517 (−0.00217; +0.00069).
+  - So B64 lies between A and B128. With Stage 1's T (0.00275 / 0.00312) it would not be a candidate (orientation
+    only; Stage 2's rule is the owner's).
+- **Byte TE at the decayed endpoint (the verdict report's method):** 1.004 / 1.009 / 1.015 (`val_small` / `val` /
+  `val_sv`), against B128's 1.020 / 1.022 / 1.019.
+  - Training time 8.07 h, against A 7.57 h (× 1.066) and B128 8.43 h (× 1.113).
+  - Steps take 10.67 s against 11.53–11.57 s.
+- **Benchmarks:** no regression under either rule (lowest z −1.61, Winogrande-sv k = 0). Core means against A:
+  −0.0037 at k = 0 (z −0.58), +0.0055 at k = 5 (z +0.65 / +0.59).
+- **Gated minimal pairs:** swe_blimp 0.865 (the highest of the six exports), DaLAJ 0.905. Calibrated k = 0 mean
+  0.443.
+- **Stability:** 48 spikes in 1,679 trunk steps, 7 clips, grad-norm p99 0.62. That is A/B128's range at about half
+  their embedding size. So vocabulary size alone does not explain the swe runs' extra noise compared with TCELM.
+- **The H100:** I restarted it 10:50–11:01 to fetch `runs/_swe_bench/h100`, which the watchdog's final fetch does
+  not include (123 files, sha256-matched), and for the checkpoint move. It is stopped, and nothing is queued.
+- **Storage (D-083 standing approval):** the final decayed checkpoint `swe_B64_s0_d25/step_002724` (11:00) is on the
+  Spark.
+  - Every file's sha256 matched, and the file lists were equal, before deletion on the VM. `tcelm-fs`: 171 GiB free.
+  - B64's trunk `swe_B64_s0/step_002179` stays on the VM until the owner decides whether Stage 3 continues it.
+- **Report:** `reports/planner_report_2026-12-09_B64_s0.md`.

@@ -1,0 +1,81 @@
+{
+  "ckpt": "runs/swe_B64_s0_d25/exports/final_2.85632B_decayed_step002724",
+  "protocol": "doc",
+  "tokenizer": "swe:B_64k",
+  "sets": {
+    "val": {
+      "loss": 2.7745116625758346,
+      "bpb": 1.000291448434531,
+      "tokens": 23355766,
+      "bytes": 93460619,
+      "tokenizer_check": {
+        "docs": 200,
+        "token_match": 200,
+        "bytes_match": 200
+      }
+    },
+    "val_sv": {
+      "loss": 2.7391799015984426,
+      "bpb": 0.9751698047916453,
+      "tokens": 18206506,
+      "bytes": 73780477,
+      "tokenizer_check": {
+        "docs": 200,
+        "token_match": 200,
+        "bytes_match": 200
+      }
+    }
+  },
+  "peak_gpu_mem_gb": 6.46,
+  "provenance": {
+    "git": {
+      "commit": "f587e3587738f88fd972636e34379ce688a172bb",
+      "dirty": false
+    },
+    "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+    "libraries": {
+      "python": "3.12.3",
+      "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+      "machine": "x86_64",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0",
+      "fla": "0.6.0",
+      "transformers": "5.23.0",
+      "flash_attn": null,
+      "lm_eval": "0.4.13",
+      "numpy": "2.5.5",
+      "tokenizers": "0.23.3",
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device_name": "NVIDIA H100 80GB HBM3",
+      "device_capability": [
+        9,
+        0
+      ],
+      "device_count": 1
+    },
+    "hostname": "tcelm-a",
+    "driver": "580.196.07",
+    "torch_build": {
+      "version": "2.14.0+cu130",
+      "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+      "cuda": "13.0"
+    },
+    "argv": [
+      "/mnt/tcelm/repo/src/tcelm/eval/run.py",
+      "docval",
+      "--ckpt",
+      "runs/swe_B64_s0_d25/exports/final_2.85632B_decayed_step002724",
+      "--sets",
+      "val",
+      "val_sv",
+      "--batch-tokens",
+      "65536",
+      "--check-docs",
+      "200",
+      "--out",
+      "runs/_eval_swe/swe_B64_s0_d25/docval.json"
+    ],
+    "finished_at": "2026-12-09T08:49:19"
+  }
+}

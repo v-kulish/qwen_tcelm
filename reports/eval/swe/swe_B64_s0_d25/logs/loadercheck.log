@@ -1,0 +1,2 @@
+val_small: {'loss': 2.7699689839738, 'bpb': 1.0040770154132848, 'tokens': 5875893, 'bytes': 23386019.0}
+wrote runs/_eval_swe/swe_B64_s0_d25/loadercheck.json

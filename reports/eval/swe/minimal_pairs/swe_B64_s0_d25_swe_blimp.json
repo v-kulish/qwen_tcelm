@@ -1,0 +1,243 @@
+{
+ "model": "/mnt/tcelm/repo/runs/swe_B64_s0_d25/exports/final_2.85632B_decayed_step002724",
+ "set": "swe_blimp",
+ "tokenizer": "swe:B_64k",
+ "end": "none",
+ "prefix": "",
+ "pairs": 2600,
+ "all": {
+  "n": 2600,
+  "acc": 0.7838461538461539,
+  "se": 0.008072540371930052
+ },
+ "groups": {
+  "ADJ. NOUN AGR. DEF.": {
+   "n": 100,
+   "acc": 0.6,
+   "se": 0.04898979485566356
+  },
+  "ADJ. NOUN AGR. GEN.": {
+   "n": 100,
+   "acc": 0.65,
+   "se": 0.047696960070847276
+  },
+  "ADJ. NOUN AGR. INDEF.": {
+   "n": 100,
+   "acc": 0.63,
+   "se": 0.048280430818293245
+  },
+  "ADJ. NOUN AGR. NUM. PL.": {
+   "n": 100,
+   "acc": 0.59,
+   "se": 0.04918333050943175
+  },
+  "ADJ. NOUN AGR. NUM. SG.": {
+   "n": 100,
+   "acc": 0.96,
+   "se": 0.019595917942265433
+  },
+  "ARG. STR.": {
+   "n": 100,
+   "acc": 0.75,
+   "se": 0.04330127018922193
+  },
+  "ART. NOUN AGR. GEN.": {
+   "n": 100,
+   "acc": 1.0,
+   "se": 0.0
+  },
+  "ART. NOUN AGR. INDEF.": {
+   "n": 100,
+   "acc": 0.99,
+   "se": 0.009949874371066205
+  },
+  "ART. NOUN AGR. PL.": {
+   "n": 100,
+   "acc": 0.95,
+   "se": 0.021794494717703377
+  },
+  "ART. NOUN AGR. SG.": {
+   "n": 100,
+   "acc": 1.0,
+   "se": 0.0
+  },
+  "DOUBLE DEF.": {
+   "n": 100,
+   "acc": 0.96,
+   "se": 0.019595917942265433
+  },
+  "ELLIPSIS1": {
+   "n": 100,
+   "acc": 0.02,
+   "se": 0.014
+  },
+  "ELLIPSIS2": {
+   "n": 100,
+   "acc": 0.97,
+   "se": 0.017058722109231986
+  },
+  "EMBEDDED V2 AdvP.": {
+   "n": 100,
+   "acc": 0.96,
+   "se": 0.019595917942265433
+  },
+  "EMBEDDED V3 CL.": {
+   "n": 100,
+   "acc": 0.98,
+   "se": 0.014000000000000005
+  },
+  "EMBEDDED V3 OBJ.": {
+   "n": 100,
+   "acc": 0.28,
+   "se": 0.0448998886412873
+  },
+  "NO RESUMPTION": {
+   "n": 100,
+   "acc": 0.68,
+   "se": 0.0466476151587624
+  },
+  "PARTICLE OBJ. ORDER": {
+   "n": 100,
+   "acc": 0.89,
+   "se": 0.031288975694324025
+  },
+  "RESUMPTION 1": {
+   "n": 100,
+   "acc": 0.99,
+   "se": 0.009949874371066205
+  },
+  "RESUMPTION 2": {
+   "n": 100,
+   "acc": 0.99,
+   "se": 0.009949874371066205
+  },
+  "V2 REL. CL.": {
+   "n": 100,
+   "acc": 0.91,
+   "se": 0.028618176042508364
+  },
+  "V3": {
+   "n": 100,
+   "acc": 0.37,
+   "se": 0.048280430818293245
+  },
+  "V3 CL.": {
+   "n": 100,
+   "acc": 0.88,
+   "se": 0.03249615361854384
+  },
+  "V3 COMPLEX NP": {
+   "n": 100,
+   "acc": 0.81,
+   "se": 0.03923009049186606
+  },
+  "V3 OBJ.": {
+   "n": 100,
+   "acc": 0.59,
+   "se": 0.04918333050943175
+  },
+  "V3 PP": {
+   "n": 100,
+   "acc": 0.98,
+   "se": 0.014000000000000005
+  }
+ },
+ "overall": {
+  "n": 2400,
+  "acc": 0.79625,
+  "se": 0.008221818977067462
+ },
+ "categories": {
+  "agreement_definiteness": {
+   "n": 1000,
+   "acc": 0.833,
+   "se": 0.01179453263168999
+  },
+  "order_dependencies": {
+   "n": 1400,
+   "acc": 0.77,
+   "se": 0.011247221879201992
+  }
+ },
+ "excluded": {
+  "RESUMPTION 2": {
+   "n": 100,
+   "acc": 0.99,
+   "se": 0.009949874371066205
+  },
+  "EMBEDDED V3 OBJ.": {
+   "n": 100,
+   "acc": 0.28,
+   "se": 0.0448998886412873
+  }
+ },
+ "resumption_per_byte": {
+  "NO RESUMPTION": {
+   "n": 100,
+   "acc": 1.0,
+   "se": 0.0
+  },
+  "RESUMPTION 1": {
+   "n": 100,
+   "acc": 0.96,
+   "se": 0.019595917942265433
+  },
+  "RESUMPTION 2": {
+   "n": 100,
+   "acc": 0.05,
+   "se": 0.021794494717703367
+  }
+ },
+ "n_phenomena": 26,
+ "per_item": "/mnt/tcelm/repo/runs/_swe_bench/h100/swe_B64_s0_d25_swe_blimp.items.jsonl.gz",
+ "seconds": 32.1,
+ "provenance": {
+  "git": {
+   "commit": "417f56bf06ef04968002ebfcb445b0462ba615d7",
+   "dirty": false
+  },
+  "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+  "libraries": {
+   "python": "3.12.3",
+   "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+   "machine": "x86_64",
+   "torch": "2.14.0+cu130",
+   "triton": "3.8.0",
+   "fla": "0.6.0",
+   "transformers": "5.23.0",
+   "flash_attn": null,
+   "lm_eval": "0.4.13",
+   "numpy": "2.5.5",
+   "tokenizers": "0.23.3",
+   "cuda": "13.0",
+   "cudnn": 92400,
+   "device_name": "NVIDIA H100 80GB HBM3",
+   "device_capability": [
+    9,
+    0
+   ],
+   "device_count": 1
+  },
+  "hostname": "tcelm-a",
+  "driver": "580.196.07",
+  "torch_build": {
+   "version": "2.14.0+cu130",
+   "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+   "cuda": "13.0"
+  },
+  "argv": [
+   "/mnt/tcelm/evalcode/src/tcelm/eval/minimal_pairs.py",
+   "--model",
+   "/mnt/tcelm/repo/runs/swe_B64_s0_d25/exports/final_2.85632B_decayed_step002724",
+   "--set",
+   "swe_blimp",
+   "--end",
+   "none",
+   "--out",
+   "/mnt/tcelm/repo/runs/_swe_bench/h100/swe_B64_s0_d25_swe_blimp.json",
+   "--per-item",
+   "/mnt/tcelm/repo/runs/_swe_bench/h100/swe_B64_s0_d25_swe_blimp.items.jsonl.gz"
+  ],
+  "finished_at": "2026-12-09T09:07:07"
+ }
+}
