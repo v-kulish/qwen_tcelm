@@ -193,12 +193,12 @@ def cmd_analyse():
         x = [p[k] for p in pts]
         y = [p["dbpb"] for p in pts]
         o = [p["overhead"] for p in pts]
-        c = {"pooled": spearman(x, y) if np.std(x) > 0 else None,
-             "partial_overhead": partial_spearman(x, y, o) if k != "overhead" and np.std(x) > 0 else None}
+        c = {"pooled": spearman(x, y) if np.ptp(x) > 1e-12 else None,
+             "partial_overhead": partial_spearman(x, y, o) if k != "overhead" and np.ptp(x) > 1e-12 else None}
         for arm in ARMS:
             q = [p for p in pts if p["arm"] == arm]
             xs = [p[k] for p in q]
-            c[arm] = spearman(xs, [p["dbpb"] for p in q]) if len(q) > 2 and np.std(xs) > 0 else None
+            c[arm] = spearman(xs, [p["dbpb"] for p in q]) if len(q) > 2 and np.ptp(xs) > 1e-12 else None
         corr[k] = c
     data.update({"points": pts, "spearman": corr})
     OUT.write_text(json.dumps(data, indent=1))
