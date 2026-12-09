@@ -1887,3 +1887,17 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   Not one bad book (29 and 40 different books, alike in text features) and not long documents as such. Candidate rule
   (not applied; the owner's decision, later stages only): split `swedish_pd` into ≤ 32 kB pieces and interleave them
   (nothing removed; ≈ 12,300 pieces in the screen region). The filter alternative removes 852 documents, 379 MB (3.35%).
+
+### D-092 Spark disk relief: optimizer states stripped (2026-12-09 ~20:30; owner)
+- **Owner (chat):** "Yes, all (≈ 177 GiB) if we dont need them anymore and wont need again", after the dry run in
+  `reports/swe/prelude_support.md` §6.1 (the planner's task 2026-12-09 eve §6.1, recommendation 8).
+- **Checked first:** only the trainer's resume path reads `optim.pt` (`tcelm/train/checkpoint.py`); every analysis
+  script loads weights only. No plan resumes from these checkpoints: the TCELM programme is closed; Stage 3 would
+  continue A s0, B128 or B64, whose trunks are on the VM; D-083 already classed A s1, A s2 and the control as trunks
+  nothing continues.
+- **Done:** `optim.pt` removed from 46 checkpoints in `~/qwen_tcelm/runs` (TCELM trunks, decay branches and smokes;
+  swe finals, the A s1 / A s2 / control trunks, smokes and throughput runs): 176.6 GiB. Kept: `model.pt`,
+  `state.json`, `rng.pt`, `extra.pt` and every export; TCELM seed 0's latest trunk milestone
+  `baseline_s0/step_009537` whole. Each stripped checkpoint carries `OPTIM_STRIPPED.json` (it can no longer resume).
+  List with sizes: `reports/swe/spark_optim_strip.tsv`.
+- **Spark free disk (`df -BG`):** 557 GiB before, 734 GiB after.
