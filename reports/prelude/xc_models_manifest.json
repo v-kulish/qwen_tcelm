@@ -1,0 +1,31 @@
+{
+  "note": "Models for the Prelude study's X-c ladder (planner's task 2026-12-09 eve §6.2). Paths are on the Spark; the exports are HF Qwen3.5-text checkpoints (bf16). Logit equivalence against our own forward: pending (queue job 5 on the H100).",
+  "convention": {
+    "training": "documents packed into 4,096-token sequences with document masking; every document is followed by EOS (id 0), so in training each document's first token is predicted from the previous document's EOS",
+    "score_from_position_0": "our per-document protocol (docval) starts each document at its first token with no preceding token and scores tokens 2..L of each 4,096-token window; to mirror training instead, put EOS (id 0) before the text",
+    "minimal_pairs": "registered scoring: a lone EOS before each sentence; Stage 2's gated scoring: 'Här är en mening.' before, '.' only where neither sentence ends in . ! ?, then EOS",
+    "context_length": 4096
+  },
+  "models": [
+    {"name": "TCELM s0_2.5B_d", "path": "~/qwen_tcelm/runs/baseline_s0_d2p5B/exports/final_2.49981B_decayed_step002384", "tokenizer": "SmolLM2 (HuggingFaceTB/SmolLM2-135M at the pinned revision; the export carries it)", "vocab_size": 49152, "eos": "<|endoftext|> (id 0)", "step": 2384, "tokens": "2.50B"},
+    {"name": "TCELM s0_10B_d", "path": "~/qwen_tcelm/runs/baseline_s0/exports/10B_decayed_step009537", "tokenizer": "SmolLM2 (as above)", "vocab_size": 49152, "eos": "<|endoftext|> (id 0)", "step": 9537, "tokens": "10.0B"},
+    {"name": "swe A128 s0 (decayed)", "path": "~/qwen_tcelm/runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364", "tokenizer": "swe:A_128k (tokenizer.json is the encoder; load through tcelm.tokenizer or swellm.tokload.load)", "vocab_size": 128000, "eos": "<|endoftext|> (id 0)", "step": 2364, "tokens": "2.48B"},
+    {"name": "swe B128 s0 (decayed)", "path": "~/qwen_tcelm/runs/swe_B128_s0_d25/exports/final_2.75146B_decayed_step002624", "tokenizer": "swe:B_128k (TokB; the export's tokenizer.json decodes exactly but does NOT encode as the real encoder: use swellm.tokload.load, swellm 0.2.0)", "vocab_size": 128000, "eos": "<|endoftext|> (id 0)", "step": 2624, "tokens": "2.75B"}
+  ],
+  "local_reference_models": {
+    "HF cache": "~/.cache/huggingface/hub",
+    "SmolLM2-135M": "models--HuggingFaceTB--SmolLM2-135M (and -intermediate-checkpoints: 5 revisions)",
+    "SmolLM2-360M": "models--HuggingFaceTB--SmolLM2-360M (and -intermediate-checkpoints: 6 revisions)",
+    "SmolLM2-1.7B": "models--HuggingFaceTB--SmolLM2-1.7B",
+    "Qwen3.5-0.8B-Base": "models--Qwen--Qwen3.5-0.8B-Base (weights present, 1.7 GB)",
+    "Qwen3.5-2B-Base": "models--Qwen--Qwen3.5-2B-Base (weights present, 4.3 GB)"
+  },
+  "swe_tokenizers": {
+    "A_128k": "~/swe_llm/frozen/tokenizers/A_128k",
+    "B_128k": "~/swe_llm/frozen/tokenizers/B_128k",
+    "B_64k": "~/swe_llm/frozen/tokenizers/B_64k",
+    "Bm_128k": "~/swe_llm/frozen/tokenizers/Bm_128k",
+    "Bm_64k": "~/swe_llm/frozen/tokenizers/Bm_64k",
+    "loader": "swellm.tokload.load(<dir>) with swellm 0.2.0 on the path (pinned copy: ~/qwen_tcelm/data/swellm_src/561d6b4/src); B and Bm load as TokB / TokBm, A as its tokenizer.json"
+  }
+}

@@ -411,12 +411,52 @@ def bench_tokenizer_spec(args) -> str:
     return json.loads(p.read_text()).get("tokenizer", "") if p.exists() else ""
 
 
+def doc_start_id(spec: str, tok) -> int | None:
+    """--doc-start (planner's task 2026-12-09 eve §6.3): "" = none (every run before it); "eos" / "bos" = that token of
+    the tokenizer; an integer = that id."""
+    if not spec:
+        return None
+    if spec.lstrip("-").isdigit():
+        return int(spec)
+    tid = {"eos": tok.eos_token_id, "bos": tok.bos_token_id}[spec]
+    if tid is None:
+        raise ValueError(f"--doc-start {spec}: the tokenizer has no {spec} token")
+    return int(tid)
+
+
+def _doc_start_hflm(args, spec: str):
+    """lm-eval's HFLM with one document-start token before every request's context (e.g. Prelude's <eos> + text);
+    the context and continuation tokens are otherwise lm-eval's own. The tokenizer adds no special tokens of its own
+    (add_bos_token=False), so the document start is exactly the one id."""
+    from lm_eval.models.huggingface import HFLM
+
+    class DocStartHFLM(HFLM):
+        def _encode_pair(self, context, continuation):
+            c, x = super()._encode_pair(context, continuation)
+            return [self._doc_start] + c, x
+
+    kw = dict(pretrained=args.model, revision=args.revision or "main", dtype="bfloat16", backend="causal",
+              batch_size=args.batch_size, softmax_dtype=args.softmax_dtype or None, add_bos_token=False)
+    if spec:
+        from tcelm.tokenizer import get_tokenizer
+
+        kw["tokenizer"] = get_tokenizer(spec).hf_tokenizer()
+    lm = DocStartHFLM(**kw)
+    lm._doc_start = doc_start_id(args.doc_start, lm.tokenizer)
+    return lm
+
+
 def run_bench(args) -> dict:
     import lm_eval
 
     t0 = time.time()
     spec = bench_tokenizer_spec(args)
-    if spec:  # swe export: HF weights, our tokenizer adapter (TokB / case markers encode exactly as in training)
+    if getattr(args, "doc_start", ""):  # any HF causal LM with a document-start token (§6.3); off for every earlier run
+        lm = _doc_start_hflm(args, spec)
+        out = lm_eval.simple_evaluate(model=lm, tasks=args.tasks, num_fewshot=args.num_fewshot, batch_size=args.batch_size,
+                                      limit=args.limit or None, log_samples=bool(getattr(args, "per_item", "")),
+                                      task_manager=_task_manager(args))
+    elif spec:  # swe export: HF weights, our tokenizer adapter (TokB / case markers encode exactly as in training)
         from lm_eval.models.huggingface import HFLM
 
         from tcelm.tokenizer import get_tokenizer
@@ -437,6 +477,8 @@ def run_bench(args) -> dict:
         res["softmax_dtype"] = args.softmax_dtype
     if spec:
         res["tokenizer"] = spec
+    if getattr(args, "doc_start", ""):
+        res["doc_start"] = args.doc_start
     for t, r in out["results"].items():
         metric = "acc_norm,none" if "acc_norm,none" in r else ("acc,none" if "acc,none" in r else None)
         res["tasks"][t] = {"metric": metric.split(",")[0] if metric else None,
@@ -583,6 +625,8 @@ def main():
     ap.add_argument("--batch-size", default="16")
     ap.add_argument("--per-item", default="", help="bench / bench-internal: write per-item log-likelihoods and "
                     "metrics to this .jsonl.gz (swe prereg amendment 2); \"\" = off (default, unchanged)")
+    ap.add_argument("--doc-start", default="", help="bench: one token before every context: eos, bos or an id "
+                    "(any HF causal LM, e.g. Prelude's <eos> + text); \"\" = none (default, unchanged)")
     a = ap.parse_args()
     from tcelm.utils import limit_gpu_memory
 

@@ -60,19 +60,25 @@ def ended_texts(good: str, bad: str, end: str = "none") -> tuple[str, str]:
     return good, bad
 
 
-def build_ids(text: str, encode, eos: int, prefix: str = "", add_eos: bool = False) -> tuple[list[int], int]:
+def build_ids(text: str, encode, eos: int, prefix: str = "", add_eos: bool = False,
+              start: int | None = None) -> tuple[list[int], int]:
     """Token ids of one scored string and the number of context tokens before it (which are not scored).
     No prefix: [EOS] + tokens(text) (the registered scoring). With a prefix: tokens(prefix + " " + text), whose first
-    len(tokens(prefix)) tokens must equal tokens(prefix); the rest is the target. add_eos appends the end token."""
+    len(tokens(prefix)) tokens must equal tokens(prefix); the rest is the target. add_eos appends the end token.
+    start (--doc-start, §6.3; None = as before): the document-start id; without a prefix it replaces the lone EOS,
+    with a prefix it goes before the prefix."""
     if prefix:
         ctx = encode(prefix)
         full = encode(prefix + " " + text)
         if full[:len(ctx)] != ctx:
             raise ValueError(f"the prefix does not tokenize as a prefix of: {text[:40]!r}")
         ids = list(full)
+        if start is not None:
+            ctx, ids = [start] + list(ctx), [start] + ids
     else:
-        ctx = [eos]
-        ids = [eos] + list(encode(text))
+        s0 = eos if start is None else start
+        ctx = [s0]
+        ids = [s0] + list(encode(text))
     return ids + ([eos] if add_eos else []), len(ctx)
 
 
@@ -189,7 +195,7 @@ def sum_scored(logits_fn, ids: list[list[int]], n_ctx: list[int], batch_size: in
     return out
 
 
-def hf_scorer(model_dir: str, batch_size: int = 128, end: str = "none", prefix: str = ""):
+def hf_scorer(model_dir: str, batch_size: int = 128, end: str = "none", prefix: str = "", doc_start: str = ""):
     """Summed log-probabilities from the export's HF weights, with the export's own tokenizer (swe adapter or HF).
     end: "none" (the registered scoring: the sentence's own tokens), "eos" (the end-of-document token appended and
     scored: the probability of the sentence as a complete string), "period" ("." appended, then the end token), or
@@ -206,15 +212,21 @@ def hf_scorer(model_dir: str, batch_size: int = 128, end: str = "none", prefix: 
 
         tok = get_tokenizer(spec)
         encode, eos = tok.encode, tok.eos_id
+        hft = tok.hf_tokenizer() if doc_start else None
     else:
         from transformers import AutoTokenizer
 
-        hf = AutoTokenizer.from_pretrained(model_dir)
+        hf = hft = AutoTokenizer.from_pretrained(model_dir)
         encode, eos = (lambda s: hf.encode(s, add_special_tokens=False)), hf.eos_token_id
+    start = None
+    if doc_start:
+        from tcelm.eval.run import doc_start_id
+
+        start = doc_start_id(doc_start, hft)
     model = AutoModelForCausalLM.from_pretrained(model_dir, dtype=torch.bfloat16).cuda().eval()
 
     def sum_logprobs(sents: list[str]) -> list[tuple[float, int]]:
-        built = [build_ids(s, encode, eos, prefix, add_eos=end != "none") for s in sents]
+        built = [build_ids(s, encode, eos, prefix, add_eos=end != "none", start=start) for s in sents]
         return sum_scored(lambda x: model(input_ids=x).logits, [b[0] for b in built], [b[1] for b in built],
                           batch_size)
 
@@ -235,15 +247,17 @@ def main(argv=None):
     ap.add_argument("--prefix", default="", help="context sentence before each scored sentence (default: a lone EOS, "
                     f"the registered scoring); Stage 2's gated scoring uses {STAGE2_PREFIX!r}")
     ap.add_argument("--limit", type=int, default=0, help="score only the first N pairs (smokes; default 0 = all)")
+    ap.add_argument("--doc-start", default="", help="document-start token: eos, bos or an id (any HF causal LM, e.g. "
+                    "Prelude's <eos>); \"\" = as before (the lone EOS; none before a --prefix)")
     a = ap.parse_args(argv)
     t0 = time.time()
     items = load_blimp() if a.set == "swe_blimp" else load_dalaj_pairs(Path(a.raw) if a.raw else None)
     if a.limit:
         items = items[:a.limit]
-    fn, spec = hf_scorer(a.model, a.batch_size, a.end, a.prefix)
+    fn, spec = hf_scorer(a.model, a.batch_size, a.end, a.prefix, a.doc_start)
     rows = score_items(items, fn, a.end)
     res = {"model": a.model, "set": a.set, "tokenizer": spec, "end": a.end, "prefix": a.prefix, "pairs": len(rows),
-           **summarize(rows, a.set)}
+           **({"doc_start": a.doc_start} if a.doc_start else {}), **summarize(rows, a.set)}
     if a.per_item:
         Path(a.per_item).parent.mkdir(parents=True, exist_ok=True)
         with gzip.open(a.per_item, "wt", encoding="utf-8") as f:
