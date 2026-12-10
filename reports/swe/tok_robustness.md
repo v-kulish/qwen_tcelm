@@ -1,7 +1,7 @@
 # Tokenizer robustness to small input corruptions (the planner's addendum 2026-12-09 evening §2; CPU, descriptive)
 
 **Script:** `scripts/swe_tok_robustness.py`; numbers in `reports/swe/tok_robustness.json`. Job 7 (robustness in bits,
-on the H100) is queued after Bm s0; its result goes in §4.
+on the H100) is pending; see §4.
 
 **Setup:**
 - **Tokenizers:** A_128k, B_128k, B_64k, Bm_128k and Bm_64k, through the pinned swellm 0.2.0 (B-family encoders
@@ -88,16 +88,24 @@ Docval Δbpb against mean A (A's SD in parentheses):
 
 | Subset | A SD | B128 | B64 | Bm128 |
 |---|---|---|---|---|
-| `val_sv_old` | 0.0020 | +0.0020 | −0.0017 | {{BM_OLD}} |
-| `val_genre_unk` | 0.0034 | −0.0086 | −0.0078 | {{BM_UNK}} |
-| `val_genre_fiction` | 0.0005 | −0.0005 | −0.0104 | {{BM_FIC}} |
+| `val_sv_old` | 0.0020 | +0.0020 | −0.0017 | **+0.0065** |
+| `val_genre_unk` | 0.0034 | −0.0086 | −0.0078 | +0.0052 |
+| `val_genre_fiction` | 0.0005 | −0.0005 | −0.0104 | −0.0009 |
 
 **What the CPU metrics suggest, with three arms only:**
 - B128's one subset loss, Old Swedish, goes with its large non-local damage under old spelling (0.245) and its 7%
   more tokens per word on `val_sv_old` than A.
 - B64 has the same damage but gains on Old Swedish. So the damage alone does not predict the loss.
-- Bm has A-like robustness and A-like token counts on `val_sv_old` (1.87 against 1.84). If robustness matters, Bm's Old
-  Swedish Δ should sit near A's.
-- §3's analysis of the addendum (after Bm s0) tests this across all 15 subsets.
+- Bm has A-like robustness and A-like token counts on `val_sv_old` (1.87 against 1.84). If robustness mattered, Bm's Old
+  Swedish Δ should have sat near A's.
+- **Result (Bm s0, 2026-12-10):** it doesn't. Bm loses the most of the three arms on Old Swedish: +0.0065, 3.3 of A's
+  SDs, on 36 documents. Its non-local damage under old spelling is the lowest of the B family (0.051). So robustness to
+  old spelling does not predict the Old Swedish result. Neither does the token count (Bm 1.87 tokens per word, B64
+  2.06 with a gain).
+- §3's analysis across all 15 subsets: `reports/swe/tokenizer_metric_validation.md`. With three arms, the robustness
+  metrics can't be told apart from the arm itself.
 
-**Job 7, bits under perturbation (H100):** {{JOB7}}
+**Job 7, bits under perturbation (H100):** not run yet. On 2026-12-10 it ran out of GPU memory after 36 s: a whole
+16-window chunk's float32 log-softmax at a 128k vocabulary needs 31 GiB. Fixed in `scripts/swe_robust_bpb.py` (one
+window at a time, 4 per forward; the numbers are unchanged by construction). It reruns at the next H100 session,
+≈ 0.3 GPU-h within the swe cap.

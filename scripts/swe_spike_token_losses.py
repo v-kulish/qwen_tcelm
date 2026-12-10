@@ -33,7 +33,7 @@ def main():
     ap.add_argument("--stream", default="data/swe/data/tokenized/A_128k/10B/train")
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-batches", type=int, default=12)
-    ap.add_argument("--rows", type=int, default=16, help="windows per forward")
+    ap.add_argument("--rows", type=int, default=4, help="windows per forward")
     a = ap.parse_args()
     from transformers import AutoModelForCausalLM
 
@@ -67,9 +67,12 @@ def main():
                 ids = torch.zeros((len(chunk), L), dtype=torch.long)
                 for k, (_, s, e) in enumerate(chunk):
                     ids[k, :e - s] = torch.from_numpy(ts.read(s, e - s).astype(np.int64))
-                logits = model(input_ids=ids.cuda()).logits.float()
-                lp = torch.log_softmax(logits[:, :-1], -1)
-                nll = -lp.gather(-1, ids[:, 1:].cuda().unsqueeze(-1)).squeeze(-1)
+                logits = model(input_ids=ids.cuda()).logits
+                tgt = ids[:, 1:].cuda()
+                # float32 log-softmax one row at a time: a whole chunk at 128k vocabulary needs > 30 GiB (job 4's OOM)
+                nll = torch.stack([-torch.log_softmax(logits[k, :-1].float(), -1).gather(-1, tgt[k, :, None])[:, 0]
+                                   for k in range(len(chunk))])
+                del logits
                 for k, (o, s, e) in enumerate(chunk):
                     v = nll[k, :e - s - 1].cpu().numpy()
                     d = per_doc.setdefault(o, {"tokens": 0, "nll": 0.0, "max": 0.0})

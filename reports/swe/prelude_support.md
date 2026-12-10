@@ -51,7 +51,7 @@ document-start convention and the context length, plus the local copies of SmolL
 - SmolLM2-135M, -360M, -1.7B, and the 135M / 360M intermediate checkpoints (5 and 6 revisions);
 - Qwen3.5-0.8B-Base and -2B-Base.
 
-**Logit equivalence against our forward:** H100 job 5, after Bm s0. Result: {{LOGITS}}
+**Logit equivalence against our forward:** H100 job 5, after Bm s0. Result (2026-12-10, `runs/_post/export_logits.json`, not committed: a check log): **pass**. Four exports (TCELM s0 at 2.5B and 10B decayed, swe A128 s0 and B128 s0 decayed), 8 windows of 1,024 tokens each: the HF export's logits against our model's forward have cosine ≥ 0.99998 at every position (mean 0.999997), argmax agreement 99.35–99.48%, largest absolute logit difference 0.31–0.75 (bf16). Criterion: cosine ≥ 0.9999.
 
 ## 6.3 Two entry points
 
@@ -64,8 +64,7 @@ document-start convention and the context length, plus the local copies of SmolL
    - **Outputs:** the gated minimal-pair scoring, and per-item output for everything.
    - **Prefix sharing:** lm-eval's logits cache shares a context's forward pass across one-token choices. That is the
      exact form of prefix sharing; longer continuations are scored as full sequences.
-   - **Reproduction test on B64's export:** H100 job 5. Result: {{HARNESS}}. The tag and the DECISIONS entry follow once
-     it passes.
+   - **Reproduction test on B64's export:** H100 job 5. Result (2026-12-10): **pass**, identical to the queue's own scores item for item (k = 0: 22 / 22 tasks, 21,796 / 21,796 items; swe_blimp registered and gated 2,600 / 2,600; DaLAJ pairs registered and gated 2,054 / 2,054). Tag `swe-harness-v1` at 2ab0c2b (D-094).
    - **The compatibility check:** 32 / 32 on 9745874. These changes only add options whose defaults are the old
      behaviour; the eval CPU tests pass (21).
 

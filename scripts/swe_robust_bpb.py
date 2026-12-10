@@ -42,7 +42,7 @@ def texts_for(n: int) -> dict[str, list[str]]:
     return out
 
 
-def score(model, ids_list: list[list[int]], tb: np.ndarray, rows: int = 16) -> tuple[float, int]:
+def score(model, ids_list: list[list[int]], tb: np.ndarray, rows: int = 4) -> tuple[float, int]:
     wins = []
     for ids in ids_list:
         for w in range(0, len(ids) - 1, T):
@@ -56,8 +56,12 @@ def score(model, ids_list: list[list[int]], tb: np.ndarray, rows: int = 16) -> t
             x = torch.zeros((len(chunk), L), dtype=torch.long)
             for k, w in enumerate(chunk):
                 x[k, :len(w)] = torch.tensor(w)
-            lp = torch.log_softmax(model(input_ids=x.cuda()).logits.float()[:, :-1], -1)
-            g = -lp.gather(-1, x[:, 1:].cuda().unsqueeze(-1)).squeeze(-1)
+            logits = model(input_ids=x.cuda()).logits
+            tgt = x[:, 1:].cuda()
+            # float32 log-softmax one row at a time: a whole chunk at 128k vocabulary needs > 30 GiB (job 7's OOM)
+            g = torch.stack([-torch.log_softmax(logits[k, :-1].float(), -1).gather(-1, tgt[k, :, None])[:, 0]
+                             for k in range(len(chunk))])
+            del logits
             for k, w in enumerate(chunk):
                 nll += float(g[k, :len(w) - 1].sum())
                 nbytes += int(tb[np.asarray(w[1:])].sum())

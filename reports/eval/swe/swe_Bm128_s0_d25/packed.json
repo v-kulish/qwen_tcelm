@@ -1,0 +1,235 @@
+{
+  "ckpt": "runs/swe_Bm128_s0_d25/exports/final_2.5061B_decayed_step002390",
+  "protocol": "packed",
+  "sets": {
+    "val": {
+      "loss": 3.1860275507699076,
+      "bpb": 1.0074021003241351,
+      "tokens": 20495269,
+      "bytes": 93513613.0
+    }
+  },
+  "freq_deciles_val": {
+    "buckets": [
+      {
+        "decile": 0,
+        "loss": 5.516277161308851,
+        "n": 2049527,
+        "freq_min": 6.0,
+        "freq_max": 7199.0
+      },
+      {
+        "decile": 1,
+        "loss": 4.9119855443854386,
+        "n": 2049527,
+        "freq_min": 7199.0,
+        "freq_max": 23473.0
+      },
+      {
+        "decile": 2,
+        "loss": 4.501130500104182,
+        "n": 2049527,
+        "freq_min": 23473.0,
+        "freq_max": 67928.0
+      },
+      {
+        "decile": 3,
+        "loss": 3.9785328090589664,
+        "n": 2049527,
+        "freq_min": 67928.0,
+        "freq_max": 212220.0
+      },
+      {
+        "decile": 4,
+        "loss": 3.505027861658088,
+        "n": 2049526,
+        "freq_min": 212220.0,
+        "freq_max": 701932.0
+      },
+      {
+        "decile": 5,
+        "loss": 3.009818652429265,
+        "n": 2049527,
+        "freq_min": 701932.0,
+        "freq_max": 2614683.0
+      },
+      {
+        "decile": 6,
+        "loss": 2.055393284628132,
+        "n": 2049527,
+        "freq_min": 2614683.0,
+        "freq_max": 9989631.0
+      },
+      {
+        "decile": 7,
+        "loss": 1.8832795056527192,
+        "n": 2049527,
+        "freq_min": 9989631.0,
+        "freq_max": 23741878.0
+      },
+      {
+        "decile": 8,
+        "loss": 1.4213905559781324,
+        "n": 2049527,
+        "freq_min": 23741878.0,
+        "freq_max": 77319334.0
+      },
+      {
+        "decile": 9,
+        "loss": 1.07743978814112,
+        "n": 2049527,
+        "freq_min": 77319334.0,
+        "freq_max": 115998887.0
+      }
+    ],
+    "definition": "equal-mass deciles of val_fwe target tokens by training frequency"
+  },
+  "ece_val_small": {
+    "ece": 0.007982049914015504,
+    "bins": [
+      {
+        "bin": 0,
+        "conf": 0.046794499352057775,
+        "acc": 0.04761061892889078,
+        "weight": 0.06359618010303746
+      },
+      {
+        "bin": 1,
+        "conf": 0.1002677109633726,
+        "acc": 0.09893188222237807,
+        "weight": 0.14112910347317173
+      },
+      {
+        "bin": 2,
+        "conf": 0.16520519315894852,
+        "acc": 0.16239371683348153,
+        "weight": 0.1226663975413853
+      },
+      {
+        "bin": 3,
+        "conf": 0.2320964433869226,
+        "acc": 0.22784366093317124,
+        "weight": 0.09737612554694376
+      },
+      {
+        "bin": 4,
+        "conf": 0.2989047705646062,
+        "acc": 0.29217882003768536,
+        "weight": 0.07951642844874182
+      },
+      {
+        "bin": 5,
+        "conf": 0.36559546053769326,
+        "acc": 0.3576118495921638,
+        "weight": 0.06514785555347458
+      },
+      {
+        "bin": 6,
+        "conf": 0.4322863910660265,
+        "acc": 0.41954340354726904,
+        "weight": 0.05342149774041508
+      },
+      {
+        "bin": 7,
+        "conf": 0.4991379754265283,
+        "acc": 0.4846402741578193,
+        "weight": 0.045646429545297955
+      },
+      {
+        "bin": 8,
+        "conf": 0.5658872560893107,
+        "acc": 0.5509815419003373,
+        "weight": 0.03872551065066536
+      },
+      {
+        "bin": 9,
+        "conf": 0.6327659068930921,
+        "acc": 0.6152338312415129,
+        "weight": 0.03415879103230571
+      },
+      {
+        "bin": 10,
+        "conf": 0.6996929699591977,
+        "acc": 0.6791595016886668,
+        "weight": 0.031376255581034046
+      },
+      {
+        "bin": 11,
+        "conf": 0.7666442856038801,
+        "acc": 0.7445247578931293,
+        "weight": 0.030502115965178035
+      },
+      {
+        "bin": 12,
+        "conf": 0.8338424181704537,
+        "acc": 0.8115433673469388,
+        "weight": 0.0316491330898914
+      },
+      {
+        "bin": 13,
+        "conf": 0.901892989179438,
+        "acc": 0.8840280705981567,
+        "weight": 0.03866321073576976
+      },
+      {
+        "bin": 14,
+        "conf": 0.9806019549780259,
+        "acc": 0.975115289436356,
+        "weight": 0.12642496499268802
+      }
+    ],
+    "accuracy": 0.4196768749896895
+  },
+  "seconds": 147.3,
+  "peak_gpu_mem_gb": 10.98,
+  "provenance": {
+    "git": {
+      "commit": "be144998e670cc703689d2673d3e72c65d76a8b8",
+      "dirty": false
+    },
+    "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+    "libraries": {
+      "python": "3.12.3",
+      "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+      "machine": "x86_64",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0",
+      "fla": "0.6.0",
+      "transformers": "5.23.0",
+      "flash_attn": null,
+      "lm_eval": "0.4.13",
+      "numpy": "2.5.5",
+      "tokenizers": "0.23.3",
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device_name": "NVIDIA H100 80GB HBM3",
+      "device_capability": [
+        9,
+        0
+      ],
+      "device_count": 1
+    },
+    "hostname": "tcelm-a",
+    "driver": "580.196.07",
+    "torch_build": {
+      "version": "2.14.0+cu130",
+      "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+      "cuda": "13.0"
+    },
+    "argv": [
+      "/mnt/tcelm/repo/src/tcelm/eval/run.py",
+      "internal",
+      "--ckpt",
+      "runs/swe_Bm128_s0_d25/exports/final_2.5061B_decayed_step002390",
+      "--sets",
+      "val",
+      "--micro",
+      "8",
+      "--compile",
+      "--no-long",
+      "--out",
+      "runs/_eval_swe/swe_Bm128_s0_d25/packed.json"
+    ],
+    "finished_at": "2026-12-10T04:25:55"
+  }
+}

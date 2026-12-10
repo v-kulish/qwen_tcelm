@@ -2,7 +2,8 @@
 
 **Tool:** `tcelm.analysis.weight_spectra` (tag `weight-spectra-v1`, WeightWatcher 0.7.7, `reports/weights/README.md`).
 **Inputs:** 19 models (exports; trunks without one were exported on a CPU first, bf16 like the others), 176 matrices
-each (the 42 DeltaNet gate projections with M = 8 are skipped). Bm s0 is added after its run.
+each (the 42 DeltaNet gate projections with M = 8 are skipped). Bm s0 (decayed and trunk) was added after its run;
+see the addendum at the end. The tables below cover the first 19.
 **Numbers:** `reports/weights/models/*.json`, `audit.json`, `neuron_pairs.json`.
 
 ## 1. Reading against §1.5
@@ -124,3 +125,21 @@ each (the 42 DeltaNet gate projections with M = 8 are skipped). Bm s0 is added a
 | TCELM s0 trunk 2B | 8.64 | 5.03 | 4.43 | 3.42 | 3.95 | 4.06 | 3.98 | 3.48 | 3.92 | 3.94 | 3.55 | 4.40 | 3.51 | 3.53 | 3.42 | 6.12 | 3.60 | 3.65 | 3.75 | 4.51 | 3.94 | 3.96 | 3.81 | 3.99 | 3.99 | 3.95 | 3.92 | 3.00 |
 | TCELM s0 trunk 8B | 6.38 | 5.19 | 4.45 | 3.87 | 4.34 | 4.41 | 3.87 | 4.80 | 3.93 | 4.14 | 3.67 | 4.03 | 4.47 | 4.43 | 3.66 | 6.29 | 3.82 | 4.33 | 3.96 | 4.50 | 4.38 | 4.12 | 4.15 | 4.57 | 4.52 | 4.46 | 4.46 | 3.75 |
 | TCELM s0 d10B | 6.95 | 5.24 | 4.55 | 4.89 | 4.43 | 4.42 | 3.90 | 4.97 | 3.88 | 4.25 | 3.64 | 3.93 | 3.39 | 4.21 | 3.59 | 6.35 | 3.80 | 3.86 | 3.94 | 4.86 | 4.48 | 4.17 | 4.24 | 4.90 | 4.68 | 4.59 | 4.65 | 3.91 |
+
+## Addendum: Bm s0 (2026-12-10)
+
+Bm's decayed export (step 2,390) and its trunk (step 1,912, exported on the VM's CPU and fetched, sha256 checked) went
+through the same pipeline; `audit.md` and `audit.json` now list 21 models.
+
+| | matrices | α median | α < 2 | α > 6 | traps |
+|---|---|---|---|---|---|
+| swe Bm s0, decayed | 176 | 3.538 | 4 (v3, v7, k11, k27) | 5 | 0 |
+| swe Bm s0, trunk | 176 | 3.526 | 3 (v3, v7, k27) | 4 | 0 |
+| swe A s0, decayed, for comparison | 176 | 3.455 | 5 (v3, v7, k11, v23, k27) | 4 | 0 |
+
+- **Same pattern as the other swe models:** the heavy-tailed matrices are the same attention value and key projections,
+  4 against the swe range of 4–6, and there are no traps.
+- **Neuron pairs:** none, in either model (largest input cosine 0.47 / 0.46, most negative output cosine −0.62 /
+  −0.73).
+- **Nothing here separates Bm from A.** That matches its docval result (neutral, `reports/planner_report_2026-12-10_Bm_s0.md`).
+

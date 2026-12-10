@@ -1,0 +1,73 @@
+{
+ "model": "/mnt/tcelm/repo/runs/swe_Bm128_s0_d25/exports/final_2.5061B_decayed_step002390",
+ "set": "dalaj_pairs",
+ "tokenizer": "swe:Bm_128k",
+ "end": "none",
+ "prefix": "",
+ "pairs": 2054,
+ "all": {
+  "n": 2054,
+  "acc": 0.8938656280428432,
+  "se": 0.006796165188468184
+ },
+ "groups": {
+  "dalaj": {
+   "n": 2054,
+   "acc": 0.8938656280428432,
+   "se": 0.006796165188468184
+  }
+ },
+ "per_item": "/mnt/tcelm/repo/runs/_swe_bench/h100/swe_Bm128_s0_d25_dalaj_pairs.items.jsonl.gz",
+ "seconds": 30.3,
+ "provenance": {
+  "git": {
+   "commit": "be144998e670cc703689d2673d3e72c65d76a8b8",
+   "dirty": false
+  },
+  "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+  "libraries": {
+   "python": "3.12.3",
+   "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+   "machine": "x86_64",
+   "torch": "2.14.0+cu130",
+   "triton": "3.8.0",
+   "fla": "0.6.0",
+   "transformers": "5.23.0",
+   "flash_attn": null,
+   "lm_eval": "0.4.13",
+   "numpy": "2.5.5",
+   "tokenizers": "0.23.3",
+   "cuda": "13.0",
+   "cudnn": 92400,
+   "device_name": "NVIDIA H100 80GB HBM3",
+   "device_capability": [
+    9,
+    0
+   ],
+   "device_count": 1
+  },
+  "hostname": "tcelm-a",
+  "driver": "580.196.07",
+  "torch_build": {
+   "version": "2.14.0+cu130",
+   "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+   "cuda": "13.0"
+  },
+  "argv": [
+   "/mnt/tcelm/evalcode/src/tcelm/eval/minimal_pairs.py",
+   "--model",
+   "/mnt/tcelm/repo/runs/swe_Bm128_s0_d25/exports/final_2.5061B_decayed_step002390",
+   "--set",
+   "dalaj_pairs",
+   "--end",
+   "none",
+   "--raw",
+   "data/raw_decontam",
+   "--out",
+   "/mnt/tcelm/repo/runs/_swe_bench/h100/swe_Bm128_s0_d25_dalaj_pairs.json",
+   "--per-item",
+   "/mnt/tcelm/repo/runs/_swe_bench/h100/swe_Bm128_s0_d25_dalaj_pairs.items.jsonl.gz"
+  ],
+  "finished_at": "2026-12-10T04:37:08"
+ }
+}

@@ -199,6 +199,13 @@ def cmd_analyse():
             q = [p for p in pts if p["arm"] == arm]
             xs = [p[k] for p in q]
             c[arm] = spearman(xs, [p["dbpb"] for p in q]) if len(q) > 2 and np.ptp(xs) > 1e-12 else None
+        # within subset: both sides minus the subset's mean over the arms, so only the arms' differences on the same
+        # text remain (the subset's own difficulty and noise level cancel)
+        sm = {s: (np.mean([p[k] for p in pts if p["subset"] == s]), np.mean([p["dbpb"] for p in pts if p["subset"] == s]))
+              for s in {p["subset"] for p in pts}}
+        xd = [p[k] - sm[p["subset"]][0] for p in pts]
+        yd = [p["dbpb"] - sm[p["subset"]][1] for p in pts]
+        c["within_subset"] = spearman(xd, yd) if np.ptp(xd) > 1e-12 else None
         corr[k] = c
     data.update({"points": pts, "spearman": corr})
     OUT.write_text(json.dumps(data, indent=1))

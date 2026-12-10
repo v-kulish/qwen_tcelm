@@ -1,0 +1,91 @@
+{
+  "git": {
+    "commit": "be144998e670cc703689d2673d3e72c65d76a8b8",
+    "dirty": false
+  },
+  "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+  "libraries": {
+    "python": "3.12.3",
+    "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "fla": "0.6.0",
+    "transformers": "5.23.0",
+    "flash_attn": null,
+    "lm_eval": "0.4.13",
+    "numpy": "2.5.5",
+    "tokenizers": "0.23.3",
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "device_capability": [
+      9,
+      0
+    ],
+    "device_count": 1
+  },
+  "world_size": 1,
+  "micro_batch_seqs": 8,
+  "grad_accum": 32,
+  "data_manifest_hash": "2664d5a0879eb66a087401de3ea69f2e0dc579d715c948b8250def292cd39933",
+  "accounting": {
+    "total_params": 557460944,
+    "backbone_params": 557460944,
+    "embedding_params": 131072000,
+    "aux_params": 0,
+    "train_flops_per_token_backbone": 3777810432.0,
+    "train_flops_per_token_aux": 0.0,
+    "flops_per_token_teacher": 0.0,
+    "train_flops_per_token_total": 3777810432.0,
+    "detail": {
+      "matmul_params": 557137920,
+      "fwd_flops_per_token": 1259270144.0,
+      "train_flops_per_token": 3777810432.0,
+      "attn_mean_ctx": 2048.5,
+      "attention_share": 0.09328354567898021,
+      "deltanet_share": 0.02185799459404955
+    }
+  },
+  "peak_bf16_flops_total": 989000000000000.0,
+  "argv": [
+    "/mnt/tcelm/repo/src/tcelm/train/trainer.py",
+    "--config",
+    "configs/train/swe/Bm128.yaml",
+    "run.resume=auto",
+    "run.name=swe_Bm128_s0",
+    "train.ckpt_every_minutes=20",
+    "train.stop_at_step=1912",
+    "train.init_seed=0"
+  ],
+  "resume_from": "runs/swe_Bm128_s0/checkpoints/step_000635",
+  "hostname": "tcelm-a",
+  "start_step": 635,
+  "end_step": 1912,
+  "decay_start": 1912,
+  "lineage": [
+    "runs/swe_Bm128_s0/checkpoints/step_000635"
+  ],
+  "branch_of": "",
+  "stop_at_step": 1912,
+  "init_seed": 0,
+  "init_param_fingerprint": null,
+  "resume_check": {
+    "checkpoint": "runs/swe_Bm128_s0/checkpoints/step_000635",
+    "step": 635,
+    "ckpt_step": 635,
+    "ckpt_lr": 0.004,
+    "schedule_lr_at_step": 0.004,
+    "lr_match": true,
+    "ckpt_next_logical_seq": 162560,
+    "data_position_match": true,
+    "ckpt_optim_fingerprint": "cc78ff38e14684153cc8439eb8ec255dbd56e4f02540beebe765d598f9add79c",
+    "loaded_optim_fingerprint": "cc78ff38e14684153cc8439eb8ec255dbd56e4f02540beebe765d598f9add79c",
+    "optim_match": true,
+    "model_fingerprint": "1eab6fc3418cc7c2c23de4ca61b3aa2aecbb7e2cc3084b83a108670eb8e86f6d"
+  },
+  "data_check": {
+    "step0_batch_sha256": "9a8bf6aed5d99a789b8c8aa37ad1fc7f5c78a3b089df8477f2c2d280be0526f8",
+    "start_step_batch_sha256": "d58bb3702f1e650f33d0d08f7277156a035933d053fad1bba9a99f2305571700"
+  }
+}

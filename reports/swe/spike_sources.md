@@ -171,7 +171,10 @@ Queued after Bm s0 (`runs/_queues/swe_post.list`, `scripts/swe_spike_token_losse
   summed NLL.
 - **What it can and cannot show:** a model trained past the spike cannot reproduce the spike. It can show whether the
   `swedish_pd` pieces carry an outsized share of the batch's loss.
-- **Result:** {{JOB4}}
+- **Result:** not run yet. On 2026-12-10 it ran out of GPU memory after 20 s: a whole 16-window chunk's float32
+  log-softmax at a 128k vocabulary needs 31 GiB. Fixed in `scripts/swe_spike_token_losses.py` (one window at a time,
+  4 per forward; the numbers are unchanged by construction). It reruns at the next H100 session, ≈ 0.2 GPU-h within
+  the swe cap.
 
 ## 7. The scored-byte differences between tokenizers (low priority): solved
 
@@ -186,9 +189,27 @@ The formula reproduces docval exactly for all three tokenizers. On `val` (93,513
 | A_128k | 47,311 (3.49) | 2,286 | 10,492 | 93,455,810 (= docval) |
 | B_128k | 49,268 (3.63) | 2,663 | 10,868 | 93,453,477 (= docval) |
 | B_64k | 41,759 (3.08) | 2,797 | 11,235 | 93,460,619 (= docval) |
-| Bm_128k | 47,657 (3.51) | 2,317 | 10,416 | 93,455,540 (predicted) |
+| Bm_128k | 47,657 (3.51) | 2,317 | 10,416 | 93,455,540 (predicted; Bm's docval since gave 93,455,540, exact) |
 
 - **B64 scores more bytes than A** because its first tokens are shorter (a smaller vocabulary splits the first word
   more). Its extra later windows (it needs more tokens per document) cost less than that saves.
 - **B128 scores fewer** because B's seed tokens make the first token longer (a whole stem).
 - **Effect on bpb:** ≤ 1e-4. Differences between arms change by less than that.
+
+## 8. Bm s0's spikes: a fourth tokenizer, the same documents (2026-12-10)
+
+`scripts/swe_spike_bm.py`, `reports/swe/spike_bm.json`. Same spike rule; Bm's trunk after warmup, 1,412 steps.
+
+| `swedish_pd` share of the batch's tokens | 0 | (0, 5%] | (5, 10%] | (10, 15%] | (15, 20%] | > 20% |
+|---|---|---|---|---|---|---|
+| Bm spike batches | 4 | 1 | 1 | 6 | 11 | 14 |
+| other Bm trunk batches | 810 | 165 | 87 | 108 | 72 | 60 |
+| spike rate | 0.5% | 0.6% | 1.1% | 5.3% | 13.3% | 18.9% |
+
+- **37 spikes** (2.6% of steps; A 2.5–2.7%, B128 2.8%, B64 2.9%). **31 of them sit in batches with more than 10%
+  `swedish_pd`**, a group that makes up 18% of the other batches. A: 29 / 34; B128: 35 / 44; B64: 39 / 48.
+- **Bm's spike batches carry 43% of their tokens from the documents of A's shared spike batches.** For its other
+  batches the share is 1.0%. B128: 45%, B64: 41%.
+- So Bm reproduces the finding with a fourth tokenization: the spikes follow the public-domain books, not the
+  tokenizer.
+

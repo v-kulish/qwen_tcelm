@@ -1921,3 +1921,33 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   (`runs/_queues/xd0.log`). Results go back to the Prelude session without `merged/` and `ckpt.pt`; merged weights and
   checkpoints stay on the VM (deleting them needs the owner).
 - **Preemptions tonight:** 14 by 03:30 (21:40–03:05), every resume check passing (LR, data position, optimizer).
+
+### D-094 Bm_128k s0: results (neutral); job 5 passes; harness tagged; X-d0 halted at its arm-C check (2026-12-10 06:30)
+- **The run (D-090/D-091, be14499):** trunk 19:35 → 03:21 (step 1,912), decay → 05:14 (2,390), evaluation 05:26,
+  benchmarks 05:40. 16 training preemptions (21 VM stop episodes); every resume check passed. Loader check 1.6e-5;
+  tokenizer checks 200/200 (50/50 on the subsets).
+- **Verdict (registered rule): neutral.** Bm − mean A = +0.00022 (`val`), +0.00008 (`val_sv`); T 0.00275 / 0.00312.
+- **Benchmarks:** no regression at the registered z < −3.65 (two pools) nor at −3; lowest z −1.61 (DaLAJ (L), k = 5).
+  Core means +0.0050 (k = 0, z 0.79) and +0.0023 (k = 5, z 0.25).
+- **Descriptive:** Bokmål −0.0063 (B128 −0.0110), German −0.0036, English +0.0037, Old Swedish +0.0065. Byte TE at the
+  decayed endpoint 0.996 / 0.998 / 1.000; on the trunk inside A's leave-one-out band throughout. Gated swe_blimp
+  0.849, DaLAJ gated 0.908. Spikes 37 in 1,412 steps, 31 in batches with > 10% `swedish_pd`. Bm − B128 +0.0033 /
+  +0.0029.
+- **Addendum §3:** the morphological-alignment metrics (rare-stem visibility, boundary precision) order B128 > B64 >
+  Bm as Δbpb does; token overhead does not (`reports/swe/tokenizer_metric_validation.md`). Weight audit: Bm like the
+  other swe models.
+- **Job 5: pass.** Export logits against our forward: cosine ≥ 0.99998 on four exports. The harness reproduces B64's
+  scores item for item. Tag `swe-harness-v1` at 2ab0c2b (pushed); the Prelude session told.
+- **Jobs 4 and 7: out of GPU memory** (a 16-window float32 log-softmax at 128k = 31 GiB). Fixed (one window at a time,
+  4 per forward). They rerun with the undertrained bpb (≈ 0.5 GPU-h) at the next H100 session.
+- **X-d0 (D-093)** started at 05:48 after Bm's post jobs. Its arm-C check failed twice (`loss_rel_diff 1.46e-03`;
+  the Prelude session's check), so the runner halted the queue and the watchdog stopped the VM (05:54). Results and
+  logs went to the Prelude session; their diagnosis is that check_c measured the wrong sample, and a fixed bundle
+  follows. ≈ 0.1 GPU-h.
+- **The H100 after the halt:** I started it twice (06:00–06:19; one start was preempted) to read the step logs, copy
+  X-d0's outputs and export Bm's trunk on the CPU for the weight audit (sha256 checked). Stopped; it stays stopped
+  until the Prelude bundle arrives and the owner agrees to restart.
+- **GPU-h, swe:** ≈ 10.6 of 13 (job 1 0.87, job 2 0.26, job 3 ≈ 9.0, post jobs 0.13, restarts ≈ 0.3).
+- **Disk:** `tcelm-fs` 220 GiB free of 412; Spark 727 GiB free. Bm's six rolling checkpoints (≈ 37 GiB) stay on the
+  VM until the owner decides.
+- **Report:** `reports/planner_report_2026-12-10_Bm_s0.md`.

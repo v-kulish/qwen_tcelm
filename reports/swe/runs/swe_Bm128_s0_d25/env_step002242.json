@@ -1,0 +1,104 @@
+{
+  "git": {
+    "commit": "be144998e670cc703689d2673d3e72c65d76a8b8",
+    "dirty": false
+  },
+  "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+  "libraries": {
+    "python": "3.12.3",
+    "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "torch": "2.14.0+cu130",
+    "triton": "3.8.0",
+    "fla": "0.6.0",
+    "transformers": "5.23.0",
+    "flash_attn": null,
+    "lm_eval": "0.4.13",
+    "numpy": "2.5.5",
+    "tokenizers": "0.23.3",
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "device_capability": [
+      9,
+      0
+    ],
+    "device_count": 1
+  },
+  "world_size": 1,
+  "micro_batch_seqs": 8,
+  "grad_accum": 32,
+  "data_manifest_hash": "2664d5a0879eb66a087401de3ea69f2e0dc579d715c948b8250def292cd39933",
+  "accounting": {
+    "total_params": 557460944,
+    "backbone_params": 557460944,
+    "embedding_params": 131072000,
+    "aux_params": 0,
+    "train_flops_per_token_backbone": 3777810432.0,
+    "train_flops_per_token_aux": 0.0,
+    "flops_per_token_teacher": 0.0,
+    "train_flops_per_token_total": 3777810432.0,
+    "detail": {
+      "matmul_params": 557137920,
+      "fwd_flops_per_token": 1259270144.0,
+      "train_flops_per_token": 3777810432.0,
+      "attn_mean_ctx": 2048.5,
+      "attention_share": 0.09328354567898021,
+      "deltanet_share": 0.02185799459404955
+    }
+  },
+  "peak_bf16_flops_total": 989000000000000.0,
+  "argv": [
+    "/mnt/tcelm/repo/src/tcelm/train/trainer.py",
+    "--config",
+    "configs/train/swe/screen_d25_Bm128.yaml",
+    "run.resume=auto",
+    "run.name=swe_Bm128_s0_d25",
+    "train.ckpt_every_minutes=20",
+    "run.branch_of=swe_Bm128_s0@1912"
+  ],
+  "resume_from": "runs/swe_Bm128_s0_d25/checkpoints/step_002242",
+  "hostname": "tcelm-a",
+  "start_step": 2242,
+  "end_step": 2390,
+  "decay_start": 1912,
+  "lineage": [
+    "runs/swe_Bm128_s0/checkpoints/step_000635",
+    "runs/swe_Bm128_s0/checkpoints/step_000691",
+    "runs/swe_Bm128_s0/checkpoints/step_000727",
+    "runs/swe_Bm128_s0/checkpoints/step_001397",
+    "runs/swe_Bm128_s0/checkpoints/step_001416",
+    "runs/swe_Bm128_s0/checkpoints/step_001460",
+    "runs/swe_Bm128_s0/checkpoints/step_001487",
+    "runs/swe_Bm128_s0/checkpoints/step_001493",
+    "runs/swe_Bm128_s0/checkpoints/step_001654",
+    "runs/swe_Bm128_s0/checkpoints/step_001749",
+    "runs/swe_Bm128_s0/checkpoints/step_001826",
+    "runs/swe_Bm128_s0/checkpoints/step_001844",
+    "runs/swe_Bm128_s0/checkpoints/step_001855",
+    "runs/swe_Bm128_s0/checkpoints/step_001912",
+    "runs/swe_Bm128_s0_d25/checkpoints/step_002242"
+  ],
+  "branch_of": "swe_Bm128_s0@1912",
+  "stop_at_step": 0,
+  "init_seed": 0,
+  "init_param_fingerprint": null,
+  "resume_check": {
+    "checkpoint": "runs/swe_Bm128_s0_d25/checkpoints/step_002242",
+    "step": 2242,
+    "ckpt_step": 2242,
+    "ckpt_lr": 0.0006764439068066701,
+    "schedule_lr_at_step": 0.0006764439068066701,
+    "lr_match": true,
+    "ckpt_next_logical_seq": 573952,
+    "data_position_match": true,
+    "ckpt_optim_fingerprint": "6bd832d81e90bc1be1f3a48d136c7a9235fbfa555e052db829d13460e21c556c",
+    "loaded_optim_fingerprint": "6bd832d81e90bc1be1f3a48d136c7a9235fbfa555e052db829d13460e21c556c",
+    "optim_match": true,
+    "model_fingerprint": "b436ad277ba15f8f014bdddf596ad5ebbfc7984a6823de651ae54dd057535e0e"
+  },
+  "data_check": {
+    "step0_batch_sha256": "9a8bf6aed5d99a789b8c8aa37ad1fc7f5c78a3b089df8477f2c2d280be0526f8",
+    "start_step_batch_sha256": "527dfe6225a7776cb1dd4cacdfd5d3d709c18720f44218c2782794b7275aaf26"
+  }
+}
