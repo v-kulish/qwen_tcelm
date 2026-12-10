@@ -1,0 +1,67 @@
+{
+ "run": "swe_Bm128_s0_d25",
+ "export": "runs/swe_Bm128_s0_d25/exports/final_2.5061B_decayed_step002390",
+ "bands": {
+  "lt100": {
+   "tokens": 424,
+   "bytes": 4055,
+   "share_targets": 2.0703752784691372e-05,
+   "share_bytes": 4.3389616067704495e-05,
+   "bpb": 1.5656955705730056,
+   "loss": 10.379054345049948
+  },
+  "100_999": {
+   "tokens": 67203,
+   "bytes": 584370,
+   "share_targets": 0.0032814959867679583,
+   "share_bytes": 0.0062529198376040625,
+   "bpb": 1.0425839434949316,
+   "loss": 6.283993755460376
+  },
+  "ge1000": {
+   "tokens": 20411752,
+   "bytes": 92867115,
+   "share_targets": 0.9966978002604473,
+   "share_bytes": 0.9937036905463282,
+   "bpb": 1.0015601339061933,
+   "loss": 3.158523856831819
+  }
+ },
+ "seconds": 146.6,
+ "all_bpb": 1.001841130118992,
+ "provenance": {
+  "git": {
+   "commit": "0488af5302690cb1262501a992371c3a9e7cee27",
+   "dirty": true
+  },
+  "container_digest": "nebius:ubuntu24.04+venv:requirements.lock",
+  "libraries": {
+   "python": "3.12.3",
+   "platform": "Linux-6.11.0-1016-nvidia-x86_64-with-glibc2.39",
+   "machine": "x86_64",
+   "torch": "2.14.0+cu130",
+   "triton": "3.8.0",
+   "fla": "0.6.0",
+   "transformers": "5.23.0",
+   "flash_attn": null,
+   "lm_eval": "0.4.13",
+   "numpy": "2.5.5",
+   "tokenizers": "0.23.3",
+   "cuda": "13.0",
+   "cudnn": 92400,
+   "device_name": "NVIDIA H100 80GB HBM3",
+   "device_capability": [
+    9,
+    0
+   ],
+   "device_count": 1
+  },
+  "hostname": "tcelm-a",
+  "driver": "580.196.07",
+  "torch_build": {
+   "version": "2.14.0+cu130",
+   "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+   "cuda": "13.0"
+  }
+ }
+}

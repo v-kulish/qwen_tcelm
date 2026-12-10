@@ -1,0 +1,180 @@
+{
+ "docs": 1000,
+ "variants": [
+  "clean",
+  "ocr3",
+  "old",
+  "sar_space"
+ ],
+ "models": {
+  "swe_A128_s0_d25": {
+   "export": "/mnt/tcelm/code_post/runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364",
+   "tokenizer": "swe:A_128k",
+   "encoder": "HFTok",
+   "clean": {
+    "bpb": 1.0215115972352597,
+    "scored_bytes": 8441399,
+    "tokens": 1800961
+   },
+   "ocr3": {
+    "bpb": 1.5053692635915052,
+    "scored_bytes": 8459472,
+    "tokens": 2037961,
+    "delta_bpb": 0.4838576663562455
+   },
+   "old": {
+    "bpb": 1.1193269809890558,
+    "scored_bytes": 8476918,
+    "tokens": 1838342,
+    "delta_bpb": 0.09781538375379606
+   },
+   "sar_space": {
+    "bpb": 1.1269021904486844,
+    "scored_bytes": 8487628,
+    "tokens": 1844681,
+    "delta_bpb": 0.1053905932134247
+   }
+  },
+  "swe_A128_s1_d25": {
+   "export": "/mnt/tcelm/code_post/runs/swe_A128_s1_d25/exports/final_2.47883B_decayed_step002364",
+   "tokenizer": "swe:A_128k",
+   "encoder": "HFTok",
+   "clean": {
+    "bpb": 1.01763433371996,
+    "scored_bytes": 8441399,
+    "tokens": 1800961
+   },
+   "ocr3": {
+    "bpb": 1.503627763219095,
+    "scored_bytes": 8459472,
+    "tokens": 2037961,
+    "delta_bpb": 0.48599342949913504
+   },
+   "old": {
+    "bpb": 1.1145630597330687,
+    "scored_bytes": 8476918,
+    "tokens": 1838342,
+    "delta_bpb": 0.09692872601310865
+   },
+   "sar_space": {
+    "bpb": 1.123402653037173,
+    "scored_bytes": 8487628,
+    "tokens": 1844681,
+    "delta_bpb": 0.10576831931721298
+   }
+  },
+  "swe_A128_s2_d25": {
+   "export": "/mnt/tcelm/code_post/runs/swe_A128_s2_d25/exports/final_2.47883B_decayed_step002364",
+   "tokenizer": "swe:A_128k",
+   "encoder": "HFTok",
+   "clean": {
+    "bpb": 1.0201368845702552,
+    "scored_bytes": 8441399,
+    "tokens": 1800961
+   },
+   "ocr3": {
+    "bpb": 1.5100047177178773,
+    "scored_bytes": 8459472,
+    "tokens": 2037961,
+    "delta_bpb": 0.48986783314762206
+   },
+   "old": {
+    "bpb": 1.1169422141171255,
+    "scored_bytes": 8476918,
+    "tokens": 1838342,
+    "delta_bpb": 0.09680532954687027
+   },
+   "sar_space": {
+    "bpb": 1.1275921824120925,
+    "scored_bytes": 8487628,
+    "tokens": 1844681,
+    "delta_bpb": 0.10745529784183727
+   }
+  },
+  "swe_B128_s0_d25": {
+   "export": "/mnt/tcelm/code_post/runs/swe_B128_s0_d25/exports/final_2.75146B_decayed_step002624",
+   "tokenizer": "swe:B_128k",
+   "encoder": "TokB",
+   "clean": {
+    "bpb": 1.0177977952632835,
+    "scored_bytes": 8441219,
+    "tokens": 2034188
+   },
+   "ocr3": {
+    "bpb": 1.5163185489810604,
+    "scored_bytes": 8459271,
+    "tokens": 2252601,
+    "delta_bpb": 0.49852075371777693
+   },
+   "old": {
+    "bpb": 1.123754073626701,
+    "scored_bytes": 8476711,
+    "tokens": 2062325,
+    "delta_bpb": 0.10595627836341759
+   },
+   "sar_space": {
+    "bpb": 1.1194048846243816,
+    "scored_bytes": 8487406,
+    "tokens": 2073612,
+    "delta_bpb": 0.10160708936109808
+   }
+  },
+  "swe_B64_s0_d25": {
+   "export": "/mnt/tcelm/code_post/runs/swe_B64_s0_d25/exports/final_2.85632B_decayed_step002724",
+   "tokenizer": "swe:B_64k",
+   "encoder": "TokB",
+   "clean": {
+    "bpb": 1.0180886301995684,
+    "scored_bytes": 8441720,
+    "tokens": 2103014
+   },
+   "ocr3": {
+    "bpb": 1.5058292846893007,
+    "scored_bytes": 8459685,
+    "tokens": 2339132,
+    "delta_bpb": 0.48774065448973225
+   },
+   "old": {
+    "bpb": 1.1208823575877929,
+    "scored_bytes": 8477296,
+    "tokens": 2136646,
+    "delta_bpb": 0.10279372738822445
+   },
+   "sar_space": {
+    "bpb": 1.1229776763194725,
+    "scored_bytes": 8487954,
+    "tokens": 2141349,
+    "delta_bpb": 0.10488904611990413
+   }
+  },
+  "swe_Bm128_s0_d25": {
+   "export": "/mnt/tcelm/code_post/runs/swe_Bm128_s0_d25/exports/final_2.5061B_decayed_step002390",
+   "tokenizer": "swe:Bm_128k",
+   "encoder": "TokBm",
+   "clean": {
+    "bpb": 1.0212565569954777,
+    "scored_bytes": 8441363,
+    "tokens": 1822354
+   },
+   "ocr3": {
+    "bpb": 1.5186775423216106,
+    "scored_bytes": 8459440,
+    "tokens": 2101519,
+    "delta_bpb": 0.4974209853261329
+   },
+   "old": {
+    "bpb": 1.12511973778205,
+    "scored_bytes": 8476886,
+    "tokens": 1867165,
+    "delta_bpb": 0.10386318078657242
+   },
+   "sar_space": {
+    "bpb": 1.1251263619273058,
+    "scored_bytes": 8487617,
+    "tokens": 1869528,
+    "delta_bpb": 0.10386980493182807
+   }
+  }
+ },
+ "seconds": 690.7
+}

@@ -29,9 +29,11 @@ D-090 to D-094.
   predict Δbpb.
 - **The H100:**
   - 16 training preemptions overnight (21 VM stops), all resumed cleanly.
-  - swe total ≈ 10.6 of 13 GPU-h.
-  - Jobs 4 and 7 ran out of GPU memory. The bug is mine and fixed; they rerun at the next H100 session.
-  - The VM is stopped: X-d0 (Prelude) halted at its second check, and its session is fixing that check.
+  - swe total ≈ 11.0 of 13 GPU-h.
+  - Jobs 4 and 7 first ran out of GPU memory. The bug was mine. After the fix they ran at the restart (update,
+    2026-12-10 11:05–11:29), together with Bm's undertrained bpb. Results: §4.7, §5 and §8.
+  - X-d0 (Prelude) halted at its second check overnight. With the owner's yes, it resumed at 11:29 with the Prelude
+    session's fix (5d137d7).
 - **Next (registered §7):** report and queue nothing. The owner chooses between Bm s1 and closing the tokenizer study
   with a write-up. The registration made Bm s1 conditional on Bm s0 being a candidate, which it is not.
 
@@ -216,7 +218,29 @@ Counts (CPU):
 | `val` targets on tokens seen < 1,000 times | 0.12% | 0.41% | 0.33% |
 | `val` token types seen < 100 times | 68 | 103 | 113 |
 
-**bpb by count band:** not run yet. It needs a GPU and runs with jobs 4 and 7 at the next H100 session (§7).
+**bpb by count band** (`val`, docval's protocol; Bm on the H100 on 2026-12-10 in 2.5 min, A s0 and B128 earlier on the
+Spark; `reports/swe/undertrained/*_bpb.json`):
+
+| Training count of the target token | | A s0 | B128 | **Bm** |
+|---|---|---|---|---|
+| < 100 | share of bytes | 0.002% | 0.005% | 0.004% |
+| | bpb | 1.79 | 1.40 | 1.57 |
+| 100–999 | share of bytes | 0.17% | 0.79% | 0.63% |
+| | bpb | 1.177 | 1.063 | 1.043 |
+| ≥ 1,000 | share of bytes | 99.83% | 99.20% | 99.37% |
+| | bpb | 1.0024 | 0.9980 | 1.0016 |
+| all | bpb | 1.00275 | 0.99853 | 1.00184 |
+
+- **Undertrained tokens do not explain Bm's result.**
+  - Tokens seen fewer than 1,000 times carry under 1% of the bytes in every arm.
+  - Their bpb is lower in the B family than in A (1.04–1.06 against 1.18 at 100–999).
+  - Weighted by their bytes, they add 0.0020 bits per byte in A, 0.0084 in B128 and 0.0065 in Bm.
+- **Bm's gap to B128 (+0.0033) comes from the well-trained band (≥ 1,000).**
+  - That band adds +0.0052: weighted 0.99525 against 0.99005, on 99.37% and 99.20% of the bytes.
+  - The 100–999 band offsets −0.0019, because B128 puts more bytes there.
+  - Bm's frequent tokens model the text worse than B's.
+- **Provenance:** Bm's file shows `dirty: true` because the H100 checkout at 0488af5 holds the untracked `runs` link
+  and the copied counts. The code is unchanged.
 
 ### 4.8 Readings (registered §6)
 
@@ -246,7 +270,13 @@ with that. So "Bm − A ≈ 0" does not show that B's gain came from its extra t
 - **Not the cause:** one bad book, or long documents as such.
 - **Candidate rule** (not applied; the owner's decision, later stages only): chunk `swedish_pd` into ≤ 32 kB pieces and
   interleave them. Nothing is removed.
-- **Per-token losses (job 4): pending** (§7).
+- **Per-token losses (job 4, H100, 0.16 GPU-h):** in 10 of A's 12 shared spike batches, one `swedish_pd` piece of
+  141k–230k tokens holds 19–35% of the batch's loss.
+  - It has a mean NLL of 4.6 nats, against 2.94 for the control batches.
+  - The excess is spread over the piece. The worst 1% of tokens carry 4.1% of the loss in spike batches and 4.5% in
+    controls.
+  - One control batch holds an equally long `swedish_pd` piece at a lower loss (3.55) and did not spike.
+  - `spike_sources.md` §6.
 
 ## 6. Prelude support (§9.6)
 
@@ -272,13 +302,14 @@ with that. So "Bm − A ≈ 0" does not show that B's gain came from its extra t
 | 3, Bm s0: trunk, decay, evaluation, benchmarks | 19:35 – 12-10 05:40 (10.1 h wall, ≈ 1 h of it stopped) | ≈ 9.0 |
 | post jobs: 5 (both checks), 4 and 7 (out of memory within a minute) | 05:40–05:48 | 0.13 |
 | VM restarts after the halt: reading logs, Bm's trunk export on the CPU | 06:00–06:19 | ≈ 0.3 |
-| **swe total** | | **≈ 10.6 of 13** |
-| X-d0 (Prelude; separate cap) | 05:48–05:54 | ≈ 0.1 of 30 |
+| restart: boot, then job 7 (12 min), job 4 (10 min), Bm's undertrained bpb (2.5 min) | 11:03–11:29 | ≈ 0.45 |
+| **swe total** | | **≈ 11.0 of 13** |
+| X-d0 (Prelude; separate cap) | 05:48–05:54, then from 11:29 | ≈ 0.1 of 30 before the restart |
 
 - **Job 3 without preemptions** would have been ≈ 8.2 GPU-h (7.71 h of steps, 0.45 h of evaluation and benchmarks).
   The 16 restarts cost ≈ 0.8 GPU-h in boots, compiles and redone steps.
-- **Jobs 4 and 7 and the undertrained bpb (≈ 0.5 GPU-h)** run at the next H100 session, before X-d0 resumes, within
-  the swe cap.
+- **Jobs 4 and 7 and the undertrained bpb** ran at the restart on 2026-12-10, 11:05–11:29, before X-d0 resumed
+  (≈ 0.45 GPU-h with the boot).
   - The cause of the out-of-memory error: both scripts took a float32 log-softmax over 16 windows × 4,096 × 128k at
     once (31 GiB).
   - The fix scores one window at a time. The numbers are unchanged by construction.
@@ -302,7 +333,12 @@ with that. So "Bm − A ≈ 0" does not show that B's gain came from its extra t
   - A perturbation takes a word out of B's lexicon and re-spells about 30% of edited words beyond the edit. A's
     damage: 5%; Bm's: 10–11%.
   - Bm's Old Swedish loss (+0.0065) shows that robustness to old spelling does not predict that subset.
-  - **Job 7 (bits under perturbation): pending** (§7).
+  - **Job 7 (bits under perturbation, H100, 0.2 GPU-h):** old spelling costs every B-family arm 0.006–0.009 more
+    bits per byte than A, Bm included (A's SD 0.0006).
+    - Under OCR 3%, B128 and Bm pay +0.011–0.012 extra; B64 pays nothing extra.
+    - Split compounds cost the B family less than A.
+    - The CPU damage metric doesn't predict any of this. B64 has B128's damage, and Bm has a third of it.
+    - Synthetic old spelling ranks the arms differently from real Old Swedish (`tok_robustness.md` §4).
 - **§3, which metric tracks Δbpb** (`reports/swe/tokenizer_metric_validation.md`):
   - Rare-stem visibility and the other alignment metrics order the three arms the way Δbpb does, and track it across
     subsets inside B128 and Bm (ρ −0.66 / −0.48).
@@ -313,7 +349,6 @@ with that. So "Bm − A ≈ 0" does not show that B's gain came from its extra t
 
 1. **After the screen** (registered §7): Bm s1, or close the tokenizer study with a write-up. Bm s0 is neutral, and
    the registration conditioned Bm s1 on a candidate.
-2. **Restarting the H100** once the Prelude session's fixed bundle arrives:
-   - first jobs 4 and 7 and the undertrained bpb (≈ 0.5 GPU-h, swe cap);
-   - then X-d0 from its arm-C check (cap 30).
+2. ~~**Restarting the H100**~~: done with the owner's yes on 2026-12-10. Jobs 4 and 7 and the undertrained bpb ran
+   (≈ 0.45 GPU-h), then X-d0 resumed at its arm-C check (cap 30).
 3. **Bm's six rolling checkpoints on the VM** (≈ 37 GiB): keep or delete.

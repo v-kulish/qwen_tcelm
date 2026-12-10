@@ -1,0 +1,1865 @@
+{
+ "source": "runs/_post/spike_token_losses.json",
+ "model": "runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364",
+ "gpu_seconds": 590.6,
+ "summary": {
+  "spike": {
+   "batches": 12,
+   "mean_nll": 3.299228231112162,
+   "top_doc_share": 0.24934475813436585,
+   "top1pct_token_nll_share": 0.041163062366346516,
+   "top_doc_is_swedish_pd": 10,
+   "batches_with_large_pd": 10,
+   "large_pd_pieces": [
+    {
+     "tokens": 229867,
+     "mean_nll": 5.5448,
+     "share": 0.3525
+    },
+    {
+     "tokens": 171153,
+     "mean_nll": 4.6558,
+     "share": 0.2272
+    },
+    {
+     "tokens": 191344,
+     "mean_nll": 4.7277,
+     "share": 0.2547
+    },
+    {
+     "tokens": 218925,
+     "mean_nll": 3.8048,
+     "share": 0.2466
+    },
+    {
+     "tokens": 177928,
+     "mean_nll": 3.6675,
+     "share": 0.193
+    },
+    {
+     "tokens": 182761,
+     "mean_nll": 4.1618,
+     "share": 0.2232
+    },
+    {
+     "tokens": 220055,
+     "mean_nll": 4.3549,
+     "share": 0.273
+    },
+    {
+     "tokens": 200673,
+     "mean_nll": 4.991,
+     "share": 0.2827
+    },
+    {
+     "tokens": 152397,
+     "mean_nll": 4.9398,
+     "share": 0.2162
+    },
+    {
+     "tokens": 140826,
+     "mean_nll": 5.0631,
+     "share": 0.2145
+    }
+   ]
+  },
+  "control": {
+   "batches": 23,
+   "mean_nll": 2.9433981750322427,
+   "top_doc_share": 0.09864727243552608,
+   "top1pct_token_nll_share": 0.04499807662290076,
+   "top_doc_is_swedish_pd": 1,
+   "batches_with_large_pd": 1,
+   "large_pd_pieces": [
+    {
+     "tokens": 232524,
+     "mean_nll": 3.5517,
+     "share": 0.2526
+    }
+   ]
+  }
+ },
+ "batches": {
+  "550": {
+   "kind": "spike",
+   "mean_nll": 3.4509119987487793,
+   "top_doc_share": 0.3525058777247688,
+   "top1pct_token_nll_share": 0.040630992501974106,
+   "top_docs": [
+    {
+     "ord": 507744,
+     "tokens": 229867,
+     "mean_nll": 5.544825966746192,
+     "max_nll": 21.140933990478516,
+     "share_of_batch_nll": 0.3525058777247688,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 507389,
+     "tokens": 124492,
+     "mean_nll": 3.276814725042573,
+     "max_nll": 23.328813552856445,
+     "share_of_batch_nll": 0.11282235115511706,
+     "source": "riksdagstryck"
+    },
+    {
+     "ord": 507250,
+     "tokens": 133279,
+     "mean_nll": 1.6251301430601526,
+     "max_nll": 19.93367576599121,
+     "share_of_batch_nll": 0.0599034294870817,
+     "source": "riksdag"
+    },
+    {
+     "ord": 507476,
+     "tokens": 18087,
+     "mean_nll": 3.429106729583057,
+     "max_nll": 23.421001434326172,
+     "share_of_batch_nll": 0.017153366089015947,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 507430,
+     "tokens": 13195,
+     "mean_nll": 4.017386938559824,
+     "max_nll": 19.537126541137695,
+     "share_of_batch_nll": 0.014660705610324743,
+     "source": "fineweb2hq_swe"
+    }
+   ],
+   "large_pd": [
+    {
+     "tokens": 229867,
+     "mean_nll": 5.544825966746192,
+     "share": 0.3525058777247688
+    }
+   ]
+  },
+  "831": {
+   "kind": "spike",
+   "mean_nll": 3.3469057083129883,
+   "top_doc_share": 0.227241927232605,
+   "top1pct_token_nll_share": 0.041170064359903336,
+   "top_docs": [
+    {
+     "ord": 766825,
+     "tokens": 171153,
+     "mean_nll": 4.655768899482481,
+     "max_nll": 19.65762710571289,
+     "share_of_batch_nll": 0.227241927232605,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 766850,
+     "tokens": 177058,
+     "mean_nll": 3.3162280085083347,
+     "max_nll": 21.267974853515625,
+     "share_of_batch_nll": 0.16744511044298305,
+     "source": "riksdagstryck"
+    },
+    {
+     "ord": 766690,
+     "tokens": 21845,
+     "mean_nll": 3.3056701869707026,
+     "max_nll": 20.702268600463867,
+     "share_of_batch_nll": 0.020593212599740205,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 766826,
+     "tokens": 12674,
+     "mean_nll": 5.342808650460588,
+     "max_nll": 19.1780948638916,
+     "share_of_batch_nll": 0.019310603926851716,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 766514,
+     "tokens": 11638,
+     "mean_nll": 4.829634568600705,
+     "max_nll": 20.12779998779297,
+     "share_of_batch_nll": 0.016028953065603247,
+     "source": "fineweb2_nob"
+    }
+   ],
+   "large_pd": [
+    {
+     "tokens": 171153,
+     "mean_nll": 4.655768899482481,
+     "share": 0.227241927232605
+    }
+   ]
+  },
+  "990": {
+   "kind": "spike",
+   "mean_nll": 3.3906359672546387,
+   "top_doc_share": 0.2546622202750035,
+   "top1pct_token_nll_share": 0.04070432856678963,
+   "top_docs": [
+    {
+     "ord": 913615,
+     "tokens": 191344,
+     "mean_nll": 4.727668885333809,
+     "max_nll": 20.625747680664062,
+     "share_of_batch_nll": 0.2546622202750035,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 913384,
+     "tokens": 155758,
+     "mean_nll": 3.015023396687113,
+     "max_nll": 23.29317855834961,
+     "share_of_batch_nll": 0.13220371805419764,
+     "source": "riksdagstryck"
+    },
+    {
+     "ord": 913878,
+     "tokens": 23675,
+     "mean_nll": 3.418055619720169,
+     "max_nll": 18.393829345703125,
+     "share_of_batch_nll": 0.022780944905160527,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 914040,
+     "tokens": 22817,
+     "mean_nll": 3.486719443356379,
+     "max_nll": 17.510238647460938,
+     "share_of_batch_nll": 0.022396397482732356,
+     "source": "gutenberg_sv"
+    },
+    {
+     "ord": 914061,
+     "tokens": 15162,
+     "mean_nll": 4.882604524778229,
+     "max_nll": 17.724903106689453,
+     "share_of_batch_nll": 0.020840621309285184,
+     "source": "hplt3_swe"
+    }
+   ],
+   "large_pd": [
+    {
+     "tokens": 191344,
+     "mean_nll": 4.727668885333809,
+     "share": 0.2546622202750035
+    }
+   ]
+  },
+  "1223": {
+   "kind": "spike",
+   "mean_nll": 3.368926525115967,
+   "top_doc_share": 0.25072561007605465,
+   "top1pct_token_nll_share": 0.04059327021241188,
+   "top_docs": [
+    {
+     "ord": 1128568,
+     "tokens": 172076,
+     "mean_nll": 5.14280734628272,
+     "max_nll": 19.02752685546875,
+     "share_of_batch_nll": 0.25072561007605465,
+     "source": "dynaword"
+    },
+    {
+     "ord": 1128358,
+     "tokens": 143466,
+     "mean_nll": 2.5058749235088666,
+     "max_nll": 20.352663040161133,
+     "share_of_batch_nll": 0.10185597703066791,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1128411,
+     "tokens": 28854,
+     "mean_nll": 3.416844295597691,
+     "max_nll": 19.711517333984375,
+     "share_of_batch_nll": 0.027932470906920765,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 1128970,
+     "tokens": 21361,
+     "mean_nll": 3.936413099332604,
+     "max_nll": 21.076335906982422,
+     "share_of_batch_nll": 0.023823215945068598,
+     "source": "riksdagstryck"
+    },
+    {
+     "ord": 1128287,
+     "tokens": 14986,
+     "mean_nll": 3.832482387207227,
+     "max_nll": 19.08305549621582,
+     "share_of_batch_nll": 0.016272116127071978,
+     "source": "lb_open"
+    }
+   ],
+   "large_pd": []
+  },
+  "1352": {
+   "kind": "spike",
+   "mean_nll": 3.223471164703369,
+   "top_doc_share": 0.24664276226250445,
+   "top1pct_token_nll_share": 0.041773825883865356,
+   "top_docs": [
+    {
+     "ord": 1248793,
+     "tokens": 218925,
+     "mean_nll": 3.804805829443588,
+     "max_nll": 20.514799118041992,
+     "share_of_batch_nll": 0.24664276226250445,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 1248871,
+     "tokens": 151266,
+     "mean_nll": 3.641212934964318,
+     "max_nll": 19.00012969970703,
+     "share_of_batch_nll": 0.16309021998273507,
+     "source": "lb_open"
+    },
+    {
+     "ord": 1248201,
+     "tokens": 75990,
+     "mean_nll": 2.6967269799068956,
+     "max_nll": 21.543230056762695,
+     "share_of_batch_nll": 0.06067837526863803,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1248752,
+     "tokens": 20985,
+     "mean_nll": 2.9335170815835716,
+     "max_nll": 18.23121452331543,
+     "share_of_batch_nll": 0.018227961971405263,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1248245,
+     "tokens": 21348,
+     "mean_nll": 2.503154984078024,
+     "max_nll": 16.075538635253906,
+     "share_of_batch_nll": 0.015822877034134767,
+     "source": "finepdfs_swe"
+    }
+   ],
+   "large_pd": [
+    {
+     "tokens": 218925,
+     "mean_nll": 3.804805829443588,
+     "share": 0.24664276226250445
+    }
+   ]
+  },
+  "1387": {
+   "kind": "spike",
+   "mean_nll": 3.2263505458831787,
+   "top_doc_share": 0.1930437895879752,
+   "top1pct_token_nll_share": 0.04186546802520752,
+   "top_docs": [
+    {
+     "ord": 1280134,
+     "tokens": 177928,
+     "mean_nll": 3.6675442179824844,
+     "max_nll": 20.980539321899414,
+     "share_of_batch_nll": 0.1930437895879752,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 1280298,
+     "tokens": 106829,
+     "mean_nll": 3.7342791916762126,
+     "max_nll": 20.30685043334961,
+     "share_of_batch_nll": 0.11801361842397075,
+     "source": "riksdagstryck"
+    },
+    {
+     "ord": 1280496,
+     "tokens": 100986,
+     "mean_nll": 3.3235395581596707,
+     "max_nll": 20.07608413696289,
+     "share_of_batch_nll": 0.09928832894250676,
+     "source": "lb_open"
+    },
+    {
+     "ord": 1280344,
+     "tokens": 23518,
+     "mean_nll": 2.5818460735194853,
+     "max_nll": 17.543203353881836,
+     "share_of_batch_nll": 0.017962505387035668,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1280339,
+     "tokens": 12362,
+     "mean_nll": 3.350193408175476,
+     "max_nll": 16.469974517822266,
+     "share_of_batch_nll": 0.01225165609970138,
+     "source": "fineweb2hq_swe"
+    }
+   ],
+   "large_pd": [
+    {
+     "tokens": 177928,
+     "mean_nll": 3.6675442179824844,
+     "share": 0.1930437895879752
+    }
+   ]
+  },
+  "1484": {
+   "kind": "spike",
+   "mean_nll": 3.2525322437286377,
+   "top_doc_share": 0.22322027970128047,
+   "top1pct_token_nll_share": 0.04173090308904648,
+   "top_docs": [
+    {
+     "ord": 1371371,
+     "tokens": 182761,
+     "mean_nll": 4.16184886892068,
+     "max_nll": 21.44828224182129,
+     "share_of_batch_nll": 0.22322027970128047,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 1371678,
+     "tokens": 78389,
+     "mean_nll": 3.612815573613645,
+     "max_nll": 21.65034294128418,
+     "share_of_batch_nll": 0.08311219140704959,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1371762,
+     "tokens": 38831,
+     "mean_nll": 2.4623175788995906,
+     "max_nll": 19.417505264282227,
+     "share_of_batch_nll": 0.02805992186542783,
+     "source": "fineweb_edu"
+    },
+    {
+     "ord": 1371599,
+     "tokens": 15808,
+     "mean_nll": 5.243625285654415,
+     "max_nll": 17.731353759765625,
+     "share_of_batch_nll": 0.02432609470297527,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 1371485,
+     "tokens": 22865,
+     "mean_nll": 3.6040521471134923,
+     "max_nll": 19.309574127197266,
+     "share_of_batch_nll": 0.024183886099496624,
+     "source": "fineweb2hq_swe"
+    }
+   ],
+   "large_pd": [
+    {
+     "tokens": 182761,
+     "mean_nll": 4.16184886892068,
+     "share": 0.22322027970128047
+    }
+   ]
+  },
+  "1506": {
+   "kind": "spike",
+   "mean_nll": 3.350494623184204,
+   "top_doc_share": 0.2730230647755003,
+   "top1pct_token_nll_share": 0.040619246661663055,
+   "top_docs": [
+    {
+     "ord": 1392044,
+     "tokens": 220055,
+     "mean_nll": 4.354917946649701,
+     "max_nll": 22.119905471801758,
+     "share_of_batch_nll": 0.2730230647755003,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 1391944,
+     "tokens": 33024,
+     "mean_nll": 3.498436632082444,
+     "max_nll": 17.991403579711914,
+     "share_of_batch_nll": 0.03291484447760064,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1391980,
+     "tokens": 19870,
+     "mean_nll": 3.421596529787368,
+     "max_nll": 19.926326751708984,
+     "share_of_batch_nll": 0.019369338269900744,
+     "source": "fineweb2hq_deu"
+    },
+    {
+     "ord": 1391438,
+     "tokens": 16033,
+     "mean_nll": 3.602944598153028,
+     "max_nll": 18.263269424438477,
+     "share_of_batch_nll": 0.016457372402663817,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 1391750,
+     "tokens": 11625,
+     "mean_nll": 3.965496135752688,
+     "max_nll": 17.711353302001953,
+     "share_of_batch_nll": 0.01313344357280554,
+     "source": "fineweb2hq_dan"
+    }
+   ],
+   "large_pd": [
+    {
+     "tokens": 220055,
+     "mean_nll": 4.354917946649701,
+     "share": 0.2730230647755003
+    }
+   ]
+  },
+  "1653": {
+   "kind": "spike",
+   "mean_nll": 3.3818588256835938,
+   "top_doc_share": 0.2826565080030915,
+   "top1pct_token_nll_share": 0.0400601290166378,
+   "top_docs": [
+    {
+     "ord": 1526876,
+     "tokens": 200673,
+     "mean_nll": 4.9909784184586785,
+     "max_nll": 19.680278778076172,
+     "share_of_batch_nll": 0.2826565080030915,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 1526834,
+     "tokens": 90871,
+     "mean_nll": 3.613306948023331,
+     "max_nll": 19.912975311279297,
+     "share_of_batch_nll": 0.09266474128499624,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1527055,
+     "tokens": 80349,
+     "mean_nll": 2.576425887719122,
+     "max_nll": 19.53693962097168,
+     "share_of_batch_nll": 0.0584228157409624,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1527359,
+     "tokens": 14883,
+     "mean_nll": 3.21198351700556,
+     "max_nll": 16.86805534362793,
+     "share_of_batch_nll": 0.013491124302983847,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1527120,
+     "tokens": 15135,
+     "mean_nll": 2.5559696133238354,
+     "max_nll": 19.344003677368164,
+     "share_of_batch_nll": 0.010917481527480039,
+     "source": "finepdfs_swe"
+    }
+   ],
+   "large_pd": [
+    {
+     "tokens": 200673,
+     "mean_nll": 4.9909784184586785,
+     "share": 0.2826565080030915
+    }
+   ]
+  },
+  "1692": {
+   "kind": "spike",
+   "mean_nll": 3.3236613273620605,
+   "top_doc_share": 0.21619614865437659,
+   "top1pct_token_nll_share": 0.04061867296695709,
+   "top_docs": [
+    {
+     "ord": 1562560,
+     "tokens": 152397,
+     "mean_nll": 4.939810753200318,
+     "max_nll": 19.10723876953125,
+     "share_of_batch_nll": 0.21619614865437659,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 1562166,
+     "tokens": 214553,
+     "mean_nll": 3.353378309624399,
+     "max_nll": 19.99406623840332,
+     "share_of_batch_nll": 0.20662285898346075,
+     "source": "ncc_dan"
+    },
+    {
+     "ord": 1562419,
+     "tokens": 17548,
+     "mean_nll": 3.302323615493931,
+     "max_nll": 17.755210876464844,
+     "share_of_batch_nll": 0.01664211351955128,
+     "source": "fineweb_edu"
+    },
+    {
+     "ord": 1562810,
+     "tokens": 16750,
+     "mean_nll": 3.4156147388059703,
+     "max_nll": 19.62767791748047,
+     "share_of_batch_nll": 0.01643027810028215,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 1562686,
+     "tokens": 20643,
+     "mean_nll": 2.5534851579814433,
+     "max_nll": 17.77640151977539,
+     "share_of_batch_nll": 0.01513796073947777,
+     "source": "finepdfs_swe"
+    }
+   ],
+   "large_pd": [
+    {
+     "tokens": 152397,
+     "mean_nll": 4.939810753200318,
+     "share": 0.21619614865437659
+    }
+   ]
+  },
+  "1827": {
+   "kind": "spike",
+   "mean_nll": 3.102944850921631,
+   "top_doc_share": 0.2576799149432322,
+   "top1pct_token_nll_share": 0.04220407083630562,
+   "top_docs": [
+    {
+     "ord": 1688406,
+     "tokens": 223134,
+     "mean_nll": 3.754512847556009,
+     "max_nll": 18.97926902770996,
+     "share_of_batch_nll": 0.2576799149432322,
+     "source": "ncc_dan"
+    },
+    {
+     "ord": 1688182,
+     "tokens": 68196,
+     "mean_nll": 2.936302552454506,
+     "max_nll": 21.1126708984375,
+     "share_of_batch_nll": 0.061591520778658995,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1688080,
+     "tokens": 56084,
+     "mean_nll": 2.663557285096351,
+     "max_nll": 20.07207489013672,
+     "share_of_batch_nll": 0.04594753793964168,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1688425,
+     "tokens": 35098,
+     "mean_nll": 3.1486926727929654,
+     "max_nll": 17.991273880004883,
+     "share_of_batch_nll": 0.0339917767678038,
+     "source": "fineweb2hq_dan"
+    },
+    {
+     "ord": 1688166,
+     "tokens": 21872,
+     "mean_nll": 4.624766619779284,
+     "max_nll": 19.211851119995117,
+     "share_of_batch_nll": 0.03111283184805085,
+     "source": "fineweb2hq_deu"
+    }
+   ],
+   "large_pd": []
+  },
+  "1876": {
+   "kind": "spike",
+   "mean_nll": 3.1720449924468994,
+   "top_doc_share": 0.21453899437599755,
+   "top1pct_token_nll_share": 0.04198577627539635,
+   "top_docs": [
+    {
+     "ord": 1733179,
+     "tokens": 140826,
+     "mean_nll": 5.063130778962159,
+     "max_nll": 19.09610939025879,
+     "share_of_batch_nll": 0.21453899437599755,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 1733419,
+     "tokens": 130957,
+     "mean_nll": 2.4427512838780094,
+     "max_nll": 19.608457565307617,
+     "share_of_batch_nll": 0.09625254453333541,
+     "source": "ncc_nor"
+    },
+    {
+     "ord": 1733407,
+     "tokens": 137141,
+     "mean_nll": 2.2644015838255656,
+     "max_nll": 19.543291091918945,
+     "share_of_batch_nll": 0.09343831830547998,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1733311,
+     "tokens": 50022,
+     "mean_nll": 5.069393187700537,
+     "max_nll": 19.499221801757812,
+     "share_of_batch_nll": 0.0762994276772807,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1733288,
+     "tokens": 24940,
+     "mean_nll": 3.5081290507373946,
+     "max_nll": 19.28639030456543,
+     "share_of_batch_nll": 0.026325477768211748,
+     "source": "finepdfs_swe"
+    }
+   ],
+   "large_pd": [
+    {
+     "tokens": 140826,
+     "mean_nll": 5.063130778962159,
+     "share": 0.21453899437599755
+    }
+   ]
+  },
+  "548": {
+   "kind": "control",
+   "mean_nll": 3.2620902061462402,
+   "top_doc_share": 0.25848272959362445,
+   "top1pct_token_nll_share": 0.041804030537605286,
+   "top_docs": [
+    {
+     "ord": 506092,
+     "tokens": 237757,
+     "mean_nll": 3.716005197241991,
+     "max_nll": 19.60017967224121,
+     "share_of_batch_nll": 0.25848272959362445,
+     "source": "gutenberg_sv"
+    },
+    {
+     "ord": 506118,
+     "tokens": 94872,
+     "mean_nll": 3.695508567526345,
+     "max_nll": 21.9411678314209,
+     "share_of_batch_nll": 0.1025732640691387,
+     "source": "riksdag"
+    },
+    {
+     "ord": 506138,
+     "tokens": 115936,
+     "mean_nll": 2.4847233093413337,
+     "max_nll": 20.755170822143555,
+     "share_of_batch_nll": 0.0842787824311385,
+     "source": "ncc_nor"
+    },
+    {
+     "ord": 505586,
+     "tokens": 44754,
+     "mean_nll": 3.1354677052260693,
+     "max_nll": 18.555749893188477,
+     "share_of_batch_nll": 0.041054058400208746,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 505583,
+     "tokens": 22955,
+     "mean_nll": 3.5493617777989543,
+     "max_nll": 18.209571838378906,
+     "share_of_batch_nll": 0.023836883369635735,
+     "source": "fineweb2hq_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "552": {
+   "kind": "control",
+   "mean_nll": 3.0057449340820312,
+   "top_doc_share": 0.1345871612251906,
+   "top1pct_token_nll_share": 0.04469799995422363,
+   "top_docs": [
+    {
+     "ord": 509466,
+     "tokens": 119750,
+     "mean_nll": 3.5386634223316804,
+     "max_nll": 20.3349609375,
+     "share_of_batch_nll": 0.1345871612251906,
+     "source": "ncc_dan"
+    },
+    {
+     "ord": 509965,
+     "tokens": 154494,
+     "mean_nll": 2.6655414080603452,
+     "max_nll": 19.6789493560791,
+     "share_of_batch_nll": 0.1307934227257576,
+     "source": "riksdag"
+    },
+    {
+     "ord": 509114,
+     "tokens": 23444,
+     "mean_nll": 2.917201129553404,
+     "max_nll": 18.939741134643555,
+     "share_of_batch_nll": 0.02172135630554534,
+     "source": "fineweb_edu"
+    },
+    {
+     "ord": 509439,
+     "tokens": 12638,
+     "mean_nll": 3.6252062532376934,
+     "max_nll": 20.462444305419922,
+     "share_of_batch_nll": 0.014551237370684438,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 509662,
+     "tokens": 14766,
+     "mean_nll": 2.8308593220912908,
+     "max_nll": 16.934778213500977,
+     "share_of_batch_nll": 0.013276084434314927,
+     "source": "fineweb2hq_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "829": {
+   "kind": "control",
+   "mean_nll": 2.994330644607544,
+   "top_doc_share": 0.021365692186507572,
+   "top1pct_token_nll_share": 0.044785283505916595,
+   "top_docs": [
+    {
+     "ord": 764343,
+     "tokens": 40370,
+     "mean_nll": 1.6598470132717673,
+     "max_nll": 19.980594635009766,
+     "share_of_batch_nll": 0.021365692186507572,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 764783,
+     "tokens": 22966,
+     "mean_nll": 2.617130371561493,
+     "max_nll": 17.632610321044922,
+     "share_of_batch_nll": 0.01916464921520177,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 765166,
+     "tokens": 14972,
+     "mean_nll": 3.534706973851189,
+     "max_nll": 19.6767635345459,
+     "share_of_batch_nll": 0.016874207750576804,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 764668,
+     "tokens": 15089,
+     "mean_nll": 2.904166625677232,
+     "max_nll": 16.73546600341797,
+     "share_of_batch_nll": 0.013972436524340501,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 764708,
+     "tokens": 15254,
+     "mean_nll": 2.609083900636718,
+     "max_nll": 19.648576736450195,
+     "share_of_batch_nll": 0.01269000939350143,
+     "source": "fineweb2hq_deu"
+    }
+   ],
+   "large_pd": []
+  },
+  "833": {
+   "kind": "control",
+   "mean_nll": 3.0761775970458984,
+   "top_doc_share": 0.0468241247968896,
+   "top1pct_token_nll_share": 0.043970201164484024,
+   "top_docs": [
+    {
+     "ord": 768490,
+     "tokens": 51843,
+     "mean_nll": 2.909873281771406,
+     "max_nll": 19.761995315551758,
+     "share_of_batch_nll": 0.0468241247968896,
+     "source": "fineweb_edu"
+    },
+    {
+     "ord": 768592,
+     "tokens": 25055,
+     "mean_nll": 4.758400600709689,
+     "max_nll": 20.575082778930664,
+     "share_of_batch_nll": 0.03700503979203396,
+     "source": "fineweb2_nob"
+    },
+    {
+     "ord": 768558,
+     "tokens": 46519,
+     "mean_nll": 1.959611628363545,
+     "max_nll": 18.85805892944336,
+     "share_of_batch_nll": 0.0282947489547186,
+     "source": "riksdag"
+    },
+    {
+     "ord": 768700,
+     "tokens": 21836,
+     "mean_nll": 2.703907444093183,
+     "max_nll": 20.35939598083496,
+     "share_of_batch_nll": 0.018326113580180693,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 769225,
+     "tokens": 12217,
+     "mean_nll": 4.285539936666121,
+     "max_nll": 20.1459903717041,
+     "share_of_batch_nll": 0.016250831501395196,
+     "source": "fineweb2hq_deu"
+    }
+   ],
+   "large_pd": []
+  },
+  "988": {
+   "kind": "control",
+   "mean_nll": 3.118786573410034,
+   "top_doc_share": 0.06292387892718602,
+   "top1pct_token_nll_share": 0.04322725906968117,
+   "top_docs": [
+    {
+     "ord": 911557,
+     "tokens": 72051,
+     "mean_nll": 2.852679303332015,
+     "max_nll": 19.121915817260742,
+     "share_of_batch_nll": 0.06292387892718602,
+     "source": "riksdag"
+    },
+    {
+     "ord": 912101,
+     "tokens": 24327,
+     "mean_nll": 4.913718714031734,
+     "max_nll": 18.986194610595703,
+     "share_of_batch_nll": 0.036594967812641876,
+     "source": "fineweb2_nob"
+    },
+    {
+     "ord": 911474,
+     "tokens": 12507,
+     "mean_nll": 3.64211250683992,
+     "max_nll": 17.14211654663086,
+     "share_of_batch_nll": 0.013945337514529295,
+     "source": "fineweb_edu"
+    },
+    {
+     "ord": 912001,
+     "tokens": 14376,
+     "mean_nll": 2.762936192482262,
+     "max_nll": 18.79940414428711,
+     "share_of_batch_nll": 0.012159940284952124,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 912272,
+     "tokens": 11303,
+     "mean_nll": 3.5072300011611963,
+     "max_nll": 18.388612747192383,
+     "share_of_batch_nll": 0.012136137765956796,
+     "source": "fineweb2hq_dan"
+    }
+   ],
+   "large_pd": []
+  },
+  "992": {
+   "kind": "control",
+   "mean_nll": 3.030151128768921,
+   "top_doc_share": 0.05438942187150236,
+   "top1pct_token_nll_share": 0.04413016885519028,
+   "top_docs": [
+    {
+     "ord": 915884,
+     "tokens": 50340,
+     "mean_nll": 3.429335702768052,
+     "max_nll": 19.421607971191406,
+     "share_of_batch_nll": 0.05438942187150236,
+     "source": "lb_open"
+    },
+    {
+     "ord": 915350,
+     "tokens": 58230,
+     "mean_nll": 2.7394217646901966,
+     "max_nll": 19.76974868774414,
+     "share_of_batch_nll": 0.05025704186762601,
+     "source": "riksdag"
+    },
+    {
+     "ord": 915561,
+     "tokens": 27573,
+     "mean_nll": 3.8895559273904725,
+     "max_nll": 18.795818328857422,
+     "share_of_batch_nll": 0.03378899478087837,
+     "source": "dynaword"
+    },
+    {
+     "ord": 915496,
+     "tokens": 26900,
+     "mean_nll": 2.8503124818482806,
+     "max_nll": 19.311521530151367,
+     "share_of_batch_nll": 0.024156609844828557,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 915674,
+     "tokens": 19542,
+     "mean_nll": 3.11845959983625,
+     "max_nll": 17.08131980895996,
+     "share_of_batch_nll": 0.019199961657377952,
+     "source": "fineweb2hq_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "1221": {
+   "kind": "control",
+   "mean_nll": 2.7811033725738525,
+   "top_doc_share": 0.0752432075658217,
+   "top1pct_token_nll_share": 0.047160279005765915,
+   "top_docs": [
+    {
+     "ord": 1126758,
+     "tokens": 122371,
+     "mean_nll": 1.7914552979834377,
+     "max_nll": 18.719436645507812,
+     "share_of_batch_nll": 0.0752432075658217,
+     "source": "riksdag_sfs"
+    },
+    {
+     "ord": 1126939,
+     "tokens": 24597,
+     "mean_nll": 3.9184348853171325,
+     "max_nll": 18.518287658691406,
+     "share_of_batch_nll": 0.033080920954450546,
+     "source": "fineweb2_isl"
+    },
+    {
+     "ord": 1126679,
+     "tokens": 31520,
+     "mean_nll": 2.389991024423977,
+     "max_nll": 20.100614547729492,
+     "share_of_batch_nll": 0.0258562355155067,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1127170,
+     "tokens": 18952,
+     "mean_nll": 3.6381867884985755,
+     "max_nll": 22.004121780395508,
+     "share_of_batch_nll": 0.02366589080494537,
+     "source": "lb_open"
+    },
+    {
+     "ord": 1126676,
+     "tokens": 28479,
+     "mean_nll": 2.118925468519567,
+     "max_nll": 23.190797805786133,
+     "share_of_batch_nll": 0.020712057008114685,
+     "source": "finepdfs_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "1225": {
+   "kind": "control",
+   "mean_nll": 3.1210532188415527,
+   "top_doc_share": 0.25256225009958266,
+   "top1pct_token_nll_share": 0.042798902839422226,
+   "top_docs": [
+    {
+     "ord": 1130585,
+     "tokens": 232524,
+     "mean_nll": 3.5516865118963525,
+     "max_nll": 21.349960327148438,
+     "share_of_batch_nll": 0.25256225009958266,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 1130504,
+     "tokens": 86618,
+     "mean_nll": 3.125722694921054,
+     "max_nll": 19.959951400756836,
+     "share_of_batch_nll": 0.08279891094057552,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1130654,
+     "tokens": 20950,
+     "mean_nll": 2.7067917999049076,
+     "max_nll": 17.92837905883789,
+     "share_of_batch_nll": 0.017342228582331264,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1130330,
+     "tokens": 15210,
+     "mean_nll": 2.8963047285913874,
+     "max_nll": 18.76102638244629,
+     "share_of_batch_nll": 0.013472230173013898,
+     "source": "fineweb2hq_deu"
+    },
+    {
+     "ord": 1130257,
+     "tokens": 17673,
+     "mean_nll": 2.477434515663017,
+     "max_nll": 21.752622604370117,
+     "share_of_batch_nll": 0.01338993559667604,
+     "source": "ncc_nor"
+    }
+   ],
+   "large_pd": [
+    {
+     "tokens": 232524,
+     "mean_nll": 3.5516865118963525,
+     "share": 0.25256225009958266
+    }
+   ]
+  },
+  "1350": {
+   "kind": "control",
+   "mean_nll": 2.915663480758667,
+   "top_doc_share": 0.07488663000370538,
+   "top1pct_token_nll_share": 0.045448172837495804,
+   "top_docs": [
+    {
+     "ord": 1246893,
+     "tokens": 79889,
+     "mean_nll": 2.862780206902311,
+     "max_nll": 19.141353607177734,
+     "share_of_batch_nll": 0.07488663000370538,
+     "source": "riksdagstryck"
+    },
+    {
+     "ord": 1246758,
+     "tokens": 64943,
+     "mean_nll": 1.6271573831451234,
+     "max_nll": 17.45486831665039,
+     "share_of_batch_nll": 0.03460120346085563,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1246938,
+     "tokens": 25348,
+     "mean_nll": 2.988253251073186,
+     "max_nll": 20.298686981201172,
+     "share_of_batch_nll": 0.024802210865168782,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1246264,
+     "tokens": 22563,
+     "mean_nll": 2.7956534853452,
+     "max_nll": 19.006242752075195,
+     "share_of_batch_nll": 0.020654252423830313,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1246705,
+     "tokens": 19369,
+     "mean_nll": 2.9722055055759204,
+     "max_nll": 19.417831420898438,
+     "share_of_batch_nll": 0.018850172543540475,
+     "source": "fineweb2hq_dan"
+    }
+   ],
+   "large_pd": []
+  },
+  "1354": {
+   "kind": "control",
+   "mean_nll": 2.7950260639190674,
+   "top_doc_share": 0.05353903609011365,
+   "top1pct_token_nll_share": 0.04709296301007271,
+   "top_docs": [
+    {
+     "ord": 1250170,
+     "tokens": 74755,
+     "mean_nll": 2.0969076816297822,
+     "max_nll": 19.9373779296875,
+     "share_of_batch_nll": 0.05353903609011365,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1250534,
+     "tokens": 30592,
+     "mean_nll": 2.7222521474670667,
+     "max_nll": 20.385087966918945,
+     "share_of_batch_nll": 0.028443773465374137,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1250689,
+     "tokens": 23238,
+     "mean_nll": 3.2555343164348267,
+     "max_nll": 16.570110321044922,
+     "share_of_batch_nll": 0.02583878072539119,
+     "source": "fineweb_edu"
+    },
+    {
+     "ord": 1249949,
+     "tokens": 21944,
+     "mean_nll": 2.760051342070298,
+     "max_nll": 17.93661117553711,
+     "share_of_batch_nll": 0.02068635373822035,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1250702,
+     "tokens": 24299,
+     "mean_nll": 2.1704263324879625,
+     "max_nll": 18.21112060546875,
+     "share_of_batch_nll": 0.018012933359618254,
+     "source": "riksdag"
+    }
+   ],
+   "large_pd": []
+  },
+  "1385": {
+   "kind": "control",
+   "mean_nll": 2.916236400604248,
+   "top_doc_share": 0.028851569660540435,
+   "top1pct_token_nll_share": 0.04542049765586853,
+   "top_docs": [
+    {
+     "ord": 1278231,
+     "tokens": 32016,
+     "mean_nll": 2.752744202849747,
+     "max_nll": 18.942052841186523,
+     "share_of_batch_nll": 0.028851569660540435,
+     "source": "fineweb2hq_deu"
+    },
+    {
+     "ord": 1278241,
+     "tokens": 26665,
+     "mean_nll": 3.221073570516126,
+     "max_nll": 20.768604278564453,
+     "share_of_batch_nll": 0.02811763248868104,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 1278680,
+     "tokens": 30414,
+     "mean_nll": 2.480552859471584,
+     "max_nll": 19.05780601501465,
+     "share_of_batch_nll": 0.02469781569872,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1278462,
+     "tokens": 17739,
+     "mean_nll": 3.432030872895703,
+     "max_nll": 19.688520431518555,
+     "share_of_batch_nll": 0.019930437741004392,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 1278523,
+     "tokens": 25059,
+     "mean_nll": 2.0519714197150973,
+     "max_nll": 18.789697647094727,
+     "share_of_batch_nll": 0.016833389072674884,
+     "source": "riksdag"
+    }
+   ],
+   "large_pd": []
+  },
+  "1389": {
+   "kind": "control",
+   "mean_nll": 2.947093963623047,
+   "top_doc_share": 0.08522838167471222,
+   "top1pct_token_nll_share": 0.04470408335328102,
+   "top_docs": [
+    {
+     "ord": 1282562,
+     "tokens": 117121,
+     "mean_nll": 2.246436536186401,
+     "max_nll": 18.208330154418945,
+     "share_of_batch_nll": 0.08522838167471222,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1282019,
+     "tokens": 21489,
+     "mean_nll": 3.386186250996149,
+     "max_nll": 17.64938735961914,
+     "share_of_batch_nll": 0.023571236441324906,
+     "source": "fineweb2hq_deu"
+    },
+    {
+     "ord": 1281982,
+     "tokens": 23621,
+     "mean_nll": 2.684322916115427,
+     "max_nll": 18.654943466186523,
+     "share_of_batch_nll": 0.020539428480493033,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1282267,
+     "tokens": 14567,
+     "mean_nll": 3.304412839701895,
+     "max_nll": 20.460521697998047,
+     "share_of_batch_nll": 0.015592643070010282,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 1282479,
+     "tokens": 18382,
+     "mean_nll": 2.555482185570463,
+     "max_nll": 16.584680557250977,
+     "share_of_batch_nll": 0.015216716027911775,
+     "source": "fineweb2hq_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "1482": {
+   "kind": "control",
+   "mean_nll": 2.8784520626068115,
+   "top_doc_share": 0.04713876975669984,
+   "top1pct_token_nll_share": 0.04578154906630516,
+   "top_docs": [
+    {
+     "ord": 1369692,
+     "tokens": 84798,
+     "mean_nll": 1.676155769975965,
+     "max_nll": 18.973554611206055,
+     "share_of_batch_nll": 0.04713876975669984,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1369652,
+     "tokens": 49239,
+     "mean_nll": 1.9300116681532575,
+     "max_nll": 19.531885147094727,
+     "share_of_batch_nll": 0.031517184716766476,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1370069,
+     "tokens": 30853,
+     "mean_nll": 3.069332265855427,
+     "max_nll": 18.223878860473633,
+     "share_of_batch_nll": 0.031406501573652205,
+     "source": "fineweb2hq_dan"
+    },
+    {
+     "ord": 1369397,
+     "tokens": 17584,
+     "mean_nll": 2.8725303809571203,
+     "max_nll": 22.439434051513672,
+     "share_of_batch_nll": 0.016751764692201847,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 1369999,
+     "tokens": 13929,
+     "mean_nll": 3.536014361617399,
+     "max_nll": 17.601694107055664,
+     "share_of_batch_nll": 0.01633473964848848,
+     "source": "fineweb_edu"
+    }
+   ],
+   "large_pd": []
+  },
+  "1486": {
+   "kind": "control",
+   "mean_nll": 3.0730388164520264,
+   "top_doc_share": 0.1425194056107792,
+   "top1pct_token_nll_share": 0.043159790337085724,
+   "top_docs": [
+    {
+     "ord": 1372941,
+     "tokens": 137399,
+     "mean_nll": 3.339856109931204,
+     "max_nll": 19.211952209472656,
+     "share_of_batch_nll": 0.1425194056107792,
+     "source": "ncc_dan"
+    },
+    {
+     "ord": 1373239,
+     "tokens": 116650,
+     "mean_nll": 3.5962633696554867,
+     "max_nll": 19.007421493530273,
+     "share_of_batch_nll": 0.13028634672142445,
+     "source": "lb_open"
+    },
+    {
+     "ord": 1372934,
+     "tokens": 100788,
+     "mean_nll": 2.843843792167718,
+     "max_nll": 20.350481033325195,
+     "share_of_batch_nll": 0.08901787828672808,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1372923,
+     "tokens": 93790,
+     "mean_nll": 2.6126685374656815,
+     "max_nll": 19.129528045654297,
+     "share_of_batch_nll": 0.07610330631475917,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1372917,
+     "tokens": 24552,
+     "mean_nll": 2.55165459566685,
+     "max_nll": 19.018583297729492,
+     "share_of_batch_nll": 0.019456800913955952,
+     "source": "finepdfs_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "1504": {
+   "kind": "control",
+   "mean_nll": 2.9972729682922363,
+   "top_doc_share": 0.039054016285437324,
+   "top1pct_token_nll_share": 0.044341497123241425,
+   "top_docs": [
+    {
+     "ord": 1389999,
+     "tokens": 41844,
+     "mean_nll": 2.930240743053813,
+     "max_nll": 20.49591064453125,
+     "share_of_batch_nll": 0.039054016285437324,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1389956,
+     "tokens": 25207,
+     "mean_nll": 4.64557039974635,
+     "max_nll": 21.682313919067383,
+     "share_of_batch_nll": 0.03729833232701,
+     "source": "fineweb2_nob"
+    },
+    {
+     "ord": 1389416,
+     "tokens": 42564,
+     "mean_nll": 2.5395738565656276,
+     "max_nll": 17.564420700073242,
+     "share_of_batch_nll": 0.0344296405869201,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1389558,
+     "tokens": 27962,
+     "mean_nll": 2.463660276530425,
+     "max_nll": 19.949506759643555,
+     "share_of_batch_nll": 0.02194210350872188,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1389517,
+     "tokens": 16340,
+     "mean_nll": 3.4944343109317626,
+     "max_nll": 18.199806213378906,
+     "share_of_batch_nll": 0.0181868774385271,
+     "source": "hplt3_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "1508": {
+   "kind": "control",
+   "mean_nll": 2.9983792304992676,
+   "top_doc_share": 0.1401804619293669,
+   "top1pct_token_nll_share": 0.04391453415155411,
+   "top_docs": [
+    {
+     "ord": 1393408,
+     "tokens": 125094,
+     "mean_nll": 3.520036354536389,
+     "max_nll": 20.988656997680664,
+     "share_of_batch_nll": 0.1401804619293669,
+     "source": "dynaword"
+    },
+    {
+     "ord": 1393457,
+     "tokens": 74970,
+     "mean_nll": 3.5640685310582567,
+     "max_nll": 20.524436950683594,
+     "share_of_batch_nll": 0.08506235754616304,
+     "source": "lb_open"
+    },
+    {
+     "ord": 1393579,
+     "tokens": 87219,
+     "mean_nll": 1.6574882874977428,
+     "max_nll": 20.038267135620117,
+     "share_of_batch_nll": 0.046021993779221476,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1393428,
+     "tokens": 33221,
+     "mean_nll": 3.3097624664063208,
+     "max_nll": 19.134431838989258,
+     "share_of_batch_nll": 0.035003654298315034,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1393597,
+     "tokens": 32601,
+     "mean_nll": 3.007889664044048,
+     "max_nll": 18.38349723815918,
+     "share_of_batch_nll": 0.031217396557975858,
+     "source": "finepdfs_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "1651": {
+   "kind": "control",
+   "mean_nll": 2.5642898082733154,
+   "top_doc_share": 0.09845103238535031,
+   "top1pct_token_nll_share": 0.050232261419296265,
+   "top_docs": [
+    {
+     "ord": 1525834,
+     "tokens": 185704,
+     "mean_nll": 1.4242481338013888,
+     "max_nll": 20.749319076538086,
+     "share_of_batch_nll": 0.09845103238535031,
+     "source": "riksdagstryck"
+    },
+    {
+     "ord": 1525685,
+     "tokens": 88749,
+     "mean_nll": 1.7581065284010242,
+     "max_nll": 18.05007553100586,
+     "share_of_batch_nll": 0.05807938540416686,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1525564,
+     "tokens": 37707,
+     "mean_nll": 1.9012467261445984,
+     "max_nll": 17.120407104492188,
+     "share_of_batch_nll": 0.02668540616396504,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1525169,
+     "tokens": 21311,
+     "mean_nll": 2.821231793531656,
+     "max_nll": 18.153196334838867,
+     "share_of_batch_nll": 0.02237978735406191,
+     "source": "fineweb2hq_deu"
+    },
+    {
+     "ord": 1525727,
+     "tokens": 16406,
+     "mean_nll": 2.964887178396141,
+     "max_nll": 17.66136932373047,
+     "share_of_batch_nll": 0.018106071722075838,
+     "source": "hplt3_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "1655": {
+   "kind": "control",
+   "mean_nll": 2.9555728435516357,
+   "top_doc_share": 0.11602168872552147,
+   "top1pct_token_nll_share": 0.04455087333917618,
+   "top_docs": [
+    {
+     "ord": 1528924,
+     "tokens": 99744,
+     "mean_nll": 3.601165771484375,
+     "max_nll": 19.06525421142578,
+     "share_of_batch_nll": 0.11602168872552147,
+     "source": "dynaword"
+    },
+    {
+     "ord": 1528931,
+     "tokens": 58535,
+     "mean_nll": 2.6612125591259503,
+     "max_nll": 20.90388298034668,
+     "share_of_batch_nll": 0.05031581078896159,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1529001,
+     "tokens": 32601,
+     "mean_nll": 2.615186057607512,
+     "max_nll": 17.276662826538086,
+     "share_of_batch_nll": 0.02753865987927445,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1528748,
+     "tokens": 32891,
+     "mean_nll": 1.8769349495465966,
+     "max_nll": 19.826663970947266,
+     "share_of_batch_nll": 0.019940479031171313,
+     "source": "riksdagstryck"
+    },
+    {
+     "ord": 1528561,
+     "tokens": 16966,
+     "mean_nll": 3.3029831276178276,
+     "max_nll": 19.90435028076172,
+     "share_of_batch_nll": 0.01810068898367567,
+     "source": "hplt3_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "1690": {
+   "kind": "control",
+   "mean_nll": 2.9242782592773438,
+   "top_doc_share": 0.08561102774780613,
+   "top1pct_token_nll_share": 0.044952236115932465,
+   "top_docs": [
+    {
+     "ord": 1560429,
+     "tokens": 104087,
+     "mean_nll": 2.5197493480513895,
+     "max_nll": 20.59630012512207,
+     "share_of_batch_nll": 0.08561102774780613,
+     "source": "ncc_nor"
+    },
+    {
+     "ord": 1560648,
+     "tokens": 92566,
+     "mean_nll": 1.7199885245519075,
+     "max_nll": 17.071178436279297,
+     "share_of_batch_nll": 0.0519700248351817,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1560690,
+     "tokens": 26696,
+     "mean_nll": 4.693508624887624,
+     "max_nll": 18.306228637695312,
+     "share_of_batch_nll": 0.0408996594303852,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 1561226,
+     "tokens": 20980,
+     "mean_nll": 3.970178362298171,
+     "max_nll": 17.588998794555664,
+     "share_of_batch_nll": 0.027188883868165637,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1561076,
+     "tokens": 21001,
+     "mean_nll": 2.769127780327053,
+     "max_nll": 16.40078353881836,
+     "share_of_batch_nll": 0.018982737807796603,
+     "source": "fineweb_edu"
+    }
+   ],
+   "large_pd": []
+  },
+  "1694": {
+   "kind": "control",
+   "mean_nll": 2.911076307296753,
+   "top_doc_share": 0.15308480368207325,
+   "top1pct_token_nll_share": 0.045162346214056015,
+   "top_docs": [
+    {
+     "ord": 1564205,
+     "tokens": 163669,
+     "mean_nll": 2.8522540276602473,
+     "max_nll": 20.451171875,
+     "share_of_batch_nll": 0.15308480368207325,
+     "source": "riksdagstryck"
+    },
+    {
+     "ord": 1564839,
+     "tokens": 45643,
+     "mean_nll": 2.6742499860714197,
+     "max_nll": 17.047082901000977,
+     "share_of_batch_nll": 0.040027054687931045,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1564619,
+     "tokens": 13638,
+     "mean_nll": 3.4505028423281914,
+     "max_nll": 19.507923126220703,
+     "share_of_batch_nll": 0.01543158467418157,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 1564372,
+     "tokens": 20121,
+     "mean_nll": 2.3252636733310346,
+     "max_nll": 17.166099548339844,
+     "share_of_batch_nll": 0.015342609040049257,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1563989,
+     "tokens": 9817,
+     "mean_nll": 3.7485002399377354,
+     "max_nll": 16.770797729492188,
+     "share_of_batch_nll": 0.012067402110807998,
+     "source": "fineweb2hq_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "1825": {
+   "kind": "control",
+   "mean_nll": 2.921476125717163,
+   "top_doc_share": 0.08348096892951656,
+   "top1pct_token_nll_share": 0.04462601989507675,
+   "top_docs": [
+    {
+     "ord": 1687157,
+     "tokens": 95689,
+     "mean_nll": 2.6699440976676394,
+     "max_nll": 19.531932830810547,
+     "share_of_batch_nll": 0.08348096892951656,
+     "source": "riksdagstryck"
+    },
+    {
+     "ord": 1686680,
+     "tokens": 27353,
+     "mean_nll": 3.709784033058531,
+     "max_nll": 19.221538543701172,
+     "share_of_batch_nll": 0.033157126782800035,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1686434,
+     "tokens": 27810,
+     "mean_nll": 3.1719211066725097,
+     "max_nll": 18.413684844970703,
+     "share_of_batch_nll": 0.028823496478654922,
+     "source": "fineweb2hq_dan"
+    },
+    {
+     "ord": 1686603,
+     "tokens": 26056,
+     "mean_nll": 2.8759248409675315,
+     "max_nll": 19.021886825561523,
+     "share_of_batch_nll": 0.024485477308117152,
+     "source": "hplt3_swe"
+    },
+    {
+     "ord": 1687037,
+     "tokens": 25314,
+     "mean_nll": 2.928212259489561,
+     "max_nll": 18.934968948364258,
+     "share_of_batch_nll": 0.024220696462564244,
+     "source": "riksdag"
+    }
+   ],
+   "large_pd": []
+  },
+  "1874": {
+   "kind": "control",
+   "mean_nll": 2.648122787475586,
+   "top_doc_share": 0.14230636361250779,
+   "top1pct_token_nll_share": 0.047748684883117676,
+   "top_docs": [
+    {
+     "ord": 1732048,
+     "tokens": 188821,
+     "mean_nll": 2.091183839870168,
+     "max_nll": 20.085060119628906,
+     "share_of_batch_nll": 0.14230636361250779,
+     "source": "riksdagstryck"
+    },
+    {
+     "ord": 1731636,
+     "tokens": 93323,
+     "mean_nll": 2.575968144994401,
+     "max_nll": 21.69348907470703,
+     "share_of_batch_nll": 0.08663851368283035,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1731849,
+     "tokens": 63979,
+     "mean_nll": 2.7380466454324854,
+     "max_nll": 17.057170867919922,
+     "share_of_batch_nll": 0.06313353452338101,
+     "source": "fineweb2hq_swe"
+    },
+    {
+     "ord": 1731431,
+     "tokens": 51168,
+     "mean_nll": 2.050309038669188,
+     "max_nll": 22.13616371154785,
+     "share_of_batch_nll": 0.03780938227974868,
+     "source": "finepdfs_swe"
+    },
+    {
+     "ord": 1731476,
+     "tokens": 12062,
+     "mean_nll": 5.432959656358813,
+     "max_nll": 17.660123825073242,
+     "share_of_batch_nll": 0.023617700879955635,
+     "source": "hplt3_swe"
+    }
+   ],
+   "large_pd": []
+  },
+  "1878": {
+   "kind": "control",
+   "mean_nll": 2.862741231918335,
+   "top_doc_share": 0.0721546436566645,
+   "top1pct_token_nll_share": 0.04524612799286842,
+   "top_docs": [
+    {
+     "ord": 1735408,
+     "tokens": 95681,
+     "mean_nll": 2.261414168106047,
+     "max_nll": 18.77549934387207,
+     "share_of_batch_nll": 0.0721546436566645,
+     "source": "riksdag"
+    },
+    {
+     "ord": 1735608,
+     "tokens": 61396,
+     "mean_nll": 3.2153411135548327,
+     "max_nll": 19.169418334960938,
+     "share_of_batch_nll": 0.06583026494139034,
+     "source": "swedish_pd"
+    },
+    {
+     "ord": 1735334,
+     "tokens": 50228,
+     "mean_nll": 3.0613814482522197,
+     "max_nll": 20.7816104888916,
+     "share_of_batch_nll": 0.051276904947026,
+     "source": "lb_open"
+    },
+    {
+     "ord": 1735606,
+     "tokens": 24682,
+     "mean_nll": 3.04131323382646,
+     "max_nll": 19.708349227905273,
+     "share_of_batch_nll": 0.02503225484120878,
+     "source": "fineweb2hq_dan"
+    },
+    {
+     "ord": 1735150,
+     "tokens": 25018,
+     "mean_nll": 2.953328408233572,
+     "max_nll": 17.943622589111328,
+     "share_of_batch_nll": 0.024638984418865806,
+     "source": "fineweb_edu"
+    }
+   ],
+   "large_pd": []
+  }
+ }
+}

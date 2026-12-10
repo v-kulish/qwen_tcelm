@@ -1951,3 +1951,24 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
 - **Disk:** `tcelm-fs` 220 GiB free of 412; Spark 727 GiB free. Bm's six rolling checkpoints (≈ 37 GiB) stay on the
   VM until the owner decides.
 - **Report:** `reports/planner_report_2026-12-10_Bm_s0.md`.
+
+### D-095 H100 restart: jobs 4 and 7 and Bm's undertrained bpb done; X-d0 resumed with Prelude's fix (2026-12-10 11:30; owner)
+- **Owner's yes** in the tcelm chat ("Yes, restart then"). Started 11:03.
+- **Prelude fix:** bundle 2f5a5d1..5d137d7 checked (sha256 2ccc0b28…f1f2f1) and checked out in
+  /mnt/tcelm/prelude9b_tests.
+- **Code:** /mnt/tcelm/code_post moved to 0488af5 from a bundle of committed refs.
+- **Queue:** the file was replaced while the service was stopped (staged .new + mv). Three swe @cmd entries run before
+  `xd0_check_c`; a failure in one leaves `swe_bm.FAILED_<name>` and the queue goes on.
+- **Markers:** the halt markers and the first check_c attempt were renamed `*.halt1_20261210`, not deleted.
+- **Watchdog:** restarted; it now runs `xd0_fetch.sh` after the final fetch, before stopping the VM.
+- **Job 7** (bits under perturbation, 12 min). Old spelling costs every B-family arm 0.006–0.009 more bits per byte
+  than A, Bm included (A's SD 0.0006). Under OCR 3%, B128 and Bm pay about +0.011 extra; B64 pays nothing extra.
+  Split compounds cost the B family less than A. The CPU damage metric does not predict the bit cost
+  (`reports/swe/tok_robustness.md` §4).
+- **Job 4** (per-token losses, 10 min). In 10 of A's 12 shared spike batches, one `swedish_pd` piece of 141k–230k
+  tokens, at a mean NLL of 4.6 nats against 2.94 in the controls, holds 19–35% of the batch's loss. The excess is
+  spread over the piece, not in a few tokens (`reports/swe/spike_sources.md` §6).
+- **Bm's undertrained bpb** (2.5 min). Tokens seen fewer than 1,000 times carry under 1% of the bytes, and the B
+  family models them better than A. Bm's gap to B128 comes from the ≥ 1,000 band (planner report §4.7).
+- **GPU-h, swe:** ≈ 11.0 of 13 (+0.45 at this restart).
+- **X-d0:** resumed at check_c at 11:29.

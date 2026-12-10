@@ -1,7 +1,7 @@
 # Tokenizer robustness to small input corruptions (the planner's addendum 2026-12-09 evening §2; CPU, descriptive)
 
 **Script:** `scripts/swe_tok_robustness.py`; numbers in `reports/swe/tok_robustness.json`. Job 7 (robustness in bits,
-on the H100) is pending; see §4.
+on the H100, 2026-12-10): `reports/swe/robust_bpb.json`; see §4.
 
 **Setup:**
 - **Tokenizers:** A_128k, B_128k, B_64k, Bm_128k and Bm_64k, through the pinned swellm 0.2.0 (B-family encoders
@@ -105,7 +105,32 @@ Docval Δbpb against mean A (A's SD in parentheses):
 - §3's analysis across all 15 subsets: `reports/swe/tokenizer_metric_validation.md`. With three arms, the robustness
   metrics can't be told apart from the arm itself.
 
-**Job 7, bits under perturbation (H100):** not run yet. On 2026-12-10 it ran out of GPU memory after 36 s: a whole
-16-window chunk's float32 log-softmax at a 128k vocabulary needs 31 GiB. Fixed in `scripts/swe_robust_bpb.py` (one
-window at a time, 4 per forward; the numbers are unchanged by construction). It reruns at the next H100 session,
-≈ 0.3 GPU-h within the swe cap.
+**Job 7, bits under perturbation (H100, 2026-12-10; `scripts/swe_robust_bpb.py`, `reports/swe/robust_bpb.json`):**
+- **Setup:** 1,000 `val_sv` documents, clean and under three perturbations: OCR 3%, old spelling, and särskrivning
+  (20% of compounds split).
+- **Readout:** Δbpb = perturbed − clean per model. A's three seeds give the band. It took 0.2 GPU-h (12 min), after the
+  out-of-memory fix (one window per log-softmax; the first try on 2026-12-10 ran out of memory after 36 s).
+
+| Δbpb (perturbed − clean) | A mean (SD) | B128 | B64 | Bm128 |
+|---|---|---|---|---|
+| clean bpb (not a Δ) | 1.0198 (0.0020) | 1.0178 | 1.0181 | 1.0213 |
+| OCR 3% | 0.4866 (0.0030) | **0.4985** (+0.0119, 3.9 SD) | 0.4877 (+0.0012) | **0.4974** (+0.0108, 3.6 SD) |
+| old spelling | 0.0972 (0.0006) | **0.1060** (+0.0088) | **0.1028** (+0.0056) | **0.1039** (+0.0067) |
+| särskrivning | 0.1062 (0.0011) | **0.1016** (−0.0046, −4.2 SD) | 0.1049 (−0.0013) | 0.1039 (−0.0023) |
+
+(In parentheses: the arm − A's mean, and that difference in A's SDs. The B-family arms have one seed each.)
+
+- **Old spelling costs every B-family arm 0.006–0.009 more bits per byte than A, Bm included.** A's SD there is small
+  (0.0006), so all three are far outside A's band.
+- **The CPU damage metric (§2) does not predict the bit cost:**
+  - Under OCR, B64 has B128's damage (0.287 against 0.289) and pays no extra bits. Bm has a third of the damage
+    (0.105) and pays as much as B128.
+  - Under old spelling, Bm's damage is A-like (0.051 against A's 0.017; B128's is 0.245), yet its extra cost sits
+    between B64's and B128's.
+- **Token cost doesn't predict it either:** Bm's OCR token cost is the highest of the four (1.158), B64's is 1.115.
+- **Särskrivning goes the other way:** splitting compounds costs the B-family arms fewer bits than A. B128 has the
+  largest damage there (0.304) and the smallest cost.
+- **Old spelling is not a stand-in for real Old Swedish:**
+  - The synthetic perturbation ranks the arms B128 > Bm > B64 by extra cost.
+  - Real `val_sv_old` ranks them Bm (+0.0065) > B128 (+0.0020) > B64 (−0.0017).
+  - B64 pays for synthetic old spelling and gains on the real texts.

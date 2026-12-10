@@ -171,10 +171,38 @@ Queued after Bm s0 (`runs/_queues/swe_post.list`, `scripts/swe_spike_token_losse
   summed NLL.
 - **What it can and cannot show:** a model trained past the spike cannot reproduce the spike. It can show whether the
   `swedish_pd` pieces carry an outsized share of the batch's loss.
-- **Result:** not run yet. On 2026-12-10 it ran out of GPU memory after 20 s: a whole 16-window chunk's float32
-  log-softmax at a 128k vocabulary needs 31 GiB. Fixed in `scripts/swe_spike_token_losses.py` (one window at a time,
-  4 per forward; the numbers are unchanged by construction). It reruns at the next H100 session, ≈ 0.2 GPU-h within
-  the swe cap.
+- **Run:** H100, 2026-12-10, 10 min (0.16 GPU-h), after the out-of-memory fix (one window per log-softmax; the first
+  try ran out of memory after 20 s). Readout: `scripts/swe_spike_losses_readout.py` -> `reports/swe/spike_token_losses.json`.
+- **Coverage:** 12 spike batches and 23 control batches (b ± 2; one neighbour of 1876 spiked, so it is left out).
+
+| | spike (12) | control (23) |
+|---|---|---|
+| mean NLL of the batch (A s0 decayed, nats) | 3.30 | 2.94 |
+| top document's share of the batch's summed NLL | 0.25 | 0.10 |
+| batches whose top document is `swedish_pd` | **10** | 1 |
+| batches with a `swedish_pd` piece ≥ 100k tokens | **10** | 1 |
+| share of the summed NLL in the worst 1% of tokens | 0.041 | 0.045 |
+
+- **Result: in 10 of the 12 spike batches, one long `swedish_pd` piece carries a fifth to a third of the batch's loss.**
+  - The piece is 141k–230k tokens, 13–22% of the batch.
+  - Its mean NLL is 3.7–5.5 nats (mean 4.6), against 2.9 for a control batch. The decayed model still finds these
+    books hard.
+  - Its share of the batch's summed NLL is 0.19–0.35.
+  - The other two spike batches are led by a `dynaword` piece (172k tokens, 5.1 nats) and an `ncc_dan` piece
+    (223k, 3.8).
+- **The excess is spread over the piece, not concentrated in a few tokens.** The worst 1% of tokens hold the same
+  share of the loss in spike and control batches (0.041 against 0.045). Documents with a mean NLL above 6 nats are no
+  more common in spike batches: one there, six in the controls (which are twice as many batches).
+- **Size alone is not enough.**
+  - Control 1225 also holds a 233k-token `swedish_pd` piece and did not spike. Its mean NLL is 3.55, below 8 of the
+    10 spike pieces.
+  - Control 548 holds a 238k-token `gutenberg_sv` piece at 3.72 nats.
+  - So the spike batches pair a long piece with a high per-token loss.
+- **Limit:** the model has trained past the spikes, so these are today's losses on the same text, not the losses at the
+  spike step. The ranking of documents is what carries over.
+- **For the candidate rule (§5):** chunking `swedish_pd` into ≤ 32 kB pieces would make each piece about 7k tokens
+  (A's ≈ 4.7 bytes per Swedish token), under 1% of a batch, against the 13–22% seen here. The rule was not applied; deciding is the
+  owner's.
 
 ## 7. The scored-byte differences between tokenizers (low priority): solved
 
