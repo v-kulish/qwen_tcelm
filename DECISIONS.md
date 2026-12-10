@@ -1901,3 +1901,23 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   `baseline_s0/step_009537` whole. Each stripped checkpoint carries `OPTIM_STRIPPED.json` (it can no longer resume).
   List with sizes: `reports/swe/spark_optim_strip.tsv`.
 - **Spark free disk (`df -BG`):** 557 GiB before, 734 GiB after.
+
+### D-093 X-d0 (Prelude) queued on the H100 behind Bm; shared filesystem 412 GiB (2026-12-10 ~03:45; owner)
+- **Owner (chat):** grew the shared filesystem `tcelm-fs` from 256 to 412 GiB (live; `df` on the VM 412G), then "you
+  can schedule prelude run h100 when it is ready", and "the budget should likely increase to 30h". The yes covers
+  the 18 GB model download onto the VM and ≈ 85 GB of VM disk, as asked. Peer relays were not taken as approvals.
+- **What:** X-d0 of the Prelude 9B study (planner's amendment 2: FuRA fine-tune of `openeurollm/prelude-base`
+  post-anneal, arms A, C, B, LR pilot, evaluations), run for the Prelude session from its pinned bundle (git 2f5a5d1
+  plus data; SHA256SUMS checked on the Spark and on the VM; scripts read before running) in
+  `/mnt/tcelm/prelude9b_tests`. Model at revision 87fcd6ea1c131b38ae795661d49126f910ea5ff8 in `/mnt/tcelm/cache/hf`;
+  weights checked against the hub's sha256 (4 files, 18,189,261,728 bytes). Their estimate: ≈ 21 GPU-h, cap 30.
+- **How:** 17 `@cmd xd0_*` entries appended to `runs/_queues/swe_bm.queue` after Bm's post jobs. Appended in place
+  (`>>`, same inode, nothing above changed): the running loop reads the open file, so a staged replacement would
+  only take effect after a preemption, and with none the queue would end after Bm. Runner `runs/_queues/xd0_step.sh`
+  (gitignored, as the other queue scripts): the step, then the bundle's expected-output check; a preemption exits 75
+  and the step resumes; a step that fails twice writes `swe_bm.HALTED` and `swe_bm.DONE`, so the watchdog stops the
+  VM instead of retrying on the GPU. Pass, retry, halt and preemption paths tested on a scratch copy.
+- **Accounting:** Bm's jobs stay on the swe cap (13 GPU-h); X-d0's GPU-h are counted from its first step
+  (`runs/_queues/xd0.log`). Results go back to the Prelude session without `merged/` and `ckpt.pt`; merged weights and
+  checkpoints stay on the VM (deleting them needs the owner).
+- **Preemptions tonight:** 14 by 03:30 (21:40–03:05), every resume check passing (LR, data position, optimizer).
