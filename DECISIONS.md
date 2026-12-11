@@ -1972,3 +1972,26 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   family models them better than A. Bm's gap to B128 comes from the ≥ 1,000 band (planner report §4.7).
 - **GPU-h, swe:** ≈ 11.0 of 13 (+0.45 at this restart).
 - **X-d0:** resumed at check_c at 11:29.
+
+### D-096 After X-d0 the H100 goes to Prelude's Part C first; X-d0 updates 2–4 applied (2026-12-11 ~01:00 CET; owner)
+- **Owner's answer** in the tcelm chat: "Part C first". After X-d0, the H100 runs Prelude's Part C, Stage 1 (latent
+  plans), before swe_llm's Stage 2.
+  - Cap: 30 H100-h, as the Prelude planner's task (TASK_prelude_2026-12-11_latent_plans_and_turns) states it.
+  - Scope: engineering smokes (≤ 2 GPU-h) first, then C1 and a C2 pilot.
+  - Code: verified bundles only, smoke-tested on the Spark first, as for X-d0.
+  - If the bundle is not ready when X-d0 ends, the watchdog stops the VM as usual. It starts again when Part C is
+    queued.
+- **X-d0 updates from the Prelude session** (each bundle's sha256 checked, its diff read, applied between or during
+  steps that the change does not touch):
+  - **2d7de5f:** arm C's split depth is 27, not 18, by their preregistered rule (X-c's probes came in before arm C
+    trained). check_c reran at d = 27 before armC: passed, params C/A 1.25.
+  - **f6512eb:** evaluate writes, flushes and fsyncs every record, and a resume cuts a partial last line. evalA had
+    lost 17 min of sampling to a preemption.
+  - **2be60d4:** a larger merge check, run before armB (mcl_A, mcl_C) and before evalB (mcl_B). By the Prelude
+    session's request, its failure is logged and does not stop the queue.
+- **X-d0 so far:** checks, pilots (lr 2e-4), armA, mergeA, evalA, eval_base, check_c d = 27, armC, mergeC all passed.
+  armC's dev loss is 1.869 against armA's 1.871; mergeC's loss_rel_diff is 8.3e-4, which passes but is close to 1e-3.
+  - Preemptions: two (13:15 and 16:21 UTC).
+  - GPU-h: ≈ 14 of 30 by evalC.
+- **Copies to the Spark for the Prelude session:** armA and armC ckpt.pt (inert there, since the SVD basis is
+  machine-bound) and armA and armC merged models (≈ 38 GB, sha256 compared). armB's merged model follows.
