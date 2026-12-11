@@ -1995,3 +1995,20 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - GPU-h: ≈ 14 of 30 by evalC.
 - **Copies to the Spark for the Prelude session:** armA and armC ckpt.pt (inert there, since the SVD basis is
   machine-bound) and armA and armC merged models (≈ 38 GB, sha256 compared). armB's merged model follows.
+
+### D-097 X-d0 complete; Part C setup passed; the H100 is stopped until the owner decides Part C's data size (2026-12-11 09:00 CET)
+- **X-d0 complete** (06:51 UTC):
+  - armB (dev loss 1.872, against A 1.871 and C 1.869), mergeB, mcl_B and evalB all passed.
+  - Merge checks on the larger sample (mcl_A / C / B): bits_rel_diff 1.9e-04 / 2.1e-05 / 2.3e-04. mergeC's 8.3e-4 on 4 examples was sample noise.
+  - Three preemptions. The third (evalB) lost no work, thanks to Prelude's flush and resume fix (f6512eb).
+  - ≈ 20.5 of 30 GPU-h.
+  - Final return in the Prelude session's results/xd0_h100.
+  - The three merged models were copied to the Spark, sha256-checked: ≈ 55 GB, Spark 615 GB free.
+  - Merged models and ckpt.pt stay on tcelm-fs. Deleting them needs the owners.
+- **Part C setup** (Prelude bundle e088248; runner runs/_queues/lp_step.sh, the same rules as X-d0):
+  - lp_cores passed: 13.2 GiB of saved cores.
+  - lp_tests passed: C0 tests 0–5.
+  - lp_state passed: the C1 state oracle at the full C1N, 25,000 per language.
+  - ≈ 0.7 H100-h, its own count under the 30 h cap.
+- **Open, the owner's call:** Part C's data size. The registered sizes project to ≈ 36 H100-h, over the cap; halved (C1N 12,500, C2N 5,000) to ≈ 20 h. No c1_* / c2_* step is queued until then.
+- **The final fetch did not cover Part C's logs.** I started the VM for a few minutes to read lp_state's result and copy the small files back, then stopped it. Next time, the before-stop hook should also fetch results/lp without the cores.
