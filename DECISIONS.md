@@ -2012,3 +2012,17 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - ≈ 0.7 H100-h, its own count under the 30 h cap.
 - **Open, the owner's call:** Part C's data size. The registered sizes project to ≈ 36 H100-h, over the cap; halved (C1N 12,500, C2N 5,000) to ≈ 20 h. No c1_* / c2_* step is queued until then.
 - **The final fetch did not cover Part C's logs.** I started the VM for a few minutes to read lp_state's result and copy the small files back, then stopped it. Next time, the before-stop hook should also fetch results/lp without the cores.
+
+### D-098 Part C runs at the registered sizes; its cap is raised to 40 H100-h; C1 is queued (2026-12-11 17:30 CET; owner)
+- **Owner's answer** in the tcelm chat: "Raise cap to 40". Part C Stage 1 keeps the registered sizes (lp_h100.sh
+  defaults, C1N 25,000 and C2N 10,000; ≈ 36 H100-h by the Prelude session's estimate), cap 40 H100-h. 0.7 h is used by
+  the setup.
+- **Queued** (appended to swe_bm.queue, with the service stopped): c1_e5, c1_state, c1_R32, c1_R8, c1_R128, then
+  ev_c1_* for each. The VM was started at 16:24 UTC, and c1_e5 started at 16:29 UTC.
+- **Held:** the C2 pilot (c2_gauss, c2_mix, c2_mix_w0, c2_gauss_w0 and their ev_) waits for FB2. The Prelude session
+  sets it from C1's evaluations (prereg §2: the rate where C1's gain per bit is best). The queue ends after ev_c1_*, so the VM
+  stops and C1's results are fetched while FB2 and gate G0 are read.
+- **Before-stop hook** now fetches results/lp (runs/_queues/lp_fetch.sh, gitignored). It skips cores/ and ckpt.pt and lists
+  anything above 1 GiB instead of copying it. The cores (13.2 GiB) are copied once, sha256-checked, during c1_e5.
+- **Reporting:** the Prelude session gets c1_e5's s/step after its first 100 steps. If the reprojected total exceeds
+  40 h, it reports to the owner before the next run.
