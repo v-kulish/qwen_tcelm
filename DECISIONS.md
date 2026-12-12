@@ -2026,3 +2026,35 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   anything above 1 GiB instead of copying it. The cores (13.2 GiB) are copied once, sha256-checked, during c1_e5.
 - **Reporting:** the Prelude session gets c1_e5's s/step after its first 100 steps. If the reprojected total exceeds
   40 h, it reports to the owner before the next run.
+
+### D-099 Part C, C1 complete; gate G0 fails, so by the prereg Part C stops (no C2); the H100 is stopped (2026-12-12 20:50 CET)
+- **C1 training** (registered sizes, 3125 steps each; Prelude bundle e088248): all five runs passed.
+  - c1_e5: 3.1 h, nll_q 2.096.
+  - c1_state: nll_q 2.062.
+  - c1_R32: kl 34.2 bits for a 32-bit target.
+  - c1_R8: kl 7.8 bits for an 8-bit target.
+  - c1_R128: kl 144 bits for a 128-bit target.
+  - Each posterior run took ≈ 6.4–7.1 h at ≈ 7.4 s/step (≈ 2.1× an oracle run).
+  - In all three rate runs the KL collapsed early, while beta started at 1 with no warm-up. It recovered as the rate Lagrangian lowered beta.
+  - Training nll_q on the same batches: R8, R32 and R128 stayed within ±0.005 of e5. c1_state led by ≈ 0.03–0.04 nats per token.
+- **C1 evaluations** (relative gain in bits per test boundary over the no-plan writer; sv n = 1196, en n = 1209):
+
+  | run | sv gain | en gain | rate (bits, sv / en) | eval time |
+  |---|---|---|---|---|
+  | e5 oracle | 1.76% | 1.07% | – | 5.8 min |
+  | state oracle | 6.05% | 4.26% | – | 5.75 min |
+  | R8 | 0.29% | 0.12% | 7.9 / 6.8 | ≈ 15 min |
+  | R32 | 1.70% | 1.14% | 29.2 / 32.4 | 14.9 min |
+  | R128 | 3.22% | 2.14% | 130 / 136 | 14.8 min |
+
+  The IWAE bounds with the standard prior are below no-plan for R32 (−5.6% sv / −3.7% en at k = 64).
+- **Gate G0** (Prelude's reading; prereg: the best learned posterior at ≤ 128 bits must gain ≥ 6% sv or ≥ 3% en) **fails**. The best is R128 at 3.22% / 2.14%. By the prereg, Part C stops after C1: no FB2, no C2 pilot, unless the owner decides otherwise in this chat.
+- **Preemptions:** five, at 22:03, 23:49, 00:03, 01:16 and 01:39 UTC. All resumed from the last 100-step checkpoint, ≈ 4 min down each.
+- **GPU-h:** Part C ≈ 27.9 H100-h of the 40 cap (0.7 setup + 27.2 h VM time, 2026-12-11 16:21 → 2026-12-12 19:48 UTC).
+- **Copies on the Spark** (the Prelude session's results/lp_h100): the cores (sha256 49d459db…), c1_e5's ckpt.pt (sha256 38847ddc…), and every run's log, meta, eval records and eval_report.json.
+  - On tcelm-fs: the cores, the five runs' ckpt.pt (≈ 0.9 GB each) and the state files. Deleting them needs the owner.
+- **VM:** the queue ended after ev_c1_R128. The before-stop hook fetched results/lp, and the watchdog stopped the VM at 19:48 UTC and exited.
+- **Next:** swe Stage 2 on the H100 still needs the owner's word. These owner decisions also stay open:
+  - Bm s1 or a write-up;
+  - Bm's rolling checkpoints;
+  - X-d0's and Part C's files on tcelm-fs.
