@@ -489,11 +489,11 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   was removed. `sync-code` now excludes `analysis_cache/`, `exports/`, `*.pt` and `*.npy`.
 
 ### D-039 Non-expiring CLI auth for the watchdog: service account `cl-tcelm-a` (2026-12-03 01:15)
-- The owner created the service account `cl-tcelm-a` (`serviceaccount-e00wz3sy7yvekbjb4p`, tenant group
+- The owner created the service account `cl-tcelm-a` (id redacted, tenant group
   **editors**). That is the smallest default group that can start and stop VMs; it is tenant-wide, which is acceptable
   for a key that stays on the Spark.
 - **Key and profile:** an authorized key generated on the Spark (`~/.nebius/tcelm-sa-key.json`, mode 600; the private
-  key never left the machine) and a CLI profile `tcelm-sa`. The owner's federated profile `vadimk` stays the default.
+  key never left the machine) and a CLI profile `tcelm-sa`. The owner's personal federated profile stays the default.
 - The P6 watchdog (with its final-fetch hook) and the progress view run with `NEB_PROFILE=tcelm-sa` (`lib.sh` adds
   `--profile`). The ~12 h browser-login expiry no longer affects preemption restarts. Verified: the profile reads
   `tcelm-a` as RUNNING. Start/stop rights come from the editors group and are not exercised until a preemption.
@@ -1005,12 +1005,12 @@ and what was tried first. Numbers come from `reports/test_results.jsonl`, `repor
   sets), never with the HF-path numbers.
 
 ### D-060 Service-account profile is the kit's default CLI profile (owner, 2026-12-04 23:25)
-- **Trigger:** the owner's federated login (`vadimk`, the CLI default) expired at ≈ 21:50, and ad-hoc kit calls from
+- **Trigger:** the owner's federated login (their personal profile, the CLI default) expired at ≈ 21:50, and ad-hoc kit calls from
   the agent session (`prep.sh sync-code`, `gpu_vm.sh set-queue`) hung in `wait_ssh` on the VM state query.
 - The E2 watchdog and the VM-stop alert were not affected: both already export `NEB_PROFILE=tcelm-sa` (D-039).
 - **Decision (owner):** `cloud/nebius/config.env` (not in git) now sets `NEB_PROFILE="${NEB_PROFILE:-tcelm-sa}"`, so
   every kit call uses the service account `cl-tcelm-a` (non-expiring key; tenant editors group) unless a call sets
-  `NEB_PROFILE=vadimk`.
+  `NEB_PROFILE=<personal profile>`.
 - **Verified:** `vm_state` and `gpu_vm.sh status` read `tcelm-a` as RUNNING through the default config.
 - **Same evening:**
   - The code sync ran over SSH with the cached IP.
@@ -2058,3 +2058,30 @@ Source: the planning agent's answers of 2026-12-06 pm (owner decisions).
   - Bm s1 or a write-up;
   - Bm's rolling checkpoints;
   - X-d0's and Part C's files on tcelm-fs.
+
+### D-100 Part C ended; the repository cleaned for publication; interim results (2026-12-15; owner)
+- **Owner, in the tcelm chat:** "end part c". This confirms D-099: Part C stops after C1, with no FB2 and no C2. The
+  H100 is stopped and nothing is queued. Part C's files on `tcelm-fs` stay until the owner decides on deletion.
+- **Repository cleanup** (owner: gitignore what is too large for GitHub, and anything with local paths or other
+  sensitive information):
+  - **Size:** no tracked file is larger than 14 MB, and all tracked files together are 86 MB, so nothing large had to
+    come out. `.gitignore` adds checkpoint, archive and columnar-data patterns as a guard.
+  - **Local paths:** 113 tracked files named the Spark's home directory or its hostname, mostly provenance fields in
+    result JSONs (`input`, `tokenizer`, `swellm_src`, `hostname`). They were rewritten: the home directory became `~`,
+    the hostname became `spark`, and in the systemd units the home directory became `%h`. No result value changed,
+    every JSON still parses, and no tracked file records the sha256 of a rewritten file. The installed units in
+    `~/.config/systemd/user/` are copies and were not touched.
+  - **Identifiers:** this log's service-account id and the owner's personal CLI profile name are redacted (D-039,
+    D-060). No secrets were found: no keys, tokens, passwords or e-mail addresses. Every commit's author is
+    `tcelm <tcelm@localhost>`.
+  - **Untracked:**
+    - `configs/queues/spark.queue` (Spark queue lines with local paths) is now gitignored. The file itself was not
+      changed, and the Spark queue service still reads it.
+    - `gemini_report.md` (the external audit behind D-085) stays local and is gitignored.
+  - **Added:** the throughput-probe records `reports/swe/runs/swe_tput_b{64,128}_0p5b/`, like the A probes already in
+    git.
+  - **History:** the commits already on GitHub still contain the old strings. Removing them would mean rewriting
+    history and force-pushing every branch and tag. That would change every commit hash this log cites and that the VM
+    and the Prelude bundles were checked against, so it is the owner's call.
+- **Interim results:** `INTERIM_RESULTS.md` (new) collects the TCELM, swe_llm and Prelude-hosted results, with sources.
+  `README.md` now opens with a short summary of the analyses and results and an updated status.

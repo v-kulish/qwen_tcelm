@@ -9,7 +9,7 @@
    "val_docs": 13574,
    "dtype": "uint32",
    "provenance": {
-    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/A_128k",
+    "tokenizer": "~/swe_llm/frozen/tokenizers/A_128k",
     "kind": "A",
     "case_markers": false,
     "vocab_size": 128000,
@@ -19,7 +19,7 @@
      "tokenizer.json": "d7171a97fbf20f1b",
      "tokenizer_config.json": "3701cf839ed953d5"
     },
-    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_src": "~/swe_llm/src",
     "swellm_commit": "swe-data-v1"
    },
    "docval": {
@@ -48,7 +48,7 @@
    "val_docs": 13574,
    "dtype": "uint16",
    "provenance": {
-    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/A_64k",
+    "tokenizer": "~/swe_llm/frozen/tokenizers/A_64k",
     "kind": "A",
     "case_markers": false,
     "vocab_size": 64000,
@@ -58,7 +58,7 @@
      "tokenizer.json": "9742776f5e80ee7e",
      "tokenizer_config.json": "3701cf839ed953d5"
     },
-    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_src": "~/swe_llm/src",
     "swellm_commit": "swe-data-v1"
    },
    "docval": {
@@ -87,7 +87,7 @@
    "val_docs": 13574,
    "dtype": "uint32",
    "provenance": {
-    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/Acap_128k",
+    "tokenizer": "~/swe_llm/frozen/tokenizers/Acap_128k",
     "kind": "A-cap",
     "case_markers": true,
     "vocab_size": 128000,
@@ -98,7 +98,7 @@
      "tokenizer.json": "5b41836e17dc2d65",
      "tokenizer_config.json": "3701cf839ed953d5"
     },
-    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_src": "~/swe_llm/src",
     "swellm_commit": "swe-data-v1"
    },
    "docval": {
@@ -127,7 +127,7 @@
    "val_docs": 13574,
    "dtype": "uint32",
    "provenance": {
-    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/B_128k",
+    "tokenizer": "~/swe_llm/frozen/tokenizers/B_128k",
     "kind": "B",
     "case_markers": false,
     "vocab_size": 128000,
@@ -138,7 +138,7 @@
      "tokb_state.json": "eb3d16aa93a0779e",
      "tokenizer.json": "44c3097d2169bcf9"
     },
-    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_src": "~/swe_llm/src",
     "swellm_commit": "swe-data-v1"
    },
    "docval": {
@@ -167,7 +167,7 @@
    "val_docs": 13574,
    "dtype": "uint16",
    "provenance": {
-    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/B_64k",
+    "tokenizer": "~/swe_llm/frozen/tokenizers/B_64k",
     "kind": "B",
     "case_markers": false,
     "vocab_size": 64000,
@@ -178,7 +178,7 @@
      "tokb_state.json": "110d34739e690322",
      "tokenizer.json": "f709b8083c0799bc"
     },
-    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_src": "~/swe_llm/src",
     "swellm_commit": "swe-data-v1"
    },
    "docval": {
@@ -207,7 +207,7 @@
    "val_docs": 13574,
    "dtype": "uint32",
    "provenance": {
-    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/Bcap_128k",
+    "tokenizer": "~/swe_llm/frozen/tokenizers/Bcap_128k",
     "kind": "B",
     "case_markers": true,
     "vocab_size": 128000,
@@ -218,7 +218,7 @@
      "tokb_state.json": "6ff6d96f83be3d31",
      "tokenizer.json": "76db8e17e303c22e"
     },
-    "swellm_src": "/home/dianegative/swe_llm/src",
+    "swellm_src": "~/swe_llm/src",
     "swellm_commit": "swe-data-v1"
    },
    "docval": {

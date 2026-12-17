@@ -1,6 +1,6 @@
 {
  "check": "S2 (HS-13) mimetic attention init, step 0",
- "config": "/home/dianegative/qwen_tcelm/configs/train/headstart/s2_mimetic.yaml",
+ "config": "~/qwen_tcelm/configs/train/headstart/s2_mimetic.yaml",
  "tiny": false,
  "device": "NVIDIA GB10",
  "amp_bf16": true,

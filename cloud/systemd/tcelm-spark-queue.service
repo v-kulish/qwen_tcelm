@@ -2,10 +2,10 @@
 Description=tcelm Spark GPU job queue (one job at a time under memguard)
 
 [Service]
-WorkingDirectory=/home/dianegative/qwen_tcelm
-ExecStart=/home/dianegative/qwen_tcelm/scripts/spark_queue.sh
-StandardOutput=append:/home/dianegative/qwen_tcelm/runs/_spark_queue.log
-StandardError=append:/home/dianegative/qwen_tcelm/runs/_spark_queue.log
+WorkingDirectory=%h/qwen_tcelm
+ExecStart=%h/qwen_tcelm/scripts/spark_queue.sh
+StandardOutput=append:%h/qwen_tcelm/runs/_spark_queue.log
+StandardError=append:%h/qwen_tcelm/runs/_spark_queue.log
 Restart=on-failure
 RestartSec=30
 OOMScoreAdjust=100

@@ -130,7 +130,7 @@
       ],
       "device_count": 1
     },
-    "hostname": "spark-e63b",
+    "hostname": "spark",
     "driver": "580.173.02",
     "torch_build": {
       "version": "2.14.0+cu130",
@@ -138,7 +138,7 @@
       "cuda": "13.0"
     },
     "argv": [
-      "/home/dianegative/qwen_tcelm/src/tcelm/eval/run.py",
+      "~/qwen_tcelm/src/tcelm/eval/run.py",
       "bench-internal",
       "--model",
       "runs/baseline_s1_d2p5B/exports/final_2.49981B_decayed_step002384",

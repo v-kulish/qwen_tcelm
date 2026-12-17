@@ -1,7 +1,7 @@
 {
  "summary": {
   "swe A s0 d": {
-   "input": "/home/dianegative/qwen_tcelm/runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364",
+   "input": "~/qwen_tcelm/runs/swe_A128_s0_d25/exports/final_2.47883B_decayed_step002364",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.455320045864318,
@@ -79,7 +79,7 @@
    }
   },
   "swe A s1 d": {
-   "input": "/home/dianegative/qwen_tcelm/runs/swe_A128_s1_d25/exports/final_2.47883B_decayed_step002364",
+   "input": "~/qwen_tcelm/runs/swe_A128_s1_d25/exports/final_2.47883B_decayed_step002364",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.4728310955414257,
@@ -157,7 +157,7 @@
    }
   },
   "swe A s2 d": {
-   "input": "/home/dianegative/qwen_tcelm/runs/swe_A128_s2_d25/exports/final_2.47883B_decayed_step002364",
+   "input": "~/qwen_tcelm/runs/swe_A128_s2_d25/exports/final_2.47883B_decayed_step002364",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.475651231787838,
@@ -235,7 +235,7 @@
    }
   },
   "swe B128 s0 d": {
-   "input": "/home/dianegative/qwen_tcelm/runs/swe_B128_s0_d25/exports/final_2.75146B_decayed_step002624",
+   "input": "~/qwen_tcelm/runs/swe_B128_s0_d25/exports/final_2.75146B_decayed_step002624",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.4434216042304824,
@@ -313,7 +313,7 @@
    }
   },
   "swe B64 s0 d": {
-   "input": "/home/dianegative/qwen_tcelm/runs/swe_B64_s0_d25/exports/final_2.85632B_decayed_step002724",
+   "input": "~/qwen_tcelm/runs/swe_B64_s0_d25/exports/final_2.85632B_decayed_step002724",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.5600268460412963,
@@ -391,7 +391,7 @@
    }
   },
   "swe control d": {
-   "input": "/home/dianegative/qwen_tcelm/runs/swe_A128_s0_ec_d/exports/final_2.75146B_decayed_step002624",
+   "input": "~/qwen_tcelm/runs/swe_A128_s0_ec_d/exports/final_2.75146B_decayed_step002624",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.45762365469597,
@@ -469,7 +469,7 @@
    }
   },
   "swe Bm s0 d": {
-   "input": "/home/dianegative/qwen_tcelm/runs/swe_Bm128_s0_d25/exports/final_2.5061B_decayed_step002390",
+   "input": "~/qwen_tcelm/runs/swe_Bm128_s0_d25/exports/final_2.5061B_decayed_step002390",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.5383319944386518,
@@ -547,7 +547,7 @@
    }
   },
   "swe A s0 trunk": {
-   "input": "/home/dianegative/qwen_tcelm/runs/_weight_audit/exports/swe_A128_s0/step_001891",
+   "input": "~/qwen_tcelm/runs/_weight_audit/exports/swe_A128_s0/step_001891",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.439060588565047,
@@ -625,7 +625,7 @@
    }
   },
   "swe A s1 trunk": {
-   "input": "/home/dianegative/qwen_tcelm/runs/_weight_audit/exports/swe_A128_s1/step_001891",
+   "input": "~/qwen_tcelm/runs/_weight_audit/exports/swe_A128_s1/step_001891",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.5023505846213565,
@@ -703,7 +703,7 @@
    }
   },
   "swe A s2 trunk": {
-   "input": "/home/dianegative/qwen_tcelm/runs/_weight_audit/exports/swe_A128_s2/step_001891",
+   "input": "~/qwen_tcelm/runs/_weight_audit/exports/swe_A128_s2/step_001891",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.469482756444104,
@@ -781,7 +781,7 @@
    }
   },
   "swe B128 s0 trunk": {
-   "input": "/home/dianegative/qwen_tcelm/runs/_weight_audit/exports/swe_B128_s0/step_002099",
+   "input": "~/qwen_tcelm/runs/_weight_audit/exports/swe_B128_s0/step_002099",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.4209137314214217,
@@ -859,7 +859,7 @@
    }
   },
   "swe B64 s0 trunk": {
-   "input": "/home/dianegative/qwen_tcelm/runs/_weight_audit/exports/swe_B64_s0/step_002179",
+   "input": "~/qwen_tcelm/runs/_weight_audit/exports/swe_B64_s0/step_002179",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.521658298442781,
@@ -937,7 +937,7 @@
    }
   },
   "swe Bm s0 trunk": {
-   "input": "/home/dianegative/qwen_tcelm/runs/_weight_audit/exports/swe_Bm128_s0/step_001912",
+   "input": "~/qwen_tcelm/runs/_weight_audit/exports/swe_Bm128_s0/step_001912",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.526036387460106,
@@ -1015,7 +1015,7 @@
    }
   },
   "TCELM s0 d2.5B": {
-   "input": "/home/dianegative/qwen_tcelm/runs/baseline_s0_d2p5B/exports/final_2.49981B_decayed_step002384",
+   "input": "~/qwen_tcelm/runs/baseline_s0_d2p5B/exports/final_2.49981B_decayed_step002384",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.690590542125254,
@@ -1093,7 +1093,7 @@
    }
   },
   "TCELM s1 d2.5B": {
-   "input": "/home/dianegative/qwen_tcelm/runs/baseline_s1_d2p5B/exports/final_2.49981B_decayed_step002384",
+   "input": "~/qwen_tcelm/runs/baseline_s1_d2p5B/exports/final_2.49981B_decayed_step002384",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.6700787866109765,
@@ -1171,7 +1171,7 @@
    }
   },
   "TCELM s2 d2.5B": {
-   "input": "/home/dianegative/qwen_tcelm/runs/baseline_s2_d2p5B/exports/final_2.49981B_decayed_step002384",
+   "input": "~/qwen_tcelm/runs/baseline_s2_d2p5B/exports/final_2.49981B_decayed_step002384",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.5846209229047745,
@@ -1249,7 +1249,7 @@
    }
   },
   "TCELM s3 d2.5B": {
-   "input": "/home/dianegative/qwen_tcelm/runs/baseline_s3_d2p5B/exports/final_2.49981B_decayed_step002384",
+   "input": "~/qwen_tcelm/runs/baseline_s3_d2p5B/exports/final_2.49981B_decayed_step002384",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.6884453402674353,
@@ -1327,7 +1327,7 @@
    }
   },
   "TCELM s4 d2.5B": {
-   "input": "/home/dianegative/qwen_tcelm/runs/baseline_s4_d2p5B/exports/final_2.49981B_decayed_step002384",
+   "input": "~/qwen_tcelm/runs/baseline_s4_d2p5B/exports/final_2.49981B_decayed_step002384",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.650022959776626,
@@ -1405,7 +1405,7 @@
    }
   },
   "TCELM s0 trunk 2B": {
-   "input": "/home/dianegative/qwen_tcelm/runs/baseline_s0/exports/2B_stable_step001907",
+   "input": "~/qwen_tcelm/runs/baseline_s0/exports/2B_stable_step001907",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.7154024283966813,
@@ -1483,7 +1483,7 @@
    }
   },
   "TCELM s0 trunk 8B": {
-   "input": "/home/dianegative/qwen_tcelm/runs/baseline_s0/exports/8B_stable_step007629",
+   "input": "~/qwen_tcelm/runs/baseline_s0/exports/8B_stable_step007629",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.9442810682443468,
@@ -1561,7 +1561,7 @@
    }
   },
   "TCELM s0 d10B": {
-   "input": "/home/dianegative/qwen_tcelm/runs/baseline_s0/exports/10B_decayed_step009537",
+   "input": "~/qwen_tcelm/runs/baseline_s0/exports/10B_decayed_step009537",
    "weightwatcher": "0.7.7",
    "matrices": 176,
    "alpha_median": 3.894616844136453,

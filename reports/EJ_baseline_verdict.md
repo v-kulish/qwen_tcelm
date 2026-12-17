@@ -400,7 +400,7 @@ Nonlinear curl was not tested. The values do not change from 2.5B to 10B tokens 
   - Markov at k = 4 and 16;
   - the top-5 |λ|;
   - raw ρ(A₁).
-- **Provenance block of each file** (`provenance.git`; Spark `spark-e63b`, GB10). It records the file's last write;
+- **Provenance block of each file** (`provenance.git`; Spark `spark`, GB10). It records the file's last write;
   the same file also holds X1 and X2.
 
   | Model | Commit |

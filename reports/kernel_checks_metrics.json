@@ -10315,7 +10315,7 @@
     ],
     "device_count": 1
    },
-   "hostname": "spark-e63b",
+   "hostname": "spark",
    "driver": "580.173.02",
    "torch_build": {
     "version": "2.14.0+cu130",
@@ -10598,7 +10598,7 @@
     ],
     "device_count": 1
    },
-   "hostname": "spark-e63b",
+   "hostname": "spark",
    "driver": "580.173.02",
    "torch_build": {
     "version": "2.14.0+cu130",
@@ -20080,7 +20080,7 @@
       ],
       "device_count": 1
      },
-     "hostname": "spark-e63b",
+     "hostname": "spark",
      "driver": "580.173.02",
      "torch_build": {
       "version": "2.14.0+cu130",
@@ -20529,7 +20529,7 @@
       ],
       "device_count": 1
      },
-     "hostname": "spark-e63b",
+     "hostname": "spark",
      "driver": "580.173.02",
      "torch_build": {
       "version": "2.14.0+cu130",
@@ -20978,7 +20978,7 @@
       ],
       "device_count": 1
      },
-     "hostname": "spark-e63b",
+     "hostname": "spark",
      "driver": "580.173.02",
      "torch_build": {
       "version": "2.14.0+cu130",
@@ -21427,7 +21427,7 @@
       ],
       "device_count": 1
      },
-     "hostname": "spark-e63b",
+     "hostname": "spark",
      "driver": "580.173.02",
      "torch_build": {
       "version": "2.14.0+cu130",
@@ -21876,7 +21876,7 @@
       ],
       "device_count": 1
      },
-     "hostname": "spark-e63b",
+     "hostname": "spark",
      "driver": "580.173.02",
      "torch_build": {
       "version": "2.14.0+cu130",
@@ -22325,7 +22325,7 @@
       ],
       "device_count": 1
      },
-     "hostname": "spark-e63b",
+     "hostname": "spark",
      "driver": "580.173.02",
      "torch_build": {
       "version": "2.14.0+cu130",
@@ -22774,7 +22774,7 @@
       ],
       "device_count": 1
      },
-     "hostname": "spark-e63b",
+     "hostname": "spark",
      "driver": "580.173.02",
      "torch_build": {
       "version": "2.14.0+cu130",
@@ -23223,7 +23223,7 @@
       ],
       "device_count": 1
      },
-     "hostname": "spark-e63b",
+     "hostname": "spark",
      "driver": "580.173.02",
      "torch_build": {
       "version": "2.14.0+cu130",
@@ -23672,7 +23672,7 @@
       ],
       "device_count": 1
      },
-     "hostname": "spark-e63b",
+     "hostname": "spark",
      "driver": "580.173.02",
      "torch_build": {
       "version": "2.14.0+cu130",

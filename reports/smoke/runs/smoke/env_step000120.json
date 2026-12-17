@@ -49,14 +49,14 @@
   },
   "peak_bf16_flops_total": 82000000000000.0,
   "argv": [
-    "/home/dianegative/qwen_tcelm/src/tcelm/train/trainer.py",
+    "~/qwen_tcelm/src/tcelm/train/trainer.py",
     "--config",
     "configs/train/smoke.yaml",
     "run.resume=runs/smoke/checkpoints/step_000120",
     "data.micro_batch_seqs=4"
   ],
   "resume_from": "runs/smoke/checkpoints/step_000120",
-  "hostname": "spark-e63b",
+  "hostname": "spark",
   "start_step": 120,
   "end_step": 286,
   "decay_start": 229,

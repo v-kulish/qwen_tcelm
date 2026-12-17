@@ -1,6 +1,6 @@
 {
  "date": "2026-12-09T18:38:10",
- "host": "spark-e63b",
+ "host": "spark",
  "results": [
   {
    "tokenizer": "Bm_128k",
@@ -11,7 +11,7 @@
    "first_mismatch_token": null,
    "encoder": "TokBm",
    "provenance": {
-    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/Bm_128k",
+    "tokenizer": "~/swe_llm/frozen/tokenizers/Bm_128k",
     "kind": "Bm",
     "case_markers": false,
     "vocab_size": 128000,
@@ -22,7 +22,7 @@
      "tokbm_state.json": "73c4fca216dcccdd",
      "tokenizer.json": "9ddabb285050d4ce"
     },
-    "swellm_src": "/home/dianegative/qwen_tcelm/data/swellm_src/561d6b4/src",
+    "swellm_src": "~/qwen_tcelm/data/swellm_src/561d6b4/src",
     "swellm_commit": "561d6b4"
    },
    "seconds": 35.6
@@ -36,7 +36,7 @@
    "first_mismatch_token": null,
    "encoder": "TokBm",
    "provenance": {
-    "tokenizer": "/home/dianegative/swe_llm/frozen/tokenizers/Bm_64k",
+    "tokenizer": "~/swe_llm/frozen/tokenizers/Bm_64k",
     "kind": "Bm",
     "case_markers": false,
     "vocab_size": 64000,
@@ -47,7 +47,7 @@
      "tokbm_state.json": "9864b995ca2f7f81",
      "tokenizer.json": "cce08dc57cad70b2"
     },
-    "swellm_src": "/home/dianegative/qwen_tcelm/data/swellm_src/561d6b4/src",
+    "swellm_src": "~/qwen_tcelm/data/swellm_src/561d6b4/src",
     "swellm_commit": "561d6b4"
    },
    "seconds": 31.1

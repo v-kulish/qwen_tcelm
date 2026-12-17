@@ -57,3 +57,5 @@ rules for agents are in `../docs/agent_checklist.md`.
 
 The swe_llm models trained in this repository after the TCELM program are recorded on the `swe` branch:
 `reports/swe/`, `reports/handout_2026-12-07_swe.md`, `docs/methods_for_swe_llm.md`, `docs/prereg/swe_stage1.md`.
+
+Interim results across all lines (TCELM, swe_llm, the Prelude runs): `../INTERIM_RESULTS.md`.

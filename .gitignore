@@ -24,3 +24,25 @@ analysis_cache/
 # R1 sealed ground truth (only the manifest hash is committed until scoring) and the blind reader workspace
 r1_truth/
 r1_reader/
+
+# more large artifacts (nothing over GitHub's 50 MB warning belongs in git; results only, no data or weights)
+*.ckpt
+*.gguf
+*.onnx
+*.parquet
+*.arrow
+*.tar
+*.tar.gz
+*.tgz
+*.zst
+
+# machine-local files: local paths, operational queues, credentials
+configs/queues/spark.queue
+.env
+*.env
+*.pem
+*.key
+known_hosts
+
+# third-party write-ups kept locally
+gemini_report.md

@@ -1,27 +1,67 @@
-# TCELM — E0 baseline and E1 geometry audit
+# qwen_tcelm: the TCELM program and the swe_llm tokenizer screens
 
-Training stack for the TCELM research program (`docs/TCELM_Research_Blueprint.pdf`). The current task is
-`docs/TASK_baseline_E1.md`: experiments **E0** (baseline pretraining, gate G0) and **E1** (geometry audit,
-gate G1). E2 and later experiments are out of scope; their extension hooks are in place and disabled.
+This repository holds the training, evaluation and analysis stack for two lines of small language model research. It
+ran on one preemptible H100 (Nebius) and a DGX Spark.
 
-- Model: 476,720,592-parameter dense hybrid decoder, `[GatedDeltaNet ×3, GatedAttention] × 7`, Qwen3.5 layout
-  (weights load into `transformers`' `Qwen3_5ForCausalLM`).
-- Data: SmolLM2 tokenizer; 10.5B tokens of fineweb-edu-dedup (85%) + cosmopedia-v2 (15%); no code.
-- Recipe: AdamW, WSD schedule, 2^20-token batches, 9,537 steps (≈10.0B tokens), decay branches at 2.5B/5B.
+- **TCELM** (`docs/TCELM_Research_Blueprint.pdf`):
+  - a 476.7M-parameter hybrid decoder, `[Gated DeltaNet × 3, gated attention] × 7` in the Qwen3.5 layout (weights load
+    into `transformers`' `Qwen3_5ForCausalLM`);
+  - trained from scratch on 10.5B tokens of FineWeb-Edu-dedup and Cosmopedia-v2 with the SmolLM2 tokenizer;
+  - a five-seed baseline, descriptive analyses of its internal states, and screens of training interventions.
+  - The program is closed at this scale (tag `tcelm-interventions-2026-12`).
+- **swe_llm** (branch `swe`): does a morphology-aware tokenizer give a better Swedish model than byte-level BPE at
+  equal documents? 0.5B models on the `swe-data-v1` release, on the same stack.
+- **Prelude 9B** (a separate project): the H100 queue also ran two of its steps, X-d0 and Part C Stage 1. Their
+  results are summarized here; the project's own repository has the details.
 
-Every non-obvious choice is in [`DECISIONS.md`](DECISIONS.md). Acceptance-test results are appended to
-`reports/test_results.jsonl`.
+Only results are published here. Training data, model weights and per-item benchmark outputs stay local.
+
+## Results so far
+
+The detailed breakdown is in **[`INTERIM_RESULTS.md`](INTERIM_RESULTS.md)**. The final TCELM report is
+[`reports/TCELM_results_2026-12.md`](reports/TCELM_results_2026-12.md), and [`reports/README.md`](reports/README.md)
+indexes every report. Every decision, deviation and incident is logged in [`DECISIONS.md`](DECISIONS.md).
+
+- **TCELM baseline.**
+  - Seeds: 5 to 2.5B tokens, 3 to 5B, 1 to 10B.
+  - Per-document bpb on `val_fwe_clean`: 0.878, 0.841 and 0.813 at 2.5B, 5B and 10B.
+  - The seed SD at 2.5B is 0.00055 bpb, so the noise floor is T = 0.0011.
+- **TCELM interventions: none helped at 2.5B tokens.**
+  - Three future-state auxiliary losses (E2): one negative, two neutral.
+  - A context register: neutral.
+  - Protected slow DeltaNet heads: negative, and not a valid test.
+  - Two initialization head starts: neither qualified.
+  - Two analysis gates failed: contextual displacement (E4) and energy reranking (E7).
+- **TCELM descriptive findings,** replicated in 7 models across two external families:
+  - the late-layer state has a slow document component, but it is a minority of the variance;
+  - lookahead beyond a running mean is one token deep;
+  - Gated DeltaNet memory is limited by overwriting, not by decay.
+- **swe_llm Stage 1.** The morphology-aware tokenizer B_128k is a *candidate* under the registered rule:
+  - −0.0031 bpb (`val`) and −0.0029 (`val_sv`) against three byte-level-BPE A_128k seeds, with thresholds of
+    0.0028 / 0.0031;
+  - one B seed only;
+  - at equal compute A is ahead, because B needs 11% more steps for the same documents.
+- **swe_llm extra screens.** B_64k lies between A and B_128k, and Bm_128k is neutral. Benchmarks show no regression
+  for any arm.
+- **Prelude Part C (latent plans).** Stage 1 (C1) failed its gate G0: the best learned posterior gained 3.2% (sv) and
+  2.1% (en), against the required 6% / 3%. Part C stopped there, as preregistered.
+
+Acceptance-test results are appended to `reports/test_results.jsonl`.
 
 ## Layout
 
 ```
-configs/        data/ model/ train/ (baseline, seeds, sweep/, branches/, smoke)
+configs/        data/ model/ train/ (baseline, seeds, sweep/, branches/, e2/, a_track/, headstart/, swe/, smoke)
 src/tcelm/      model/  (model.py, kernels.py, loss.py)      data/ (download, prepare, loader, verify, tokenizer_checks)
-                train/  (trainer, optim, checkpoint, bench)   eval/ (run.py, export_hf.py)
-                hooks/  (aux.py, targets.py, flops.py: E2+ extension points, disabled)
-scripts/        launch.sh, smoke.sh, t8_real_data.sh, cloud_preflight.sh, sync_data.sh, sync_ckpt.sh, memguard.sh
-tests/          T1–T11 + hooks + DDP
-reports/        systems.md, test_results.jsonl, tokenizer_checks.json, smoke/, bench_*.json
+                train/  (trainer, optim, checkpoint, bench)   eval/ (run.py, export_hf.py, minimal_pairs.py)
+                hooks/  (aux.py, targets.py, flops.py: E2 extension points, off by default)
+                analysis/ e2/ e4/ e7/ (analyses and experiment code), tokenizer.py (swe tokenizers)
+scripts/        launch.sh, smoke.sh, t8_real_data.sh, cloud_preflight.sh, sync_data.sh, sync_ckpt.sh, memguard.sh,
+                compat_check.py (old vs new code on every TCELM config), swe_*.py (swe analyses)
+cloud/          nebius/ (preemptible-VM kit, watchdog), systemd/ (user units)
+docs/           blueprint, task briefs, prereg/ (preregistrations and dated amendments)
+tests/          T1–T11 + hooks + DDP + analysis + swe
+reports/        results and run records (metrics, evals, figures); index in reports/README.md, swe in reports/swe/
 data/           (not in git) raw/ work/ train/ val/ + manifest.json, unigram_counts.npz
 runs/           (not in git) one directory per run: config.resolved.yaml, env_*.json, metrics.jsonl,
                 checkpoints/, exports/
@@ -125,20 +165,15 @@ scripts/launch.sh configs/train/baseline_s1.yaml
 TCELM_REMOTE=s3:bucket/tcelm scripts/sync_ckpt.sh up-run runs/baseline_s1
 ```
 
-## Status (2026-12-02)
+## Status (2026-12-15)
 
-- **P0–P5 done.** Stack and tests (T1–T11, hooks, DDP, preemption, `stop_at_step`) pass; data built (10.5B tokens,
-  stream hash `ff66050c…`); LR sweep done, peak LR 4e-3 (`reports/lr_sweep.md`, D-026). Seed 0 is complete: the
-  10B main run and the 2.5B / 5B decay branches, on one preemptible Nebius H100 (~104k tok/s, MFU 0.35). Final
-  in-training val_fwe 2.792 / 2.671 / 2.579 (D-028, D-029). Records: `reports/baseline_s0/`.
-- **Seed-0 evaluation (Spark):** benchmarks for 2.5B / 5B / 10B and the SmolLM2-135M/360M references; per-document
-  and packed full-size validation (`reports/eval/`, `scripts/eval_e0.sh`). Status report:
-  `reports/status_2026-12-02.md`.
-- **Phase 2** (`docs/TASK_P6_E1.md`):
-  - P6 option C: seeds 1–4 to 2.5B, seeds 1–2 also to 5B, as one queue on `tcelm-a` (`configs/queues/p6.queue`),
-    with H100 evaluation inside the queue (`scripts/eval_h100.sh`).
-  - Then the final E0 report with the noise floor, and the E1 geometry audit on the Spark.
-- **New evaluation set:** `val_fwe_clean` (D-031). Environment frozen in `env/` (D-032).
+- **TCELM:** final. The baseline, the analyses (E1, A1, EJ, X1, E4, E7) and the intervention screens (E2, A-track,
+  head starts) are done. The R1 blind study is parked.
+- **swe_llm:** Stage 1 and the B64 and Bm screens are done. Stage 2, B s1 and Bm s1 (or a closing write-up) wait for
+  the owner.
+- **Prelude:** X-d0 is complete. Part C ended after C1 (G0 failed).
+- **The H100** is stopped, and nothing is queued.
 
-On the DGX Spark the smoke run averaged 9.7k tokens/s (11.0–11.6k with an idle desktop), i.e. ~10.5–12 days per
-10B-token run. Run GPU jobs that are not the trainer or `tcelm.eval.run` under `scripts/memguard.sh` (D-024).
+**Compute:** about 248 H100 GPU-hours in all (`INTERIM_RESULTS.md` §4). The Spark runs evaluations and analyses. Its
+smoke run averaged 9.7k tokens/s, about 10.5–12 days per 10B-token run. Run GPU jobs that are not the trainer or
+`tcelm.eval.run` under `scripts/memguard.sh` (D-024).

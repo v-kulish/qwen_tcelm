@@ -1,7 +1,7 @@
 {
  "vm": "tcelm-a",
  "date": "2026-12-07T10:16:26",
- "source": "/home/dianegative/swe_llm/frozen/bundle",
+ "source": "~/swe_llm/frozen/bundle",
  "tests": [
   {
    "streams": 1,

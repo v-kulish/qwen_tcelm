@@ -1,8 +1,8 @@
 {
  "check": "evalsets",
  "date": "2026-12-09T18:35:12",
- "swellm_root": "/home/dianegative/swe_llm",
- "swellm_src": "/home/dianegative/qwen_tcelm/data/swellm_src/561d6b4/src",
+ "swellm_root": "~/swe_llm",
+ "swellm_src": "~/qwen_tcelm/data/swellm_src/561d6b4/src",
  "tokenizer": "frozen/tokenizers/Bm_64k",
  "sets": {
   "val": {

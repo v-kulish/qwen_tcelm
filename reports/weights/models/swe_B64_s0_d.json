@@ -1,5 +1,5 @@
 {
- "input": "/home/dianegative/qwen_tcelm/runs/swe_B64_s0_d25/exports/final_2.85632B_decayed_step002724",
+ "input": "~/qwen_tcelm/runs/swe_B64_s0_d25/exports/final_2.85632B_decayed_step002724",
  "weightwatcher": "0.7.7",
  "settings": {
   "fit": "WeightWatcher defaults via analyze's parameters: power_law, fix_fingers None, xmin by KS search, pl_package default, randomize True (traps), rescale True, min_evals 50",
