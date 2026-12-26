@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adaptive Compression &amp; Two-Clock Pretraining Blueprint</title>
+<meta name="description" content="Unified engineering blueprint and publication backbone for adaptive boundary compression (INT, causal LZ), corrected two-clock DeltaNet-attention hybrids with continuous/sparse latent bottlenecks, and soft depth-ordered staging.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#ffffff;--band:#f2f5f8;--ink:#141a22;--mute:#566170;--line:#d9dfe7;
+  --E:#f47230;--R:#257de0;--D:#00b894;--C:#7c4dff;
+  --ok:#0aac23;--warn:#d98200;--bad:#dc3c3d;
+  --disp:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;--bg:#12161b;--band:#191e25;--ink:#e9edf2;--mute:#a2acb9;--line:#2c343f;
+    --E:#e76624;--R:#338ced;--D:#00a888;--C:#9b72ff;--warn:#f5a623;--bad:#ef5350;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;--bg:#12161b;--band:#191e25;--ink:#e9edf2;--mute:#a2acb9;--line:#2c343f;
+  --E:#e76624;--R:#338ced;--D:#00a888;--C:#9b72ff;--warn:#f5a623;--bad:#ef5350;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--body);overflow-x:clip}
+h1,h2,h3{font-family:var(--disp);line-height:1.12;margin:0 0 .45em;text-wrap:balance;font-weight:700}
+h1{font-size:clamp(30px,4.5vw,46px);max-width:26ch}
+h2{font-size:clamp(24px,3.1vw,34px);max-width:34ch}
+h3{font-size:20.5px;font-weight:600}
+h4{font:600 12.5px/1.3 var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin:0 0 .35em}
+p,li,dd{max-width:74ch}
+p{margin:0 0 .8em}
+ul,ol{margin:0 0 .8em;padding-left:1.2em}
+li{margin-bottom:.35em}
+a{color:inherit;text-decoration-color:var(--mute);text-underline-offset:3px}
+.band{padding:clamp(28px,4vw,52px) max(4.5vw,16px)}
+.w{max-width:1200px;margin-inline:auto}
+.alt{background:var(--band)}
+.sm{font-size:13.8px;color:var(--mute)}
+.lead{font-size:18px;max-width:72ch}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 38px;margin:14px 0 20px}
+.tx{border-left:2px solid var(--line);padding-left:18px}
+@media(max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}.tx{border-left:0;padding-left:0;border-top:2px solid var(--line);padding-top:12px}}
+body[data-mode=plain] .tx,body[data-mode=plain] .txo,body[data-mode=tech] .pl,body[data-mode=tech] .plo{display:none}
+body[data-mode=plain] .duo,body[data-mode=tech] .duo{grid-template-columns:minmax(0,1fr)}
+body[data-mode=tech] .tx{border-left:0;padding-left:0;border-top:0;padding-top:0}
+a.t{text-decoration:none;border-bottom:1.5px dotted var(--mute);cursor:help}
+a.t:hover{border-bottom-style:solid}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 12.5px/1.3 var(--body);color:var(--mute);letter-spacing:.03em;text-transform:uppercase}
+.scroll{overflow-x:auto}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+code,pre{font-family:var(--mono);font-size:.88em}
+pre{background:var(--band);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;line-height:1.5;margin:0 0 .9em}
+.alt pre{background:var(--bg)}
+figure{margin:14px 0 20px}
+figcaption{font-size:13.8px;color:var(--mute);margin-top:8px;max-width:82ch}
+.fig{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:14px}
+.fig svg{display:block;width:100%;min-width:740px;height:auto}
+svg text{fill:currentColor;font-family:var(--body)}
+.pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600;white-space:nowrap;background:var(--bg)}
+.pill.fatal{border-color:var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--bg))}
+.pill.confound{border-color:var(--warn);color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--bg))}
+.pill.gate{border-color:var(--C);color:var(--C);background:color-mix(in srgb,var(--C) 10%,var(--bg))}
+.pill.ok{border-color:var(--ok);color:var(--ok)}
+.m{display:inline-block;width:.68em;height:.68em;border-radius:50%;border:2px solid var(--ink);margin-right:.4em;vertical-align:-.02em;flex:none}
+.m.sup{background:var(--ink)}
+.m.mix{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}
+.m.neg{border-radius:2px;background:linear-gradient(45deg,transparent 40%,var(--ink) 40% 60%,transparent 60%),linear-gradient(-45deg,transparent 40%,var(--ink) 40% 60%,transparent 60%)}
+.w>h3{margin-top:1.55em}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--R);outline-offset:2px}
+[hidden]{display:none!important}
+.top .k{font-size:14px;color:var(--mute);margin:0 0 10px}
+.take{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:18px 32px;margin-top:26px}
+.take div{border-top:2px solid var(--ink);padding-top:10px}
+.take b{display:block;font:600 18.5px/1.2 var(--disp);margin-bottom:4px}
+.take span{font-size:14.5px;color:var(--mute);line-height:1.45;display:block}
+.nav{position:sticky;top:0;z-index:20;background:var(--bg);border-block:1px solid var(--line);padding:6px max(4.5vw,16px)}
+.nav .w{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}
+.nav .lk{display:flex;gap:2px;overflow-x:auto;flex:1 1 420px}
+.nav a{flex:none;padding:8px 9px;text-decoration:none;font-weight:600;font-size:13.8px;border-radius:6px;min-height:38px;display:inline-flex;align-items:center}
+.nav a:hover{background:var(--band)}
+.seg{display:inline-flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden;flex:none}
+.seg button{border:0;background:var(--bg);padding:7px 11px;font-weight:600;font-size:13.5px;min-height:38px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tbtn{border:1px solid var(--line);background:var(--band);border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600;min-height:38px;cursor:pointer}
+.nav .lab{font-size:12.5px;color:var(--mute);font-weight:600}
+.fE{fill:var(--E)}.fR{fill:var(--R)}.fD{fill:var(--D)}.fC{fill:var(--C)}.fB{fill:var(--bg)}.fM{fill:var(--mute)}
+.sE{stroke:var(--E)}.sR{stroke:var(--R)}.sD{stroke:var(--D)}.sC{stroke:var(--C)}.sM{stroke:var(--mute)}
+.bets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:16px 24px;margin:20px 0 8px}
+.bet{border-top:4px solid var(--ink);padding-top:12px}
+.bet.b1{border-color:var(--mute)}.bet.b2{border-color:var(--R)}.bet.b3{border-color:var(--C)}.bet.b4{border-color:var(--E)}
+.bet h3{margin-bottom:.25em}.bet p{font-size:14.8px;margin-bottom:.5em}
+.callout{background:var(--band);border-left:4px solid var(--bad);padding:13px 16px;margin:14px 0 18px;border-radius:0 6px 6px 0}
+.alt .callout{background:var(--bg)}
+.callout.info{border-left-color:var(--R)}
+.callout.ccomp{border-left-color:var(--C)}
+.callout b{display:block;margin-bottom:3px}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px 36px;border:1px solid var(--line);border-radius:8px;padding:18px 20px;background:var(--bg);margin-top:14px}
+@media(max-width:880px){.calc{grid-template-columns:minmax(0,1fr)}}
+.calc label{display:grid;grid-template-columns:minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:14.5px;margin-bottom:8px}
+.calc label.sel{grid-template-columns:minmax(0,1fr) minmax(11em,16em)}
+.calc input,.calc select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:6px 8px;width:100%;min-height:38px}
+.pre{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 0}
+.pre button,.chip{border:1px solid var(--mute);background:var(--bg);border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:600;min-height:38px;cursor:pointer}
+.pre button:hover,.chip:hover{background:var(--band)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar{display:flex;gap:2px;height:20px;margin:4px 0 3px}
+.bar i{display:block;height:100%;border-radius:3px;min-width:2px}
+.bar .n{background:var(--mute)}.bar .e{background:var(--E)}.bar .r{background:var(--R)}.bar .d{background:var(--D)}.bar .c{background:var(--C)}
+.out .big{font:700 28px/1.1 var(--disp)}
+.out dl{margin:10px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;font-size:14.5px}
+.out dt{color:var(--mute)}.out dd{margin:0;font-variant-numeric:tabular-nums}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.dg{margin:8px 0 6px}
+.dr{display:grid;grid-template-columns:17.5em minmax(0,1fr);gap:10px;align-items:center;margin-bottom:4px}
+.dr>p{margin:0;font-size:13px;line-height:1.25;color:var(--mute);max-width:none}
+.dc{display:grid;grid-template-columns:repeat(36,minmax(0,1fr));gap:2px}
+.dc i{height:20px;border-radius:2px;background:var(--band);font:600 10.5px/20px var(--body);font-style:normal;text-align:center;color:var(--bg);overflow:visible;white-space:nowrap}
+.alt .dc i{background:var(--bg)}
+.dc i.on,.alt .dc i.on{background:color-mix(in srgb,var(--ink) 68%,var(--bg))}
+.dc i.ex,.alt .dc i.ex{background:color-mix(in srgb,var(--ink) 38%,var(--bg))}
+.dc i.no,.alt .dc i.no{background:repeating-linear-gradient(135deg,var(--mute) 0 2px,transparent 2px 6px)}
+.dc b{height:26px;font:600 12px/22px var(--body);text-align:center;border-top:4px solid;border-radius:2px;white-space:nowrap;overflow:hidden}
+.dc b.e{border-color:var(--E);background:color-mix(in srgb,var(--E) 20%,var(--bg))}
+.dc b.r{border-color:var(--R);background:color-mix(in srgb,var(--R) 20%,var(--bg))}
+.dc b.d{border-color:var(--D);background:color-mix(in srgb,var(--D) 20%,var(--bg))}
+.dr.ax .dc i,.alt .dr.ax .dc i{background:none;color:var(--mute);font-weight:400}
+.dr.gap{height:8px}
+@media(max-width:720px){.dr{grid-template-columns:minmax(0,1fr);gap:2px;margin-bottom:8px}.dc b{font-size:0}.dc b::after{content:attr(data-s);font-size:11px}}
+.fl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px 36px;margin:18px 0}
+.fl>div{border-top:1px solid var(--line);padding-top:10px}
+.fl .n{font:700 21px/1.2 var(--disp);display:block;margin-bottom:3px}
+.fl h3{font-size:18.5px;margin-bottom:.25em}.fl p{font-size:14.8px;margin-bottom:.4em}
+.th{border-top:2px solid var(--ink);padding-top:16px;margin-top:30px}
+.th>h3{font-size:23px;font-weight:700}
+.les{background:var(--band);border-left:4px solid var(--ink);padding:11px 15px;margin:6px 0 14px;border-radius:0 6px 6px 0}
+.alt .les{background:var(--bg)}
+.les ul{margin:0}.les li{font-size:14.8px}
+.pt td:first-child{white-space:nowrap;font-weight:600}.pt td{font-size:14px}
+.fb{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:8px 0}
+.fb .lab{font-size:12.5px;font-weight:600;color:var(--mute);margin-right:4px;text-transform:uppercase;letter-spacing:.04em}
+.step{background:var(--bg);border:1px solid var(--line);border-top:3px solid var(--ink);border-radius:0 0 8px 8px;padding:16px 18px 12px;margin-top:16px}
+.step.t-stage{border-top-color:var(--mute)}.step.t-clock{border-top-color:var(--R)}.step.t-comp{border-top-color:var(--C)}.step.t-base{border-top-color:var(--ink)}
+.step h3{font-size:20.5px;margin-bottom:.3em}
+.step h3 .id{font-family:var(--mono);font-weight:500;font-size:14px;margin-right:9px;color:var(--mute)}
+.step .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.tg{display:inline-block;font:600 12px/1 var(--body);padding:4px 8px;border-radius:4px;border:1.5px solid var(--ink);white-space:nowrap}
+.tg.p1{background:color-mix(in srgb,var(--R) 16%,var(--bg));border-color:var(--R)}
+.tg.p2{background:color-mix(in srgb,var(--C) 16%,var(--bg));border-color:var(--C)}
+.tg.p3{background:var(--ink);color:var(--bg)}
+.step .pw{font-size:16px;max-width:78ch}
+.sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 32px;margin-top:8px}
+@media(max-width:820px){.sg{grid-template-columns:minmax(0,1fr)}}
+.sg>div{border-top:1px solid var(--line);padding-top:8px}
+.sg p,.sg li{font-size:14.5px}.sg ul,.sg ol{margin-bottom:.35em}
+.sg .warn{border-top:2px solid var(--bad)}
+.sg .gatebox{border-top:2px solid var(--C)}
+.trap{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:0 8px 8px 0;padding:14px 16px;margin-top:12px}
+.trap.confound{border-left-color:var(--warn)}
+.trap h3{font-size:18px;margin-bottom:.25em;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.trap .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 28px;margin-top:8px}
+@media(max-width:800px){.trap .grid{grid-template-columns:minmax(0,1fr)}}
+.trap p{font-size:14.4px;margin:0}
+.chk{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:10px 24px}
+.chk li{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;font-size:14.5px;max-width:none}
+.chk input[type=checkbox]{width:18px;height:18px;margin-top:3px;flex:none;accent-color:var(--ok);cursor:pointer}
+.chk li.done{opacity:.65;text-decoration:line-through}
+.pubgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px 32px;margin-top:14px}
+.pubgrid div{border-top:2px solid var(--ink);padding-top:10px}
+.pubgrid p,.pubgrid li{font-size:14.5px}
+.gs{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:999px;padding:7px 15px;min-height:40px;width:min(360px,100%);margin:6px 0 4px}
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:2px 36px;margin:8px 0 0}
+.gl dt{font-weight:600;margin-top:12px;scroll-margin-top:82px}
+.gl dd{margin:2px 0 0;font-size:14.8px}
+.src{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px 36px}
+.src ul{font-size:14.2px;list-style:none;padding:0}.src li{margin-bottom:.35em}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:35;background:var(--ink);color:var(--bg);padding:14px max(4.5vw,16px);box-shadow:0 -4px 18px rgba(0,0,0,.28)}
+#dock .w{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;align-items:start}
+#dock b{font:600 18px/1.2 var(--disp)}#dock p{margin:4px 0 0;font-size:15px;max-width:92ch}#dock a{font-size:13.5px}
+#dock button{border:1px solid var(--bg);background:transparent;color:var(--bg);border-radius:6px;padding:6px 12px;min-height:38px;cursor:pointer;font-weight:600}
+</style>
+</head>
+<body data-mode="both">
+
+<header class="band top"><div class="w">
+<p class="k">Engineering blueprint &amp; publication backbone · 24 December 2026 · <code>qwen_tcelm</code> · DGX Spark → ~240–280 H100-h → NAISS Clusters</p>
+<h1>Where should adaptive compression live in language model pretraining?</h1>
+<p class="lead">A unified program testing three orthogonal axes: <b>learned discrete compression at the boundary</b> (Curriculum INT &amp; causal online local dictionaries), <b>corrected two-clock computation in the middle of depth</b> (Gated DeltaNet <code>E/D</code> + chunk-rate global-attention <code>R</code> with continuous regularized or coherence-bounded sparse latents), and <b>soft depth-ordered staging</b> (early encoder freezing &amp; top-only WSD decay). Every run is gated on three budgets, copy/lookup recall, and perturbation stability.</p>
+
+<div class="take">
+<div><b>Compute allocation, not foresight</b><span>Prelude 9B and TCELM show 0.000–0.002 look-ahead beyond a running mean and 1–2% next-move info. Slow clocks and learned compressors must win on FLOPs, KV memory, or copying—not foresight.</span></div>
+<div><b>Beat the Shannon entropy-whitening trap</b><span>Optimal lossless compressors turn text into unpredictable noise. LMs need predictability-preserving compression, and <code>swe_llm</code> proved equal-doc bpb and equal-FLOP bpb pull apart.</span></div>
+<div><b>Stage-1 reconstruction ≠ Stage-2 utility</b><span>Neural Data Tokenizers (Compressed Sensing) and SNCM (naive OMP flipping 2–6× more under noise) prove reconstruction and teacher-forced MSE fail to predict downstream or free-running quality.</span></div>
+<div><b>Corrected Two-Clock closes the bypass trap</b><span>Putting Gated DeltaNet in <code>E/D</code> and global attention only in chunk-4 <code>R</code> cuts KV cache ~16× vs. dense (vs. ~19% if <code>D</code> keeps full attention), with concat-pooling guarding exact copying.</span></div>
+<div><b>Soft staging replaces hard gradient cuts</b><span>Hard cuts cost +0.03+ nats and fight role specialization (Moon 2026, SOLO). Early encoder freezing + top-only decay targets backward FLOPs directly grounded in Prelude’s decay fingerprint.</span></div>
+<div><b>Zero-H100 Phase 0 gates a ~250 H100-h Wave 1–2</b><span>Seven Spark probes lock depth cuts, MLP vs. attn slowness, LZ headroom, and internal sparse codes before spending cluster hours on a 280M×6B (20 tpp) Chinchilla-optimal bench.</span></div>
+</div>
+</div></header>
+
+<nav class="nav" aria-label="Sections and controls"><div class="w">
+<div class="lk">
+  <a href="#architecture">Architecture</a>
+  <a href="#grounding">Prior Evidence</a>
+  <a href="#literature">Literature</a>
+  <a href="#hypotheses">Hypotheses</a>
+  <a href="#schedules">Baselines &amp; Schedules</a>
+  <a href="#traps">Fatal Mistakes</a>
+  <a href="#publication">Paper Backbone</a>
+  <a href="#glossary">Glossary</a>
+  <a href="#sources">References</a>
+</div>
+<span class="lab" id="rdl">Depth</span>
+<div class="seg" role="group" aria-labelledby="rdl">
+  <button type="button" data-m="plain" aria-pressed="false">Plain</button>
+  <button type="button" data-m="both" aria-pressed="true">Both</button>
+  <button type="button" data-m="tech" aria-pressed="false">Technical</button>
+</div>
+<button type="button" class="tbtn" id="themeBtn" aria-label="Toggle color theme">Theme</button>
+</div></nav>
+
+<section class="band" id="architecture"><div class="w">
+<h2>1 · Unified Architecture, Formal Tracks &amp; Compute Math</h2>
+
+<figure><div class="fig scroll">
+<svg viewBox="0 0 960 448" role="img" aria-label="Unified architecture showing Boundary Compression feeding per-token Gated DeltaNet Encoder E, non-destructive chunk pooling and optional continuous or s-sparse OMP bottleneck into chunk-rate global-attention Reasoner R, strictly causal shifted fusion into per-token Gated DeltaNet Decoder D, and softmax head.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<!-- Legend -->
+<g font-size="11.5">
+  <rect x="175" y="8" width="12" height="12" rx="2" class="fC" fill-opacity=".8"/><text x="193" y="18">Track 3: Boundary compression (INT / Causal LZ + f_φ)</text>
+  <rect x="490" y="8" width="12" height="12" rx="2" class="fE" fill-opacity=".8"/><text x="508" y="18">E: Gated DeltaNet</text>
+  <rect x="625" y="8" width="12" height="12" rx="2" class="fR" fill-opacity=".8"/><text x="643" y="18">R: Chunk-4 Global Attn</text>
+  <rect x="795" y="8" width="12" height="12" rx="2" class="fD" fill-opacity=".8"/><text x="813" y="18">D: Gated DeltaNet</text>
+</g>
+<!-- Left labels -->
+<g font-size="12.5" font-weight="600">
+  <text x="12" y="66">Softmax Head</text>
+  <text x="12" y="122">Decoder D</text>
+  <text x="12" y="218">Reasoner R</text>
+  <text x="12" y="274">Pool / Option C</text>
+  <text x="12" y="330">Encoder E</text>
+  <text x="12" y="392">Track 3 Boundary</text>
+</g>
+<g font-size="11.5" class="fM">
+  <text x="12" y="81" class="fM">exact UTF-8 bpb</text>
+  <text x="12" y="137" class="fM">GDN, O(1) state</text>
+  <text x="12" y="233" class="fM">Global Attn (1/K)</text>
+  <text x="12" y="289" class="fM">Concat | SIGReg | OMP</text>
+  <text x="12" y="345" class="fM">GDN (freeze @ 50%)</text>
+  <text x="12" y="407" class="fM">INT or Local LZ + f_φ</text>
+</g>
+<!-- Vertical fresh token paths E -> D -> Head -->
+<g class="sM" stroke-width="1.5" fill="none">
+  <path d="M218 370V344M304 370V344M390 370V344M476 370V344M562 370V344M648 370V344M734 370V344M820 370V344"/>
+  <path d="M218 312V140M304 312V140M390 312V140M476 312V140M562 312V140M648 312V140M734 312V140M820 312V140"/>
+  <path d="M218 106V76M304 106V76M390 106V76M476 106V76M562 106V76M648 106V76M734 106V76M820 106V76"/>
+</g>
+<!-- Horizontal GDN recurrence arrows in E and D -->
+<g class="sE" stroke-width="1.5" fill="none" marker-end="url(#ah)">
+  <path d="M246 328H274"/><path d="M332 328H360"/><path d="M418 328H446"/><path d="M504 328H532"/><path d="M590 328H618"/><path d="M676 328H704"/><path d="M762 328H790"/>
+</g>
+<g class="sD" stroke-width="1.5" fill="none" marker-end="url(#ah)">
+  <path d="M246 123H274"/><path d="M332 123H360"/><path d="M418 123H446"/><path d="M504 123H532"/><path d="M590 123H618"/><path d="M676 123H704"/><path d="M762 123H790"/>
+</g>
+<!-- Pooling lines E -> Pool -->
+<g class="sE" stroke-width="1.4" fill="none">
+  <path d="M218 312L338 286M304 312L344 286M390 312L350 286M476 312L356 286"/>
+  <path d="M562 312L682 286M648 312L688 286M734 312L694 286M820 312L700 286"/>
+</g>
+<!-- Pool -> R -->
+<g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ah)">
+  <path d="M347 260V241"/><path d="M691 260V241"/>
+</g>
+<!-- Causal shifted fusion R -> D (z_{m-1} feeds chunk m, z_m feeds chunk m+1) -->
+<g class="sR" stroke-width="2" fill="none" stroke-dasharray="6 4">
+  <path d="M174 162H476M218 162V140M304 162V140M390 162V140M476 162V140"/>
+  <path d="M347 196V175H820M562 175V140M648 175V140M734 175V140M820 175V140"/>
+</g>
+<text x="174" y="156" font-size="11.5">z(m−1) held (strictly causal)</text>
+<text x="580" y="170" font-size="11.5">h_t + g·RMSNorm(U·z(m)) → chunk m+1</text>
+
+<!-- Pool / Option C boxes -->
+<rect x="255" y="260" width="184" height="28" rx="4" class="fB"/>
+<rect x="599" y="260" width="184" height="28" rx="4" class="fB"/>
+<rect x="255" y="260" width="184" height="28" rx="4" class="fC sC" fill-opacity=".14" stroke-width="1.8"/>
+<rect x="599" y="260" width="184" height="28" rx="4" class="fC sC" fill-opacity=".14" stroke-width="1.8"/>
+<g font-size="12" text-anchor="middle">
+  <text x="347" y="278">Concat+Proj / Option C: c(m)</text>
+  <text x="691" y="278">Concat+Proj / Option C: c(m+1)</text>
+</g>
+
+<!-- Reasoner boxes -->
+<rect x="255" y="196" width="184" height="42" rx="5" class="fB"/>
+<rect x="599" y="196" width="184" height="42" rx="5" class="fB"/>
+<rect x="255" y="196" width="184" height="42" rx="5" class="fR sR" fill-opacity=".18" stroke-width="2"/>
+<rect x="599" y="196" width="184" height="42" rx="5" class="fR sR" fill-opacity=".18" stroke-width="2"/>
+<g font-size="12.5" text-anchor="middle">
+  <text x="347" y="216">R (Global Attn) → z(m)</text>
+  <text x="347" y="231" font-size="11" class="fM">KV cache = 1/K rate (~16× smaller)</text>
+  <text x="691" y="216">R (Global Attn) → z(m+1)</text>
+  <text x="691" y="231" font-size="11" class="fM">Optional SIGReg+L_curv or s=4 OMP</text>
+</g>
+<line x1="441" y1="217" x2="595" y2="217" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="456" y="200" width="124" height="14" class="fB"/><text x="518" y="211" font-size="11.5" text-anchor="middle">attends to all z(&lt;m)</text>
+
+<!-- Head bar -->
+<rect x="190" y="48" width="658" height="28" rx="4" class="fB" stroke="currentColor" stroke-width="1.2"/>
+<text x="519" y="67" font-size="12.5" text-anchor="middle" font-weight="600">Output Softmax Head (base vocab → exact UTF-8 docval bpb; no ragged inference)</text>
+
+<!-- D boxes -->
+<g class="fD sD" fill-opacity=".16" stroke-width="1.8">
+  <rect x="190" y="106" width="56" height="34" rx="4"/><rect x="276" y="106" width="56" height="34" rx="4"/><rect x="362" y="106" width="56" height="34" rx="4"/><rect x="448" y="106" width="56" height="34" rx="4"/>
+  <rect x="534" y="106" width="56" height="34" rx="4"/><rect x="620" y="106" width="56" height="34" rx="4"/><rect x="706" y="106" width="56" height="34" rx="4"/><rect x="792" y="106" width="56" height="34" rx="4"/>
+</g>
+<!-- E boxes -->
+<g class="fE sE" fill-opacity=".16" stroke-width="1.8">
+  <rect x="190" y="312" width="56" height="32" rx="4"/><rect x="276" y="312" width="56" height="32" rx="4"/><rect x="362" y="312" width="56" height="32" rx="4"/><rect x="448" y="312" width="56" height="32" rx="4"/>
+  <rect x="534" y="312" width="56" height="32" rx="4"/><rect x="620" y="312" width="56" height="32" rx="4"/><rect x="706" y="312" width="56" height="32" rx="4"/><rect x="792" y="312" width="56" height="32" rx="4"/>
+</g>
+<g font-size="12" text-anchor="middle">
+  <text x="218" y="127">D</text><text x="304" y="127">D</text><text x="390" y="127">D</text><text x="476" y="127">D</text>
+  <text x="562" y="127">D</text><text x="648" y="127">D</text><text x="734" y="127">D</text><text x="820" y="127">D</text>
+  <text x="218" y="332">E</text><text x="304" y="332">E</text><text x="390" y="332">E</text><text x="476" y="332">E</text>
+  <text x="562" y="332">E</text><text x="648" y="332">E</text><text x="734" y="332">E</text><text x="820" y="332">E</text>
+</g>
+
+<!-- Boundary compression box -->
+<rect x="190" y="370" width="658" height="38" rx="5" class="fC sC" fill-opacity=".14" stroke-width="1.8"/>
+<text x="519" y="388" font-size="12.5" text-anchor="middle" font-weight="600">Track 3A: Curriculum INT (F_θ(e), G_θ(e) + f_φ, frozen before WSD decay)  ·  Track 3B: Causal Local LZ Macro-Tokens + f_φ</text>
+<text x="519" y="402" font-size="11.2" text-anchor="middle" class="fM">Raw UTF-8 Bytes  →  Prefix-Consistent Tokens / Macro-Tokens (x1 … x8)  ·  Tested orthogonally before any composition</text>
+
+<!-- Chunk braces -->
+<g stroke="currentColor" stroke-width="1" fill="none"><path d="M190 420V426H504V420M534 420V426H848V420"/></g>
+<g font-size="11.8" text-anchor="middle">
+  <text x="347" y="441">chunk m (K = 4)</text>
+  <text x="691" y="441">chunk m+1 (K = 4)</text>
+</g>
+</svg></div>
+<figcaption>The corrected unified architecture. Unlike the earlier all-attention sketch where full attention in <code>D</code> could bypass <code>R</code>, here <code>E</code> and <code>D</code> use O(1)-state Gated DeltaNet while global attention lives exclusively in chunk-rate <code>R</code>. Tracks 1, 2, 3A, and 3B are screened orthogonally on the same 280M×6B bench before any combination in Phase 3.</figcaption></figure>
+
+<div class="callout">
+<b>Two Foundational Laws Governing Every Design Choice Here</b>
+<p style="margin:0"><b>1. The <a class="t" href="#g-whiten">Entropy-Whitening Trap</a>:</b> Optimal classical lossless compressors (zstd, LZMA, PPM, arithmetic coding) destroy all predictability until the output looks like i.i.d. noise with bit-avalanche sensitivity. Language models need <i>predictability-preserving, compute-allocating</i> compression—not maximum-entropy compression.<br>
+<b>2. The <a class="t" href="#g-dissoc">Stage-1 / Stage-2 Dissociation Law</a>:</b> Both <i>Evaluating Neural Data Tokenizers</i> (Compressed Sensing: 0.93 reconstruction, 0.00–0.03 linear probe R²) and <i>SNCM</i> (naive OMP: better teacher-forced MSE, 3–4× worse free-running PPL) prove that Stage-1 fidelity does not predict downstream utility or generation stability.</p>
+</div>
+
+<div class="bets">
+<div class="bet b1"><h3>Track 1 · Soft Staging</h3><p class="plo">Keep end-to-end training, freeze the lower encoder early once it settles, and spend the final LR decay on the upper blocks.</p><p class="txo"><code>S1</code> early freeze at 50% trunk + <code>S2</code> top-only <a class="t" href="#g-wsd">WSD decay</a>. Replaces hard gradient cuts (<code>+0.03+</code> nats/cut; SOLO conflicts with role specialization).</p><p><span class="pill">Targets backward FLOPs</span></p></div>
+<div class="bet b2"><h3>Track 2 · Two-Clock Hybrid</h3><p class="plo">Fast memory layers read and write every token; global attention runs in the middle once every four tokens with non-destructive pooling.</p><p class="txo"><a class="t" href="#g-gdn">Gated DeltaNet</a> <code>E/D</code> + chunk-4 global-attn <code>R</code> (<code>TC-H1/H2/H3</code>). Cuts KV cache ~16× vs. dense and gives <code>R</code> a non-redundant <a class="t" href="#g-copy">exact-copying</a> niche.</p><p><span class="pill">Targets KV + FLOPs</span></p></div>
+<div class="bet b3"><h3>Option C · Latent Bottlenecks</h3><p class="plo">Shape the slow middle’s internal states: either smooth continuous trajectories, or sparse compositional codes that shrink state cache 50–100× further.</p><p class="txo"><code>TC-C1</code> (<a class="t" href="#g-sigreg">SIGReg + 2nd-order <code>L_curv</code></a>, <a class="t" href="#g-dose">D-062 dose-controlled</a>) &amp; <code>TC-S1</code> (SNCM <code>s=4</code> <a class="t" href="#g-omp">signed OMP</a>, <a class="t" href="#g-coherence"><code>τ≤0.60</code></a>, <a class="t" href="#g-dste">decoupled STE</a>, gated on <code>P0.7</code>).</p><p><span class="pill gate">Gated on Spark P0.7</span></p></div>
+<div class="bet b4"><h3>Track 3 · Boundary Compression</h3><p class="plo">Stop freezing the tokenizer before training: evolve static subwords during pretraining (INT), or fold repeated document spans into local macro-tokens (LZ).</p><p class="txo"><code>INT-Swe</code> &amp; <code>INT-Pre</code> (<a class="t" href="#g-int">INT</a> xNES with <a class="t" href="#g-lambda">FLOP-elasticity <code>λ_eq</code></a>, frozen before decay) + <code>LZ-Pre</code> (<a class="t" href="#g-prefix">prefix-consistent</a> causal per-doc macro-tokens + <a class="t" href="#g-ephn">hash-EPHN <code>f_φ</code></a>, gated on <code>P0.6</code>).</p><p><span class="pill gate">LZ gated on Spark P0.6</span></p></div>
+</div>
+
+<div class="duo">
+<div class="pl"><h4>Plain-words summary of the equations</h4>
+<p><b>Two-Clock Hybrid:</b> Every token passes through fast Gated DeltaNet reading layers (<code>E</code>). Every four tokens, their four states are packed together (concatenated and projected—not crushed by naive averaging) into a chunk vector. Only the middle blocks (<code>R</code>) use full global attention over earlier chunks, so the KV cache shrinks ~16× compared to a dense model. The writer (<code>D</code>) uses fast DeltaNet layers fed with both the fresh token state and the last completed chunk’s reasoner state.</p>
+<p><b>Option C (Internal Compression):</b> We test two structured ways to compress or regularize the chunk states: (i) smooth continuous geometry (SIGReg + curvature penalty so trajectories don’t jerk unpredictably), and (ii) sparse compositional codes (<code>s=4</code> dictionary atoms picked with signed correlation and bounded dictionary overlap so small errors don’t flip codes).</p>
+<p><b>Boundary Compression (Track 3):</b> Instead of hand-picking one tokenizer before training, <b>Curriculum INT</b> starts fine-grained, periodically updates a neural tokenizer embedding using a reward calibrated to equal-FLOP bpb, and freezes the final static vocabulary before the final LR decay (zero inference overhead). <b>Causal LZ</b> promotes phrases repeated within the current document into temporary macro-tokens embedded by a lightweight hypernetwork, directly attacking DeltaNet’s exact-copying bottleneck.</p></div>
+<div class="tx"><h4>Formal equations &amp; FLOP-calibrated reward</h4>
+<pre># Track 2: Corrected Two-Clock Hybrid (strict causal shift m(t) = floor((t-1)/K) - 1)
+h_t  = E_GDN(x_{≤t})                                  # per token, O(1) state
+u_m  = W_pool · [h_{mK+1}; …; h_{(m+1)K}]             # TC-H1 concat+proj (vs TC-H2 mean)
+c_m  = Bottleneck(u_m)                                # identity | SIGReg+L_curv | s-sparse OMP
+z_m  = R_Attn(z_{&lt;m}, c_{≤m}; r loops)                # once per K tokens (only global attn)
+p(x_{t+1}|x_{≤t}) = softmax(W_head · D_GDN(h_t + g·RMSNorm(U·z_{m(t)})))
+
+# Option C-i (TC-C1): Continuous geometry regularization (D-062 dose-controlled)
+L_C1 = L_CE + λ_SIG·L_SIGReg(z) + λ_curv·mean(‖z_{m+2} − 2z_{m+1} + z_m‖²)
+
+# Option C-ii (TC-S1): Signed s-sparse OMP (τ ≤ 0.60, decoupled STE)
+i_j  = argmax_i ⟨r^{(j-1)}, d_i⟩                      # signed correlation (stops sign flips)
+α_S  = (D_S^⊤ D_S + εI)^{-1} D_S^⊤ sg[u]              # joint LS refit on detached input
+û_out = u + (D_S α_S − sg[u])                         # decoupled STE (no encoder shrinkage)
+
+# Track 3A (INT-Pre): FLOP-elasticity-calibrated RL reward
+R_FLOP(τ, V) = log(L_LM(τ^Ref, V^Ref) / L_LM(τ, V)) + λ_eq · log(|τ^Ref| / |τ|)
+where λ_eq := − Δlog(bpb_B1) / Δlog(FLOPs_B1)         # prevents shrinking tokens to buy FLOPs</pre></div>
+</div>
+
+<h3>Interactive Compute, KV-Cache &amp; H100 Budget Calculator</h3>
+<div class="calc">
+<div>
+<h4>Configure model &amp; compression</h4>
+<label for="cE">Encoder blocks (L_E)<input id="cE" type="number" min="0" max="64" value="9"></label>
+<label for="cR">Reasoner blocks (L_R)<input id="cR" type="number" min="0" max="64" value="6"></label>
+<label for="cD">Decoder blocks (L_D)<input id="cD" type="number" min="0" max="64" value="9"></label>
+<label class="sel" for="cType">E / D mixer type<select id="cType"><option value="gdn" selected>Gated DeltaNet (O(1) state)</option><option value="attn">Full Attention (Bypass Trap)</option></select></label>
+<label for="cK">Chunk size K<input id="cK" type="number" min="1" max="32" value="4"></label>
+<label for="cr">Reasoner loops r<input id="cr" type="number" min="1" max="16" value="1"></label>
+<label for="cw">Reasoner width multiple w<input id="cw" type="number" min="0.5" max="4" step="0.25" value="1.5"></label>
+<label for="cB">Boundary compression ×<input id="cB" type="number" min="0.5" max="2.5" step="0.05" value="1.0"></label>
+<label class="sel" for="cS">Scale regime<select id="cS"><option value="280" selected>280M × 6B (Wave 1–2, 20 tpp)</option><option value="477">477M × 10B (TCELM confirm)</option><option value="1000">1.0B × 20B (NAISS Wave 3)</option></select></label>
+<div class="pre" role="group" aria-label="Architecture presets">
+  <button type="button" data-p="12,0,12,attn,1,1,1,1,280">B0 Dense 24L</button>
+  <button type="button" data-p="9,6,9,gdn,1,1,1,1,280">B1 3:1 Hybrid 24L</button>
+  <button type="button" data-p="9,6,9,attn,4,1,1,1,280">Flawed All-Attn Two-Clock</button>
+  <button type="button" data-p="9,6,9,gdn,4,1,1.5,1,280">TC-H1 Corrected Hybrid</button>
+  <button type="button" data-p="9,6,9,gdn,4,1,1.5,1.15,280">TC-H1 + 15% LZ/INT</button>
+  <button type="button" data-p="12,8,12,gdn,4,4,1,1,1000">NAISS 1B (4 loops)</button>
+</div>
+</div>
+<div class="out" aria-live="polite">
+<h4>Block-equivalents per base token &amp; KV reduction</h4>
+<p class="sm" style="margin:0">Dense baseline (same total blocks, all full attention, every token)</p><div class="bar" id="bd"></div><p style="margin:0 0 8px"><span class="big" id="od">24</span></p>
+<p class="sm" style="margin:0">Configured architecture (effective block-equivs per original token)</p><div class="bar" id="bt"></div><p style="margin:0"><span class="big" id="ot">20.5</span> <span id="op" class="pill">−15% FLOPs</span> <span id="okv" class="pill ok">16.0× smaller KV</span></p>
+<div class="key"><span><i style="background:var(--E)"></i>encoder</span><span><i style="background:var(--R)"></i>reasoner</span><span><i style="background:var(--D)"></i>decoder</span><span><i style="background:var(--mute)"></i>dense baseline</span></div>
+<dl>
+  <dt>Encoder / Decoder cost</dt><dd id="oED">9 + 9</dd>
+  <dt>Reasoner cost</dt><dd id="oR">3.38</dd>
+  <dt>Global KV layers / base tok</dt><dd id="oKV">1.50 vs. 24.00 dense</dd>
+  <dt>Est. H100-h / full run</dt><dd id="oH">~10.1 h</dd>
+  <dt>Bypass risk check</dt><dd id="oRisk">Low (E/D recurrent → R owns global recall)</dd>
+</dl>
+<p class="sm" id="on" style="margin-top:10px">Calibrated against <code>qwen_tcelm</code>’s measured H100 rate (33.5 H100-h for 476.7M × 10B, including evals). Notice how switching <code>E/D</code> from Attention to Gated DeltaNet changes KV savings from 1.2× to 16× while eliminating the bypass trap.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="grounding"><div class="w">
+<h2>2 · Empirical Grounding: Prelude 9B, TCELM 0.48B &amp; <code>swe_llm</code></h2>
+<p class="lead">Every design correction in this blueprint comes from measured behavior across our three completed lines of work: OpenEuroLLM Prelude 9B (36 blocks, 10T tokens, 15 checkpoints), TCELM 0.48B (5-seed Gated DeltaNet hybrid, 10.5B tokens), and <code>swe_llm</code> 0.5B (morphology-aware vs. BPE tokenizers on <code>swe-data-v1</code>).</p>
+
+<h3>Prelude 9B 36-block depth map (what we know vs. what Phase 0 ablates)</h3>
+<figure><div id="dg" class="dg" role="img" aria-label="Depth map of Prelude 9B 36 blocks with two proposed E/R/D splits and ten rows of evidence from probes, weight spectra, and Qwen3-8B conversion."></div>
+<p class="key"><span><i style="background:color-mix(in srgb,var(--ink) 68%,var(--bg))"></i>measured in Prelude 9B</span><span><i style="background:color-mix(in srgb,var(--ink) 38%,var(--bg))"></i>external Qwen3-8B conversion</span><span><i style="background:repeating-linear-gradient(135deg,var(--mute) 0 2px,transparent 2px 6px)"></i>measured absent</span><span>blank: not measured / absent</span></p>
+<figcaption>Block <code>b</code> writes state <code>b+1</code>. Notice the critical gap filled by Phase 0: MLPs hold 78% of non-embedding weights (5.44B vs. 1.51B attention), and neither block skips (<code>P0.1</code>) nor sliding-window scans with sink/opening controls (<code>P0.2</code>) nor attention-only holds (<code>P0.4</code>) have run yet.</figcaption></figure>
+
+<div class="fl">
+<div><span class="n">0.000–0.002</span><h3>No <a class="t" href="#g-lookahead">look-ahead</a> beyond a running mean</h3><p class="plo">Hidden states predict nothing about text 4+ tokens away beyond a running average of past states, from 135M to 9B.</p><p class="txo"><a class="t" href="#g-lookahead">Look-ahead increment</a> of <code>[z_t; m_t]</code> over <code>m_t</code> for <code>k ≥ 4</code> is flat at 2.6T, 8T, and 10T tokens (<code>P9</code>) and across 7 models in TCELM <code>A1</code>.</p></div>
+<div><span class="n">k ≈ 4 caveat</span><h3>Fast residual decay ≠ slow middle blocks</h3><p class="plo">The running average overtakes the current state from 4 tokens ahead—but middle blocks still do fast token-level work.</p><p class="txo"><code>F3</code> lag-1 gain over copying peaks at <code>0.12–0.17</code> right inside states 18–27 (<code>P9</code>), and <code>TA-4</code> segment heads (blocks 5–19) cost <code>0.15–0.18</code> bits/tok everywhere. Hence <code>P0.4</code> splits full-block vs. attention-only holds.</p></div>
+<div><span class="n">×6.8 &amp; 4→258</span><h3><a class="t" href="#g-wsd">WSD decay</a> rebuilt the top, not the bottom</h3><p class="plo">In the last 2T tokens as LR fell, the last block’s reshaping jumped nearly 7× and 258 sink heads formed, while blocks 0–11 barely moved.</p><p class="txo">Last-block <a class="t" href="#g-bw"><code>BW²</code></a> <code>434→2,934</code> (64% mean shift); sink heads <code>4→258</code> (blocks 20–34); median <code>|Δα|</code> <code>0.19</code> in blocks 0–11 vs. <code>0.38</code> in 24–29; decay gave <code>5–9%</code> of all improvement (<code>P6, P9b, A5</code>). Motivates Track 1 (<code>S1, S2</code>) &amp; locking INT/OMP before decay.</p></div>
+<div><span class="n">Overwriting</span><h3>DeltaNet memory is overwrite-limited</h3><p class="plo">In TCELM and Qwen3.5, <a class="t" href="#g-gdn">Gated DeltaNet</a> loses old memories because new writes overwrite them, not because decay erases them.</p><p class="txo">TCELM <code>A1 §5.5</code> &amp; <code>H6</code> (fixing decay failed in 16/42 heads). Motivates pairing DeltaNet <code>E/D</code> with global-attention <code>R</code> (<code>TC-H1</code>) and/or local macro-tokens (<code>LZ-Pre</code>).</p></div>
+<div><span class="n">0.00055 bpb</span><h3>Tight noise floor, but beware 2.5B undertraining</h3><p class="plo">TCELM’s 5-seed spread is tiny, yet an early pre-check that passed at 2.5B tokens failed at 10B.</p><p class="txo">TCELM <code>d2.5B</code> SD = <code>0.00055</code> <a class="t" href="#g-bpb">bpb</a> (<code>T = 0.00110</code>), 7 interventions all neutral/negative (<code>E2, H4, H6, S1, S2</code>). Pre-check <code>S-b</code> grew ×3.6 from 2.5B to 10B (<code>0.07→0.27</code>), motivating our 20 tpp (<code>280M×6B</code>) screening bench.</p></div>
+<div><span class="n">−0.003 vs +0.013</span><h3><code>swe_llm</code> proves the compression/bpb split</h3><p class="plo">A morphology-aware Swedish tokenizer beat BPE on the same documents, yet lost decisively at equal compute because it produced 11% more tokens.</p><p class="txo"><code>B_128k</code> (<code>4.67</code> B/tok) gained <code>−0.0031 bpb</code> vs. <code>A_128k</code> (<code>5.52</code> B/tok) at equal docs, but trailed equal-compute <code>A_128k</code> by <code>+0.0134 bpb</code>; <code>Bm_128k</code> (<code>5.50</code> B/tok) was neutral. Direct testbed for <code>INT-Swe</code>.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="literature"><div class="w">
+<h2>3 · Literature Synthesis (Six Threads)</h2>
+<p class="lead">Concise synthesis of the six research lines anchoring this blueprint, updated with all four attached manuscripts (INTs, Evaluating Neural Data Tokenizers, SNCM, SPACE) and verified December 2026 arXiv records.</p>
+
+<div class="th"><h3>Thread 1 · Depth Roles &amp; Looped Transformers</h3>
+<div class="duo">
+<div class="pl"><p>Standard networks organize depth softly into reading, integrating, and output stages; looped models hard-wire that split (prelude–core–coda) and beat full-stack looping on math. However, looping saves <i>parameters</i>, not compute, and probing studies find existing looped models mostly recompute from the prompt instead of building stepwise reasoning across loops.</p></div>
+<div class="tx"><p>Stage analyses (Lad 2024; Csordás 2025; Tao 2026 <code>ρ=0.906</code>) and controlled loop sweeps (Geiping 2025; B. Huang 2026 <code>+12.0</code> MATH500; Ekbote 2026; Leng 2026) confirm parameter efficiency without FLOP wins. Probing (Lu 2025; Chandradevan 2026) shows state swaps move ≤ 1.8% of predictions and two-hop composition fails to beat dense models. Full BPTT beats 1-step gradient shortcuts (<code>87.4%</code> vs <code>56.5%</code>; Jolicoeur-Martineau 2025).</p></div>
+</div>
+<div class="les"><h4>Takeaways for this blueprint</h4><ul><li>Chunking (<code>K=4</code>)—not looping alone—is what unlocks FLOP savings. Defer looping to Phase 2/3 and always run the state-swap check.</li><li>Never use 1-step gradient approximations for recurrent depth.</li></ul></div>
+</div>
+
+<div class="th"><h3>Thread 2 · Staged, Local &amp; Depth-Ordered Training</h3>
+<div class="duo">
+<div class="pl"><p>Cutting gradients between blocks leaves a likelihood penalty because early blocks throw away features later blocks need (<a class="t" href="#g-myopia">representation myopia</a>). SOLO fixes most of that gap by letting every block share a read-only copy of the final output head, speeding up multi-node pipelines by 1.44×—but turning every block into a full next-word predictor contradicts giving blocks specialized jobs.</p></div>
+<div class="tx"><p>Moon 2026 (<code>arXiv:2610.04867</code>): <code>+0.017–0.046</code> nats for 2 isolated blocks, <code>+0.062–0.132</code> for 4 blocks at 125M–400M; Transformer auxiliary heads recover 22–41% at 39–97% extra FLOPs. Yin 2026 SOLO (<code>arXiv:2609.35440</code>): shared read-only readout narrows gap to <code>0.64–1.01</code> ppl (340M–2B) for 1.44× pipeline throughput. Soft staging—shallow-to-deep residual warmup (T. Chen 2026: <code>10.32→9.86</code> ppl at 1.3B) and output-aligned stitching/conversion (Mai 2026; Chattopadhyay 2026)—avoids myopia.</p></div>
+</div>
+<div class="les"><h4>Takeaways for this blueprint</h4><ul><li>Park hard gradient cuts (<code>T1.2/T1.3</code>) unless pipeline parallelism is the goal; promote <b>Track 1 soft staging</b> (<code>S1</code> early freeze, <code>S2</code> top-only decay, <code>S3</code> residual warmup).</li><li>When stitching checkpoints (<code>P0.3</code>), align to final outputs—never layer-by-layer alone.</li></ul></div>
+</div>
+
+<div class="th"><h3>Thread 3 · Chunk-Rate &amp; Latent Tokenization Models (LTLMs)</h3>
+<div class="duo">
+<div class="pl"><p>Freezing an external sentence autoencoder fails badly (plain regression averages modes; small latent errors break output). End-to-end models working on short ~4-token chunks match or beat plain models at equal inference cost, but dynamic variable-length chunking creates ragged batching overhead during serving and fights the language-modeling loss.</p></div>
+<div class="tx"><p>Staged frozen autoencoders (LCM 2024; CALM Shao 2025; H. Hwang 2025) struggle beyond <code>K=4</code>. End-to-end designs succeed: DLCM (Qu 2025, 1T tok, <code>+2.69</code> pts, learned boundaries drifted <code>4×→1.9×</code>), Intern-NCP (<code>arXiv:2609.10715</code>, 8.9B, OLMo-3-7B loss in 51.3% tokens via quantized concept loss + fresh token stream), BLT (Pagnoni 2025), H-Net (S. Hwang 2026, Mamba-2 local E/D + Transformer global backbone, up to 2× slower training), DTP (Nawrot 2023), Bolmo (Minixhofer 2026).</p></div>
+</div>
+<div class="les"><h4>Takeaways for this blueprint</h4><ul><li>Fix <code>K = 4</code> in Wave 1–2 (no learned boundary predictor until fixed-clock wins).</li><li>Keep a softmax decoder and fresh per-token residual path so exact bpb is preserved.</li></ul></div>
+</div>
+
+<div class="th"><h3>Thread 4 · Mamba, Gated DeltaNet &amp; Hybrid Layouts</h3>
+<div class="duo">
+<div class="pl"><p>Recurrent memory layers (Mamba, Gated DeltaNet) run in constant memory per token and excel on content words, yet provably fail exact long-range copying and lookup past a few hundred tokens. Mixing in a few attention layers fixes copying—and independent studies agree those attention layers belong in the middle of depth, exactly where our reasoner sits.</p></div>
+<div class="tx"><p>Fixed-size state requires <code>Ω(L log D)</code> bits to copy length-<code>L</code> strings (Jelassi 2024); pure Mamba-2 8B fails lookup past ~500 tokens (Waleffe 2024); pure recurrent 1B trails by <code>0.10–0.20</code> nats on repeated 5-grams while Olmo Hybrid 7B beats Olmo 3 7B by <code>+0.0646</code> nats on non-copy content tokens (Li 2026, <code>arXiv:2606.20936</code>). Converting Qwen3-8B kept attention in layers <b>13–21</b> (Chattopadhyay 2026, <code>arXiv:2605.08301</code>); front-loaded attention hurt (Bae 2025).</p></div>
+</div>
+<div class="les"><h4>Takeaways for this blueprint</h4><ul><li>Put Gated DeltaNet in <code>E</code> and <code>D</code>, and reserve global attention exclusively for chunk-rate <code>R</code> (<code>TC-H1</code>).</li><li>Always evaluate copy tokens (repeated n-grams) and synthetic lookup separately from average bpb.</li></ul></div>
+</div>
+
+<div class="th"><h3>Thread 5 · Learned Discrete Tokenizers &amp; Online Compression (INTs, zip2zip++)</h3>
+<div class="duo">
+<div class="pl"><p><i>Implicit Neural Tokenizers</i> (Dec 2026) replace a fixed subword tokenizer with a neural surrogate and embedding hypernetwork, optimizing the tokenizer alongside the LLM by RL—with zero overhead at inference once materialized. Separately, <i>zip2zip++</i> (Oct 2026) compresses repeated spans on the fly at inference time using local dynamic vocabularies.</p></div>
+<div class="tx"><p>Minixhofer et al. (<code>arXiv:2612.26601</code>): 95M GRU+PLE backbone trained on 1,000 HF tokenizers (<code>99.6%</code> F1, <code>+0.6%</code> bpb drop-in) + hash-embedding <a class="t" href="#g-ephn">EPHN <code>f_φ</code></a>. Deterministic xNES (<code>β→0</code>) over <code>e ∈ ℝ⁶⁴</code> yields big gains on CUTE (<code>+15.8</code>), GSM-Hard (<code>+8.6</code>), HumanEval-FIM (<code>+12–15</code>), and &gt;2× multilingual compression matching manual BPE transfer with 8–15 pts better original-tokenizer retention. Direct <code>β=1</code> vocabulary PG diverges (App. J). Pre-tokenizer lookahead (<code>\s+(?!\S)</code>) breaks <a class="t" href="#g-prefix">prefix consistency</a> (<code>+6–25%</code> NLL on Go/Gnuplot, App. B.1). Online compression: Geng et al. <code>zip2zip++</code> (<code>arXiv:2610.13605</code>).</p></div>
+</div>
+<div class="les"><h4>Takeaways for this blueprint</h4><ul><li>Extend INT into pretraining via 3-phase <b>Warmup → Periodic xNES (with FLOP elasticity <code>λ_eq</code>) → Lock-in before decay</b> (<code>INT-Pre</code>), starting with <code>INT-Swe</code> on existing <code>swe_llm</code> checkpoints.</li><li>Import classical LZ’s best trick—document-local repetition—via strictly prefix-consistent causal macro-tokens + hash-EPHN <code>f_φ</code> (<code>LZ-Pre</code>).</li></ul></div>
+</div>
+
+<div class="th"><h3>Thread 6 · Tokenizer Evaluation, Dissociation &amp; Sparse Concept Coding (NTT, SNCM)</h3>
+<div class="duo">
+<div class="pl"><p>Two new benchmarks deliver sharp warnings for learned compression. Across 47 neural spike tokenizers, near-perfect reconstruction can yield latents useless to linear probes, and continuous latents regularized for smooth isotropic geometry beat discrete codebooks. In text generation, denser sparse codes (<code>s=4</code> atoms via OMP) can cut passes in half and run 2× faster—but only after six explicit fixes stop noise-induced code flips and exposure-bias collapse.</p></div>
+<div class="tx"><p><b>Evaluating Neural Data Tokenizers</b> (D’Agostino et al., NeurIPS 2026, <code>arXiv:2611.38540</code>): Compressed Sensing scores <code>0.93</code> recon yet <code>0.017</code> Pop RSA and <code>0.00–0.03</code> linear probe R²; compression correlates negatively with recon (<code>ρ=−0.74</code>) and encoding (<code>−0.55</code>); Conv-VAE + <a class="t" href="#g-sigreg"><b>SIGReg</b></a> (Balestriero &amp; LeCun 2025) + <b>2nd-order curvature</b> (Wang 2026 <code>arXiv:2603.12231</code>) was the most reliable recipe. <b>SNCM</b> (Massimino, Dec 2026; NCM <code>2610.14162</code>): naive OMP flips 2–6× more under noise and worsens Gen. PPL 3–4×; fixed by <a class="t" href="#g-omp">signed correlation</a>, coarse EMA anchors, <a class="t" href="#g-dste">decoupled STE</a>, <a class="t" href="#g-coherence">coherence cap <code>τ ≤ 0.60</code></a> (0.0% negative weights up to <code>s=8</code>), coupled micro-head, and greedy tail-slot decoding (<code>K=9→5/4</code>, <code>1.7–2.1×</code> faster when headroom + prefix anchor exist).</p></div>
+</div>
+<div class="les"><h4>Takeaways for this blueprint</h4><ul><li>Build the 4-axis diagnostic zoo (<code>P0.7</code>) on Prelude’s mid-depth states before training <code>TC-S1</code>.</li><li>Test both continuous geometry regularization (<code>TC-C1</code>) and full-stabilizer signed OMP (<code>TC-S1</code>)—never naive OMP or un-decoupled STE.</li></ul></div>
+</div>
+</div></section>
+
+<section class="band alt" id="hypotheses"><div class="w">
+<h2>4 · Falsifiable Hypothesis Register (H1–H18)</h2>
+<p class="lead">Every testable claim across the three tracks, its current standing, and the exact experiment that settles it.</p>
+<p class="key"><span><i class="m sup" aria-hidden="true"></i>supported</span><span><i class="m mix" aria-hidden="true"></i>mixed / regime-bound</span><span><i class="m" aria-hidden="true"></i>open</span><span><i class="m neg" aria-hidden="true"></i>parked / not supported</span></p>
+<div class="scroll"><table>
+<thead><tr><th>ID</th><th>Track</th><th>Hypothesis</th><th>Standing</th><th>Settled By</th></tr></thead>
+<tbody>
+<tr><td><b>H1</b></td><td>Roles</td><td>Prelude 9B depth separates into causal read / integrate / write zones with distinct attention vs. MLP sensitivity.</td><td><i class="m sup"></i>Supported, soft</td><td><a href="#p01">P0.1</a></td></tr>
+<tr><td><b>H2</b></td><td>Roles</td><td>Long-range attention (beyond sinks &amp; opening tokens) peaks around blocks 11–21 in Prelude 9B.</td><td><i class="m"></i>Open</td><td><a href="#p02">P0.2</a></td></tr>
+<tr><td><b>H3</b></td><td>Clock</td><td>Middle-band <i>attention</i> varies slowly enough to hold every K=4 tokens, whereas middle <i>MLPs</i> must stay per-token.</td><td><i class="m"></i>Open</td><td><a href="#p04">P0.4</a></td></tr>
+<tr><td><b>H4</b></td><td>Staging</td><td>Lower blocks (0–12) converge early; the final WSD decay improvement (5–9%) lives primarily in upper blocks and LM head.</td><td><i class="m"></i>Open</td><td><a href="#p03">P0.3</a>, <a href="#s1">S1–S2</a></td></tr>
+<tr><td><b>H5</b></td><td>Staging</td><td>Soft staging (early encoder freeze at 50% trunk or top-only WSD decay) achieves FE ≥ 1.00 without myopia.</td><td><i class="m"></i>Open</td><td><a href="#s1">S1–S2</a></td></tr>
+<tr><td><b>H6</b></td><td>Staging</td><td>Hard gradient cuts incur ~+0.03+ nats/cut and conflict with specialized E/R/D roles (SOLO forces uniform readouts).</td><td><i class="m neg"></i>Parked (to 2B)</td><td>Literature</td></tr>
+<tr><td><b>H7</b></td><td>Two-Clock</td><td>DeltaNet-E/D + chunk-4 global-attention R (<code>TC-H1</code>) matches 3:1 hybrid <code>B1</code> at equal FLOPs with 4× smaller KV (16× vs. dense).</td><td><i class="m"></i>Open</td><td><a href="#tch1">TC-H1</a></td></tr>
+<tr><td><b>H8</b></td><td>Two-Clock</td><td>Non-destructive chunk pooling (<code>concat+proj</code>) preserves exact copying/lookup far better than mean-pooling (<code>TC-H2</code>).</td><td><i class="m"></i>Open</td><td><a href="#tch1">TC-H1/H2</a></td></tr>
+<tr><td><b>H9</b></td><td>Recurrent</td><td>Gated DeltaNet’s matrix state already subsumes Prelude/TCELM’s running mean <code>m_t</code> (measured via SVD / readout <code>S_t q_t</code>).</td><td><i class="m"></i>Open</td><td><a href="#p05">P0.5</a></td></tr>
+<tr><td><b>H10</b></td><td>Two-Clock</td><td>Looping <code>R</code> (r=2–4 at K=4) improves quality per FLOP only if recurrent state is genuinely carried (state-swap &gt; 1.8%).</td><td><i class="m"></i>Open</td><td><a href="#phase3">Phase 2–3</a></td></tr>
+<tr><td><b>H11</b></td><td>Option C-i</td><td>Dose-controlled SIGReg + 2nd-order temporal straightening (<code>TC-C1</code>) improves bpb or lifts <code>P9</code> look-ahead above 0.002.</td><td><i class="m"></i>Open</td><td><a href="#p07">P0.7</a>, <a href="#tcc1">TC-C1</a></td></tr>
+<tr><td><b>H12</b></td><td>Option C-ii</td><td>On mid-depth text chunks, coherence-bounded <code>s=4</code> signed OMP (<code>τ≤0.60</code>, decoupled STE) beats 1-NN VQ/FSQ at low flip-rate.</td><td><i class="m"></i>Open</td><td><a href="#p07">P0.7</a></td></tr>
+<tr><td><b>H13</b></td><td>Option C-ii</td><td>An <code>s=4</code> signed-OMP internal bottleneck (<code>TC-S1</code>) cuts <code>R</code> state memory 50–100× further at ≤ 0.003 bpb cost and 0% negative weights.</td><td><i class="m"></i>Open (gated)</td><td><a href="#tcs1">TC-S1</a></td></tr>
+<tr><td><b>H14</b></td><td>Option C</td><td>Stage-1 chunk reconstruction accuracy dissociates from downstream Prelude bpb / linear-probe utility across <code>P0.7</code>.</td><td><i class="m mix"></i>Strongly expected</td><td><a href="#p07">P0.7</a></td></tr>
+<tr><td><b>H15</b></td><td>Track 3A</td><td>FLOP-calibrated INT adaptation on Swedish (<code>INT-Swe</code>) beats manual <code>B_128k</code> at equal FLOPs and <code>A_128k</code> at equal docs.</td><td><i class="m"></i>Open</td><td><a href="#intswe">INT-Swe</a></td></tr>
+<tr><td><b>H16</b></td><td>Track 3A</td><td>Curriculum INT pretraining (Warmup → periodic xNES with <code>λ_eq</code> → lock-in before decay) beats fixed BPE at equal FLOPs.</td><td><i class="m"></i>Open</td><td><a href="#intpre">INT-Pre</a></td></tr>
+<tr><td><b>H17</b></td><td>Track 3B</td><td>Causal per-doc local macro-tokens (<code>M=256</code>) give ≥ 8–10% compression at 4k (≥ 15% at 32k) with bounded flip-rate and high copy overlap.</td><td><i class="m"></i>Open</td><td><a href="#p06">P0.6</a></td></tr>
+<tr><td><b>H18</b></td><td>Track 3B</td><td>Pretraining DeltaNet hybrid with causal local macro-tokens + <code>f_φ</code> (<code>LZ-Pre</code>) reduces DeltaNet’s copy-token loss gap vs. dense <code>B0</code>.</td><td><i class="m"></i>Open (gated)</td><td><a href="#lzpre">LZ-Pre</a></td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="schedules"><div class="w">
+<h2>5 · Baselines, Exact Schedules &amp; Phased Experimental Plan</h2>
+<p class="lead">Calibrated to <code>qwen_tcelm</code>’s H100 throughput: moving Chinchilla-optimal screening to <b>~280M × 6B tokens (20 tpp, ~10–12 H100-h/run)</b> avoids TCELM’s <code>d2.5B</code> undertraining trap while keeping Phases 0–2 inside <b>~228–277 H100-hours</b> and saving NAISS multi-node allocations for 1B+ / 32k confirmation.</p>
+
+<figure><div class="fig scroll">
+<svg viewBox="0 0 940 286" role="img" aria-label="Training schedules from 0% to 100% of tokens comparing B0/B1 WSD, Soft Staging S1/S2, Option C TC-C1 and TC-S1, Curriculum INT-Pre, and Causal LZ-Pre.">
+<g font-size="11.5" class="fM">
+  <text x="195" y="18" text-anchor="middle">0%</text><text x="297" y="18" text-anchor="middle">15%</text><text x="433" y="18" text-anchor="middle">35%</text><text x="535" y="18" text-anchor="middle">50%</text><text x="671" y="18" text-anchor="middle">70%</text><text x="739" y="18" text-anchor="middle">80%</text><text x="875" y="18" text-anchor="middle">100%</text>
+</g>
+<g stroke="currentColor" stroke-opacity=".18" stroke-width="1" stroke-dasharray="3 3">
+  <line x1="195" y1="24" x2="195" y2="270"/><line x1="297" y1="24" x2="297" y2="270"/><line x1="535" y1="24" x2="535" y2="270"/><line x1="671" y1="24" x2="671" y2="270"/><line x1="739" y1="24" x2="739" y2="270"/><line x1="875" y1="24" x2="875" y2="270"/>
+</g>
+<!-- Row 1: B0/B1 -->
+<text x="10" y="48" font-size="12.5" font-weight="600">B0 / B1 / TC-H1</text><text x="10" y="62" font-size="11" class="fM">Standard WSD</text>
+<rect x="195" y="34" width="34" height="28" rx="3" class="fM" fill-opacity=".28"/><text x="212" y="52" font-size="10.5" text-anchor="middle">5%</text>
+<rect x="229" y="34" width="510" height="28" rx="3" class="fR" fill-opacity=".22" stroke="var(--R)"/><text x="484" y="52" font-size="11.5" text-anchor="middle">Stable LR plateau (75%) — drop 4B &amp; 8B decay branches on B1 s0</text>
+<rect x="739" y="34" width="136" height="28" rx="3" class="fD" fill-opacity=".28" stroke="var(--D)"/><text x="807" y="52" font-size="11" text-anchor="middle">20% 1−√ decay</text>
+
+<!-- Row 2: S1/S2 -->
+<text x="10" y="96" font-size="12.5" font-weight="600">Track 1 · S1 / S2</text><text x="10" y="110" font-size="11" class="fM">Soft Staging</text>
+<rect x="195" y="82" width="272" height="28" rx="3" class="fE" fill-opacity=".22" stroke="var(--E)"/><text x="331" y="100" font-size="11.5" text-anchor="middle">All blocks train (0–40%)</text>
+<rect x="467" y="82" width="272" height="28" rx="3" class="fM" fill-opacity=".18" stroke="var(--mute)"/><text x="603" y="100" font-size="11.5" text-anchor="middle">S1: Freeze E (0..L_E−1), train R+D</text>
+<rect x="739" y="82" width="136" height="28" rx="3" class="fD" fill-opacity=".28" stroke="var(--D)"/><text x="807" y="100" font-size="10.8" text-anchor="middle">S2: Top-only decay</text>
+
+<!-- Row 3: TC-C1 -->
+<text x="10" y="144" font-size="12.5" font-weight="600">Option C-i · TC-C1</text><text x="10" y="158" font-size="11" class="fM">SIGReg + L_curv</text>
+<rect x="195" y="130" width="68" height="28" rx="3" class="fM" fill-opacity=".22"/><text x="229" y="148" font-size="10.5" text-anchor="middle">CE only</text>
+<rect x="263" y="130" width="34" height="28" rx="3" class="fC" fill-opacity=".20"/><text x="280" y="148" font-size="10" text-anchor="middle">ramp</text>
+<rect x="297" y="130" width="442" height="28" rx="3" class="fC" fill-opacity=".28" stroke="var(--C)"/><text x="518" y="148" font-size="11.5" text-anchor="middle">D-062 dose-controlled SIGReg + L_curv (2–5% CE grad norm)</text>
+<rect x="739" y="130" width="136" height="28" rx="3" class="fD" fill-opacity=".28" stroke="var(--D)"/><text x="807" y="148" font-size="10.8" text-anchor="middle">λ→0 + WSD decay</text>
+
+<!-- Row 4: TC-S1 -->
+<text x="10" y="192" font-size="12.5" font-weight="600">Option C-ii · TC-S1</text><text x="10" y="206" font-size="11" class="fM">s=4 Signed OMP</text>
+<rect x="195" y="178" width="102" height="28" rx="3" class="fR" fill-opacity=".18" stroke="var(--R)"/><text x="246" y="196" font-size="10.8" text-anchor="middle">Cont. warm-start</text>
+<rect x="297" y="178" width="34" height="28" rx="3" class="fC" fill-opacity=".25"/><text x="314" y="196" font-size="10" text-anchor="middle">init</text>
+<rect x="331" y="178" width="408" height="28" rx="3" class="fC" fill-opacity=".28" stroke="var(--C)"/><text x="535" y="196" font-size="11.2" text-anchor="middle">Decoupled STE + signed OMP (τ≤0.60) + util/neg-wt watch</text>
+<rect x="739" y="178" width="136" height="28" rx="3" class="fD" fill-opacity=".28" stroke="var(--D)"/><text x="807" y="196" font-size="10.5" text-anchor="middle">Freeze dict + decay</text>
+
+<!-- Row 5: INT-Pre & LZ-Pre -->
+<text x="10" y="240" font-size="12.5" font-weight="600">Track 3 · INT / LZ</text><text x="10" y="254" font-size="11" class="fM">Boundary Comp.</text>
+<rect x="195" y="226" width="102" height="28" rx="3" class="fE" fill-opacity=".18" stroke="var(--E)"/><text x="246" y="244" font-size="10.8" text-anchor="middle">Fixed μ0 / Base</text>
+<rect x="297" y="226" width="374" height="28" rx="3" class="fC" fill-opacity=".28" stroke="var(--C)"/><text x="484" y="244" font-size="11.2" text-anchor="middle">INT: xNES every 25–50 steps (λ_eq) | LZ: p_local 0→1 ramp</text>
+<rect x="671" y="226" width="68" height="28" rx="3" class="fR" fill-opacity=".18" stroke="var(--R)"/><text x="705" y="244" font-size="10.5" text-anchor="middle">Lock-in</text>
+<rect x="739" y="226" width="136" height="28" rx="3" class="fD" fill-opacity=".28" stroke="var(--D)"/><text x="807" y="244" font-size="10.8" text-anchor="middle">20% WSD decay</text>
+</svg></div>
+<figcaption>Unified training schedules across 0% → 100% of tokens. Every arm shares the same final 20% <code>1−√</code> WSD decay, and both internal discrete dictionaries (<code>TC-S1</code>) and learned static tokenizers (<code>INT-Pre</code>) are frozen before the decay so the decoder and output head converge against a stationary representation.</figcaption></figure>
+
+<h3>Compute Budget Summary (Phases 0–3)</h3>
+<div class="scroll"><table>
+<thead><tr><th>Phase</th><th>Hardware</th><th>Contents</th><th class="num">All Arms (H100-h)</th><th class="num">Gated Typical</th><th>Promotion / Kill Gate</th></tr></thead>
+<tbody>
+<tr><td><b>Phase 0</b></td><td>Local DGX Spark</td><td><code>P0.1</code>–<code>P0.7</code> (Prelude 9B, Olmo 7B, LZ-0, Latent Zoo)</td><td class="num"><b>0 h</b></td><td class="num"><b>0 h</b></td><td>Locks <code>L_E</code>, <code>R</code> type; gates <code>LZ-Pre</code> &amp; <code>TC-S1</code></td></tr>
+<tr><td><b>Phase 1A</b></td><td>H100 / NAISS</td><td><code>B0</code> Dense (3s), <code>B1</code> 3:1 Hybrid (3s + 4B/8B br.), <code>B2</code> Pure DeltaNet (1s)</td><td class="num">~84 h</td><td class="num">~84 h</td><td>Locks 3-seed noise floors <code>T_dense, T_hyb</code> &amp; <code>λ_eq</code></td></tr>
+<tr><td><b>Phase 1B</b></td><td>H100 / NAISS</td><td><code>S1, S2</code> (~12h) + <code>TC-H1/H2/H3/C1/S1</code> (~57h) + <code>INT-Swe, INT-Pre</code> (~31h) + <code>LZ-Pre</code> (~14h)</td><td class="num">~114 h</td><td class="num">~87–101 h</td><td>Beat FLOP-matched <code>B1</code> by &gt; 2·SD, or tie bpb with ≥ 2× KV/speed win &amp; intact copy recall</td></tr>
+<tr><td><b>Phase 2</b></td><td>H100 / NAISS</td><td>+2 seeds on top 1–2 winners (~22–44h) + <code>0.48B × 10B</code> confirm vs. TCELM <code>10B</code> (~35h)</td><td class="num">~79 h</td><td class="num">~57–79 h</td><td>3/3 seeds ahead + holds at 10B tokens</td></tr>
+<tr><td><b>Subtotal (0–2)</b></td><td>Spark + H100</td><td><b>Complete core study within ~200–280 GPU-h</b></td><td class="num"><b>~277 h</b></td><td class="num"><b>~228–264 h</b></td><td>Decides NAISS scale-up candidate(s)</td></tr>
+<tr><td><b>Phase 3</b></td><td>NAISS Multi-Node</td><td><code>1.0–1.3B × 20–26B</code> (20 tpp) + <code>16k–32k</code> long context + adaptive <code>s_m</code> + winner composition + <code>T2.1</code> NCP foresight probe</td><td class="num">~150–300 h</td><td class="num">~150–300 h</td><td>Tests scaling &amp; long-context compounding</td></tr>
+</tbody></table></div>
+
+<h3>Filterable Experiment &amp; Schedule Register</h3>
+<div class="fb" role="group" aria-label="Filter by phase">
+  <span class="lab">Phase</span>
+  <button class="chip" type="button" data-fp="all" aria-pressed="true">All</button>
+  <button class="chip" type="button" data-fp="0" aria-pressed="false">Phase 0 · Spark</button>
+  <button class="chip" type="button" data-fp="1a" aria-pressed="false">Phase 1A · Baselines</button>
+  <button class="chip" type="button" data-fp="1b" aria-pressed="false">Phase 1B · Screens</button>
+  <button class="chip" type="button" data-fp="23" aria-pressed="false">Phase 2–3 · Scale</button>
+</div>
+<div class="fb" role="group" aria-label="Filter by track">
+  <span class="lab">Track</span>
+  <button class="chip" type="button" data-fk="all" aria-pressed="true">All</button>
+  <button class="chip" type="button" data-fk="stage" aria-pressed="false">Track 1 · Soft Staging</button>
+  <button class="chip" type="button" data-fk="clock" aria-pressed="false">Track 2 · Two-Clock &amp; Option C</button>
+  <button class="chip" type="button" data-fk="comp" aria-pressed="false">Track 3 · Boundary Comp (INT/LZ)</button>
+  <button class="chip" type="button" data-fk="base" aria-pressed="false">Baselines / Cross-Track</button>
+  <span class="sm" id="stepCount"></span>
+</div>
+
+<!-- Phase 0 Cards -->
+<article class="step t-clock" id="p01" data-phase="0" data-track="clock stage">
+  <h3><span class="id">P0.1</span>Block Skip (Attention vs. MLP Split) &amp; Sink-Head Ablation</h3>
+  <div class="meta"><span class="tg">Phase 0 · Spark</span><span class="pill">0 H100-h</span><span class="pill">Prelude 9B post-anneal</span></div>
+  <p class="pw plo">Turn off attention and MLP sublayers separately in each block, plus the 258 sink heads, to map where causal work actually lives across Prelude’s 36 blocks.</p>
+  <div class="sg">
+    <div class="txo"><h4>Protocol &amp; Controls</h4><p>Skip (a) full block, (b) attention only, (c) MLP only for blocks 0–35 on 2026 speeches <b>plus a second 2026 genre</b>. Ablate 258 sink heads by zeroing, <b>mean-ablation</b>, and masking pos 0 only; compare with <b>importance-matched</b> random heads. Logit lens at all 36 states.</p></div>
+    <div><h4>Prediction &amp; Decision</h4><p>MLPs (78% of non-emb weights) carry heavy per-token cost across middle blocks; sink heads in blocks 20–34 cost little. Separates attention-critical vs. MLP-critical bands.</p></div>
+  </div>
+</article>
+
+<article class="step t-clock" id="p02" data-phase="0" data-track="clock">
+  <h3><span class="id">P0.2</span>Sliding-Window Scan with Sink &amp; Opening Controls</h3>
+  <div class="meta"><span class="tg">Phase 0 · Spark</span><span class="pill">0 H100-h</span><span class="pill">Prelude 9B post-anneal</span></div>
+  <p class="pw plo">Restrict each layer’s attention window while keeping document starts visible, pinning down which layers genuinely need long-range attention.</p>
+  <div class="sg">
+    <div class="txo"><h4>Protocol &amp; Controls</h4><p>Swap one layer at a time to sliding window <code>W ∈ {128, 2048}</code> on 4k-token docs under <b>3 masks</b>: (1) pure window, (2) window + pos 0–3 (sinks), (3) window + pos 0–31 (opening). Report <code>Δbpb</code> split by copy tokens vs. non-copy tokens and sv vs. en.</p></div>
+    <div><h4>Prediction &amp; Decision</h4><p>Long-range need peaks in blocks 11–21 (matching Qwen3-8B conversion 13–21); blocks 20–34 lose sink artifact once pos 0–3 stay visible. Settles P5/P10 Swedish opening residue.</p></div>
+  </div>
+</article>
+
+<article class="step t-stage" id="p03" data-phase="0" data-track="stage">
+  <h3><span class="id">P0.3</span>Checkpoint Splice (Zero-Shot → Procrustes → Linear → MLP)</h3>
+  <div class="meta"><span class="tg">Phase 0 · Spark</span><span class="pill">0 H100-h</span><span class="pill">Prelude 2.6T / 8T / 10T</span></div>
+  <p class="pw plo">Combine an early bottom with a post-decay top to check whether lower layers finished learning early and whether the decay’s gain lives in the top.</p>
+  <div class="sg">
+    <div class="txo"><h4>Protocol &amp; Controls</h4><p>Lower <code>0..k−1</code> from 2.6T or <code>pre-anneal</code>; upper <code>k..35</code> + head from <code>post-anneal</code> (<code>k ∈ {4,8,12,16,18,24,27,30}</code>). Four joins fit strictly on dev: none, <b>orthogonal Procrustes</b>, linear, MLP (final-state align then CE). State embedding source explicitly; add reverse splice &amp; self-stitch control.</p></div>
+    <div><h4>Prediction &amp; Decision</h4><p>Cuts ≤ block 12 cost little under Procrustes; swapping blocks 24–35 recovers most decay gain. Locks exact freeze depth <code>L_E</code> for <code>S1</code> and <code>S2</code>.</p></div>
+  </div>
+</article>
+
+<article class="step t-clock" id="p04" data-phase="0" data-track="clock">
+  <h3><span class="id">P0.4</span>Held Middle (Full-Block vs. Attention-Only vs. Chunk-Averaged)</h3>
+  <div class="meta"><span class="tg">Phase 0 · Spark</span><span class="pill">0 H100-h</span><span class="pill">Fixes T0.4 confound</span></div>
+  <p class="pw plo">Freeze the middle band’s update for K tokens at a time—testing full blocks separately from attention-only so stale per-token MLPs don’t corrupt the test.</p>
+  <div class="sg">
+    <div class="txo"><h4>Protocol &amp; Controls</h4><p>Bands from <code>P0.1/P0.2</code> at <code>K ∈ {2,4,8,16}</code> under <b>3 modes</b>: (1) hold full <code>Δ_t</code>, (2) <b>hold attention outputs only (MLPs stay per-token)</b>, (3) hold chunk-averaged <code>Δ</code>. Compare with random importance-matched band; report both frozen and portable-core FuRA-adapted upper blocks (dev-trained).</p></div>
+    <div><h4>Prediction &amp; Decision</h4><p>Attention-only hold is dramatically cheaper than full-block hold at K=4. Directly chooses whether <code>TC-H3</code> uses chunk-rate attention + per-token MLPs or local SWA in <code>D</code>.</p></div>
+  </div>
+</article>
+
+<article class="step t-clock" id="p05" data-phase="0" data-track="clock base">
+  <h3><span class="id">P0.5</span>Matched Public Models (Olmo 3 vs. Olmo Hybrid 7B &amp; Mamba-2 2.7B)</h3>
+  <div class="meta"><span class="tg">Phase 0 · Spark</span><span class="pill">0 H100-h</span><span class="pill">Recurrent state probe</span></div>
+  <p class="pw plo">Check on matched public checkpoints whether Gated DeltaNet’s built-in recurrent state already is the slow running summary we found in Prelude.</p>
+  <div class="sg">
+    <div class="txo"><h4>Protocol &amp; Controls</h4><p>Run <code>P4, P9, P10, X-c</code> on Olmo 3 7B vs. Olmo Hybrid 7B (GDN hybrid) and Mamba-2 2.7B trio. Project high-dim DeltaNet matrix state <code>S_t</code> via <b>top-256 SVD/PCA and active readout <code>S_t q_t</code></b> (matched 256-dim predictor capacity against <code>z_t</code> and <code>m_t</code>).</p></div>
+    <div><h4>Prediction &amp; Decision</h4><p>Running mean adds little over <code>S_t</code>; pure Mamba-2 loses sharply on long repeated n-grams while hybrid ties dense on copy tokens.</p></div>
+  </div>
+</article>
+
+<article class="step t-comp" id="p06" data-phase="0" data-track="comp">
+  <h3><span class="id">P0.6</span>Causal Local-Dictionary Headroom &amp; Stability Audit (LZ-0)</h3>
+  <div class="meta"><span class="tg">Phase 0 · Spark/CPU</span><span class="pill">0 H100-h</span><span class="pill gate">Gates Track 3B (LZ-Pre)</span></div>
+  <p class="pw plo">Before training anything, measure how many tokens a safe, causal per-document local dictionary actually saves—and whether a 1-token edit causes boundary avalanches.</p>
+  <div class="sg">
+    <div class="txo"><h4>Protocol</h4><p>Simulate strictly causal, prefix-consistent per-doc macro-tokens (<code>n∈{2,3,4}</code>, <code>c_min∈{2,3}</code>, cap <code>M∈{128,256,512}</code>, reset at <code>&lt;doc&gt;</code>) on <code>val_fwe_clean</code> (4k), <code>val_long</code> PG-19 (4k &amp; 32k), <code>swe-data-v1</code>, and Python code.</p></div>
+    <div class="gatebox"><h4>Go / Kill Gate for <code>LZ-Pre</code></h4><p>Proceed to Phase 1B <b>only if</b> position savings reach <b>≥ 8% at 4k</b> (or ≥ 15% at 32k), local macros strongly overlap repeated 5-gram copy tokens, and 1-token prefix-edit flips stay bounded locally (no avalanche).</p></div>
+  </div>
+</article>
+
+<article class="step t-clock" id="p07" data-phase="0" data-track="clock">
+  <h3><span class="id">P0.7</span>Internal Latent-Compressor Zoo on Prelude 9B (NTT + SNCM Benchmark)</h3>
+  <div class="meta"><span class="tg">Phase 0 · Spark</span><span class="pill">0 H100-h</span><span class="pill gate">Gates Option C-ii (TC-S1)</span></div>
+  <p class="pw plo">Benchmark five ways to compress 4-token mid-depth states—continuous, geometry-regularized, FSQ, 1-NN VQ, and coherence-bounded <code>s=4</code> signed OMP—on all four quality axes before pretraining.</p>
+  <div class="sg">
+    <div class="txo"><h4>Protocol (4-Axis Evaluation)</h4><p>Fit on Prelude dev states (depth from <code>P0.1/P0.2</code>), score on test: (1) chunk token reconstruction (code-only &amp; code+prefix separately), (2) <b>noise flip-rate</b> under Gaussian perturbation <code>ε∈{0.05,0.1,0.2}σ</code>, (3) <b>input-to-latent RSA + next-chunk linear probe</b>, (4) downstream Prelude <code>Δbpb</code> inside <code>P0.4</code>.</p></div>
+    <div class="gatebox"><h4>Go / Kill Gate for <code>TC-S1</code></h4><p>Proceed to Phase 1B <b>only if</b> <code>s=4</code> signed OMP (<code>τ≤0.60</code>, decoupled STE) or RFSQ beats 1-NN VQ on downstream <code>Δbpb</code>, stays within ≤ 2× flip-rate, keeps <code>0.0%</code> negative weights, and gives ≥ 10× state compression.</p></div>
+  </div>
+</article>
+
+<!-- Phase 1A Baselines -->
+<article class="step t-base" id="b012" data-phase="1a" data-track="base">
+  <h3><span class="id">B0–B3</span>Calibrated Anchor Baselines (280M × 6B Chinchilla-Optimal Bench)</h3>
+  <div class="meta"><span class="tg p1">Phase 1A · H100/NAISS</span><span class="pill">~84 H100-h total</span><span class="pill">20 tokens/param</span></div>
+  <p class="pw plo">Train dense, 3:1 hybrid, and pure recurrent anchors with 3 seeds so every arm is judged against a real noise floor, a real FLOP-equivalent curve, and a real copying floor.</p>
+  <div class="sg">
+    <div class="txo"><h4>Exact Setup</h4><ul><li><b><code>B0</code> Dense (3s, ~33h):</b> 24L/<code>d=768</code> (or 16L/<code>d=1024</code> TCELM-kernel-matched), all GQA + QK-norm + RoPE, 49k SmolLM2 tied, 6B tok, WSD 5/75/20% <code>1−√</code>.</li><li><b><code>B1</code> 3:1 Hybrid (3s + 4B/8B branches, ~40h):</b> <code>[GDN×3, Gated Attn]×(L/4)</code>; branches lock exact TE/FE curves &amp; empirical FLOP elasticity <code>λ_eq</code>.</li><li><b><code>B2</code> Pure DeltaNet (1s, ~11h):</b> 0 attention layers; copy/lookup failure floor.</li><li><b><code>B3</code> Existing (0h):</b> <code>swe_llm</code> <code>A_128k/B_128k/Bm_128k</code> + TCELM <code>0.48B×10B</code>.</li></ul></div>
+    <div><h4>Mandatory Evaluation Suite</h4><p>Exact UTF-8 <code>docval</code> bpb on <code>val_fwe_clean</code>, <code>val_web_raw</code>, <code>val_long</code>; split into repeated n-gram <b>copy vs. non-copy</b> tokens + synthetic 1k/4k/extrapolated key-value lookup + chunk-position loss + CUTE/morphology probes.</p></div>
+  </div>
+</article>
+
+<!-- Phase 1B Screens -->
+<article class="step t-stage" id="s1" data-phase="1b" data-track="stage">
+  <h3><span class="id">S1–S3</span>Track 1 · Soft Depth-Ordered Staging (Early Freeze &amp; Top-Only Decay)</h3>
+  <div class="meta"><span class="tg p1">Phase 1B · H100/NAISS</span><span class="pill">~12–23 H100-h</span><span class="pill">Reuses B1 trunk</span></div>
+  <p class="pw plo">Keep one global error signal, but freeze the bottom encoder once it converges and concentrate the final cooling-down phase on the upper layers.</p>
+  <div class="sg">
+    <div class="txo"><h4>Schedules</h4><ul><li><b><code>S1</code> (~9h):</b> Branch off <code>B1</code> s0 at 50% of trunk (40% total); freeze blocks <code>0..L_E−1</code> (from <code>P0.3</code>); score at both equal tokens and <b>equal total FLOPs</b> (spending saved backward FLOPs on extra upper steps) + 20% WSD decay.</li><li><b><code>S2</code> (~2.5h):</b> Branch off <code>B1</code> s0 at 80% pre-decay; freeze <code>0..L_E−1</code> during the 20% <code>1−√</code> decay only.</li><li><b><code>S3</code> (optional, ~11h):</b> Shallow-to-deep residual warmup <code>α_l: 0→1</code> over first 15% of trunk.</li></ul></div>
+    <div class="gatebox"><h4>Readout &amp; Gate</h4><p>Equal-FLOP <a class="t" href="#g-fe"><code>FE</code></a> vs. <code>B1</code> 3-seed band, backward FLOPs saved, and K-3 decay fingerprint (last-block <a class="t" href="#g-bw"><code>BW²</code></a> step + sink census). Pass if <code>FE ≥ 1.00</code> with no copy regression.</p></div>
+  </div>
+</article>
+
+<article class="step t-clock" id="tch1" data-phase="1b" data-track="clock">
+  <h3><span class="id">TC-H1 / H2 / H3</span>Track 2 · Corrected Two-Clock Hybrid &amp; Pooling Ablation</h3>
+  <div class="meta"><span class="tg p1">Phase 1B · H100/NAISS</span><span class="pill">~33 H100-h (3 arms)</span><span class="pill">~16× KV cut vs. dense</span></div>
+  <p class="pw plo">Train the DeltaNet-E/D + chunk-4 global-attention R architecture end to end, directly testing concat-pooling vs. mean-pooling on exact copying.</p>
+  <div class="sg">
+    <div class="txo"><h4>Arms &amp; Schedule (K=4 fixed, full WSD 5/75/20%)</h4><ul><li><b><code>TC-H1</code> (Primary):</b> GDN <code>E</code> → <code>concat(4)+proj</code> → chunk-4 Global Attn <code>R</code> (widened <code>w</code> to match <code>B1</code> FLOPs, LR scaled <code>1/w</code>) → causal shifted fusion <code>h_t + g·RMSNorm(U·z_{m(t)})</code> → GDN <code>D</code>.</li><li><b><code>TC-H2</code>:</b> Identical to <code>TC-H1</code> with <b>mean-pooling</b> (isolates H8/H12 copy damage).</li><li><b><code>TC-H3</code>:</b> If <code>P0.4</code> demands per-token middle MLPs, chunk-4 attention + per-token MLPs; else add 2 local SWA (<code>W=128</code>) layers in <code>D</code>.</li></ul></div>
+    <div class="gatebox"><h4>Readout &amp; Gate</h4><p>Bit-exact causality unit test mandatory before launch. Score equal-FLOP bpb, chunk-position 0..3 loss, copy/lookup vs. <code>B0/B1/B2</code>, KV bytes/tok. Advance if matching/beating <code>B1</code> with ≥ 2× KV win and intact copy recall.</p></div>
+  </div>
+</article>
+
+<article class="step t-clock" id="tcc1" data-phase="1b" data-track="clock">
+  <h3><span class="id">TC-C1</span>Option C-i · Continuous Latent Compression + Geometry Regularization</h3>
+  <div class="meta"><span class="tg p1">Phase 1B · H100/NAISS</span><span class="pill">~11 H100-h</span><span class="pill">SIGReg + L_curv</span></div>
+  <p class="pw plo">Regularize the chunk-rate reasoner’s continuous states to be smooth and isotropic—testing the winning recipe from <i>Neural Data Tokenizers</i> inside an LLM.</p>
+  <div class="sg">
+    <div class="txo"><h4>Schedule (D-062 Dose-Controlled)</h4><p>Built on <code>TC-H1</code>. <b>0–10%</b> pure CE warmup (<code>λ=0</code>) → <b>10–15%</b> linear ramp to <code>D-062</code>-calibrated target dose (2–5% of CE backbone grad norm, passing 300-step controller check) → <b>15–80%</b> plateau with <code>L_SIGReg(z) + L_curv(z)</code> → <b>80–100%</b> decay <code>λ→0</code> across 20% WSD decay.</p></div>
+    <div><h4>Readout &amp; Prediction</h4><p><code>docval</code> bpb vs. <code>TC-H1</code>, copy/lookup, plus Prelude’s <code>P9</code> look-ahead probe (tests whether trajectory straightening finally moves look-ahead above <code>0.002</code>).</p></div>
+  </div>
+</article>
+
+<article class="step t-clock" id="tcs1" data-phase="1b" data-track="clock">
+  <h3><span class="id">TC-S1</span>Option C-ii · Sparse Coherence-Bounded Internal Bottleneck (s=4 Signed OMP)</h3>
+  <div class="meta"><span class="tg p1">Phase 1B · H100/NAISS</span><span class="pill">~13 H100-h</span><span class="pill gate">Conditional on P0.7</span></div>
+  <p class="pw plo">Compress each 4-token chunk code into four sparse dictionary atoms using SNCM’s stabilized OMP recipe, cutting reasoner cache memory another 50–100×.</p>
+  <div class="sg">
+    <div class="txo"><h4>4-Phase Stability Schedule</h4><ol><li><b>0–15% (Continuous warm-start):</b> bypass OMP so <code>E, R, D</code> establish coordinates.</li><li><b>15–20% (Handoff):</b> k-means/SVD init on live <code>c_m</code>; enable signed OMP (<code>s=4, V=2048</code>) + decoupled STE + coherence cap <code>τ≤0.60</code>; optional NCP-style coupled micro-head ramped via <code>D-062</code>.</li><li><b>20–80% (Joint plateau):</b> abort watcher on util &lt; 50% or neg weights &gt; 0.5%.</li><li><b>80–100% (Stationary decay):</b> <b>freeze dictionary atoms</b> during 20% <code>1−√</code> decay.</li></ol></div>
+    <div class="warn"><h4>SNCM Guardrails</h4><p>Never use unsigned <code>|⟨u,d⟩|</code>, un-decoupled STE, or <code>τ &gt; 0.60</code>. Always audit free-running generation entropy &amp; bigram repetition alongside bpb.</p></div>
+  </div>
+</article>
+
+<article class="step t-comp" id="intswe" data-phase="1b" data-track="comp">
+  <h3><span class="id">INT-Swe</span>Track 3A Precursor · Swedish INT Transfer on Existing <code>swe_llm</code></h3>
+  <div class="meta"><span class="tg p1">Phase 1B · H100/NAISS</span><span class="pill">~15 H100-h</span><span class="pill">Reuses B3 baselines</span></div>
+  <p class="pw plo">Run end-to-end Implicit Neural Tokenizer adaptation on your existing Swedish BPE model to see if RL beats manual morphological tokenization on the equal-FLOP Pareto front.</p>
+  <div class="sg">
+    <div class="txo"><h4>Schedule</h4><p>Start from <code>swe_llm</code> <code>A_128k</code> (0.5B) + released INT 95M backbone (<code>θ_0</code> frozen) + hash-EPHN <code>f_φ</code>. Continue ~1.5–2B tokens on <code>swe-data-v1</code> updating <code>(μ, Σ)</code> via xNES every 10–25 steps with FLOP-calibrated <code>R_FLOP</code> (<code>λ=λ_eq</code> / <code>2λ_eq</code>), Integral controller <code>κ: 0.10→0</code>, locking <code>e=μ</code> before final 20% decay.</p></div>
+    <div class="gatebox"><h4>Readout &amp; Gate</h4><p>Compare directly against <code>A_128k</code>, <code>B_128k</code>, <code>Bm_128k</code>, and equal-compute <code>A_128k</code> on <code>val</code>, <code>val_sv</code>, <code>swe_blimp</code>, DaLAJ, and OCR/old-spelling robustness. Zero inference overhead.</p></div>
+  </div>
+</article>
+
+<article class="step t-comp" id="intpre" data-phase="1b" data-track="comp">
+  <h3><span class="id">INT-Pre</span>Track 3A · Curriculum INT Pretraining from Scratch (280M × 6B)</h3>
+  <div class="meta"><span class="tg p1">Phase 1B · H100/NAISS</span><span class="pill">~16 H100-h</span><span class="pill">Zero inference overhead</span></div>
+  <p class="pw plo">Start pretraining fine-grained, evolve the static subword tokenizer periodically during the trunk under a FLOP-calibrated reward, and lock it in before WSD decay.</p>
+  <div class="sg">
+    <div class="txo"><h4>3-Phase Schedule (Warmup → Evolve → Lock-in)</h4><ol><li><b>0–15% (Warmup):</b> fixed fine-grained <code>μ_0</code> so <code>E_LM</code> and <code>f_φ</code> stabilize.</li><li><b>15–70% (Periodic xNES):</b> update <code>(μ, Σ)</code> every 25–50 steps (&lt;3% FLOP overhead) with <code>λ_eq</code> from <code>B1</code>; split LRs (hash tables <code>1e-2</code>, MLP <code>1e-3</code>, anchor + backbone std LR); <code>κ: 0.10→0</code>.</li><li><b>70–100% (Lock-in + Decay):</b> materialize static <code>V=F(μ)</code> &amp; <code>E_final=f_φ(V)</code>, drop <code>f_φ</code>, train 10% plateau + 20% <code>1−√</code> decay.</li></ol></div>
+    <div class="warn"><h4>Critical Traps Prevented</h4><p>Never update <code>θ</code> at <code>β=1</code> (vocab PG diverges, INT App. J); never use unbounded bpb reward without <code>λ_eq</code>; charge baseline passes to <code>FLOPs_total</code>.</p></div>
+  </div>
+</article>
+
+<article class="step t-comp" id="lzpre" data-phase="1b" data-track="comp">
+  <h3><span class="id">LZ-Pre</span>Track 3B · Causal Local-Dictionary Macro-Tokens + Hypernetwork</h3>
+  <div class="meta"><span class="tg p1">Phase 1B · H100/NAISS</span><span class="pill">~14 H100-h</span><span class="pill gate">Conditional on P0.6</span></div>
+  <p class="pw plo">Borrow LZ’s best real-world trick—folding repeated document-specific phrases into local macro-tokens embedded by a hypernetwork—directly inside Gated DeltaNet pretraining.</p>
+  <div class="sg">
+    <div class="txo"><h4>Schedule (Built on B1 280M×6B)</h4><p>Prefix-consistent per-doc table (<code>M=256</code>, <code>c_min=2</code>, reset at <code>&lt;doc&gt;</code>) compressing input context while predicting base-vocab next tokens (exact UTF-8 bpb). <b>0–10%</b> base tokens only → <b>10–20%</b> linear ramp <code>p_local: 0→1</code> → <b>20–80%</b> plateau (keep 10% unmerged dropout) → <b>80–100%</b> 20% <code>1−√</code> WSD decay.</p></div>
+    <div class="gatebox"><h4>Readout &amp; Gate</h4><p>Check equal-FLOP bpb on <code>val_fwe_clean</code> &amp; <code>val_long</code> (PG-19), specifically measuring reduction in DeltaNet’s copy-token (repeated 5-gram) loss gap against dense <code>B0</code>.</p></div>
+  </div>
+</article>
+
+<!-- Phase 2 & 3 -->
+<article class="step t-base" id="phase2" data-phase="23" data-track="base stage clock comp">
+  <h3><span class="id">Phase 2</span>3-Seed Replication &amp; 0.48B × 10B Confirmation</h3>
+  <div class="meta"><span class="tg p2">Phase 2 · H100/NAISS</span><span class="pill">~57–79 H100-h</span><span class="pill">Reuses TCELM 10B</span></div>
+  <p class="pw plo">Replicate only the top 1–2 Phase 1B winners across three seeds, then confirm the strongest mechanism at 0.48B × 10B against your existing TCELM baseline.</p>
+  <div class="sg">
+    <div class="txo"><h4>Protocol</h4><p>+2 extra seeds at 280M×6B on top 1–2 candidates (~22–44h). Require 3-seed mean &gt; <code>T_hyb</code> better (or matched bpb + ≥ 2× KV win) with 3/3 seeds on the winning side. Then run 1 confirmation at <code>476.7M × 10B</code> (~35h) directly against TCELM <code>s0_10B</code>.</p></div>
+    <div><h4>Guards</h4><p>Confirms Phase 1B gains are not single-seed luck or small-scale artifacts (guards against the <code>S-b</code> 2.5B→10B reversal).</p></div>
+  </div>
+</article>
+
+<article class="step t-base" id="phase3" data-phase="23" data-track="base stage clock comp">
+  <h3><span class="id">Phase 3</span>NAISS Multi-Node Scale-Up (1B×20B, 32k Context &amp; Composition)</h3>
+  <div class="meta"><span class="tg p3">Phase 3 · NAISS Clusters</span><span class="pill">~150–300+ GPU-h</span><span class="pill">Berzelius / Alvis / Dardel</span></div>
+  <p class="pw plo">Scale surviving winner(s) to 1B+ parameters and 16k–32k contexts where KV-cache and local-repetition savings compound, and test orthogonal composition.</p>
+  <div class="sg">
+    <div class="txo"><h4>Wave 3 Experiments</h4><ol><li><b>1.0–1.3B × 20–26B (20 tpp):</b> Top winner(s) vs. matched 1B dense &amp; 3:1 hybrid.</li><li><b>16k–32k Long-Context Continuation:</b> Tests KV &amp; copy-recall scaling (TCELM backlog).</li><li><b>Orthogonal Composition:</b> Combine winning tracks only after individual wins (e.g., <code>INT/LZ</code> + <code>TC-H1</code> + <code>S1</code>).</li><li><b>Adaptive Bitrate without Ragged Batching:</b> Fixed <code>K=4</code> with per-chunk adaptive sparsity <code>s_m∈{1,2,4}</code> (if <code>TC-S1</code> passes), plus <code>TC-H1-loop</code> (with state-swap test) and <code>T2.1</code> public <code>NCP-ArchPreview 8.9B</code> foresight probe.</li></ol></div>
+    <div><h4>Why NAISS</h4><p>An 8×H100/A100 node runs 1B×20B in ~15–20 hours wall-clock, unlocks 32k context memory, and reaches the ≥ 2B / ≥ 100B-token regime where reasoning benchmarks &amp; move-code signals emerge.</p></div>
+  </div>
+</article>
+</div></section>
+
+<section class="band alt" id="traps"><div class="w">
+<h2>6 · Run-Invalidating Mistakes, Shortcuts &amp; Pre-Launch Guards</h2>
+<p class="lead">Twenty-three concrete pitfalls drawn directly from past failures in <code>qwen_tcelm</code>, Prelude 9B, <code>swe_llm</code>, and the attached papers. Any <b>FATAL</b> error invalidates the run’s scientific conclusion and wastes GPU hours.</p>
+
+<div class="fb" role="group" aria-label="Filter traps by severity">
+  <span class="lab">Severity</span>
+  <button class="chip" type="button" data-fsev="all" aria-pressed="true">All (23)</button>
+  <button class="chip" type="button" data-fsev="fatal" aria-pressed="false">FATAL only</button>
+  <button class="chip" type="button" data-fsev="confound" aria-pressed="false">CONFOUND only</button>
+</div>
+<div class="fb" role="group" aria-label="Filter traps by category">
+  <span class="lab">Category</span>
+  <button class="chip" type="button" data-fcat="all" aria-pressed="true">All categories</button>
+  <button class="chip" type="button" data-fcat="eval" aria-pressed="false">Accounting &amp; Eval</button>
+  <button class="chip" type="button" data-fcat="causal" aria-pressed="false">Causality &amp; Leakage</button>
+  <button class="chip" type="button" data-fcat="opt" aria-pressed="false">Architecture &amp; Optimization</button>
+  <span class="sm" id="trapCount"></span>
+</div>
+
+<div id="trapList"></div>
+
+<h3>Interactive Pre-Launch Gate Checklist (Per H100 / NAISS Arm)</h3>
+<p class="sm">Tick off every gate before submitting a cluster job (persists in <code>localStorage</code>). <b id="chkProg">0 / 8 gates verified</b> · <button type="button" class="tbtn" id="chkReset" style="min-height:30px;padding:3px 9px;font-size:12px">Reset</button></p>
+<ul class="chk" id="chkList">
+  <li><input type="checkbox" id="g1"><label for="g1"><b>Preregistration committed</b> in <code>docs/prereg/</code> with frozen predictions, baselines, and kill criteria (changes as dated amendments only).</label></li>
+  <li><input type="checkbox" id="g2"><label for="g2"><b>Reference, causality &amp; prefix-consistency unit tests pass:</b> naive reference match, exact param/FLOP count logged, future-token perturbation test bit-exact (<code>max |Δ| == 0</code>).</label></li>
+  <li><input type="checkbox" id="g3"><label for="g3"><b>100-step Spark smoke passes:</b> finite loss, throughput logged, export reloads with logit cosine <code>≥ 0.99998</code> (<code>tcelm_extra.safetensors</code> + <code>hf_complete: false</code> if custom, D-058), new weights/codes visibly active.</label></li>
+  <li><input type="checkbox" id="g4"><label for="g4"><b>Full-batch step-0 check</b> (256 sequences—never 8 sequences, per S2 incident) shows sane loss and grad norm.</label></li>
+  <li><input type="checkbox" id="g5"><label for="g5"><b>300-step <code>D-062 Q6</code> dose-controller check passes</b> for any auxiliary loss (<code>TC-C1</code>, <code>TC-S1</code>): own <code>λ_ref</code>, own <code>k_cal</code> at exact training batch size, <code>λ ≤ 4·λ_ref</code>.</label></li>
+  <li><input type="checkbox" id="g6"><label for="g6"><b>Abort watcher armed</b> (<code>scripts/hs_abort_watch.py</code>): guards loss spike, grad explosion, OMP util &lt; 50%, negative weights &gt; 0.5%, or INT <code>D_C</code> divergence.</label></li>
+  <li><input type="checkbox" id="g7"><label for="g7"><b>Clean git tree &amp; absolute steps:</b> <code>dirty: false</code>, absolute <code>train.stop_at_step</code> (never relative <code>stop_after_steps</code>, D-052), GPU tests queued standalone, WSD decay branch queued.</label></li>
+  <li><input type="checkbox" id="g8"><label for="g8"><b>Full multi-axis eval tagged:</b> <code>--exact-bytes</code> <code>docval</code> bpb (D-085), TE/FE readouts, copy vs. non-copy + synthetic lookup, and (for Track 3 / <code>TC-S1</code>) perturbation flip-rate + free-running entropy/repetition audit.</label></li>
+</ul>
+</div></section>
+
+<section class="band" id="publication"><div class="w">
+<h2>7 · Publication Backbone Outline</h2>
+<p class="lead">Structured so every experiment in Phases 0–3 drops directly into a paper (COLM / NeurIPS / ICLR) or self-contained technical report, with full negative-result and compute transparency.</p>
+<div class="callout info">
+  <b>Working Title</b>
+  <p style="margin:0"><i>Where Should Adaptive Compression Live in Language Models? Disentangling Boundary Tokenization, Two-Clock Hybrid Depth, and Soft Training Schedules</i></p>
+</div>
+<div class="pubgrid">
+  <div><h4>§1 · Introduction &amp; §2 · Phase 0 Diagnostics</h4><ul><li>Frame around the two empirical laws: no multi-step foresight (Prelude/TCELM) and Stage-1/Stage-2 dissociation (NTT/SNCM).</li><li><b>Figure 1:</b> Prelude 9B 36-block causal depth map (<code>P0.1</code> attn vs. MLP skip, <code>P0.2</code> SWA with sink/opening masks, <code>P0.3</code> Procrustes splice, <code>P0.4</code> full vs. attn-only held middle).</li><li><b>Figure 2:</b> <code>P0.7</code> four-axis internal compressor zoo (reconstruction vs. noise flip-rate vs. RSA vs. downstream bpb).</li></ul></div>
+  <div><h4>§3 · Methods &amp; §4 · Rigor Controls</h4><ul><li>Three orthogonal tracks (Soft Staging, Corrected Two-Clock Hybrid + Option C, Boundary Compression INT/LZ) with formal equations and FLOP-elasticity <code>λ_eq</code>.</li><li><code>280M×6B</code> 3-seed bench (<code>B0/B1/B2</code>), <code>0.48B×10B</code> &amp; NAISS <code>1B×20B</code> scale-up, 3-budget accounting (<code>FE/TE/KV</code>), and Section 6 invalidity guardrails.</li></ul></div>
+  <div><h4>§5 · Results, §6 · Failure Modes &amp; §7 · Reproducibility</h4><ul><li><b>Table 1:</b> Main 3-budget results across all tracks (equal-byte bpb, FE, KV bytes/tok, copy vs. non-copy bpb, lookup).</li><li><b>Table 2:</b> Swedish Pareto front (<code>A_128k</code> vs. <code>B_128k</code> vs. <code>INT-Swe</code>).</li><li><b>Figure 3:</b> FLOPs-vs-bpb and KV-vs-copy-recall frontiers (4k → 32k NAISS).</li><li>Dedicated negative-results &amp; regime-boundary analysis + full GPU-hour ledger (incl. exploratory/failed runs) + prereg hashes.</li></ul></div>
+</div>
+</div></section>
+
+<section class="band alt" id="glossary"><div class="w">
+<h2>8 · Glossary</h2>
+<p>Click any dotted term on this page to inspect it in the bottom dock, or search below.</p>
+<label class="sm" for="gs">Filter glossary</label><br><input class="gs" id="gs" type="search" placeholder="Type a term (e.g. SIGReg, OMP, D-062, FE)">
+<dl class="gl" id="gl">
+  <div><dt id="g-bpb">Bits per byte (bpb) &amp; docval</dt><dd>Summed negative log-likelihood in bits divided by exact UTF-8 bytes (<code>--exact-bytes</code>, D-085), scored per document from token 0 with no cross-document packing. Tokenizer-independent; lower is better.</dd></div>
+  <div><dt id="g-bw">BW² step (K-3)</dt><dd>Bures–Wasserstein distance between Gaussian fits of adjacent layers’ RMS-normalized state distributions; measures whole-distribution reshaping across a block.</dd></div>
+  <div><dt id="g-coherence">Coherence cap (τ ≤ 0.60)</dt><dd>Upper bound on maximum pairwise absolute cosine <code>|⟨d_i, d_j⟩|</code> across unit dictionary atoms; prevents near-duplicate atoms from producing negative least-squares OMP weights (SNCM).</dd></div>
+  <div><dt id="g-copy">Copy tokens &amp; lookup test</dt><dd>Tokens repeating an earlier n-gram (e.g. ≥ 4–5-gram) in the document, plus synthetic key-value lookup over 1k–32k contexts. Exposes the exact-recall weakness of recurrent and pooled models.</dd></div>
+  <div><dt id="g-dste">Decoupled STE</dt><dd>Running quantization/OMP on detached inputs <code>sg[u]</code> and applying one outer straight-through pass <code>u + (û − sg[u])</code> so codebook MSE cannot shrink encoder latent norms (SNCM §4.4).</dd></div>
+  <div><dt id="g-dose">Dose calibration (D-062 Q6)</dt><dd>TCELM standing rule: calibrate each auxiliary target’s own <code>λ_ref</code>, measure its own global-to-micro-batch gradient ratio <code>k_cal</code> at exact training batch size, cap <code>λ ≤ 4·λ_ref</code>, and pass a 300-step controller check.</dd></div>
+  <div><dt id="g-ephn">Embedding Prediction Hypernetwork (f_φ, EPHN)</dt><dd>Hash-embedding + per-piece SwiGLU residual network anchored on constituent mean embeddings that predicts embeddings for evolving vocabularies or local macro-tokens (INT App. F).</dd></div>
+  <div><dt id="g-whiten">Entropy-whitening trap</dt><dd>Strong classical lossless compressors strip predictability until outputs resemble uniform random bits with avalanche sensitivity—rendering them unlearnable and brittle for autoregressive models.</dd></div>
+  <div><dt id="g-fe">FLOP-Equivalent (FE) / Token-Equivalent (TE)</dt><dd>Baseline FLOPs (or tokens) required to reach an arm’s validation bpb, divided by the arm’s actual FLOPs (or tokens). Above 1.0 means ahead; prevents misreading shrinking raw bpb gaps.</dd></div>
+  <div><dt id="g-gdn">Gated DeltaNet (GDN)</dt><dd>Linear-recurrent layer updating a fixed-size per-head matrix state with data-dependent decay and delta-rule overwrite. Memory span is empirically limited by overwriting, not decay (TCELM A1).</dd></div>
+  <div><dt id="g-int">Implicit Neural Tokenizer (INT)</dt><dd>Neural surrogate <code>(F_θ(e), G_θ(e))</code> mapping a 64-D embedding <code>e</code> to a prefix-trie vocabulary and Uni-context-gram segmentation optimized via xNES RL, with zero inference overhead once materialized.</dd></div>
+  <div><dt id="g-lambda">FLOP elasticity (λ_eq)</dt><dd>Empirical slope <code>−Δlog(bpb)/Δlog(FLOPs)</code> from baseline <code>B1</code>’s 4B/6B/8B branches used to weight compression in INT’s RL reward so RL cannot cheat by shrinking tokens to buy FLOPs.</dd></div>
+  <div><dt id="g-lookahead">Look-ahead increment (P9)</dt><dd>Extra <code>R²</code> added by <code>[z_t; m_t]</code> over running mean <code>m_t</code> alone when predicting future states <code>z_{t+k}</code> (<code>k ≥ 4</code>); flat at <code>0.000–0.002</code> from 135M to 9B.</dd></div>
+  <div><dt id="g-myopia">Representation myopia</dt><dd>Gradient-isolated blocks trained on local next-token objectives discard information needed by deeper blocks, causing local loss curves to collapse (Moon 2026).</dd></div>
+  <div><dt id="g-prefix">Prefix consistency</dt><dd>Property that truncating a canonical tokenization <code>T(x)</code> at any token boundary reproduces the canonical tokenization of that prefix (<code>T(p_k) = (τ_0,…,τ_{k−1})</code>). Broken by regex lookahead.</dd></div>
+  <div><dt id="g-sigreg">SIGReg &amp; Temporal Straightening (L_curv)</dt><dd>Isotropic Gaussian latent regularizer (sliced Epps–Pulley; LeJEPA) and 2nd-order difference penalty <code>‖z_{m+2} − 2z_{m+1} + z_m‖²</code> promoting smooth, linearly predictable trajectories.</dd></div>
+  <div><dt id="g-omp">Signed OMP (s-sparse)</dt><dd>Orthogonal Matching Pursuit picking <code>s</code> dictionary atoms by signed correlation <code>⟨r, d_i⟩</code> (avoiding sign-flip noise) with joint orthogonal least-squares refit of weights <code>α_S</code> (SNCM).</dd></div>
+  <div><dt id="g-dissoc">Stage-1 / Stage-2 dissociation</dt><dd>Empirical phenomenon where high Stage-1 reconstruction fidelity or low teacher-forced MSE fails to yield useful linear probes (NTT) or fluent free-running generation (SNCM).</dd></div>
+  <div><dt id="g-wsd">WSD (1−√ decay)</dt><dd>Warmup–Stable–Decay schedule ending with a 20% <code>1−√(progress)</code> anneal to zero. Mandatory for every arm; delivered 5–9% of Prelude’s total gain.</dd></div>
+</dl>
+</div></section>
+
+<section class="band" id="sources"><div class="w">
+<h2>9 · References</h2>
+<p class="sm">Papers marked <b>[PDF read in full]</b> were read verbatim from attached manuscripts. All arXiv IDs verified as of December 2026.</p>
+<div class="src">
+<div>
+<h4>Depth Roles &amp; Looped Models</h4><ul>
+  <li><a href="https://arxiv.org/abs/2406.19384">Lad et al. (2024)</a>, Stages of inference in LLMs</li>
+  <li><a href="https://arxiv.org/abs/2505.13898">Csordás et al. (2025)</a>, Effective use of depth</li>
+  <li><a href="https://arxiv.org/abs/2502.05171">Geiping et al. (2025)</a>, Recurrent depth</li>
+  <li><a href="https://arxiv.org/abs/2610.23036">B. Huang et al. (2026)</a>, Looped prelude–core–coda topology</li>
+  <li><a href="https://arxiv.org/abs/2610.40325">Ekbote et al. (2026)</a>, How to Loop Your Transformer</li>
+  <li><a href="https://arxiv.org/abs/2611.13378">Leng et al. (2026)</a>, Looped causal encoder–decoder</li>
+  <li><a href="https://arxiv.org/abs/2507.02199">Lu et al. (2025)</a>, Probing looped models</li>
+  <li><a href="https://arxiv.org/abs/2612.17704">Chandradevan et al. (2026)</a>, Two-hop failure in looped models</li>
+  <li><a href="https://arxiv.org/abs/2612.13385">Zeng et al. (2026)</a>, Weight sharing as regularization</li>
+  <li><a href="https://arxiv.org/abs/2510.07358">Koishekenov et al. (2025)</a>, Encode–think–decode</li>
+  <li><a href="https://arxiv.org/abs/2511.07384">McLeish et al. (2025)</a>, Retrofitted recurrence</li>
+  <li><a href="https://arxiv.org/abs/2409.19044">Saunshi et al. (2024)</a>, Middle layer stacking</li>
+  <li><a href="https://arxiv.org/abs/2506.21734">G. Wang et al. (2025)</a>, Hierarchical reasoning model</li>
+  <li><a href="https://arxiv.org/abs/2510.04871">Jolicoeur-Martineau (2025)</a>, Tiny recursive model (BPTT)</li>
+  <li><a href="https://arxiv.org/abs/2610.01165">Tao et al. (2026)</a>, Block bypass ordering over training</li>
+</ul>
+<h4>Staged, Local &amp; Depth-Ordered Training</h4><ul>
+  <li><a href="https://arxiv.org/abs/2610.04867">Moon et al. (2026)</a>, Greedy Local Learning for LM Pretraining</li>
+  <li><a href="https://arxiv.org/abs/2609.35440">Yin et al. (2026)</a>, SOLO: Shared-Output Local Learning</li>
+  <li><a href="https://arxiv.org/abs/2001.04413">Allen-Zhu &amp; Li (2020)</a>, Backward feature correction</li>
+  <li><a href="https://arxiv.org/abs/2101.10832">Y. Wang et al. (2021)</a>, Locally supervised learning</li>
+  <li><a href="https://arxiv.org/abs/2608.13277">Sabry et al. (2026)</a>, Independent block training</li>
+  <li><a href="https://arxiv.org/abs/2603.05369">T. Chen et al. (2026)</a>, Shallow-to-deep residual warm-up</li>
+  <li><a href="https://arxiv.org/abs/2603.12433">Mai et al. (2026)</a>, Output-aligned model stitching</li>
+</ul>
+</div>
+<div>
+<h4>Chunk-Rate &amp; Latent Tokenization Models</h4><ul>
+  <li><a href="https://arxiv.org/abs/2412.08821">LCM Team (2024)</a>, Large Concept Models</li>
+  <li><a href="https://arxiv.org/abs/2510.27688">Shao et al. (2025)</a>, CALM continuous autoregression</li>
+  <li><a href="https://arxiv.org/abs/2505.22202">H. Hwang et al. (2025)</a>, Sentence embedding prediction</li>
+  <li><a href="https://arxiv.org/abs/2512.24617">Qu et al. (2025)</a>, Dynamic Large Concept Models (DLCM)</li>
+  <li><a href="https://arxiv.org/abs/2609.10715">Intern-NCP Team (2026)</a>, NCP-ArchPreview Technical Report</li>
+  <li><a href="https://arxiv.org/abs/2412.09871">Pagnoni et al. (2025)</a>, Byte Latent Transformer (BLT)</li>
+  <li><a href="https://arxiv.org/abs/2507.07955">S. Hwang et al. (2026)</a>, H-Net Dynamic Chunking (ICLR 2026)</li>
+  <li><a href="https://aclanthology.org/2023.acl-long.353/">Nawrot et al. (2023)</a>, Dynamic Token Pooling (DTP)</li>
+  <li><a href="https://doi.org/10.1038/s41586-026-11111-4">Minixhofer et al. (2026)</a>, Bolmo (Nature 2026)</li>
+</ul>
+<h4>Mamba, Gated DeltaNet &amp; Hybrids</h4><ul>
+  <li><a href="https://arxiv.org/abs/2312.00752">Gu &amp; Dao (2023)</a>, Mamba</li>
+  <li><a href="https://arxiv.org/abs/2603.15569">Lahoti et al. (2026)</a>, Mamba-3</li>
+  <li><a href="https://arxiv.org/abs/2412.06464">Yang et al. (2024)</a>, Gated DeltaNet</li>
+  <li><a href="https://arxiv.org/abs/2402.01032">Jelassi et al. (2024)</a>, Copying bounds for SSMs</li>
+  <li><a href="https://arxiv.org/abs/2406.07887">Waleffe et al. (2024)</a>, 8B Mamba vs. Hybrid study</li>
+  <li><a href="https://arxiv.org/abs/2606.20936">Li et al. (2026)</a>, Token-level comparison (Olmo Hybrid)</li>
+  <li><a href="https://arxiv.org/abs/2510.04800">Bae et al. (2025)</a>, Hybrid SSM–Transformer layout sweeps</li>
+  <li><a href="https://arxiv.org/abs/2605.08301">Chattopadhyay et al. (2026)</a>, Priming: Hybrid SSMs from Transformers</li>
+  <li><a href="https://arxiv.org/abs/2510.06640">Hoang et al. (2025)</a>, Representation rank across 21 models</li>
+  <li><a href="https://arxiv.org/abs/2611.24540">Sengupta et al. (2026)</a>, Replicated small-model DeltaNet study</li>
+</ul>
+</div>
+<div>
+<h4>Learned Tokenization &amp; Adaptive Dictionaries</h4><ul>
+  <li><a href="https://arxiv.org/abs/2612.26601">Minixhofer et al. (2026)</a>, <b>Implicit Neural Tokenizers (INTs) [PDF read in full]</b></li>
+  <li>Minixhofer et al. (2024 / 2025), ZeTT (NeurIPS 2024) &amp; ALM (NeurIPS 2025)</li>
+  <li><a href="https://arxiv.org/abs/2610.13605">Geng et al. (2025 / 2026)</a>, zip2zip &amp; zip2zip++</li>
+  <li>Dauncey &amp; Wattenhofer (2026), End-to-end RL tokenization (ICML 2026)</li>
+  <li><a href="https://aclanthology.org/2026.acl-long.226/">Cheng et al. (2026)</a>, Conditional memory via scalable hash lookup</li>
+  <li><a href="https://arxiv.org/abs/2605.30813">Jiang &amp; Gong (2026)</a>, Incremental BPE &amp; prefix consistency</li>
+</ul>
+<h4>Tokenizer Evaluation, Geometry &amp; Sparse Coding</h4><ul>
+  <li><a href="https://arxiv.org/abs/2611.38540">D’Agostino et al. (2026)</a>, <b>Evaluating Neural Data Tokenizers (NeurIPS 2026) [PDF read in full]</b></li>
+  <li><a href="https://github.com/skal65535/ncm/tree/sncm">Massimino (2026)</a>, <b>SNCM: Sparse Next-Concept Modeling [PDF read in full]</b></li>
+  <li><a href="https://arxiv.org/abs/2610.14162">Kumbong et al. (2026)</a>, Next-Concept Modeling (NCM)</li>
+  <li>Anonymous (2026), <b>SPACE: Shapley Projection Attribution [PDF read in full]</b></li>
+  <li>Balestriero &amp; LeCun (2025), LeJEPA / SIGReg</li>
+  <li><a href="https://arxiv.org/abs/2603.12231">Y. Wang et al. (2026)</a>, Temporal straightening for latent planning</li>
+  <li>Mentzer et al. (2024) FSQ; Yu et al. (2024) LFQ; Fifty et al. (2025) Rotation Trick; Tang et al. (2026) StableVQ</li>
+  <li>Pati et al. (1993) OMP; Tropp (2004) Coherence bounds; Blau &amp; Michaeli (2019) Rate–distortion–perception</li>
+</ul>
+<h4>Local Repository Primary Records</h4><ul>
+  <li><code>INTERIM_RESULTS.md</code>, <code>reports/TCELM_results_2026-12.md</code>, <code>docs/agent_checklist.md</code>, <code>DECISIONS.md</code>, Prelude 9B Study Breakdown (15 Dec 2026)</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="phase0-addendum"><div class="w">
+<h2>Addendum (2026-12-24) · Phase 0 Empirical Outcomes &amp; Locked Phase 1 Gates</h2>
+<p class="lead">All seven local Phase 0 experiments (<code>P0.1</code>–<code>P0.7</code>) completed on <code>spark-e63b</code> (<b>0 H100/cloud hours spent</b>) under the preregistered gates in <code>docs/prereg/phase0_adaptive_compression.md</code>. Full tables, narratives, and 7 publication figures are compiled in <code>reports/phase0/PHASE0_REPORT.md</code> and <code>reports/phase0/PHASE0_REPORT.html</code>.</p>
+<div class="tw"><table>
+<thead><tr><th>Phase 1 Gate / Parameter</th><th>Phase 0 Empirical Evidence</th><th>Locked Phase 1 Decision</th></tr></thead>
+<tbody>
+<tr><td><b>Long-Range Attention Band <code>[b_lo, b_hi]</code></b> (<code>P0.1</code>, <code>P0.2</code>)</td><td><code>b0–b14</code> locally confined (<code>≤ 128</code> tok); true long-range routing &amp; induction concentrate in <b><code>[15, 23]</code></b> (<code>b18</code> peak <code>+3.80 mbpb</code>, <code>b21</code> induction <code>+20.8 mbpb</code> on <code>copy_long</code>); naive <code>W128_pure</code> exhibits a <b>27×–36× late sink artifact</b> at <code>b30–b32</code>; late MLPs (<code>b24–b35</code>) dominate attention <code>5.5×–34.1×</code>.</td><td><b>LOCK relative slow/full-attention band <code>[0.42, 0.64]</code></b> and retain <b><code>≥ 4</code> prefix sink slots</b> in all SWA/chunked masks.</td></tr>
+<tr><td><b>Two-Clock Architecture <code>TC-H3</code></b> (<code>P0.4</code>)</td><td>On <code>[15, 23]</code> at <code>K=4</code>, holding attention-only while keeping per-token MLPs fast reduces <code>Δbpb</code> by <b>23.2× zero-shot</b> (<code>+0.0899</code> vs <code>+2.0811</code>) and <b>10.6× dev-recalibrated</b> (<code>+0.0901</code> vs <code>+0.9566</code>).</td><td><b>LOCK <code>TC-H3 = chunk4_attn_plus_pertoken_mlps</code></b> (never freeze middle MLPs).</td></tr>
+<tr><td><b>Recurrent Matrix-State Slow Clock <code>H9</code></b> (<code>P0.5</code>)</td><td>Across 8 matched models (<code>0.48B–9B</code>) incl. exact-tokenizer 7B <code>Olmo-3</code> vs <code>Olmo-Hybrid</code> and pure SSM <code>Mamba2-2.7B</code>: causal EMA <code>m_t</code> beats both <code>S_t</code> and <code>S_t q_t</code> on <b>45/45 <code>P64</code> pairs</b> (max <code>Δ = −0.0029</code> P64 / <code>+0.0106</code> R4), while <code>S_t</code> alone beats <code>z_t</code>. <code>Olmo-Hybrid-7B</code> beats <code>Olmo-3-7B</code> overall (<code>0.7532</code> vs <code>0.7681</code>) and ties <code>copy_long</code> (<code>0.3136</code> vs <code>0.3121</code>), whereas attention-free <code>Mamba2-2.7B</code> suffers a <code>copy_long</code> deficit (<code>0.3359</code>).</td><td><b><code>H9</code> FALSIFIED:</b> Keep <code>TC-H3</code> simple (chunk-pooled / EMA routing without GDN matrix-state readout); preserve full attention in <code>[0.42, 0.64]</code> for verbatim long-range copy.</td></tr>
+<tr><td><b>Internal Latent Bottleneck <code>TC-S1</code> vs <code>TC-C1</code></b> (<code>P0.7</code>)</td><td>Continuous <code>C0_Cont</code> (<code>+0.368 bpb</code>) beats all frozen discrete bottlenecks <b>3.8×–6.4×</b>. <code>C4_OMP_Signed</code> validates SNCM physics (<code>0.00%</code> neg wt vs <code>57.84%</code> unsigned, <code>MaxCos=0.600</code>, <code>2.2×</code> lower flip than VQ, highest <code>Pop RSA=0.371</code>, best discrete <code>+1.390</code>) but fails frozen utilization (<code>0.21 &lt; 0.50</code>). <code>H14</code> dissociation confirmed (<code>C2_RFSQ</code> beats <code>C3_VQ</code> on MSE yet loses <code>+0.45 bpb</code>).</td><td><b><code>KILL</code> frozen <code>TC-S1</code> (Option C-ii)</b> → <b>Promote Option C-i continuous <code>TC-C1</code></b> with gentler <code>SIGReg ~ 1e-3</code> (since <code>0.05</code> over-regularized <code>C1_SIGReg_Curv</code>).</td></tr>
+<tr><td><b>Track 3B Causal Local Macros <code>LZ-Pre</code></b> (<code>P0.6</code>)</td><td><code>n4_c2_M512</code> passes all unit tests (<code>600/600</code> prefix-consistent, <code>75/75</code> causal/roundtrip) with <code>11.1%</code> Web, <code>17.0%</code> Swedish, <code>11.6%</code> PG-19 32k, <code>19.6%</code> Python savings and <code>0.0%</code> avalanche.</td><td><b><code>GO</code> — Unlock Track 3B (<code>LZ-Pre</code>)</b> with <code>n4_c2_M512</code> for matched-byte-budget pretraining.</td></tr>
+<tr><td><b>Soft Depth-Ordered Staging <code>L_E</code></b> (<code>P0.3</code>)</td><td>Orthogonal Procrustes fails everywhere (<code>+0.360..+0.585</code>, prereg <code>L_E = None</code>), proving anisotropic linear drift (SPACE Prop. 4); Ridge Linear collapses <code>pre→post k=8</code> 5.7× to <code>+0.0324</code> (<code>&lt; +0.0375</code> native decay gap) and <code>2.6T→post k=18</code> 70× to <code>+0.0571</code>.</td><td><b>Track 1 staging viable at <code>L_E ≈ 22%</code></b> ONLY with an unconstrained linear adapter / slow-LR schedule (no hard freezing without rescaling).</td></tr>
+</tbody></table></div>
+</div></section>
+
+<aside id="dock" hidden aria-live="polite"><div class="w">
+  <div><b id="dock-t"></b><p id="dock-d"></p><a id="dock-l" href="#glossary">Jump to glossary</a></div>
+  <button type="button" id="dock-x">Close</button>
+</div></aside>
+
+<script>
+(function(){
+const q=s=>document.querySelector(s),qa=s=>Array.from(document.querySelectorAll(s));
+
+/* Theme toggle */
+const TKEY='ac2c-theme';
+const themeBtn=q('#themeBtn');
+function applyTheme(t){
+  if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);themeBtn.textContent=t==='dark'?'Light':'Dark';}
+  else{document.documentElement.removeAttribute('data-theme');themeBtn.textContent='Theme';}
+}
+try{applyTheme(localStorage.getItem(TKEY)||'');}catch(e){}
+themeBtn.addEventListener('click',()=>{
+  const cur=document.documentElement.getAttribute('data-theme');
+  const isDark=cur==='dark'||(!cur&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const next=isDark?'light':'dark';
+  applyTheme(next);try{localStorage.setItem(TKEY,next);}catch(e){}
+});
+
+/* Reading depth */
+const MKEY='ac2c-reading-depth';
+function setMode(m,save){
+  document.body.dataset.mode=m;
+  qa('[data-m]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===m)));
+  if(save){try{localStorage.setItem(MKEY,m);}catch(e){}}
+}
+qa('[data-m]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.m,true)));
+let m0='both';try{m0=localStorage.getItem(MKEY)||'both';}catch(e){}
+setMode(['plain','both','tech'].includes(m0)?m0:'both',false);
+
+/* Glossary dock & search */
+const dock=q('#dock');
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a.t');if(!a)return;
+  const id=a.getAttribute('href').slice(1),dt=document.getElementById(id);
+  if(!dt||!dt.nextElementSibling)return;
+  e.preventDefault();
+  q('#dock-t').textContent=dt.textContent;
+  q('#dock-d').textContent=dt.nextElementSibling.textContent;
+  q('#dock-l').setAttribute('href','#'+id);
+  dock.hidden=false;
+});
+q('#dock-x').addEventListener('click',()=>{dock.hidden=true;});
+q('#dock-l').addEventListener('click',()=>{dock.hidden=true;const s=q('#gs');if(s.value){s.value='';filterGl();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')dock.hidden=true;});
+function filterGl(){const s=q('#gs').value.trim().toLowerCase();qa('#gl>div').forEach(d=>{d.hidden=!!s&&!d.textContent.toLowerCase().includes(s);});}
+q('#gs').addEventListener('input',filterGl);
+
+/* Compute, KV & Budget Calculator */
+const cIds=['cE','cR','cD','cType','cK','cr','cw','cB','cS'];
+const cel=Object.fromEntries(cIds.map(i=>[i,q('#'+i)]));
+const fmt=x=>String(Math.round(x*100)/100);
+function seg(c,w){const i=document.createElement('i');i.className=c;i.style.width=Math.max(w,0)+'%';return i;}
+function calc(){
+  const E=Math.max(0,+cel.cE.value||0),R=Math.max(0,+cel.cR.value||0),D=Math.max(0,+cel.cD.value||0);
+  const type=cel.cType.value;
+  const K=Math.max(1,+cel.cK.value||1),r=Math.max(1,+cel.cr.value||1),w=Math.max(.25,+cel.cw.value||1);
+  const B=Math.max(.5,+cel.cB.value||1);
+  const scale=+cel.cS.value||280;
+  const dense=Math.max(1,E+R+D);
+  const edMul=(type==='gdn')?0.92:1.0;
+  const mid=(r*R*w*w)/K;
+  const eff=(E*edMul+mid+D*edMul)/B;
+  const top=Math.max(dense,eff,1e-9);
+  const pct=(eff/dense-1)*100;
+  const kvLayers=(type==='gdn'?(R/K):(E+D+R/K))/B;
+  const kvRatio=kvLayers>0?(dense/kvLayers):999;
+
+  q('#od').textContent=fmt(dense);
+  q('#ot').textContent=fmt(eff);
+  q('#op').textContent=(Math.abs(pct)<0.5?'same FLOPs':(pct<0?'−':'+')+Math.abs(pct).toFixed(0)+'% FLOPs');
+  q('#okv').textContent=kvLayers===0?'O(1) memory (0 KV)':(kvRatio>=1.05?kvRatio.toFixed(1)+'× smaller KV':(kvRatio<=0.95?(1/kvRatio).toFixed(1)+'× larger KV':'same KV'));
+  q('#oED').textContent=fmt(E*edMul/B)+' + '+fmt(D*edMul/B)+' (per base tok, '+(type==='gdn'?'GDN':'Full Attn')+')';
+  q('#oR').textContent=fmt(mid/B)+' ('+R+' blk × '+r+' loop × w² '+fmt(w*w)+' ÷ K '+K+' ÷ B '+fmt(B)+')';
+  q('#oKV').textContent=fmt(kvLayers)+' vs. '+fmt(dense)+' dense';
+
+  const baseH=scale===280?11.2:(scale===477?33.5:120.0);
+  const estH=baseH*(eff/dense);
+  q('#oH').textContent='~'+estH.toFixed(1)+' H100-h';
+  if(R>0&&type==='attn'&&K>1){
+    q('#oRisk').textContent='HIGH — Full attention in D bypasses stale R (H4 trap) & kills KV gain';
+  }else if(R===0&&type==='gdn'){
+    q('#oRisk').textContent='Copy/lookup failure risk (pure recurrent B2 floor)';
+  }else if(R>0&&type==='gdn'&&K>1){
+    q('#oRisk').textContent='Low — E/D recurrent forces R to own global recall; use concat+proj (TC-H1)';
+  }else{
+    q('#oRisk').textContent='Standard uniform-clock baseline';
+  }
+
+  const bd=q('#bd'),bt=q('#bt');bd.textContent='';bt.textContent='';
+  bd.appendChild(seg('n',dense/top*100));
+  bt.appendChild(seg('e',(E*edMul/B)/top*100));
+  bt.appendChild(seg('r',(mid/B)/top*100));
+  bt.appendChild(seg('d',(D*edMul/B)/top*100));
+}
+cIds.forEach(i=>cel[i].addEventListener('input',calc));
+qa('[data-p]').forEach(b=>b.addEventListener('click',()=>{
+  const v=b.dataset.p.split(',');
+  cIds.forEach((id,k)=>{cel[id].value=v[k];});
+  calc();
+}));
+calc();
+
+/* 36-block Prelude Depth Map */
+const N=36,segc={5:1,6:1,8:3,9:3,10:1,11:4,13:5,14:4,16:5,17:2,18:1,19:2};
+const rows=[
+  ['Split 1: from Prelude probes','band',[[0,17,'e','Encoder 0–17','E 0–17'],[18,26,'r','Reasoner 18–26','R 18–26'],[27,35,'d','Decoder 27–35','D 27–35']]],
+  ['Split 2: with Qwen3-8B attn evidence','band',[[0,12,'e','Encoder 0–12','E 0–12'],[13,26,'r','Reasoner 13–26','R 13–26'],[27,35,'d','Decoder 27–35','D 27–35']]],
+  null,
+  ['Previous-token heads (P11)',b=>[0,1,4,19].includes(b)?['on','','previous-token head']:null],
+  ['Induction heads (P11)',b=>b>=5&&b<=32?['on','','induction-head range']:null],
+  ['Top-32 segment heads (TA-4)',b=>segc[b]?['on',String(segc[b]),segc[b]+' of 32 segment heads']:null],
+  ['Paragraph-start peak (TA-1)',b=>b===17?['on','◆','writes state 18']:null],
+  ['Next state predictable > copy (P9)',b=>b>=17&&b<=26?['on','','states 18–27: F3 gain 0.12–0.17']:(b>=30?['no','','states 31–36: no gain > copy']:null)],
+  ['Next-move peak / doc-share dip (X-c)',b=>b===26?['on','◆','writes state 27']:null],
+  ['Sink heads built in decay (P11/P6)',b=>b>=20&&b<=34?['on','','258 sink heads (4→258 in decay)']:null],
+  ['Largest decay reshaping step (P9b)',b=>b===35?['on','×6.8','BW² 434→2,934 (64% mean)']:null],
+  ['Attn kept in Qwen3-8B conversion',b=>b>=13&&b<=21?['ex','','Chattopadhyay 2026: kept layers 13–21']:null]
+];
+const dg=q('#dg');
+rows.forEach(r=>{
+  const row=document.createElement('div');
+  if(!r){row.className='dr gap';dg.appendChild(row);return;}
+  row.className='dr';const p=document.createElement('p');p.textContent=r[0];row.appendChild(p);
+  const c=document.createElement('div');c.className='dc';
+  if(r[1]==='band'){
+    r[2].forEach(s=>{const b=document.createElement('b');b.className=s[2];b.style.gridColumn='span '+(s[1]-s[0]+1);b.textContent=s[3];b.title=s[3];b.dataset.s=s[4];c.appendChild(b);});
+  }else{
+    for(let b=0;b<N;b++){const i=document.createElement('i'),v=r[1](b);if(v){i.className=v[0];i.textContent=v[1];i.title='Block '+b+' → state '+(b+1)+': '+v[2];}else{i.title='Block '+b+' → state '+(b+1);}c.appendChild(i);}
+  }
+  row.appendChild(c);dg.appendChild(row);
+});
+const ax=document.createElement('div');ax.className='dr ax';const ap=document.createElement('p');ap.textContent='Block';ax.appendChild(ap);
+const ac=document.createElement('div');ac.className='dc';for(let b=0;b<N;b++){const i=document.createElement('i');i.textContent=b%5===0?String(b):'';ac.appendChild(i);}ax.appendChild(ac);dg.appendChild(ax);
+
+/* Step filters */
+let fp='all',fk='all';const steps=qa('.step');
+function applySteps(){
+  let n=0;
+  steps.forEach(c=>{
+    const ok=(fp==='all'||c.dataset.phase===fp)&&(fk==='all'||c.dataset.track.split(' ').includes(fk));
+    c.hidden=!ok;if(ok)n++;
+  });
+  q('#stepCount').textContent=n+' of '+steps.length+' cards shown';
+}
+qa('[data-fp]').forEach(b=>b.addEventListener('click',()=>{fp=b.dataset.fp;qa('[data-fp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));applySteps();}));
+qa('[data-fk]').forEach(b=>b.addEventListener('click',()=>{fk=b.dataset.fk;qa('[data-fk]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));applySteps();}));
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href^="#"]');if(!a||a.classList.contains('t'))return;
+  const t=document.getElementById(a.getAttribute('href').slice(1));
+  if(t&&t.classList.contains('step')&&t.hidden){
+    fp='all';fk='all';
+    qa('[data-fp],[data-fk]').forEach(x=>x.setAttribute('aria-pressed',String((x.dataset.fp||x.dataset.fk)==='all')));
+    applySteps();
+  }
+});
+applySteps();
+
+/* Run-Invalidating Traps Data & Filter */
+const traps=[
+  ['M1','fatal','eval','Reporting only one budget (docs vs. FLOPs vs. params)','swe_llm B_128k beat A_128k by −0.0031 bpb at equal docs yet lost by +0.0134 bpb at equal compute; DLCM/NCP gains depend on matching axis.','Always report equal bytes/docs, equal total training FLOPs (FE), and inference FLOPs + KV bytes side-by-side.'],
+  ['M2','fatal','eval','Unbounded LM reward in INT / RL (compute-cheating)','Without a compression penalty, RL shrinks tokens to buy 2–3× more FLOPs per string (INT Table 1 CUTE: 3.7 → 1.2 bytes/tok).','Use FLOP-elasticity λ_eq calibrated from B1’s 4B/6B/8B branches and evaluate every INT arm at matched FLOPs.'],
+  ['M3','fatal','eval','Omitting final WSD decay or comparing across LR phases','Final 20% 1−√ decay gave 5–9% of Prelude’s total gain, grew last-block BW² ×6.8 (TCELM ×2.1–3.3), and shifted μ_doc share (P6, P9b, D-074).','Give every arm its own 20% decay; compare decayed-to-decayed and stable-to-stable only.'],
+  ['M4','fatal','eval','Non-exact byte counts or packed-sequence loss across tokenizers','TCELM D-085: convert_tokens_to_string turned partial UTF-8 into U+FFFD (3 bytes), biasing absolute bpb by 0.0006.','Always evaluate docval per-document bpb with --exact-bytes on raw UTF-8 bytes.'],
+  ['M5','fatal','eval','Gating on Stage-1 reconstruction, compression ratio, or TF-MSE','NTT: Compressed Sensing scored 0.93 recon yet 0.00–0.03 linear R². SNCM: naive OMP beat EMA on TF-MSE yet worsened free-running PPL 3–4×. Prelude G0 stopped Part C on a capped 128-bit proxy.','Gate strictly on downstream docval bpb + copy/lookup + free-running audit; keep Stage-1 metrics diagnostic.'],
+  ['M6','fatal','eval','Evaluating average perplexity without copy/lookup breakdown','Waleffe 2024 & Li 2026: pure recurrent 8B models look fine on average loss while failing exact lookup past ~500 tokens (0.10–0.20 nat gap on repeated 5-grams).','Always split bpb into repeated n-gram (copy) vs. non-copy tokens + synthetic 1k/4k/extrapolated lookup.'],
+  ['M7','confound','eval','Reading shrinking raw bpb gaps over training as catching up','TCELM §4.2 (H1): trunk bpb gap halved (+0.0071 → +0.0031) while Token-Equivalent stayed flat at TE=0.96 as baseline log-slope flattened.','Always report Token-Equivalent (TE) and FLOP-Equivalent (FE) against B1’s 4B/6B/8B decay branches.'],
+  ['M8','confound','eval','Mistaking paired-doc CIs for seed uncertainty or single-layer outliers','TCELM §4.3: paired-doc CI is ±0.0001 while seed spread is 10–20× wider; a 6th run exceeds a 5-seed [min, max] 1/3 of the time per layer (D-074).','Judge arms against the 3-seed band (T=2·SD); compare circuit placement against a seed band, never seed 0 alone (D-076).'],
+  ['M9','confound','eval','Excluding auxiliary heads, RL passes, or stages from FLOPs','Aux heads add 11–13% (SOLO) to 39–97% (Moon 2026); INT baseline pass adds 33% if unamortized; Sabry 2026 needed more total FLOPs for parity.','Charge every aux head, hypernetwork f_φ, baseline forward pass, adapter, and stage to FLOPs_total.'],
+  ['M10','fatal','causal','Off-by-one chunk shift or future-token leakage in Two-Clock / LZ','Letting token t read z_m computed from t..t+K−1 produces a fake massive bpb win; same if local LZ merges peek ahead past t.','Mandatory step-0 causality unit test: mutate token t+1 and assert logits[≤t] are bit-identical (max |Δ| == 0).'],
+  ['M11','fatal','causal','Non-prefix-consistent pre-tokenization or lookahead rules','INT App. B.1: \\s+(?!\\S) regex lookahead caused +6.1% to +25.5% NLL spikes on Go/PHP/Gnuplot and Prompt Boundary Problem errors.','Prove and unit-test prefix consistency T(p_k) = (τ_0,…,τ_{k−1}) for every Track 3 rule before training.'],
+  ['M12','fatal','causal','Unpinned branches or mixing base & long-context checkpoints','Prelude P0 caught that HuggingFace main held RoPE θ=20M long-context, not the 4k base model, which would confound all checkpoint curves.','Pin every model and checkpoint by exact commit hash and sha256 in config metadata.'],
+  ['M13','fatal','causal','Dev/test document leakage or single-genre generalization','Prelude X-c null control exposed tuning leakage before document-hash splits; Prelude P1 rested on formulaic 2026 parliamentary speeches.','Hash-split dev/test strictly by document; add a second 2026 genre in Phase 0; never tune joins/probes on test.'],
+  ['M14','fatal','causal','Machine-bound SVD/basis states or unverified exports','Prelude C0: X-d0 FuRA cores differed across GPU types, blowing up evals (230,898 vs. 31,453 bits).','Save exact bases/codebooks in tcelm_extra.safetensors; require reload cosine ≥ 0.99998; set hf_complete: false (D-058).'],
+  ['M15','fatal','opt','Full causal attention in D alongside chunk-rate R (Bypass Trap)','D routes around stale R (TCELM H4 context-register redundancy) and slashes KV savings from ~16× down to ~1.2×.','Keep E and D strictly Gated DeltaNet (or local W≤128 SWA in TC-H3); put global attention only in R.'],
+  ['M16','confound','opt','Holding full blocks Δ_t in P0.4 without an attention-only variant','Freezing middle MLPs injects stale boundary-token identity onto non-boundary tokens (V-doc −8% to −14% harm in Prelude X-s).','Run all 3 P0.4 modes: full-block held, attention-only held (MLPs per-token), and chunk-averaged.'],
+  ['M17','confound','opt','Masking position 0 in P0.2 sliding-window scans','Misreads the 258 late-layer sink heads (blocks 20–34) as genuine long-range attention need.','Run P0.2 with 3 masks: pure window, window + pos 0–3 (sinks), and window + pos 0–31 (opening).'],
+  ['M18','fatal','opt','Naive unsigned OMP, un-decoupled STE, or missing τ≤0.60 cap in TC-S1','SNCM §4.3–4.6: unsigned |⟨u,d⟩| flips 2–6× more under noise; un-decoupled STE leaks codebook MSE into encoder norms (acc 79.2%); unconstrained τ produces negative LS weights.','Enforce all 4 stabilizers together: signed correlation, decoupled STE u+(û−sg[u]), τ≤0.60 cap, continuous warm-start.'],
+  ['M19','fatal','opt','Full-strength KL/quantization/INT RL from step 0 (or β=1 vocab PG)','Prelude C1 collapsed posteriors at step 0 (β=1, no warmup); INT App. J showed direct β=1 vocabulary PG diverges over millions of trie edges.','Always warm-start continuous/fixed (0–15% tokens), use deterministic β→0 xNES over e for INT, and ramp aux losses linearly.'],
+  ['M20','confound','opt','Uncalibrated auxiliary doses or batch-size-mismatched ratios','TCELM D-053/D-062: global÷micro grad ratio shifts with batch size (0.75 at 64 seqs vs. 1.57 at 256), leaving H3 at 26% of target dose.','Follow D-062 Q6 verbatim: target’s own λ_ref, own k_cal at exact training batch size, λ ≤ 4·λ_ref, 300-step controller check.'],
+  ['M21','confound','opt','Tiny-batch step-0 checks or missing 1/w LR & fusion norm','TCELM S2: 8-sequence step-0 check (+7.2% grad norm) had the opposite sign of full 256-seq batch (−16%). DLCM broke without 1/w LR & fusion norm.','Run step-0 checks on full global batch (256 seqs); use RMSNorm + small gate at fusion and 1/w LR on wide R.'],
+  ['M22','confound','opt','Undertraining screens (5 tpp) or oracle-only / heavy-corruption mixes','TCELM S-b passed at 2.5B (0.07) and failed at 10B (0.27). Prelude X-d0 40% oracle plans caused 5–10× over-trust. SNCM 50% corruption caused repetition collapse that lowered GPT-2 PPL!','Screen at 20 tpp (280M×6B); always inspect unigram entropy + word/bigram repetition alongside PPL; train decoders on realistic noisy states.'],
+  ['M23','fatal','opt','Cluster & queue hygiene mistakes (relative steps, dirty syncs, chained tests)','TCELM D-052 (relative stop_after_steps broke resumes), H4 (chained GPU test skipped), D-072 (dirty syncs), D-024 (Spark OOM/lock races).','Use absolute train.stop_at_step, standalone GPU tests, clean git syncs (dirty: false), abort watcher, and ~/.spark_gpu.lock.']
+];
+const tl=q('#trapList');
+let fsev='all',fcat='all';
+function renderTraps(){
+  tl.textContent='';let shown=0;
+  traps.forEach(t=>{
+    if((fsev!=='all'&&t[1]!==fsev)||(fcat!=='all'&&t[2]!==fcat))return;
+    shown++;
+    const el=document.createElement('article');
+    el.className='trap '+(t[1]==='confound'?'confound':'');
+    el.innerHTML='<h3><code>'+t[0]+'</code> <span class="pill '+t[1]+'">'+t[1].toUpperCase()+'</span> '+t[3]+'</h3>'+
+      '<div class="grid"><div><h4>Why it invalidates / Source</h4><p>'+t[4]+'</p></div><div><h4>Mandatory Guard</h4><p>'+t[5]+'</p></div></div>';
+    tl.appendChild(el);
+  });
+  q('#trapCount').textContent=shown+' of '+traps.length+' mistakes shown';
+}
+qa('[data-fsev]').forEach(b=>b.addEventListener('click',()=>{fsev=b.dataset.fsev;qa('[data-fsev]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderTraps();}));
+qa('[data-fcat]').forEach(b=>b.addEventListener('click',()=>{fcat=b.dataset.fcat;qa('[data-fcat]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderTraps();}));
+renderTraps();
+
+/* Interactive Pre-Launch Checklist */
+const CKEY='ac2c-prelaunch-v1';
+const boxes=qa('#chkList input[type=checkbox]');
+function updateChk(save){
+  let done=0,st={};
+  boxes.forEach(cb=>{
+    cb.closest('li').classList.toggle('done',cb.checked);
+    if(cb.checked)done++;
+    st[cb.id]=cb.checked;
+  });
+  q('#chkProg').textContent=done+' / '+boxes.length+' gates verified';
+  if(save){try{localStorage.setItem(CKEY,JSON.stringify(st));}catch(e){}}
+}
+try{
+  const saved=JSON.parse(localStorage.getItem(CKEY)||'{}');
+  boxes.forEach(cb=>{if(saved[cb.id])cb.checked=true;});
+}catch(e){}
+boxes.forEach(cb=>cb.addEventListener('change',()=>updateChk(true)));
+q('#chkReset').addEventListener('click',()=>{boxes.forEach(cb=>{cb.checked=false;});updateChk(true);});
+updateChk(false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,418 @@
+{
+ "experiment": "P0.7_Internal_Latent_Compressor_Zoo",
+ "rev": "fixture",
+ "commit": "87fcd6ea1c131b38ae795661d49126f910ea5ff8",
+ "b_lo": 13,
+ "K": 4,
+ "d_c": 64,
+ "steps": 30,
+ "baseline_bpb": 3.8406934893284252,
+ "zoo": {
+  "C0_Cont": {
+   "rel_mse": 0.74984,
+   "cos_sim": 0.79316,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9975,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.10": {
+     "soft_retention": 0.9901,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.20": {
+     "soft_retention": 0.9611,
+     "flip_slot0": null,
+     "flip_all": null
+    }
+   },
+   "utilization": null,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.5836,
+   "next_chunk_r2": 0.1306,
+   "bits_per_chunk": 1024.0,
+   "bit_compression_vs_bf16_1024d": 1.0,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.001200137543113984,
+     -0.0012278378168690208,
+     0.004339382929692011
+    ],
+    "copy_long": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "noncopy": [
+     0.0014035067077137844,
+     -0.0010045447370351866,
+     0.0043966211834929585
+    ]
+   },
+   "train_eval_sec": 0.5
+  },
+  "C1_SIGReg_Curv": {
+   "rel_mse": 0.78247,
+   "cos_sim": 0.78307,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9975,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.10": {
+     "soft_retention": 0.99,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.20": {
+     "soft_retention": 0.9613,
+     "flip_slot0": null,
+     "flip_all": null
+    }
+   },
+   "utilization": null,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.5716,
+   "next_chunk_r2": 0.1165,
+   "bits_per_chunk": 1024.0,
+   "bit_compression_vs_bf16_1024d": 1.0,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.0016954773581443323,
+     -0.0010175190317411814,
+     0.004989343928268704
+    ],
+    "copy_long": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "noncopy": [
+     0.0017687076296385548,
+     -0.0009815005824010295,
+     0.005006127089399546
+    ]
+   },
+   "train_eval_sec": 0.2
+  },
+  "C2_RFSQ": {
+   "rel_mse": 0.94736,
+   "cos_sim": 0.72907,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9776,
+     "flip_slot0": 0.1198,
+     "flip_all": 0.1536
+    },
+    "eps_0.10": {
+     "soft_retention": 0.9552,
+     "flip_slot0": 0.2656,
+     "flip_all": 0.2962
+    },
+    "eps_0.20": {
+     "soft_retention": 0.932,
+     "flip_slot0": 0.4349,
+     "flip_all": 0.4492
+    }
+   },
+   "utilization": 0.337,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.458,
+   "next_chunk_r2": -0.078,
+   "bits_per_chunk": 39.9,
+   "bit_compression_vs_bf16_1024d": 25.7,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.0010517850827237768,
+     -0.002505280073359934,
+     0.005573690135726256
+    ],
+    "copy_long": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "noncopy": [
+     0.0012527936733335136,
+     -0.00215067858082221,
+     0.0055073823330519045
+    ]
+   },
+   "train_eval_sec": 0.2
+  },
+  "C3_VQ_EMA": {
+   "rel_mse": 0.99844,
+   "cos_sim": 0.72424,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9814,
+     "flip_slot0": 0.0234,
+     "flip_all": 0.0234
+    },
+    "eps_0.10": {
+     "soft_retention": 0.9658,
+     "flip_slot0": 0.0365,
+     "flip_all": 0.0365
+    },
+    "eps_0.20": {
+     "soft_retention": 0.9339,
+     "flip_slot0": 0.0625,
+     "flip_all": 0.0625
+    }
+   },
+   "utilization": 0.0093,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.4755,
+   "next_chunk_r2": -0.4218,
+   "bits_per_chunk": 11.0,
+   "bit_compression_vs_bf16_1024d": 93.1,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.0010674046906946914,
+     -0.0026720946741269564,
+     0.00551712580425549
+    ],
+    "copy_long": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "noncopy": [
+     0.0013769919786255833,
+     -0.002249456136996601,
+     0.005635186847578756
+    ]
+   },
+   "train_eval_sec": 0.2
+  },
+  "C3b_RVQ4_EMA": {
+   "rel_mse": 0.91152,
+   "cos_sim": 0.74384,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9732,
+     "flip_slot0": 0.0182,
+     "flip_all": 0.0651
+    },
+    "eps_0.10": {
+     "soft_retention": 0.9623,
+     "flip_slot0": 0.0208,
+     "flip_all": 0.1113
+    },
+    "eps_0.20": {
+     "soft_retention": 0.9449,
+     "flip_slot0": 0.0339,
+     "flip_all": 0.2012
+    }
+   },
+   "utilization": 0.0454,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.4866,
+   "next_chunk_r2": -0.1839,
+   "bits_per_chunk": 44.0,
+   "bit_compression_vs_bf16_1024d": 23.3,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.00114193963236493,
+     -0.002120878010236909,
+     0.005177529783493298
+    ],
+    "copy_long": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "noncopy": [
+     0.0015228793196617046,
+     -0.0017129485162113186,
+     0.005478557835885667
+    ]
+   },
+   "train_eval_sec": 0.2
+  },
+  "C4_OMP_Signed": {
+   "rel_mse": 0.87812,
+   "cos_sim": 0.7537,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9086,
+     "flip_slot0": 0.0807,
+     "flip_all": 0.1745
+    },
+    "eps_0.10": {
+     "soft_retention": 0.8497,
+     "flip_slot0": 0.138,
+     "flip_all": 0.2975
+    },
+    "eps_0.20": {
+     "soft_retention": 0.7596,
+     "flip_slot0": 0.2292,
+     "flip_all": 0.4902
+    }
+   },
+   "utilization": 0.1377,
+   "neg_weight_pct": 0.0,
+   "gram_max_cos": 0.6,
+   "gram_p95_cos": 0.4137,
+   "pop_rsa": 0.5131,
+   "next_chunk_r2": -0.0273,
+   "bits_per_chunk": 76.0,
+   "bit_compression_vs_bf16_1024d": 13.5,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.0013431564038526877,
+     -0.0016199516109190956,
+     0.004889131872032322
+    ],
+    "copy_long": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "noncopy": [
+     0.0015894798173910507,
+     -0.0012544777924730077,
+     0.00493657749657519
+    ]
+   },
+   "train_eval_sec": 0.7
+  },
+  "C4a_OMP_Unsigned": {
+   "rel_mse": 0.90085,
+   "cos_sim": 0.74548,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.8803,
+     "flip_slot0": 0.0599,
+     "flip_all": 0.2161
+    },
+    "eps_0.10": {
+     "soft_retention": 0.8176,
+     "flip_slot0": 0.151,
+     "flip_all": 0.3587
+    },
+    "eps_0.20": {
+     "soft_retention": 0.7285,
+     "flip_slot0": 0.2865,
+     "flip_all": 0.5905
+    }
+   },
+   "utilization": 0.1646,
+   "neg_weight_pct": 44.987,
+   "gram_max_cos": 0.6,
+   "gram_p95_cos": 0.4062,
+   "pop_rsa": 0.4607,
+   "next_chunk_r2": 0.0149,
+   "bits_per_chunk": 76.0,
+   "bit_compression_vs_bf16_1024d": 13.5,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.0017130440373995285,
+     -0.001312661181481237,
+     0.005447126072503892
+    ],
+    "copy_long": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "noncopy": [
+     0.0017902211496882876,
+     -0.0011199462874952786,
+     0.005412852776694626
+    ]
+   },
+   "train_eval_sec": 0.3
+  },
+  "C4b_OMP_NoCap": {
+   "rel_mse": 0.91553,
+   "cos_sim": 0.74087,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9058,
+     "flip_slot0": 0.099,
+     "flip_all": 0.1862
+    },
+    "eps_0.10": {
+     "soft_retention": 0.852,
+     "flip_slot0": 0.1458,
+     "flip_all": 0.306
+    },
+    "eps_0.20": {
+     "soft_retention": 0.7667,
+     "flip_slot0": 0.2995,
+     "flip_all": 0.5052
+    }
+   },
+   "utilization": 0.106,
+   "neg_weight_pct": 0.0,
+   "gram_max_cos": 0.9472,
+   "gram_p95_cos": 0.6688,
+   "pop_rsa": 0.4867,
+   "next_chunk_r2": -0.0842,
+   "bits_per_chunk": 76.0,
+   "bit_compression_vs_bf16_1024d": 13.5,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.0015541559885053648,
+     -0.0016175640279125457,
+     0.00557846247412602
+    ],
+    "copy_long": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "noncopy": [
+     0.0018394886819417787,
+     -0.0013390699808753027,
+     0.0056802767666590094
+    ]
+   },
+   "train_eval_sec": 0.2
+  }
+ },
+ "h14_dissociation": {
+  "spearman_rel_mse_vs_downstream_dbpb": -0.5476,
+  "spearman_rel_mse_vs_pop_rsa": -0.7857
+ },
+ "gate_tc_s1": {
+  "beats_vq_downstream_bpb": false,
+  "better_flip_than_unsigned": true,
+  "flip_within_2x_vq": false,
+  "dict_health_ok": false,
+  "compression_ge_10x": true,
+  "verdict": "KILL",
+  "rfsq_beats_vq_fallback": true
+ },
+ "seconds": 5.4,
+ "provenance": {
+  "time": "2026-12-24T04:45:15+0100",
+  "host": "spark-e63b",
+  "python": "3.12.3",
+  "torch": "2.14.0+cu130",
+  "transformers": "5.23.0",
+  "numpy": "2.5.5",
+  "cuda": "13.0",
+  "device": "NVIDIA GB10",
+  "git_commit": "6faaa53bf8d53b67a29bd9c89a24822116d9a6e3",
+  "code_sha1": "064fcbbc2d14ce18e953237d7ad9243a0f8aec1d",
+  "tcelm_git_commit": "8893be4c815596a1091219512ef6c8c9bdc0544a",
+  "mem_available_gb_at_start": 110.1,
+  "rev": "fixture",
+  "smoke": 4
+ }
+}

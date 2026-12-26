@@ -1,0 +1,371 @@
+{
+ "experiment": "P0.7b_Gentle_SIGReg_Curv_Sweep",
+ "rev": "post-anneal",
+ "commit": "87fcd6ea1c131b38ae795661d49126f910ea5ff8",
+ "b_lo": 15,
+ "K": 4,
+ "d_c": 1024,
+ "steps": 1200,
+ "baseline_bpb": 0.65047436751999,
+ "results": {
+  "C0_0_0": {
+   "rel_mse": 0.04192,
+   "cos_sim": 0.77878,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9975,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.10": {
+     "soft_retention": 0.9901,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.20": {
+     "soft_retention": 0.9615,
+     "flip_slot0": null,
+     "flip_all": null
+    }
+   },
+   "utilization": null,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.3045,
+   "next_chunk_r2": 0.0055,
+   "bits_per_chunk": 16384.0,
+   "bit_compression_vs_bf16_1024d": 1.0,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.44369040364512596,
+     0.3911328268316389,
+     0.49579809201382874
+    ],
+    "copy_long": [
+     0.8921216086965688,
+     0.5597448334377993,
+     1.2323745854174841
+    ],
+    "noncopy": [
+     0.4385830260305241,
+     0.385031498902262,
+     0.49120814442826605
+    ]
+   },
+   "lam_sig": 0.0,
+   "lam_curv": 0.0,
+   "sec": 31.0
+  },
+  "sig1e-4_c1e-3": {
+   "rel_mse": 0.04357,
+   "cos_sim": 0.78059,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9975,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.10": {
+     "soft_retention": 0.9901,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.20": {
+     "soft_retention": 0.9615,
+     "flip_slot0": null,
+     "flip_all": null
+    }
+   },
+   "utilization": null,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.3027,
+   "next_chunk_r2": 0.0007,
+   "bits_per_chunk": 16384.0,
+   "bit_compression_vs_bf16_1024d": 1.0,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.4222902543472025,
+     0.3707226433536303,
+     0.47406630571923614
+    ],
+    "copy_long": [
+     0.8253920072420529,
+     0.4721767384705193,
+     1.161369554608223
+    ],
+    "noncopy": [
+     0.4157484510796727,
+     0.36361154121853495,
+     0.4679904468629571
+    ]
+   },
+   "lam_sig": 0.0001,
+   "lam_curv": 0.001,
+   "sec": 31.2
+  },
+  "sig1e-3_c0": {
+   "rel_mse": 0.04311,
+   "cos_sim": 0.78091,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9975,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.10": {
+     "soft_retention": 0.9901,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.20": {
+     "soft_retention": 0.9615,
+     "flip_slot0": null,
+     "flip_all": null
+    }
+   },
+   "utilization": null,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.3239,
+   "next_chunk_r2": 0.0035,
+   "bits_per_chunk": 16384.0,
+   "bit_compression_vs_bf16_1024d": 1.0,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.4198464637036938,
+     0.3696518084091689,
+     0.47055974929161126
+    ],
+    "copy_long": [
+     0.8194862674863042,
+     0.482181245613183,
+     1.1124352361101169
+    ],
+    "noncopy": [
+     0.41320188405650327,
+     0.36177880987546956,
+     0.46320195068259157
+    ]
+   },
+   "lam_sig": 0.001,
+   "lam_curv": 0.0,
+   "sec": 31.0
+  },
+  "sig1e-3_c1e-3": {
+   "rel_mse": 0.04365,
+   "cos_sim": 0.77998,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9975,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.10": {
+     "soft_retention": 0.9901,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.20": {
+     "soft_retention": 0.9615,
+     "flip_slot0": null,
+     "flip_all": null
+    }
+   },
+   "utilization": null,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.2979,
+   "next_chunk_r2": 0.001,
+   "bits_per_chunk": 16384.0,
+   "bit_compression_vs_bf16_1024d": 1.0,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.4222973527048335,
+     0.3702711499462679,
+     0.4735289630948678
+    ],
+    "copy_long": [
+     0.8465351884939087,
+     0.49186239719279046,
+     1.1662212675874681
+    ],
+    "noncopy": [
+     0.41540876351545397,
+     0.3626422655947249,
+     0.46745961259846164
+    ]
+   },
+   "lam_sig": 0.001,
+   "lam_curv": 0.001,
+   "sec": 31.1
+  },
+  "sig5e-3_c5e-3": {
+   "rel_mse": 0.04455,
+   "cos_sim": 0.77675,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9975,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.10": {
+     "soft_retention": 0.9901,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.20": {
+     "soft_retention": 0.9616,
+     "flip_slot0": null,
+     "flip_all": null
+    }
+   },
+   "utilization": null,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.2538,
+   "next_chunk_r2": -0.0011,
+   "bits_per_chunk": 16384.0,
+   "bit_compression_vs_bf16_1024d": 1.0,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.4427682457569286,
+     0.3900566984283198,
+     0.49495395016773114
+    ],
+    "copy_long": [
+     0.8198558687338547,
+     0.4906747602769208,
+     1.118872681126769
+    ],
+    "noncopy": [
+     0.4367677197297353,
+     0.38470218208319695,
+     0.4889178926594064
+    ]
+   },
+   "lam_sig": 0.005,
+   "lam_curv": 0.005,
+   "sec": 31.2
+  },
+  "sig1e-2_c1e-2": {
+   "rel_mse": 0.04544,
+   "cos_sim": 0.77351,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9975,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.10": {
+     "soft_retention": 0.9901,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.20": {
+     "soft_retention": 0.9615,
+     "flip_slot0": null,
+     "flip_all": null
+    }
+   },
+   "utilization": null,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.2431,
+   "next_chunk_r2": -0.004,
+   "bits_per_chunk": 16384.0,
+   "bit_compression_vs_bf16_1024d": 1.0,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.46846047057834916,
+     0.41278274532883574,
+     0.5230857534558253
+    ],
+    "copy_long": [
+     0.8963432391669363,
+     0.5677200543079423,
+     1.2018276097307368
+    ],
+    "noncopy": [
+     0.4619810535409612,
+     0.40567524823238627,
+     0.5167537842893734
+    ]
+   },
+   "lam_sig": 0.01,
+   "lam_curv": 0.01,
+   "sec": 31.2
+  },
+  "sig5e-2_c2e-2": {
+   "rel_mse": 0.04735,
+   "cos_sim": 0.76729,
+   "stability": {
+    "eps_0.05": {
+     "soft_retention": 0.9975,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.10": {
+     "soft_retention": 0.9901,
+     "flip_slot0": null,
+     "flip_all": null
+    },
+    "eps_0.20": {
+     "soft_retention": 0.9615,
+     "flip_slot0": null,
+     "flip_all": null
+    }
+   },
+   "utilization": null,
+   "neg_weight_pct": null,
+   "gram_max_cos": null,
+   "gram_p95_cos": null,
+   "pop_rsa": 0.2388,
+   "next_chunk_r2": -0.0035,
+   "bits_per_chunk": 16384.0,
+   "bit_compression_vs_bf16_1024d": 1.0,
+   "axis4_downstream_delta_bpb": {
+    "all": [
+     0.5154717217455488,
+     0.4587098153862838,
+     0.5710960278574997
+    ],
+    "copy_long": [
+     0.942685753172697,
+     0.6029098161767029,
+     1.2450667108801736
+    ],
+    "noncopy": [
+     0.5089770102880534,
+     0.4521242295902188,
+     0.5648973711810771
+    ]
+   },
+   "lam_sig": 0.05,
+   "lam_curv": 0.02,
+   "sec": 31.6
+  }
+ },
+ "seconds": 352.4,
+ "provenance": {
+  "time": "2026-12-26T18:45:34+0100",
+  "host": "spark-e63b",
+  "python": "3.12.3",
+  "torch": "2.14.0+cu130",
+  "transformers": "5.23.0",
+  "numpy": "2.5.5",
+  "cuda": "13.0",
+  "device": "NVIDIA GB10",
+  "git_commit": "6faaa53bf8d53b67a29bd9c89a24822116d9a6e3",
+  "code_sha1": "064fcbbc2d14ce18e953237d7ad9243a0f8aec1d",
+  "tcelm_git_commit": "8893be4c815596a1091219512ef6c8c9bdc0544a",
+  "mem_available_gb_at_start": 92.4,
+  "rev": "post-anneal"
+ }
+}
