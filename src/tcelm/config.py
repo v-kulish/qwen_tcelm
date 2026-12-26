@@ -93,6 +93,29 @@ class LogitPriorConfig:
 
 
 @dataclass
+class StageAdapterConfig:
+    """Track 1 S2 (P0.3): zero-init unconstrained residual linear adapter at the input of `layer` (0-based):
+      x <- x + W_a RMSNorm(x).
+    Disabled for the baseline (no module is built)."""
+    enabled: bool = False
+    layer: int = 6
+
+
+@dataclass
+class SoftStagingConfig:
+    """Track 1 S2 (Adaptive Compression Blueprint §3.1): freeze or damp bottom layers `0..freeze_layers-1`
+    starting at `start_step` (1-based update index; 0 = active from start / resume).
+    Disabled for the baseline."""
+    enabled: bool = False
+    freeze_layers: int = 6
+    start_step: int = 0
+    bottom_lr_scale: float = 0.0       # 0.0 = hard freeze (no_grad + zero WD); (0,1) = soft LR scale
+    adapter_lr_scale: float = 1.0      # LR multiplier for stage_adapter.* if enabled
+    allow_fresh_optim: bool = False    # allow weights-only warm branch when parent optim.pt was stripped (D-092)
+    rewarm_steps: int = 0              # linear LR ramp over start_step+1..start_step+rewarm_steps before decay
+
+
+@dataclass
 class ModelConfig:
     vocab_size: int = 49152
     d_model: int = 1024
@@ -144,6 +167,8 @@ class ModelConfig:
     metadata: bool = False
     meta_genre_rows: int = 12
     meta_era_rows: int = 8
+    # Phase 1 Track 1 S2: optional zero-init residual linear boundary adapter (off for baseline)
+    stage_adapter: StageAdapterConfig = field(default_factory=StageAdapterConfig)
 
     def layer_types(self) -> list[str]:
         p = self.layer_pattern
@@ -224,6 +249,8 @@ class TrainConfig:
     # audit item 1b (D-085): also log flops_per_token_doc_masked / mfu_doc_masked, with attention FLOPs from the
     # stream's mean visible context under document masking. Off: only the existing (unmasked) fields.
     log_doc_masked_flops: bool = False
+    # Phase 1 Track 1 S2: soft/hard staging of bottom layers during WSD decay; off for baseline
+    soft_staging: SoftStagingConfig = field(default_factory=SoftStagingConfig)
 
 
 @dataclass

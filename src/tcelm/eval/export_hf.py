@@ -42,8 +42,8 @@ def hf_config(mc: ModelConfig, eos_id: int = 0):
 # modules outside the HF Qwen3.5 layout: saved to tcelm_extra.safetensors next to the HF weights (HF ignores the file;
 # tcelm.eval.run.load_model reads it). FORWARD_EXTRAS change the next-token forward pass, so an export holding them is
 # not complete as an HF model (tcelm_export.json "hf_complete": false; benchmarks then go through our model code).
-EXTRA_PREFIXES = ("mtp.", "ctx_register.", "output_bias")
-FORWARD_EXTRAS = ("ctx_register.", "output_bias")  # S1's output bias changes the logits (HF's lm_head has no bias)
+EXTRA_PREFIXES = ("mtp.", "ctx_register.", "output_bias", "stage_adapter.")
+FORWARD_EXTRAS = ("ctx_register.", "output_bias", "stage_adapter.")  # changes next-token forward (hf_complete=false)
 
 
 def to_hf_state_dict(sd: dict) -> dict:

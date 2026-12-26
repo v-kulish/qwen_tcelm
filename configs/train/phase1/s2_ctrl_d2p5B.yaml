@@ -1,0 +1,19 @@
+# Phase 1 Track 1 S2 Control (0.48B, 2.0B -> 2.5B): matched fresh-AdamW unfrozen control from baseline_s0@1907
+# (baseline_s0@1907 had optim.pt stripped under D-092, so all 3 S2 branches use identical 25-step re-warmup).
+include: [../baseline.yaml]
+run: {name: p1_s2_ctrl_d2p5B, branch_of: baseline_s0@1907}
+train:
+  total_steps: 2384
+  decay_start: 1907
+  ckpt_milestones: []
+  ckpt_every: 250
+  ckpt_keep: 1
+  export_every_tokens: 0.0
+  export_final: true
+  soft_staging:
+    enabled: true
+    freeze_layers: 0
+    start_step: 1907
+    bottom_lr_scale: 1.0
+    allow_fresh_optim: true
+    rewarm_steps: 25

@@ -86,3 +86,32 @@ def accounting_report(model: nn.Module, seq_len: int, aux_registry=None, target_
         "train_flops_per_token_total": base["train_flops_per_token"] + aux_flops + mtp_flops + teacher,
         "detail": base,
     }
+
+
+def staged_flops_factor(model: nn.Module, seq_len: int, freeze_layers: int, mean_ctx: float | None = None) -> dict:
+    """Exact training FLOPs multiplier when bottom `0..freeze_layers-1` run in no_grad (1x fwd, 0x bwd)
+    while layers `freeze_layers..L-1`, adapter, and lm_head run full 3x (1x fwd + 2x bwd)."""
+    cfg = model.cfg
+    base = model_flops_per_token(model, seq_len, mean_ctx)
+    fwd_total = base["fwd_flops_per_token"]
+    ctx = base["attn_mean_ctx"]
+    types = cfg.layer_types()[:int(freeze_layers)]
+    frozen_mat = sum(
+        m.weight.numel()
+        for li in range(int(freeze_layers))
+        for m in model.layers[li].modules()
+        if isinstance(m, nn.Linear)
+    )
+    n_attn, n_dn = types.count("full"), types.count("linear")
+    attn_fwd = n_attn * 4 * cfg.n_heads * cfg.head_dim * ctx
+    C = 64
+    hv, dk, dv = cfg.dn_num_v_heads, cfg.dn_head_k_dim, cfg.dn_head_v_dim
+    dn_fwd = n_dn * hv * (6 * dk * dv + 4 * C * (dk + dv))
+    fwd_frozen = 2 * frozen_mat + attn_fwd + dn_fwd
+    train_staged = fwd_total + 2.0 * max(0.0, fwd_total - fwd_frozen)
+    return {
+        "freeze_layers": int(freeze_layers),
+        "fwd_frozen_share": fwd_frozen / max(fwd_total, 1.0),
+        "train_flops_per_token_staged": train_staged,
+        "train_flop_factor": train_staged / max(3.0 * fwd_total, 1.0),
+    }

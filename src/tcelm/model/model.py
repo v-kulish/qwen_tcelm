@@ -470,6 +470,21 @@ class ContextRegister(nn.Module):
         return (g * self.w_out(m.to(self.w_out.weight.dtype) if not torch.is_autocast_enabled("cuda") else m).float()).to(x.dtype)
 
 
+class StageAdapter(nn.Module):
+    """Track 1 S2 (P0.3): zero-init unconstrained residual linear adapter at a stage boundary.
+    Computes delta = W_a RMSNorm(x), starting as exact zero so step-0 / branch-start output is unchanged."""
+
+    def __init__(self, d: int, eps: float):
+        super().__init__()
+        self.eps = eps
+        self.proj = Linear(d, d, bias=False)
+        nn.init.zeros_(self.proj.weight)
+
+    def forward(self, x):
+        xn = F.rms_norm(x.float(), (x.shape[-1],), eps=self.eps).to(x.dtype)
+        return self.proj(xn).to(x.dtype)
+
+
 class TCELM(nn.Module):
     def __init__(self, cfg: ModelConfig, init_seed: int | None = 0):
         super().__init__()
@@ -517,6 +532,11 @@ class TCELM(nn.Module):
         self.output_bias = None
         if cfg.output_bias.enabled:  # S1 (HS-2): trainable per-token logit bias; set by init_output_bias(counts)
             self.output_bias = nn.Parameter(torch.zeros(cfg.vocab_size))
+        self.stage_adapter = None
+        if cfg.stage_adapter.enabled:  # Track 1 S2 (P0.3): zero-init residual linear boundary adapter
+            assert 0 < cfg.stage_adapter.layer < cfg.n_layers, cfg.stage_adapter.layer
+            self.stage_adapter = StageAdapter(cfg.d_model, cfg.norm_eps)
+        self._frozen_bottom_layers = 0  # set by trainer when Track 1 S2 hard-freezes bottom layers
         self.activation_checkpointing = False
         self._out_w_lp = None
 
@@ -671,15 +691,29 @@ class TCELM(nn.Module):
         ctx = self.make_context(cu_seqlens, n, position_ids, max_seqlen)
         want = set(return_hidden_layers or [])
         out = ModelOutput()
-        x = self.embed_tokens(input_ids)
-        if meta_ids is not None and self.genre_emb is not None:
-            meta_ids = meta_ids.reshape(-1, 2)
-            x = x + self.genre_emb(meta_ids[:, 0]) + self.era_emb(meta_ids[:, 1])
-        if torch.is_autocast_enabled("cuda") and x.is_cuda:
-            x = x.to(torch.get_autocast_dtype("cuda"))  # bf16 residual stream
+        freeze_n = self._frozen_bottom_layers if (self.training and torch.is_grad_enabled()) else 0
+        if freeze_n > 0:
+            with torch.no_grad():
+                x = self.embed_tokens(input_ids)
+                if meta_ids is not None and self.genre_emb is not None:
+                    meta_ids = meta_ids.reshape(-1, 2)
+                    x = x + self.genre_emb(meta_ids[:, 0]) + self.era_emb(meta_ids[:, 1])
+                if torch.is_autocast_enabled("cuda") and x.is_cuda:
+                    x = x.to(torch.get_autocast_dtype("cuda"))
+        else:
+            x = self.embed_tokens(input_ids)
+            if meta_ids is not None and self.genre_emb is not None:
+                meta_ids = meta_ids.reshape(-1, 2)
+                x = x + self.genre_emb(meta_ids[:, 0]) + self.era_emb(meta_ids[:, 1])
+            if torch.is_autocast_enabled("cuda") and x.is_cuda:
+                x = x.to(torch.get_autocast_dtype("cuda"))  # bf16 residual stream
         pending = None
         reg_at = self.cfg.context_register.read_layer if self.ctx_register is not None else -1
+        adapter_at = self.cfg.stage_adapter.layer if self.stage_adapter is not None else -1
         for i, layer in enumerate(self.layers):
+            if freeze_n > 0 and i == freeze_n:
+                x = (x if pending is None else x + pending).detach()
+                pending = None
             if i in want:
                 out.hidden_layers[i] = x if pending is None else x + pending
             if i == reg_at:  # the register reads layer read_layer's output and writes at the next layer's input
@@ -689,8 +723,18 @@ class TCELM(nn.Module):
                     x = x + delta
                 else:
                     pending = pending + delta
+            if i == adapter_at:  # Track 1 S2 boundary adapter (after frozen bottom stack, before layer `adapter_at`)
+                h_ad = x if pending is None else x + pending
+                delta = self.stage_adapter(h_ad)
+                if pending is None:
+                    x = x + delta
+                else:
+                    pending = pending + delta
             d = {} if collect_diag else None
-            if self.activation_checkpointing and self.training and torch.is_grad_enabled():
+            if i < freeze_n:
+                with torch.no_grad():
+                    x, pending = layer(x, ctx, d, pending)
+            elif self.activation_checkpointing and self.training and torch.is_grad_enabled():
                 x, pending = checkpoint(layer, x, ctx, d, pending, use_reentrant=False)
             else:
                 x, pending = layer(x, ctx, d, pending)

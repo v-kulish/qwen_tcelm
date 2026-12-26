@@ -1,0 +1,23 @@
+# Phase 1 Track 1 S2-Freeze+Lin (0.48B, 2.0B -> 2.5B): hard-freeze bottom 6/28 layers + zero-init linear boundary adapter (P0.3).
+include: [../baseline.yaml]
+run: {name: p1_s2_freeze_lin_d2p5B, branch_of: baseline_s0@1907}
+model:
+  stage_adapter:
+    enabled: true
+    layer: 6
+train:
+  total_steps: 2384
+  decay_start: 1907
+  ckpt_milestones: []
+  ckpt_every: 250
+  ckpt_keep: 1
+  export_every_tokens: 0.0
+  export_final: true
+  soft_staging:
+    enabled: true
+    freeze_layers: 6
+    start_step: 1907
+    bottom_lr_scale: 0.0
+    adapter_lr_scale: 1.0
+    allow_fresh_optim: true
+    rewarm_steps: 25

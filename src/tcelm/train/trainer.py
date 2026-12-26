@@ -24,10 +24,11 @@ from tcelm.config import Config, load_config, save_config
 from tcelm.data.loader import BatchPlan, SequenceSource, TokenStream, TrainLoader, ValStream, manifest_hash, \
     val_micro_batches
 from tcelm.hooks.aux import AuxLossRegistry
-from tcelm.hooks.flops import accounting_report, peak_flops
+from tcelm.hooks.flops import accounting_report, peak_flops, staged_flops_factor
 from tcelm.model.model import TCELM, mtp_labels_from
 from tcelm.train import checkpoint as C
-from tcelm.train.optim import build_optimizer, param_groups, restore_rows, slow_head_rows, snapshot_rows, wsd_lr
+from tcelm.train.optim import apply_hard_freeze, build_optimizer, load_optimizer_state_remapped, param_groups, \
+    restore_rows, slow_head_rows, snapshot_rows, staged_wsd_lr, wsd_lr
 from tcelm.utils import atomic_write_json, container_digest, git_info, library_versions, model_fingerprint, \
     nvidia_smi_q, optimizer_fingerprint
 
@@ -327,12 +328,28 @@ def train(cfg: Config) -> dict:
             _m.bind_accounting(model)
         if hasattr(_m, "bind"):
             _m.bind(model)
-    optimizer = build_optimizer(_ParamsOf(model, aux), cfg.train)
+    ss = cfg.train.soft_staging
+    resume_peek_step = 0
+    if ss.enabled and resume_path is not None and (resume_path / "state.json").exists():
+        resume_peek_step = int(json.loads((resume_path / "state.json").read_text()).get("step", 0))
+    if ss.enabled and ss.bottom_lr_scale == 0.0 and ss.freeze_layers > 0 and ss.start_step <= resume_peek_step:
+        apply_hard_freeze(model, ss.freeze_layers)
+    params_view = _ParamsOf(model, aux)
+    optimizer = build_optimizer(params_view, cfg.train)
     start_step, lineage = 0, []
     init_fp = model_fingerprint(model) if resume_path is None else None  # step-0 parameters (TASK_P6_E1 §3.3)
     resume_check = None
     if resume_path is not None:
-        st = C.load_checkpoint(resume_path, model, optimizer, map_location=device)
+        if ss.enabled or cfg.model.stage_adapter.enabled:
+            st = C.load_checkpoint(
+                resume_path, model, optimizer, map_location=device,
+                allow_missing_optim=ss.allow_fresh_optim,
+                allow_missing_model_prefixes=("stage_adapter.",) if cfg.model.stage_adapter.enabled else (),
+                optim_loader=(lambda opt, osd: load_optimizer_state_remapped(opt, osd, params_view, cfg.train))
+                if ss.enabled else None,
+            )
+        else:
+            st = C.load_checkpoint(resume_path, model, optimizer, map_location=device)
         if len(aux) and "_extra" in st and "aux" in st["_extra"]:  # E2 heads and EMA teacher (absent for the baseline)
             aux.load_state_dict(st["_extra"]["aux"])
             for _n, _m in aux.losses.items():
@@ -344,8 +361,17 @@ def train(cfg: Config) -> dict:
             raise SystemExit(f"STOP: checkpoint stream hash {st.get('stream_hash')} != data {mhash}")
         # resume state check (TASK_P6_E1 §3.3): step, LR, data position and optimizer state vs the checkpoint
         ofp = optimizer_fingerprint(optimizer)
-        lr_sched = wsd_lr(start_step, cfg.train.peak_lr, cfg.train.warmup_steps, cfg.decay_start_step(),
-                          cfg.train.total_steps, cfg.train.min_lr, cfg.train.decay_shape) if start_step > 0 else 0.0
+        if start_step > 0:
+            lr_sched = (staged_wsd_lr(start_step, cfg.train.peak_lr, cfg.train.warmup_steps, cfg.decay_start_step(),
+                                      cfg.train.total_steps, cfg.train.min_lr, cfg.train.decay_shape,
+                                      branch_step=ss.start_step, rewarm_steps=ss.rewarm_steps)
+                        if (ss.enabled and ss.rewarm_steps > 0 and start_step > ss.start_step)
+                        else wsd_lr(start_step, cfg.train.peak_lr, cfg.train.warmup_steps, cfg.decay_start_step(),
+                                    cfg.train.total_steps, cfg.train.min_lr, cfg.train.decay_shape))
+        else:
+            lr_sched = 0.0
+        optim_loaded = st.get("_optim_loaded", True)
+        optim_remapped = st.get("_optim_remapped", False)
         resume_check = {
             "checkpoint": str(resume_path), "step": start_step, "ckpt_step": st.get("step"),
             "ckpt_lr": st.get("lr"), "schedule_lr_at_step": lr_sched,
@@ -353,8 +379,12 @@ def train(cfg: Config) -> dict:
             "ckpt_next_logical_seq": st.get("next_logical_seq"),
             "data_position_match": st.get("next_logical_seq") == start_step * cfg.data.global_batch_seqs,
             "ckpt_optim_fingerprint": st.get("optim_fingerprint"), "loaded_optim_fingerprint": ofp,
-            "optim_match": None if st.get("optim_fingerprint") is None else st.get("optim_fingerprint") == ofp,
+            "optim_match": None if (st.get("optim_fingerprint") is None or not optim_loaded or optim_remapped)
+            else st.get("optim_fingerprint") == ofp,
             "model_fingerprint": model_fingerprint(model)}
+        if ss.enabled or cfg.model.stage_adapter.enabled:
+            resume_check["optim_loaded"] = optim_loaded
+            resume_check["optim_remapped"] = optim_remapped
         if resume_check["optim_match"] is False:
             raise SystemExit(f"STOP: optimizer state after loading {resume_path} does not match its checkpoint")
         if is_main:
@@ -391,6 +421,8 @@ def train(cfg: Config) -> dict:
     probe = stop_at > 0 and end_step == stop_at and world == 1  # stop probe: loss of update stop_at+1, no update
     dev_name = torch.cuda.get_device_name()
     acct = accounting_report(model, cfg.data.seq_len, aux)
+    if ss.enabled and ss.freeze_layers > 0 and ss.bottom_lr_scale == 0.0:
+        acct = dict(acct, staging=staged_flops_factor(model, cfg.data.seq_len, ss.freeze_layers))
     peak = peak_flops(dev_name) * world
     flops_dm = None
     if cfg.train.log_doc_masked_flops:  # audit item 1b (D-085): attention FLOPs at the stream's document-masked context
@@ -497,10 +529,30 @@ def train(cfg: Config) -> dict:
             if is_main:
                 print(f"stop probe: step {update} loss {probe_rec['loss']:.7f} (no update)", flush=True)
             break
-        lr = wsd_lr(update, cfg.train.peak_lr, cfg.train.warmup_steps, decay_start, total, cfg.train.min_lr,
-                    cfg.train.decay_shape)
+        if ss.enabled and ss.bottom_lr_scale == 0.0 and ss.freeze_layers > 0 and update > ss.start_step \
+                and model._frozen_bottom_layers == 0:
+            apply_hard_freeze(model, ss.freeze_layers)
+            shared_params = [p for p in model.parameters() if p.requires_grad]
+            dose_group_of = ["mtp_head" if n.startswith("mtp.") else "embedding" if n.startswith("embed_tokens") else
+                             "layers" if n.startswith("layers.") else "other"
+                             for n, p in model.named_parameters() if p.requires_grad]
+        if ss.enabled and ss.rewarm_steps > 0:
+            lr = staged_wsd_lr(update, cfg.train.peak_lr, cfg.train.warmup_steps, decay_start, total,
+                               cfg.train.min_lr, cfg.train.decay_shape, branch_step=ss.start_step,
+                               rewarm_steps=ss.rewarm_steps)
+        else:
+            lr = wsd_lr(update, cfg.train.peak_lr, cfg.train.warmup_steps, decay_start, total, cfg.train.min_lr,
+                        cfg.train.decay_shape)
         for g in optimizer.param_groups:
-            g["lr"] = lr
+            if ss.enabled and g.get("name", "").startswith("bot_"):
+                if update > ss.start_step:
+                    g["lr"] = lr * float(ss.bottom_lr_scale)
+                    if ss.bottom_lr_scale == 0.0:
+                        g["weight_decay"] = 0.0
+                else:
+                    g["lr"] = lr
+            else:
+                g["lr"] = lr * g.get("lr_scale", 1.0)
         diag_step = cfg.train.diag_every > 0 and (update % cfg.train.diag_every == 0 or update == 1)
         if diag_step:
             w_before = {n: p.detach().clone() for n, p in model.named_parameters()}
@@ -578,8 +630,12 @@ def train(cfg: Config) -> dict:
             model.release_weights()
             have = (C.ckpt_dir(run_dir, step) / "COMPLETE").exists()
             if is_main and step > 0 and not have:
-                lr_prev = wsd_lr(step, cfg.train.peak_lr, cfg.train.warmup_steps, decay_start, total,
-                                 cfg.train.min_lr, cfg.train.decay_shape)
+                lr_prev = (staged_wsd_lr(step, cfg.train.peak_lr, cfg.train.warmup_steps, decay_start, total,
+                                         cfg.train.min_lr, cfg.train.decay_shape, branch_step=ss.start_step,
+                                         rewarm_steps=ss.rewarm_steps)
+                           if (ss.enabled and ss.rewarm_steps > 0 and step > ss.start_step)
+                           else wsd_lr(step, cfg.train.peak_lr, cfg.train.warmup_steps, decay_start, total,
+                                       cfg.train.min_lr, cfg.train.decay_shape))
                 t_s = time.time()
                 p = C.save_checkpoint(run_dir, step, model, optimizer, ckpt_state(step, lr_prev, preempted=True),
                                       extra=aux_extra())

@@ -88,18 +88,40 @@ def latest_checkpoint(run_dir: Path) -> Path | None:
     return c[-1] if c else None
 
 
-def load_checkpoint(path: Path, model, optimizer=None, map_location="cpu", restore_rng: bool = True) -> dict:
+def load_checkpoint(path: Path, model, optimizer=None, map_location="cpu", restore_rng: bool = True,
+                    allow_missing_optim: bool = False, allow_missing_model_prefixes: tuple[str, ...] = (),
+                    optim_loader=None) -> dict:
     path = Path(path)
     if not (path / "COMPLETE").exists():
         raise FileNotFoundError(f"incomplete checkpoint {path}")
     raw = model.module if hasattr(model, "module") else model
     sd = torch.load(path / "model.pt", map_location=map_location, weights_only=True)
-    raw.load_state_dict(sd)
+    if allow_missing_model_prefixes:
+        missing, unexpected = raw.load_state_dict(sd, strict=False)
+        bad_missing = [k for k in missing if not k.startswith(allow_missing_model_prefixes)]
+        if unexpected or bad_missing:
+            raise RuntimeError(f"checkpoint {path} mismatch: missing {bad_missing}, unexpected {unexpected}")
+    else:
+        raw.load_state_dict(sd)
+    optim_loaded = False
+    optim_remapped = False
     if optimizer is not None:
-        optimizer.load_state_dict(torch.load(path / "optim.pt", map_location=map_location, weights_only=False))
+        opt_file = path / "optim.pt"
+        if opt_file.exists():
+            osd = torch.load(opt_file, map_location=map_location, weights_only=False)
+            if optim_loader is not None:
+                optim_remapped, _ = optim_loader(optimizer, osd)
+            else:
+                optimizer.load_state_dict(osd)
+            optim_loaded = True
+        elif not allow_missing_optim:
+            raise FileNotFoundError(f"missing {opt_file} (pass soft_staging.allow_fresh_optim=true for stripped checkpoints)")
     if restore_rng and (path / "rng.pt").exists():
         set_rng_state(torch.load(path / "rng.pt", weights_only=False))
     st = json.loads((path / "state.json").read_text())
     if (path / "extra.pt").exists():
         st["_extra"] = torch.load(path / "extra.pt", map_location=map_location, weights_only=False)
+    if allow_missing_optim or optim_loader is not None:
+        st["_optim_loaded"] = optim_loaded
+        st["_optim_remapped"] = optim_remapped
     return st
