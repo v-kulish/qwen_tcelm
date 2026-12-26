@@ -1,0 +1,17 @@
+# Tier C 110M x 2B micro-screen: TC-C1 (TC-H3 + gentle SIGReg + curvature under D-062 dose controller).
+include: [micro_110m_tc_h3.yaml]
+run: {name: p1_micro_tc_c1, out_dir: runs}
+train:
+  e2_monitor_every: 50
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.005
+    warmup_steps: 100
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.25
+      controller:
+        lambda_ref: 0.02
+        target: 0.05

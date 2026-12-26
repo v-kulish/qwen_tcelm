@@ -1,0 +1,4 @@
+# Phase 1 280M B1 primary hybrid baseline: 3:1 GDN/FullAttn (16L, d=1024, ffn=2816, H=8, KV=2, D=128).
+include: [p1_280m_b0.yaml]
+model:
+  layer_pattern: [linear, linear, linear, full]

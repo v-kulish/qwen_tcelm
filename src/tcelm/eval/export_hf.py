@@ -42,14 +42,19 @@ def hf_config(mc: ModelConfig, eos_id: int = 0):
 # modules outside the HF Qwen3.5 layout: saved to tcelm_extra.safetensors next to the HF weights (HF ignores the file;
 # tcelm.eval.run.load_model reads it). FORWARD_EXTRAS change the next-token forward pass, so an export holding them is
 # not complete as an HF model (tcelm_export.json "hf_complete": false; benchmarks then go through our model code).
-EXTRA_PREFIXES = ("mtp.", "ctx_register.", "output_bias", "stage_adapter.")
-FORWARD_EXTRAS = ("ctx_register.", "output_bias", "stage_adapter.")  # changes next-token forward (hf_complete=false)
+EXTRA_PREFIXES = ("mtp.", "ctx_register.", "output_bias", "stage_adapter.", "two_clock.")
+EXTRA_SUFFIXES = (".chunk_norm.weight", ".c_in_proj.weight", ".offset_in", ".offset_out")
+FORWARD_EXTRAS = ("ctx_register.", "output_bias", "stage_adapter.", "two_clock.")  # changes next-token forward (hf_complete=false)
+
+
+def _is_extra(k: str) -> bool:
+    return k.startswith(EXTRA_PREFIXES) or k.endswith(EXTRA_SUFFIXES)
 
 
 def to_hf_state_dict(sd: dict) -> dict:
     out = {}
     for k, v in sd.items():
-        if k.startswith(EXTRA_PREFIXES):
+        if _is_extra(k):
             out[k] = v
         elif k in ("log_p0", "logit_prior_beta", "logit_prior_beta_buf") or k.startswith(("genre_emb.", "era_emb.")):
             continue
@@ -65,7 +70,7 @@ def build_hf_model(mc: ModelConfig, sd: dict, dtype=torch.bfloat16, attn_impl: s
     cfg._attn_implementation = attn_impl
     with torch.device("meta"):
         model = Qwen3_5ForCausalLM(cfg)
-    hsd = {k: v for k, v in to_hf_state_dict(sd).items() if not k.startswith(EXTRA_PREFIXES)}
+    hsd = {k: v for k, v in to_hf_state_dict(sd).items() if not _is_extra(k)}
     hsd["lm_head.weight"] = hsd["model.embed_tokens.weight"]
     model.load_state_dict(hsd, strict=True, assign=True)
     model.tie_weights()
@@ -127,13 +132,17 @@ def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bf
             meta = {**(meta or {}), "tokenizer_dir": "tokenizer_swe", "tokenizer_files_sha256": tok_files}
     else:
         AutoTokenizer.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1]).save_pretrained(out)
-    extras = {k: v.detach().to(dtype).contiguous() for k, v in sd.items() if k.startswith(EXTRA_PREFIXES)}
+    extras = {k: v.detach().to(dtype).contiguous() for k, v in sd.items() if _is_extra(k)}
     if extras:
         from safetensors.torch import save_file
 
         save_file(extras, str(out / "tcelm_extra.safetensors"))
-    # H6 slow heads change the DeltaNet gates, which HF's Qwen3.5 code computes itself: not reproducible in HF either
-    hf_complete = not any(k.startswith(FORWARD_EXTRAS) for k in extras) and not mc.slow_heads.enabled
+    # H6 slow heads and Two-Clock change forward semantics beyond HF Qwen3.5
+    hf_complete = (
+        not any(k.startswith(FORWARD_EXTRAS) or k.endswith(EXTRA_SUFFIXES) for k in extras)
+        and not mc.slow_heads.enabled
+        and not mc.two_clock.enabled
+    )
     # TCELM exports (tokenizer "") keep their exact key set; swe exports add "tokenizer"
     (out / "tcelm_export.json").write_text(json.dumps({"dtype": str(dtype), "hf_complete": hf_complete,
                                                        "extra_keys": len(extras),

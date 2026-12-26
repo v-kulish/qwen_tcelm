@@ -1,0 +1,6 @@
+# Tier A 100-step 280M smoke: TC-H3 (locked dual-stream chunk-4 attn + per-token MLPs on layers 7..10)
+include: [smoke_280m_tc_h1.yaml]
+run: {name: p1_smoke_280m_tc_h3, out_dir: runs}
+model:
+  two_clock:
+    mode: h3_dual

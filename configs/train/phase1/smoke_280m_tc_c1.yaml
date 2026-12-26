@@ -1,0 +1,17 @@
+# Tier A 100-step 280M smoke: TC-C1 (TC-H3 + gentle SIGReg + 2nd-order curvature under D-062 dose control)
+include: [smoke_280m_tc_h3.yaml]
+run: {name: p1_smoke_280m_tc_c1, out_dir: runs}
+train:
+  e2_monitor_every: 25
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.005
+    warmup_steps: 25
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.25
+      controller:
+        lambda_ref: 0.02
+        target: 0.05

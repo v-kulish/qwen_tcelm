@@ -1,0 +1,4 @@
+# Phase 1 280M B2 pure linear baseline: 16/16 Gated DeltaNet.
+include: [p1_280m_b0.yaml]
+model:
+  layer_pattern: [linear]

@@ -1,0 +1,3 @@
+# Tier A 100-step 280M smoke: B2 (pure 16/16 GDN)
+include: [smoke_280m_b0.yaml, ../../model/p1_280m_b2.yaml]
+run: {name: p1_smoke_280m_b2, out_dir: runs}

@@ -1,0 +1,14 @@
+# Tier C 110M zero-confound intact-optim S2-Freeze: branches off p1_micro_b1@1526 (optim.pt intact!).
+# Freezes bottom 3/12 layers (25%) during the final 20% WSD decay (steps 1527..1907).
+include: [micro_110m_b1.yaml]
+run: {name: p1_micro_s2_freeze, branch_of: p1_micro_b1@1526, out_dir: runs}
+train:
+  ckpt_milestones: []
+  ckpt_keep: 1
+  soft_staging:
+    enabled: true
+    freeze_layers: 3
+    start_step: 1526
+    bottom_lr_scale: 0.0
+    allow_fresh_optim: false
+    rewarm_steps: 0

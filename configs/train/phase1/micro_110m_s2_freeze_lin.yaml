@@ -1,0 +1,7 @@
+# Tier C 110M zero-confound intact-optim S2-Freeze+Lin: branches off p1_micro_b1@1526 with StageAdapter at layer 3.
+include: [micro_110m_s2_freeze.yaml]
+run: {name: p1_micro_s2_freeze_lin, branch_of: p1_micro_b1@1526, out_dir: runs}
+model:
+  stage_adapter:
+    enabled: true
+    layer: 3

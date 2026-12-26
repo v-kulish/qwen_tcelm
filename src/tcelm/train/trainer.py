@@ -476,7 +476,7 @@ def train(cfg: Config) -> dict:
                 "aux_extra": {n: m.extra_state() for n, m in aux.losses.items() if hasattr(m, "extra_state")}}
 
     monitor = None
-    if cfg.train.e2_monitor_every > 0 and len(aux) and is_main:
+    if cfg.train.e2_monitor_every > 0 and len(aux) and is_main and any(hasattr(_m, "heads") for _m in aux.losses.values()):
         from tcelm.e2.monitor import E2Monitor
 
         monitor = E2Monitor(cfg, device)

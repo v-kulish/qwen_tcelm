@@ -378,6 +378,8 @@ class ModelOutput:
     hidden: torch.Tensor | None = None       # final normed hidden [N, d]
     hidden_layers: dict = field(default_factory=dict)  # {layer: pre-norm residual [N, d]}
     diag: dict = field(default_factory=dict)
+    chunk_latents: torch.Tensor | None = None          # Track 2 TC-C1: live chunk states [M, d]
+    chunk_cu_seqlens: torch.Tensor | None = None       # Track 2 TC-C1: int32 [S+1] chunk doc boundaries
 
 
 class MTPHead(nn.Module):
@@ -490,7 +492,20 @@ class TCELM(nn.Module):
         super().__init__()
         self.cfg = cfg
         self.embed_tokens = nn.Embedding(cfg.vocab_size, cfg.d_model)
-        self.layers = nn.ModuleList([DecoderLayer(cfg, t) for t in cfg.layer_types()])
+        tc = cfg.two_clock
+        if tc.enabled:
+            from tcelm.model.twoclock import TwoClockBoundary, TwoClockDualLayer
+
+            assert 0 <= tc.b_lo <= tc.b_hi < cfg.n_layers, (tc.b_lo, tc.b_hi, cfg.n_layers)
+            assert tc.stride >= 2 and tc.mode in ("h3_dual", "h1_concat", "h2_mean"), tc
+            ltypes = cfg.layer_types()
+            self.layers = nn.ModuleList([
+                TwoClockDualLayer(cfg) if (tc.mode == "h3_dual" and tc.b_lo <= i <= tc.b_hi)
+                else DecoderLayer(cfg, ltypes[i])
+                for i in range(cfg.n_layers)
+            ])
+        else:
+            self.layers = nn.ModuleList([DecoderLayer(cfg, t) for t in cfg.layer_types()])
         self.norm = ZCRMSNorm(cfg.d_model, cfg.norm_eps)
         if not cfg.tie_embeddings:
             raise NotImplementedError("baseline uses tied embeddings")
@@ -499,6 +514,13 @@ class TCELM(nn.Module):
             self.init_weights(init_seed)
         if cfg.mimetic_attn.enabled and init_seed is not None:  # head-start S2 (HS-13): own RNG stream, applied last
             self._init_mimetic_attn(torch.Generator().manual_seed(init_seed + 4_000_003))
+        self.two_clock = None
+        if tc.enabled and tc.mode in ("h1_concat", "h2_mean"):
+            from tcelm.model.twoclock import TwoClockBoundary
+
+            self.two_clock = TwoClockBoundary(cfg)
+            if init_seed is not None:
+                self.two_clock.init(torch.Generator().manual_seed(init_seed + 5_000_003), cfg.init_std, cfg.n_layers)
         # optional modules are built after the base init with their own RNG streams, so enabling them
         # never perturbs base-model initialization (T10)
         self.mtp = None
@@ -557,12 +579,16 @@ class TCELM(nn.Module):
         out_std = std / math.sqrt(2 * cfg.n_layers)
         for name, mod in root.named_modules():
             if isinstance(mod, (nn.Linear, nn.Conv1d)):
-                is_out = name.endswith(("o_proj", "out_proj", "down_proj"))
+                is_out = name.endswith(("o_proj", "out_proj", "down_proj", "c_in_proj"))
                 mod.weight.copy_(torch.randn(mod.weight.shape, generator=gen) * (out_std if is_out else std))
             elif isinstance(mod, ZCRMSNorm):
                 mod.weight.zero_()
             elif isinstance(mod, GatedRMSNorm):
                 mod.weight.fill_(1.0)
+            if hasattr(mod, "offset_in") and getattr(mod, "offset_in", None) is not None:
+                mod.offset_in.zero_()
+            if hasattr(mod, "offset_out") and getattr(mod, "offset_out", None) is not None:
+                mod.offset_out.zero_()
             if isinstance(mod, GatedDeltaNet):
                 hv = mod.Hv
                 A = cfg.dn_A_min + torch.rand(hv, generator=gen) * (cfg.dn_A_max - cfg.dn_A_min)
@@ -710,6 +736,15 @@ class TCELM(nn.Module):
         pending = None
         reg_at = self.cfg.context_register.read_layer if self.ctx_register is not None else -1
         adapter_at = self.cfg.stage_adapter.layer if self.stage_adapter is not None else -1
+        tc = self.cfg.two_clock
+        tc_on = tc.enabled
+        tc_plan = tc_ctx = None
+        c_stream = c_pending = x_skip_tc = None
+        if tc_on:
+            from tcelm.model.twoclock import build_chunk_plan, make_chunk_context
+
+            tc_plan = build_chunk_plan(ctx.cu_seqlens, ctx.cu_seqlens_list, n, tc.stride)
+            tc_ctx = make_chunk_context(tc_plan, self.rot_dim, self.cfg.rope_theta)
         for i, layer in enumerate(self.layers):
             if freeze_n > 0 and i == freeze_n:
                 x = (x if pending is None else x + pending).detach()
@@ -731,6 +766,47 @@ class TCELM(nn.Module):
                 else:
                     pending = pending + delta
             d = {} if collect_diag else None
+            if tc_on and tc.b_lo <= i <= tc.b_hi:
+                if tc.mode == "h3_dual":
+                    if i < freeze_n:
+                        with torch.no_grad():
+                            x, pending, c_stream = layer(x, c_stream, tc_plan, tc_ctx, d, pending)
+                    elif self.activation_checkpointing and self.training and torch.is_grad_enabled():
+                        x, pending, c_stream = checkpoint(
+                            layer, x, c_stream, tc_plan, tc_ctx, d, pending, use_reentrant=False
+                        )
+                    else:
+                        x, pending, c_stream = layer(x, c_stream, tc_plan, tc_ctx, d, pending)
+                    if i == tc.b_lo and tc.latent_tap == "entry" and c_stream is not None:
+                        out.chunk_latents, out.chunk_cu_seqlens = c_stream, tc_plan.cu_chunks
+                    if i == tc.b_hi and tc.latent_tap == "exit" and c_stream is not None:
+                        out.chunk_latents, out.chunk_cu_seqlens = c_stream, tc_plan.cu_chunks
+                else:  # h1_concat / h2_mean: full chunk-rate R
+                    if i == tc.b_lo:
+                        x_skip_tc = x if pending is None else x + pending
+                        pending = None
+                        c_stream = self.two_clock.pool(x_skip_tc, tc_plan)
+                        c_pending = None
+                        if tc.latent_tap == "entry":
+                            out.chunk_latents, out.chunk_cu_seqlens = c_stream, tc_plan.cu_chunks
+                    if tc_plan.n_chunks > 0:
+                        if self.activation_checkpointing and self.training and torch.is_grad_enabled():
+                            c_stream, c_pending = checkpoint(layer, c_stream, tc_ctx, d, c_pending, use_reentrant=False)
+                        else:
+                            c_stream, c_pending = layer(c_stream, tc_ctx, d, c_pending)
+                    if i == tc.b_hi:
+                        c_out = c_stream if c_pending is None else c_stream + c_pending
+                        if tc.latent_tap == "exit":
+                            out.chunk_latents, out.chunk_cu_seqlens = c_out, tc_plan.cu_chunks
+                        delta_tc = self.two_clock.unpool(c_out, tc_plan, n)
+                        x = x_skip_tc
+                        pending = delta_tc
+                        x_skip_tc = c_stream = c_pending = None
+                if collect_diag:
+                    cur = x if pending is None else x + pending
+                    d["resid_rms"] = cur.detach().float().pow(2).mean().sqrt()
+                    out.diag[i + 1] = d
+                continue
             if i < freeze_n:
                 with torch.no_grad():
                     x, pending = layer(x, ctx, d, pending)

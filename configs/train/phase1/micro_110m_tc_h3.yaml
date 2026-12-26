@@ -1,0 +1,14 @@
+# Tier C 110M x 2B micro-screen: TC-H3 (locked dual-stream chunk-4 attn + per-token MLPs on layers 5..7).
+include: [micro_110m_b1.yaml]
+run: {name: p1_micro_tc_h3, out_dir: runs}
+model:
+  two_clock:
+    enabled: true
+    mode: h3_dual
+    stride: 4
+    b_lo: 5
+    b_hi: 7
+    sink_tokens: 4
+    latent_tap: exit
+train:
+  ckpt_milestones: []

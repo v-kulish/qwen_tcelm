@@ -1,0 +1,12 @@
+# Tier A 100-step 280M smoke: TC-H1 (concat-pool full chunk-4 R on layers 7..10)
+include: [smoke_280m_b1.yaml]
+run: {name: p1_smoke_280m_tc_h1, out_dir: runs}
+model:
+  two_clock:
+    enabled: true
+    mode: h1_concat
+    stride: 4
+    b_lo: 7
+    b_hi: 10
+    sink_tokens: 4
+    latent_tap: exit

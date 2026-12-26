@@ -44,22 +44,45 @@ def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None
     mean_ctx: mean number of visible keys per query under document masking (defaults to the
     no-document-mask causal value (seq_len+1)/2, an upper bound)."""
     cfg = model.cfg
-    matmul = 0
+    tc = getattr(cfg, "two_clock", None)
+    tc_on = bool(tc and tc.enabled)
+    matmul = 0.0
     for n, m in model.named_modules():
         if isinstance(m, nn.Linear):
             if n.startswith("mtp"):
                 continue
-            matmul += m.weight.numel()
+            w = float(m.weight.numel())
+            if tc_on:
+                if n.startswith("two_clock."):
+                    w = w / tc.stride
+                elif n.startswith("layers."):
+                    parts = n.split(".")
+                    li = int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else -1
+                    if tc.b_lo <= li <= tc.b_hi:
+                        if tc.mode == "h3_dual":
+                            if ".mlp." not in n:
+                                w = w / tc.stride
+                        else:  # h1_concat / h2_mean: entire R layer runs at 1/K rate
+                            w = w / tc.stride
+            matmul += w
     matmul += cfg.vocab_size * cfg.d_model  # output head (tied with the embedding)
     ctx = (seq_len + 1) / 2 if mean_ctx is None else mean_ctx
     types = cfg.layer_types()
-    n_attn, n_dn = types.count("full"), types.count("linear")
-    attn_fwd = n_attn * 4 * cfg.n_heads * cfg.head_dim * ctx
+    if tc_on:
+        r_set = set(range(tc.b_lo, tc.b_hi + 1))
+        n_attn_tok = sum(1 for i, t in enumerate(types) if t == "full" and i not in r_set)
+        n_attn_chunk = len(r_set)
+        n_dn = sum(1 for i, t in enumerate(types) if t == "linear" and i not in r_set)
+        attn_fwd = (n_attn_tok + n_attn_chunk / (tc.stride ** 2)) * 4 * cfg.n_heads * cfg.head_dim * ctx
+    else:
+        n_attn, n_dn = types.count("full"), types.count("linear")
+        attn_fwd = n_attn * 4 * cfg.n_heads * cfg.head_dim * ctx
     C = 64  # fla chunk size
     hv, dk, dv = cfg.dn_num_v_heads, cfg.dn_head_k_dim, cfg.dn_head_v_dim
     dn_fwd = n_dn * hv * (6 * dk * dv + 4 * C * (dk + dv))
     fwd = 2 * matmul + attn_fwd + dn_fwd
-    return {"matmul_params": matmul, "fwd_flops_per_token": fwd, "train_flops_per_token": 3 * fwd,
+    return {"matmul_params": int(round(matmul)) if not tc_on else matmul,
+            "fwd_flops_per_token": fwd, "train_flops_per_token": 3 * fwd,
             "attn_mean_ctx": ctx, "attention_share": attn_fwd / fwd, "deltanet_share": dn_fwd / fwd}
 
 
@@ -114,4 +137,38 @@ def staged_flops_factor(model: nn.Module, seq_len: int, freeze_layers: int, mean
         "fwd_frozen_share": fwd_frozen / max(fwd_total, 1.0),
         "train_flops_per_token_staged": train_staged,
         "train_flop_factor": train_staged / max(3.0 * fwd_total, 1.0),
+    }
+
+
+def kv_state_bytes(cfg, seq_len: int = 4096, dtype_bytes: int = 2) -> dict:
+    """Analytical inference KV-cache + GDN recurrent state memory at context `seq_len` (3-budget ledger M1)."""
+    types = cfg.layer_types()
+    tc = getattr(cfg, "two_clock", None)
+    tc_on = bool(tc and tc.enabled)
+    r_set = set(range(tc.b_lo, tc.b_hi + 1)) if tc_on else set()
+    n_attn_tok = sum(1 for i, t in enumerate(types) if t == "full" and i not in r_set)
+    n_attn_chunk = len(r_set)
+    n_dn = sum(1 for i, t in enumerate(types) if t == "linear" and i not in r_set)
+
+    # Full-rate KV: 2 (K,V) * n_kv_heads * head_dim * dtype_bytes per token per layer
+    kv_per_tok_layer = 2 * cfg.n_kv_heads * cfg.head_dim * dtype_bytes
+    eff_kv_layers = n_attn_tok + (n_attn_chunk / tc.stride if tc_on else 0.0)
+    kv_bytes_per_tok = eff_kv_layers * kv_per_tok_layer
+    kv_total_bytes = kv_bytes_per_tok * seq_len
+    # GDN recurrent state (fp32): Hv * Dk * Dv * 4 + short conv buffer (conv_dim * (k-1) * dtype_bytes) per GDN layer
+    conv_dim = 2 * cfg.dn_num_k_heads * cfg.dn_head_k_dim + cfg.dn_num_v_heads * cfg.dn_head_v_dim
+    gdn_state_per_layer = cfg.dn_num_v_heads * cfg.dn_head_k_dim * cfg.dn_head_v_dim * 4 \
+        + conv_dim * max(0, cfg.dn_conv_kernel - 1) * dtype_bytes
+    gdn_total_bytes = n_dn * gdn_state_per_layer
+    return {
+        "seq_len": seq_len,
+        "n_attn_tok_layers": n_attn_tok,
+        "n_attn_chunk_layers": n_attn_chunk,
+        "n_gdn_layers": n_dn,
+        "eff_kv_layers": eff_kv_layers,
+        "kv_bytes_per_token": kv_bytes_per_tok,
+        "kv_total_mb": kv_total_bytes / (1024 ** 2),
+        "gdn_state_mb": gdn_total_bytes / (1024 ** 2),
+        "total_cache_mb": (kv_total_bytes + gdn_total_bytes) / (1024 ** 2),
+        "total_cache_bytes_per_token_at_L": (kv_total_bytes + gdn_total_bytes) / max(1, seq_len),
     }

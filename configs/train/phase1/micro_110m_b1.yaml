@@ -1,0 +1,35 @@
+# Tier C 110M x 2B full-WSD micro-screen: B1 (3:1 GDN/FullAttn hybrid baseline).
+# Saves milestone at step 1526 (80% = 1.60B tok) with intact optim.pt for zero-confound S2 branches.
+include: [../../model/p1_110m_b1.yaml]
+run: {name: p1_micro_b1, out_dir: runs}
+data:
+  train_dir: data/train
+  val_dir: data/val
+  manifest: data/manifest.json
+  seq_len: 4096
+  global_batch_seqs: 256
+  micro_batch_seqs: 0
+  val_sets: [val_fwe_small, val_cosmo_small, val_web_raw_small]
+train:
+  total_steps: 1907             # 2.000B tokens (~20 tpp Chinchilla-optimal for 110M)
+  warmup_steps: 100
+  decay_start: 1526             # 80% = 1.600B tokens; 20% 1-sqrt decay over 381 steps
+  decay_shape: 1-sqrt
+  peak_lr: 4.0e-3
+  beta1: 0.9
+  beta2: 0.95
+  eps: 1.0e-8
+  weight_decay: 0.1
+  grad_clip: 1.0
+  z_loss: 1.0e-4
+  init_seed: 0
+  compile: true
+  ckpt_every: 250
+  ckpt_keep: 1
+  ckpt_milestones: [1526]
+  export_every_tokens: 0.0
+  export_final: true
+  log_every: 1
+  diag_every: 100
+  val_every: 250
+  log_doc_masked_flops: true

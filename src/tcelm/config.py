@@ -102,6 +102,26 @@ class StageAdapterConfig:
 
 
 @dataclass
+class TwoClockConfig:
+    """Phase 1 Track 2 (Adaptive Compression Blueprint §3.2, locked from P0.2/P0.4/P0.5):
+    Chunk-rate middle band R over layers [b_lo, b_hi] (inclusive, 0-based) with stride K=4
+    and >= 4 prefix sink tokens preserved intact (chunk 0 covers positions 0..K-1 per segment).
+    Modes:
+      - "h3_dual" (locked primary): synchronized chunk stream c_m + per-token stream x_t;
+        chunk-rate GatedAttention in R with zero compounding lag + per-token SwiGLU MLPs.
+      - "h1_concat": full chunk-rate R (attention + MLP at L/K) with learned K*d->d / d->K*d pool/unpool.
+      - "h2_mean": full chunk-rate R with mean pooling and zero-init gated unpooling.
+    Disabled for the baseline (no modules built)."""
+    enabled: bool = False
+    mode: str = "h3_dual"       # "h3_dual" | "h1_concat" | "h2_mean"
+    stride: int = 4             # K=4 locked from P0.4/P0.5
+    b_lo: int = 7               # first 0-based layer index in R (inclusive)
+    b_hi: int = 10              # last 0-based layer index in R (inclusive)
+    sink_tokens: int = 4        # >= 4 prefix sinks preserved per doc segment
+    latent_tap: str = "exit"    # "entry" | "exit" chunk latents exposed for TC-C1 (SIGReg + L_curv)
+
+
+@dataclass
 class SoftStagingConfig:
     """Track 1 S2 (Adaptive Compression Blueprint §3.1): freeze or damp bottom layers `0..freeze_layers-1`
     starting at `start_step` (1-based update index; 0 = active from start / resume).
@@ -169,10 +189,16 @@ class ModelConfig:
     meta_era_rows: int = 8
     # Phase 1 Track 1 S2: optional zero-init residual linear boundary adapter (off for baseline)
     stage_adapter: StageAdapterConfig = field(default_factory=StageAdapterConfig)
+    # Phase 1 Track 2: Two-Clock chunk-rate middle band R (off for baseline)
+    two_clock: TwoClockConfig = field(default_factory=TwoClockConfig)
 
     def layer_types(self) -> list[str]:
         p = self.layer_pattern
-        return [p[i % len(p)] for i in range(self.n_layers)]
+        types = [p[i % len(p)] for i in range(self.n_layers)]
+        if self.two_clock.enabled:
+            for i in range(self.two_clock.b_lo, self.two_clock.b_hi + 1):
+                types[i] = "full"
+        return types
 
 
 @dataclass

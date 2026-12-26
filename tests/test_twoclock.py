@@ -1,0 +1,263 @@
+"""Unit tests for Phase 1 Track 2 (Two-Clock TC-H1 / TC-H2 / TC-H3 and TC-C1 SIGReg+Curvature)."""
+from __future__ import annotations
+
+import json
+import types
+
+import pytest
+import torch
+import torch.nn.functional as F
+
+from tcelm.config import Config, ModelConfig, TwoClockConfig, save_config
+from tcelm.eval.export_hf import export_state_dict
+from tcelm.eval.run import load_model
+from tcelm.hooks.flops import kv_state_bytes, model_flops_per_token
+from tcelm.hooks.latent_reg import SIGRegCurvLoss, doc_curvature_loss, sigreg_epps_pulley
+from tcelm.model.model import TCELM
+from tcelm.model.twoclock import build_chunk_plan
+
+
+def _tiny_cfg(mode: str = "h3_dual", enabled: bool = True, n_layers: int = 6,
+              b_lo: int = 2, b_hi: int = 4, stride: int = 4) -> ModelConfig:
+    return ModelConfig(
+        vocab_size=256,
+        d_model=64,
+        n_layers=n_layers,
+        layer_pattern=["linear", "linear", "linear", "full"],
+        ffn_dim=128,
+        n_heads=4,
+        n_kv_heads=2,
+        head_dim=16,
+        dn_num_k_heads=4,
+        dn_num_v_heads=4,
+        dn_head_k_dim=16,
+        dn_head_v_dim=16,
+        attn_backend="sdpa",
+        dn_backend="naive",
+        conv_backend="torch",
+        gated_norm_backend="torch",
+        two_clock=TwoClockConfig(
+            enabled=enabled,
+            mode=mode,
+            stride=stride,
+            b_lo=b_lo,
+            b_hi=b_hi,
+            sink_tokens=stride,
+            latent_tap="exit",
+        ),
+    )
+
+
+def test_chunk_plan_varlen_and_short_segments():
+    cu = torch.tensor([0, 3, 10, 14, 23], dtype=torch.int32)
+    plan = build_chunk_plan(cu, cu.tolist(), n_tokens=23, stride=4)
+    assert plan.n_chunks == 4
+    assert plan.cu_chunks_list == [0, 1, 2, 4]
+    assert plan.chunk_pos_ids.tolist() == [3, 3, 3, 7]
+    assert plan.chunk_tok_idx.tolist() == [
+        [3, 4, 5, 6],
+        [10, 11, 12, 13],
+        [14, 15, 16, 17],
+        [18, 19, 20, 21],
+    ]
+    # Doc 0 (len 3 < 4): all invalid
+    assert not plan.tok_read_valid[:3].any()
+    # Doc 1 (len 7): p=0..3 invalid, p=4..6 read chunk 0
+    assert not plan.tok_read_valid[3:7].any()
+    assert plan.tok_read_valid[7:10].all()
+    assert plan.tok_read_chunk[7:10].tolist() == [0, 0, 0]
+    # Doc 2 (len 4): p=0..3 invalid
+    assert not plan.tok_read_valid[10:14].any()
+    # Doc 3 (len 9): p=0..3 invalid, p=4..7 read chunk 2, p=8 reads chunk 3
+    assert not plan.tok_read_valid[14:18].any()
+    assert plan.tok_read_valid[18:23].all()
+    assert plan.tok_read_chunk[18:23].tolist() == [2, 2, 2, 2, 3]
+
+    # All-short segments edge case (n_chunks == 0): must run cleanly with finite grads
+    for mode in ("h3_dual", "h1_concat", "h2_mean"):
+        m = TCELM(_tiny_cfg(mode=mode), init_seed=7).train()
+        ids = torch.tensor([5, 6, 7, 8, 9], dtype=torch.long)
+        lab = torch.tensor([6, 7, -100, 9, -100], dtype=torch.long)
+        cu_short = torch.tensor([0, 3, 5], dtype=torch.int32)
+        out = m(ids, cu_short, labels=lab)
+        assert torch.isfinite(out.loss)
+        out.loss.backward()
+
+
+@pytest.mark.parametrize("mode", ["h3_dual", "h1_concat", "h2_mean"])
+def test_twoclock_bit_exact_causality(mode: str):
+    """M10 strict causality gate: mutating token t+1 must leave logits[0..t] bit-exact 0.0 in FP32,
+    while mutating chunk 0 MUST causally affect tokens >= K in the same doc (positive control) and
+    never cross document boundaries."""
+    cfg = _tiny_cfg(mode=mode, n_layers=6, b_lo=2, b_hi=4, stride=4)
+    m = TCELM(cfg, init_seed=11).eval()
+
+    # Multi-doc varlen: short doc (3), main doc (16), tail doc (12) -> total 31 tokens
+    cu = torch.tensor([0, 3, 19, 31], dtype=torch.int32)
+    gen = torch.Generator().manual_seed(42)
+    ids = torch.randint(1, 250, (31,), generator=gen, dtype=torch.long)
+
+    with torch.no_grad():
+        base_h = m(ids, cu).hidden
+        base_logits = base_h @ m.output_weight.T
+
+        # Test mutating every critical position: short doc, chunk-start, chunk-mid, chunk-end, doc boundary
+        for pos in [1, 3, 4, 5, 6, 7, 8, 11, 14, 18, 19, 23, 27]:
+            mut = ids.clone()
+            mut[pos] = (mut[pos] + 17) % 250 + 1
+            mut_logits = m(mut, cu).hidden @ m.output_weight.T
+            if pos > 0:
+                diff_prefix = (mut_logits[:pos] - base_logits[:pos]).abs().max().item()
+                assert diff_prefix == 0.0, f"{mode}: causality leak at pos={pos}, max_diff={diff_prefix}"
+
+        # Positive control + doc isolation: mutate token 0 of Doc 1 (global idx 3)
+        mut = ids.clone()
+        mut[3] = (mut[3] + 23) % 250 + 1
+        mut_logits = m(mut, cu).hidden @ m.output_weight.T
+        # Doc 0 (0..2) and Doc 2 (19..30) must be bit-exact 0.0
+        assert (mut_logits[:3] - base_logits[:3]).abs().max().item() == 0.0
+        assert (mut_logits[19:] - base_logits[19:]).abs().max().item() == 0.0
+        # Inside Doc 1, position p=4 (global idx 7) must change through chunk 0 -> R -> token 4
+        assert (mut_logits[7] - base_logits[7]).abs().max().item() > 1e-4
+
+
+def test_h3_dual_zero_compounding_lag():
+    """Verify TC-H3 propagates info through ALL L_R layers of R with constant 1-chunk lag (never L_R * K)."""
+    # Pure R stack (layers 0..3 are ALL TwoClockDualLayer, L_R = 4, K = 4) on a 5-token doc!
+    # With compounding lag, layer 3 would only reach token 16; with zero compounding lag it reaches token 4!
+    cfg = _tiny_cfg(mode="h3_dual", n_layers=4, b_lo=0, b_hi=3, stride=4)
+    m = TCELM(cfg, init_seed=19).train()
+    ids = torch.tensor([10, 20, 30, 40, 50], dtype=torch.long)
+    cu = torch.tensor([0, 5], dtype=torch.int32)
+    out = m(ids, cu)
+    # Loss ONLY on position 4 (the first token after chunk 0 = tokens 0..3)
+    loss_pos4 = out.hidden[4].pow(2).sum()
+    loss_pos4.backward()
+    for li in range(4):
+        gq = m.layers[li].self_attn.q_proj.weight.grad
+        gc = m.layers[li].c_in_proj.weight.grad
+        assert gq is not None and gq.abs().max().item() > 0.0, f"layer {li} self_attn got zero grad at pos 4"
+        assert gc is not None and gc.abs().max().item() > 0.0, f"layer {li} c_in_proj got zero grad at pos 4"
+
+
+def test_h1_h2_end_layer_edge_case():
+    """Ensure h1_concat and h2_mean work cleanly even when b_hi == n_layers - 1."""
+    for mode in ("h1_concat", "h2_mean"):
+        cfg = _tiny_cfg(mode=mode, n_layers=4, b_lo=1, b_hi=3, stride=4)
+        m = TCELM(cfg, init_seed=5).train()
+        ids = torch.randint(1, 200, (16,), dtype=torch.long)
+        lab = torch.randint(1, 200, (16,), dtype=torch.long)
+        cu = torch.tensor([0, 16], dtype=torch.int32)
+        out = m(ids, cu, labels=lab)
+        assert torch.isfinite(out.loss)
+        out.loss.backward()
+        assert m.two_clock.unpool_proj.weight.grad.abs().max().item() > 0.0
+
+
+def test_sigreg_curv_loss_and_dose_controller():
+    cfg = _tiny_cfg(mode="h3_dual", n_layers=6, b_lo=2, b_hi=4, stride=4)
+    m = TCELM(cfg, init_seed=31).train()
+    aux = SIGRegCurvLoss(
+        model_cfg=cfg,
+        n_slices=32,
+        n_t=17,
+        curv_ratio=0.25,
+        controller={"lambda_ref": 0.02, "target": 0.05},
+    )
+    ids = torch.randint(1, 200, (32,), dtype=torch.long)
+    lab = torch.randint(1, 200, (32,), dtype=torch.long)
+    cu = torch.tensor([0, 16, 32], dtype=torch.int32)
+    out = m(ids, cu, labels=lab)
+    assert out.chunk_latents is not None and out.chunk_latents.shape == (8, 64)
+    assert out.chunk_cu_seqlens.tolist() == [0, 4, 8]
+
+    l_aux = aux(out, types.SimpleNamespace(cu_seqlens=cu), step=1)
+    assert torch.isfinite(l_aux) and l_aux.item() > 0.0
+    assert "sigreg" in aux.log_items and "curv" in aux.log_items
+    (out.loss + 0.01 * l_aux).backward()
+    assert m.layers[0].linear_attn.in_proj_qkv.weight.grad.abs().max().item() > 0.0
+    assert m.layers[2].c_in_proj.weight.grad.abs().max().item() > 0.0
+
+    # Document-boundary isolation of curvature loss: two docs of 2 chunks each -> zero valid triples
+    z_two = torch.randn(4, 16)
+    cu_two = torch.tensor([0, 2, 4], dtype=torch.int32)
+    assert doc_curvature_loss(z_two, cu_two).item() == 0.0
+
+    # SIGReg sanity: isotropic N(0, 1) has lower Epps-Pulley statistic than collapsed constant vector
+    z_iso = torch.randn(256, 32, generator=torch.Generator().manual_seed(0))
+    z_col = torch.ones(256, 32)
+    assert sigreg_epps_pulley(z_iso, n_slices=32, seed=0).item() < sigreg_epps_pulley(z_col, n_slices=32, seed=0).item()
+
+    # DoseController integration
+    lam0 = float(aux.ctrl_lam)
+    rec = aux.dose_update(0.20)  # 4x above target 0.05 -> should step lambda down
+    assert rec["ctrl/lambda"] < lam0
+    assert rec["ctrl/outside_band"] == 1.0
+
+
+def test_flops_and_kv_accounting_280m():
+    def mk(pat, tc_on=False, mode="h3_dual"):
+        return ModelConfig(
+            vocab_size=49152, d_model=1024, n_layers=16, ffn_dim=2816,
+            n_heads=8, n_kv_heads=2, head_dim=128,
+            dn_num_k_heads=8, dn_num_v_heads=8, dn_head_k_dim=128, dn_head_v_dim=128,
+            layer_pattern=pat,
+            attn_backend="sdpa", dn_backend="naive", conv_backend="torch", gated_norm_backend="torch",
+            two_clock=TwoClockConfig(enabled=tc_on, mode=mode, stride=4, b_lo=7, b_hi=10),
+        )
+
+    c_b0 = mk(["full"])
+    c_b1 = mk(["linear", "linear", "linear", "full"])
+    c_h3 = mk(["linear", "linear", "linear", "full"], tc_on=True, mode="h3_dual")
+    c_h1 = mk(["linear", "linear", "linear", "full"], tc_on=True, mode="h1_concat")
+
+    m_b0, m_b1 = TCELM(c_b0, init_seed=None), TCELM(c_b1, init_seed=None)
+    m_h3, m_h1 = TCELM(c_h3, init_seed=None), TCELM(c_h1, init_seed=None)
+
+    f_b0 = model_flops_per_token(m_b0, 4096)
+    f_b1 = model_flops_per_token(m_b1, 4096)
+    f_h3 = model_flops_per_token(m_h3, 4096)
+    f_h1 = model_flops_per_token(m_h1, 4096)
+
+    # TC-H3 saves FLOPs vs B1 and B0; TC-H1 saves even more (chunk-rate MLPs)
+    assert f_h1["train_flops_per_token"] < f_h3["train_flops_per_token"] < f_b1["train_flops_per_token"] < f_b0["train_flops_per_token"]
+
+    kv_b0 = kv_state_bytes(c_b0, 4096)
+    kv_b1 = kv_state_bytes(c_b1, 4096)
+    kv_h3 = kv_state_bytes(c_h3, 4096)
+    assert kv_b0["eff_kv_layers"] == 16.0
+    assert kv_b1["eff_kv_layers"] == 4.0
+    assert kv_h3["eff_kv_layers"] == 4.0  # 3 token-rate full layers + 4 chunk-4 layers * 1/4 = 4.0
+    assert kv_h3["n_attn_chunk_layers"] == 4
+    assert kv_h3["gdn_state_mb"] < kv_b1["gdn_state_mb"]  # 9 GDN layers vs 12 GDN layers
+
+
+@pytest.mark.parametrize("mode", ["h3_dual", "h1_concat", "h2_mean"])
+def test_twoclock_export_hf_and_reload(tmp_path, mode: str):
+    """M14 gate: export_hf -> tcelm_extra.safetensors -> load_model matches live logits (cos >= 0.99998)."""
+    mc = _tiny_cfg(mode=mode, n_layers=6, b_lo=2, b_hi=4, stride=4)
+    m = TCELM(mc, init_seed=23).eval()
+
+    run_dir = tmp_path / f"run_{mode}"
+    run_dir.mkdir(parents=True)
+    cfg_path = run_dir / "config.resolved.yaml"
+    save_config(Config(model=mc), cfg_path)
+
+    exp_dir = run_dir / "exports" / "final_bf16"
+    export_state_dict(mc, m.state_dict(), exp_dir, dtype=torch.bfloat16)
+
+    meta = json.loads((exp_dir / "tcelm_export.json").read_text())
+    assert meta["hf_complete"] is False
+    assert meta["extra_keys"] > 0
+    assert (exp_dir / "tcelm_extra.safetensors").exists()
+
+    reloaded, _ = load_model(exp_dir, device="cpu", config=cfg_path)
+    reloaded = reloaded.float().eval()
+
+    ids = torch.randint(1, 250, (24,), generator=torch.Generator().manual_seed(7), dtype=torch.long)
+    cu = torch.tensor([0, 10, 24], dtype=torch.int32)
+    with torch.no_grad():
+        l_live = (m(ids, cu).hidden @ m.output_weight.T).reshape(-1)
+        l_load = (reloaded(ids, cu).hidden @ reloaded.output_weight.T).reshape(-1)
+    cos = F.cosine_similarity(l_live, l_load, dim=0).item()
+    assert cos >= 0.99998, f"{mode}: reload cosine {cos} < 0.99998"
