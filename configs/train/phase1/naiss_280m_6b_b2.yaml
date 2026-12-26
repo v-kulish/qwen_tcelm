@@ -1,0 +1,5 @@
+# NAISS Phase 1B (280M x 6B, 20 tpp): B2 pure GDN copy/lookup floor.
+include: [naiss_280m_6b_b0.yaml, ../../model/p1_280m_b2.yaml]
+run: {name: naiss_280m_6b_b2_s0, out_dir: runs}
+train:
+  ckpt_milestones: [4578]

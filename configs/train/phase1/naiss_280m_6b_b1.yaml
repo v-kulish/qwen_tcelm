@@ -1,0 +1,6 @@
+# NAISS Phase 1B (280M x 6B, 20 tpp): B1 primary 3:1 GDN/FullAttn hybrid anchor.
+# Keeps trunk milestones at 3052 (3.2B for 4B TE/FE branch), 3815 (4.0B for S1 freeze), 4578 (4.8B for S2 decay).
+include: [naiss_280m_6b_b0.yaml, ../../model/p1_280m_b1.yaml]
+run: {name: naiss_280m_6b_b1_s0, out_dir: runs}
+train:
+  ckpt_milestones: [3052, 3815, 4578]

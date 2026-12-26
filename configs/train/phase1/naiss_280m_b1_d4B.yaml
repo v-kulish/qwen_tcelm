@@ -1,0 +1,9 @@
+# NAISS Phase 1B (280M): B1 4B decay branch for empirical TE/FE curve and FLOP elasticity lambda_eq.
+# Launch with: --resume runs/naiss_280m_6b_b1_s0/checkpoints/step_003052
+include: [naiss_280m_6b_b1.yaml]
+run: {name: naiss_280m_b1_d4B_s0, branch_of: naiss_280m_6b_b1_s0@3052, out_dir: runs}
+train:
+  total_steps: 3815             # 4.000B tokens (20% 1-sqrt decay over 763 steps from 3052)
+  decay_start: 3052
+  ckpt_every: 500
+  ckpt_milestones: []

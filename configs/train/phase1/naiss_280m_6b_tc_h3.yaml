@@ -1,0 +1,14 @@
+# NAISS Phase 1B (280M x 6B): TC-H3 locked dual-stream chunk-4 attn + per-token MLPs on layers 7..10 ([0.42, 0.64]).
+include: [naiss_280m_6b_b1.yaml]
+run: {name: naiss_280m_6b_tc_h3_s0, out_dir: runs}
+model:
+  two_clock:
+    enabled: true
+    mode: h3_dual
+    b_lo: 7
+    b_hi: 10
+    stride: 4
+    sink_tokens: 4
+    latent_tap: exit
+train:
+  ckpt_milestones: [4578]

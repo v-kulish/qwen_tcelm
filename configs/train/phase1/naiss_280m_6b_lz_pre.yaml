@@ -1,0 +1,16 @@
+# NAISS Phase 1B (280M x 6B): LZ-Pre (strictly causal n4_c2_M512 local macro compression + HashMeanEPHN).
+include: [naiss_280m_6b_b1.yaml]
+run: {name: naiss_280m_6b_lz_pre_s0, out_dir: runs}
+model:
+  lz_pre:
+    enabled: true
+    n_max: 4
+    c_min: 2
+    cap_M: 512
+    n_hash: 4
+    n_bucket: 16384
+    hash_dim: 64
+    ephn_hidden: 256
+    p_local_warmup_steps: 286
+train:
+  ckpt_milestones: [4578]

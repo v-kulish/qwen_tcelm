@@ -1,0 +1,34 @@
+# NAISS Phase 1B (280M x 6B, 20 tpp): B0 dense GatedAttention anchor (3-seed band).
+include: [../../model/p1_280m_b0.yaml]
+run: {name: naiss_280m_6b_b0_s0, out_dir: runs}
+data:
+  train_dir: data/train
+  val_dir: data/val
+  manifest: data/manifest.json
+  seq_len: 4096
+  global_batch_seqs: 256
+  micro_batch_seqs: 0
+  val_sets: [val_fwe_small, val_cosmo_small, val_web_raw_small]
+train:
+  total_steps: 5722             # 6.000B tokens at 2^20 tok/step (~21 tpp)
+  warmup_steps: 286             # 5% linear warmup
+  decay_start: 4578             # 80% = 4.800B tokens; 20% 1-sqrt decay over 1,144 steps
+  decay_shape: 1-sqrt
+  peak_lr: 4.0e-3
+  beta1: 0.9
+  beta2: 0.95
+  eps: 1.0e-8
+  weight_decay: 0.1
+  grad_clip: 1.0
+  z_loss: 1.0e-4
+  init_seed: 0
+  compile: true
+  ckpt_every: 500
+  ckpt_keep: 2
+  ckpt_milestones: [4578]
+  export_every_tokens: 0.0
+  export_final: true
+  log_every: 1
+  diag_every: 200
+  val_every: 500
+  log_doc_masked_flops: true

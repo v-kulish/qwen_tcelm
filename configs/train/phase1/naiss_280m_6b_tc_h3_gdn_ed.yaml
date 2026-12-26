@@ -1,0 +1,15 @@
+# NAISS Phase 1B (280M x 6B): TC-H3 zero-bypass ablation (pure GDN in E/D, chunk-4 global attn ONLY in R=7..10).
+# Directly tests Blueprint §2.1: EffKV = 1.00 (4x smaller KV than B1, 16x smaller than B0; total cache 10.21 MB at 4k).
+include: [naiss_280m_6b_b2.yaml]
+run: {name: naiss_280m_6b_tc_h3_gdn_ed_s0, out_dir: runs}
+model:
+  two_clock:
+    enabled: true
+    mode: h3_dual
+    b_lo: 7
+    b_hi: 10
+    stride: 4
+    sink_tokens: 4
+    latent_tap: exit
+train:
+  ckpt_milestones: [4578]
