@@ -1,0 +1,16 @@
+# Tier C 110M x 2B micro-screen: LZ-Pre (n4_c2_M512 local macro compression + HashMeanEPHN, p_local ramp 1..100).
+include: [micro_110m_b1.yaml]
+run: {name: p1_micro_lz_pre, out_dir: runs}
+model:
+  lz_pre:
+    enabled: true
+    n_max: 4
+    c_min: 2
+    cap_M: 512
+    n_hash: 4
+    n_bucket: 16384
+    hash_dim: 64
+    ephn_hidden: 256
+    p_local_warmup_steps: 100
+train:
+  ckpt_milestones: []

@@ -380,6 +380,7 @@ class ModelOutput:
     diag: dict = field(default_factory=dict)
     chunk_latents: torch.Tensor | None = None          # Track 2 TC-C1: live chunk states [M, d]
     chunk_cu_seqlens: torch.Tensor | None = None       # Track 2 TC-C1: int32 [S+1] chunk doc boundaries
+    lz_stats: dict = field(default_factory=dict)       # Track 3B LZ-Pre compression diagnostics
 
 
 class MTPHead(nn.Module):
@@ -558,6 +559,15 @@ class TCELM(nn.Module):
         if cfg.stage_adapter.enabled:  # Track 1 S2 (P0.3): zero-init residual linear boundary adapter
             assert 0 < cfg.stage_adapter.layer < cfg.n_layers, cfg.stage_adapter.layer
             self.stage_adapter = StageAdapter(cfg.d_model, cfg.norm_eps)
+        self.lz_pre = None
+        if cfg.lz_pre.enabled:  # Track 3B LZ-Pre: causal local macro compression + HashMeanEPHN
+            from tcelm.model.lz_pre import LZPreModule
+
+            self.lz_pre = LZPreModule(cfg)
+            if init_seed is not None:
+                self.lz_pre.init(torch.Generator().manual_seed(init_seed + 6_000_003), cfg.init_std)
+        self._lz_p_local = 1.0
+        self._lz_step = 0
         self._frozen_bottom_layers = 0  # set by trainer when Track 1 S2 hard-freezes bottom layers
         self.activation_checkpointing = False
         self._out_w_lp = None
@@ -699,6 +709,17 @@ class TCELM(nn.Module):
         cos, sin = K.rope_cos_sin(position_ids, self.rot_dim, self.cfg.rope_theta)
         return SeqContext(cu_seqlens, int(max_seqlen), position_ids, cos, sin, cu_list)
 
+    def set_lz_step(self, update: int) -> float:
+        self._lz_step = int(update)
+        if self.lz_pre is None:
+            return 0.0
+        w = int(self.cfg.lz_pre.p_local_warmup_steps)
+        self._lz_p_local = 1.0 if w <= 0 else min(1.0, max(0.0, float(update) / float(w)))
+        return self._lz_p_local
+
+    def set_lz_p_local(self, p: float) -> None:
+        self._lz_p_local = float(p)
+
     # ---------------------------------------------------------------------------------- forward
     def forward(self, input_ids, cu_seqlens, labels=None, position_ids=None, max_seqlen=None,
                 return_hidden_layers=None, z_coef: float = 0.0, ce_chunk: int = 8192, collect_diag: bool = False,
@@ -713,26 +734,43 @@ class TCELM(nn.Module):
         if input_ids.dim() == 2:
             input_ids = input_ids.reshape(-1)
             labels = labels.reshape(-1) if labels is not None else None
-        n = input_ids.shape[0]
-        ctx = self.make_context(cu_seqlens, n, position_ids, max_seqlen)
         want = set(return_hidden_layers or [])
         out = ModelOutput()
         freeze_n = self._frozen_bottom_layers if (self.training and torch.is_grad_enabled()) else 0
-        if freeze_n > 0:
-            with torch.no_grad():
+        lz_plan = lz_uniq_emb = None
+        if self.lz_pre is not None:
+            p_loc = self._lz_p_local if self.training else 1.0
+            lz_plan = self.lz_pre.encode_batch(input_ids, cu_seqlens, labels, p_local=p_loc, seed=self._lz_step)
+            n = lz_plan.n_macros
+            ctx = self.make_context(lz_plan.cu_macros, n, position_ids=lz_plan.macro_pos_ids,
+                                    max_seqlen=lz_plan.max_macros)
+            x, lz_uniq_emb = self.lz_pre.embed_inputs(lz_plan, self.embed_tokens.weight)
+            if torch.is_autocast_enabled("cuda") and x.is_cuda:
+                x = x.to(torch.get_autocast_dtype("cuda"))
+            out.lz_stats = {
+                "savings_pct": 100.0 * (1.0 - lz_plan.n_macros / max(1, lz_plan.n_base)),
+                "p_local": float(p_loc),
+                "n_macros": float(lz_plan.n_macros),
+                "n_uniq": float(lz_plan.n_uniq),
+            }
+        else:
+            n = input_ids.shape[0]
+            ctx = self.make_context(cu_seqlens, n, position_ids, max_seqlen)
+            if freeze_n > 0:
+                with torch.no_grad():
+                    x = self.embed_tokens(input_ids)
+                    if meta_ids is not None and self.genre_emb is not None:
+                        meta_ids = meta_ids.reshape(-1, 2)
+                        x = x + self.genre_emb(meta_ids[:, 0]) + self.era_emb(meta_ids[:, 1])
+                    if torch.is_autocast_enabled("cuda") and x.is_cuda:
+                        x = x.to(torch.get_autocast_dtype("cuda"))
+            else:
                 x = self.embed_tokens(input_ids)
                 if meta_ids is not None and self.genre_emb is not None:
                     meta_ids = meta_ids.reshape(-1, 2)
                     x = x + self.genre_emb(meta_ids[:, 0]) + self.era_emb(meta_ids[:, 1])
                 if torch.is_autocast_enabled("cuda") and x.is_cuda:
-                    x = x.to(torch.get_autocast_dtype("cuda"))
-        else:
-            x = self.embed_tokens(input_ids)
-            if meta_ids is not None and self.genre_emb is not None:
-                meta_ids = meta_ids.reshape(-1, 2)
-                x = x + self.genre_emb(meta_ids[:, 0]) + self.era_emb(meta_ids[:, 1])
-            if torch.is_autocast_enabled("cuda") and x.is_cuda:
-                x = x.to(torch.get_autocast_dtype("cuda"))  # bf16 residual stream
+                    x = x.to(torch.get_autocast_dtype("cuda"))  # bf16 residual stream
         pending = None
         reg_at = self.cfg.context_register.read_layer if self.ctx_register is not None else -1
         adapter_at = self.cfg.stage_adapter.layer if self.stage_adapter is not None else -1
@@ -824,24 +862,103 @@ class TCELM(nn.Module):
             h = self.extra_mlp(h)
         out.hidden = h
         if labels is not None:
-            loss, ce, z = chunked_linear_ce(h, self.output_weight, labels, z_coef=z_coef, chunk=ce_chunk,
-                                            bias=self.logit_bias(), w_lp=self._out_w_lp)
-            out.loss, out.ce, out.z = loss, ce, z
-            if self.mtp is not None and mtp_labels is not None:
-                next_emb = self.embed_tokens(labels.clamp(min=0)).to(h_last.dtype)
-                hm = self.mtp(h_last, next_emb, ctx)
-                mloss, mce, _ = chunked_linear_ce(hm, self.output_weight, mtp_labels, z_coef=0.0, chunk=ce_chunk,
-                                                  bias=self.logit_bias(), w_lp=self._out_w_lp)
-                out.mtp_ce = mce
-                out.mtp_loss = self.cfg.mtp.loss_weight * mloss
-                out.loss = out.loss + self.cfg.mtp.loss_weight * mloss
+            if self.lz_pre is not None:
+                loss, ce, z, _ = self.lz_pre.compute_loss(
+                    h, self.output_weight, self.logit_bias(), lz_uniq_emb, lz_plan,
+                    z_coef=z_coef, ce_chunk=ce_chunk, w_lp=self._out_w_lp,
+                )
+                out.loss, out.ce, out.z = loss, ce, z
+            else:
+                loss, ce, z = chunked_linear_ce(h, self.output_weight, labels, z_coef=z_coef, chunk=ce_chunk,
+                                                bias=self.logit_bias(), w_lp=self._out_w_lp)
+                out.loss, out.ce, out.z = loss, ce, z
+                if self.mtp is not None and mtp_labels is not None:
+                    next_emb = self.embed_tokens(labels.clamp(min=0)).to(h_last.dtype)
+                    hm = self.mtp(h_last, next_emb, ctx)
+                    mloss, mce, _ = chunked_linear_ce(hm, self.output_weight, mtp_labels, z_coef=0.0, chunk=ce_chunk,
+                                                      bias=self.logit_bias(), w_lp=self._out_w_lp)
+                    out.mtp_ce = mce
+                    out.mtp_loss = self.cfg.mtp.loss_weight * mloss
+                    out.loss = out.loss + self.cfg.mtp.loss_weight * mloss
         return out
 
     @torch.no_grad()
     def token_nll(self, input_ids, cu_seqlens, labels, want_conf=False, ce_chunk=8192):
-        out = self.forward(input_ids, cu_seqlens)
-        return token_logprobs(out.hidden, self.output_weight, labels, chunk=ce_chunk, bias=self.logit_bias(),
-                              want_conf=want_conf)
+        if self.lz_pre is None:
+            out = self.forward(input_ids, cu_seqlens)
+            return token_logprobs(out.hidden, self.output_weight, labels, chunk=ce_chunk, bias=self.logit_bias(),
+                                  want_conf=want_conf)
+        # LZ-Pre exact per-macro NLL over V_base U D_{a_{j+1}}, mapped losslessly onto base target slots
+        if input_ids.dim() == 2:
+            input_ids = input_ids.reshape(-1)
+            labels = labels.reshape(-1)
+        lz_plan = self.lz_pre.encode_batch(input_ids, cu_seqlens, labels, p_local=1.0, seed=0)
+        ctx = self.make_context(lz_plan.cu_macros, lz_plan.n_macros, position_ids=lz_plan.macro_pos_ids,
+                                max_seqlen=lz_plan.max_macros)
+        x, lz_uniq_emb = self.lz_pre.embed_inputs(lz_plan, self.embed_tokens.weight)
+        if torch.is_autocast_enabled("cuda") and x.is_cuda:
+            x = x.to(torch.get_autocast_dtype("cuda"))
+        pending = None
+        for layer in self.layers:
+            x, pending = layer(x, ctx, None, pending)
+        _, h = add_rmsnorm_f(x, pending, self.norm.weight, self.cfg.norm_eps)
+        if self.extra_mlp is not None:
+            h = self.extra_mlp(h)
+        _, _, _, nll_m = self.lz_pre.compute_loss(
+            h, self.output_weight, self.logit_bias(), lz_uniq_emb, lz_plan, z_coef=0.0, ce_chunk=ce_chunk
+        )
+        nll_base = self.lz_pre.map_macro_nll_to_base(nll_m, lz_plan)
+        if not want_conf:
+            return nll_base, None, None
+        conf = torch.exp(-nll_base).clamp(0.0, 1.0)
+        corr = torch.zeros_like(nll_base, dtype=torch.bool)
+        return nll_base, conf, corr
+
+    @torch.no_grad()
+    def lz_greedy_next(self, prefix_ids: list[int], device=None) -> tuple[int, ...]:
+        """Greedy next-token / next-macro step for single-doc generation (supports both standard & LZ-Pre)."""
+        dev = device or next(self.parameters()).device
+        ids = torch.tensor(prefix_ids, dtype=torch.long, device=dev)
+        cu = torch.tensor([0, len(prefix_ids)], dtype=torch.int32, device=dev)
+        if self.lz_pre is None:
+            h = self.forward(ids, cu).hidden[-1].float()
+            logits = h @ self.output_weight.float().t()
+            b = self.logit_bias()
+            if b is not None:
+                logits = logits + b.float()
+            return (int(logits.argmax().item()),)
+        from tcelm.model.lz_pre import fast_causal_lz_encode
+
+        ms, ml, mloc, ut, ub, ue = fast_causal_lz_encode(
+            prefix_ids, self.lz_pre.n_max, self.lz_pre.c_min, self.lz_pre.cap_M
+        )
+        lz_plan = self.lz_pre.encode_batch(ids, cu, None, p_local=1.0, seed=0)
+        ctx = self.make_context(lz_plan.cu_macros, lz_plan.n_macros, position_ids=lz_plan.macro_pos_ids,
+                                max_seqlen=lz_plan.max_macros)
+        x, lz_uniq_emb = self.lz_pre.embed_inputs(lz_plan, self.embed_tokens.weight)
+        if torch.is_autocast_enabled("cuda") and x.is_cuda:
+            x = x.to(torch.get_autocast_dtype("cuda"))
+        pending = None
+        for layer in self.layers:
+            x, pending = layer(x, ctx, None, pending)
+        _, h = add_rmsnorm_f(x, pending, self.norm.weight, self.cfg.norm_eps)
+        h_last = h[-1].float()
+        base_logits = h_last @ self.output_weight.float().t()
+        b = self.logit_bias()
+        if b is not None:
+            base_logits = base_logits + b.float()
+        best_base_val, best_base_id = base_logits.max(dim=-1)
+        j_s = len(ms)
+        active_uids = [u for u in range(len(ut)) if ub[u] <= j_s < ue[u]]
+        if active_uids:
+            idx_t = torch.tensor(active_uids, dtype=torch.long, device=dev)
+            w_act = lz_uniq_emb[idx_t].float()
+            lb = self.lz_pre.ephn.len_logit_bias.float()[lz_plan.uniq_lens[idx_t]]
+            loc_logits = h_last @ w_act.t() + lb
+            best_loc_val, best_loc_pos = loc_logits.max(dim=-1)
+            if best_loc_val.item() > best_base_val.item():
+                return tuple(ut[active_uids[int(best_loc_pos.item())]])
+        return (int(best_base_id.item()),)
 
     def compile_blocks(self):
         """Compile the elementwise/norm pieces (pure functions shared by all layers); GEMMs go to

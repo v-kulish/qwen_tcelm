@@ -122,6 +122,22 @@ class TwoClockConfig:
 
 
 @dataclass
+class LZPreConfig:
+    """Phase 1 Track 3B (LZ-Pre, locked from P0.6): strictly causal, prefix-consistent per-doc
+    local macro compressor (n4_c2_M512) + INT-style zero-init Hash+Mean EPHN + dynamic augmented
+    output head over V_base U D_{a_j} (exact valid lossless UTF-8 bpb, bit-exact causality)."""
+    enabled: bool = False
+    n_max: int = 4
+    c_min: int = 2
+    cap_M: int = 512
+    n_hash: int = 4
+    n_bucket: int = 16384
+    hash_dim: int = 64
+    ephn_hidden: int = 256
+    p_local_warmup_steps: int = 100
+
+
+@dataclass
 class SoftStagingConfig:
     """Track 1 S2 (Adaptive Compression Blueprint §3.1): freeze or damp bottom layers `0..freeze_layers-1`
     starting at `start_step` (1-based update index; 0 = active from start / resume).
@@ -191,6 +207,8 @@ class ModelConfig:
     stage_adapter: StageAdapterConfig = field(default_factory=StageAdapterConfig)
     # Phase 1 Track 2: Two-Clock chunk-rate middle band R (off for baseline)
     two_clock: TwoClockConfig = field(default_factory=TwoClockConfig)
+    # Phase 1 Track 3B: LZ-Pre strictly causal local macro compression + HashMeanEPHN (off for baseline)
+    lz_pre: LZPreConfig = field(default_factory=LZPreConfig)
 
     def layer_types(self) -> list[str]:
         p = self.layer_pattern

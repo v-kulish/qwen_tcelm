@@ -155,8 +155,11 @@ def packed_nll(model, vs: ValStream, T=4096, micro=4, max_tokens=0, want_conf=Fa
     for mb in val_micro_batches(vs, T, micro, max_tokens):
         mb = mb.to("cuda")
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            h = model(mb.input_ids, mb.cu_seqlens, max_seqlen=mb.max_seqlen, meta_ids=mb.meta_ids).hidden
-        n, c, k = token_logprobs(h, model.output_weight, mb.labels, bias=model.logit_bias(), want_conf=want_conf)
+            if model.cfg.lz_pre.enabled:
+                n, c, k = model.token_nll(mb.input_ids, mb.cu_seqlens, mb.labels, want_conf=want_conf)
+            else:
+                h = model(mb.input_ids, mb.cu_seqlens, max_seqlen=mb.max_seqlen, meta_ids=mb.meta_ids).hidden
+                n, c, k = token_logprobs(h, model.output_weight, mb.labels, bias=model.logit_bias(), want_conf=want_conf)
         nll.append(n.cpu())
         tgt.append(mb.labels.cpu())
         if want_conf:
@@ -219,8 +222,11 @@ def long_position_curve(model, vs: ValStream, T=4096, micro=4, max_windows=0) ->
         lab = torch.from_numpy(toks[:, 1:].reshape(-1)).cuda()
         cu = torch.arange(0, len(ws) * T + 1, T, dtype=torch.int32, device="cuda")
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            h = model(ids, cu, max_seqlen=T).hidden
-        nll, _, _ = token_logprobs(h, model.output_weight, lab, bias=model.logit_bias())
+            if model.cfg.lz_pre.enabled:
+                nll, _, _ = model.token_nll(ids, cu, lab)
+            else:
+                h = model(ids, cu, max_seqlen=T).hidden
+                nll, _, _ = token_logprobs(h, model.output_weight, lab, bias=model.logit_bias())
         acc += nll.view(len(ws), T).double().sum(0).cpu()
         cnt += len(ws)
     curve = (acc / max(1, cnt)).numpy()
@@ -378,8 +384,11 @@ def run_docval_internal(args) -> dict:
             lab = np.concatenate([np.append(vs.read(s + 1, e - s - 1).astype(np.int64), -100) for _, s, e in batch])
             ids_t, lab_t = torch.from_numpy(ids).cuda(), torch.from_numpy(lab).cuda()
             with torch.autocast("cuda", dtype=torch.bfloat16):
-                h = model(ids_t, cu).hidden
-            nll, _, _ = token_logprobs(h, model.output_weight, lab_t.clamp(min=0), bias=model.logit_bias())
+                if model.cfg.lz_pre.enabled:
+                    nll, _, _ = model.token_nll(ids_t, cu, lab_t)
+                else:
+                    h = model(ids_t, cu).hidden
+                    nll, _, _ = token_logprobs(h, model.output_weight, lab_t.clamp(min=0), bias=model.logit_bias())
             m = lab_t != -100
             tot += float(nll[m].double().sum())
             n += int(m.sum())

@@ -553,6 +553,8 @@ def train(cfg: Config) -> dict:
                     g["lr"] = lr
             else:
                 g["lr"] = lr * g.get("lr_scale", 1.0)
+        if model.lz_pre is not None:
+            model.set_lz_step(update)
         diag_step = cfg.train.diag_every > 0 and (update % cfg.train.diag_every == 0 or update == 1)
         if diag_step:
             w_before = {n: p.detach().clone() for n, p in model.named_parameters()}
@@ -561,6 +563,7 @@ def train(cfg: Config) -> dict:
         mtp_acc = torch.zeros((), device=device)
         aux_acc: dict = {}
         aux_items: dict = {}
+        lz_acc: dict = {}
         diag, dash = {}, {}
         t0 = time.time()
         model.prepare_weights(torch.bfloat16)  # bf16 weight copies for this step's micro-batches
@@ -623,6 +626,9 @@ def train(cfg: Config) -> dict:
             z_acc += out.z.detach() / len(mbs)
             if out.mtp_ce is not None:
                 mtp_acc += out.mtp_ce.detach() / len(mbs)
+            if out.lz_stats:
+                for _lk, _lv in out.lz_stats.items():
+                    lz_acc[_lk] = lz_acc.get(_lk, 0.0) + float(_lv) / len(mbs)
             if diag_step and i == 0:
                 diag = out.diag
         if aborted:
@@ -710,6 +716,8 @@ def train(cfg: Config) -> dict:
             rec[f"aux/{k}_coef"] = aux.schedules[k](update)
         for k, v in aux_items.items():
             rec[f"aux/{k}"] = float(v)
+        for k, v in lz_acc.items():
+            rec[f"lz/{k}"] = float(v)
         if monitor is not None and update % cfg.train.e2_monitor_every == 0:
             for _m in aux.losses.values():
                 if hasattr(_m, "heads"):

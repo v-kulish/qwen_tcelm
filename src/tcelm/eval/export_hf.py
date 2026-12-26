@@ -42,9 +42,9 @@ def hf_config(mc: ModelConfig, eos_id: int = 0):
 # modules outside the HF Qwen3.5 layout: saved to tcelm_extra.safetensors next to the HF weights (HF ignores the file;
 # tcelm.eval.run.load_model reads it). FORWARD_EXTRAS change the next-token forward pass, so an export holding them is
 # not complete as an HF model (tcelm_export.json "hf_complete": false; benchmarks then go through our model code).
-EXTRA_PREFIXES = ("mtp.", "ctx_register.", "output_bias", "stage_adapter.", "two_clock.")
+EXTRA_PREFIXES = ("mtp.", "ctx_register.", "output_bias", "stage_adapter.", "two_clock.", "lz_pre.")
 EXTRA_SUFFIXES = (".chunk_norm.weight", ".c_in_proj.weight", ".offset_in", ".offset_out")
-FORWARD_EXTRAS = ("ctx_register.", "output_bias", "stage_adapter.", "two_clock.")  # changes next-token forward (hf_complete=false)
+FORWARD_EXTRAS = ("ctx_register.", "output_bias", "stage_adapter.", "two_clock.", "lz_pre.")  # changes next-token forward (hf_complete=false)
 
 
 def _is_extra(k: str) -> bool:
@@ -137,11 +137,12 @@ def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bf
         from safetensors.torch import save_file
 
         save_file(extras, str(out / "tcelm_extra.safetensors"))
-    # H6 slow heads and Two-Clock change forward semantics beyond HF Qwen3.5
+    # H6 slow heads, Two-Clock, and LZ-Pre change forward semantics beyond HF Qwen3.5
     hf_complete = (
         not any(k.startswith(FORWARD_EXTRAS) or k.endswith(EXTRA_SUFFIXES) for k in extras)
         and not mc.slow_heads.enabled
         and not mc.two_clock.enabled
+        and not mc.lz_pre.enabled
     )
     # TCELM exports (tokenizer "") keep their exact key set; swe exports add "tokenizer"
     (out / "tcelm_export.json").write_text(json.dumps({"dtype": str(dtype), "hf_complete": hf_complete,

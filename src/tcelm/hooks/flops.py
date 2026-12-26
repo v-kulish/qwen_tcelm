@@ -49,7 +49,7 @@ def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None
     matmul = 0.0
     for n, m in model.named_modules():
         if isinstance(m, nn.Linear):
-            if n.startswith("mtp"):
+            if n.startswith(("mtp", "lz_pre")):
                 continue
             w = float(m.weight.numel())
             if tc_on:
@@ -81,6 +81,12 @@ def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None
     hv, dk, dv = cfg.dn_num_v_heads, cfg.dn_head_k_dim, cfg.dn_head_v_dim
     dn_fwd = n_dn * hv * (6 * dk * dv + 4 * C * (dk + dv))
     fwd = 2 * matmul + attn_fwd + dn_fwd
+    lz = getattr(cfg, "lz_pre", None)
+    if lz is not None and lz.enabled:
+        # Charge HashMeanEPHN (~0.18 uniq macros/tok) + local dictionary logits (cap_M/2 mean active) to FLOPs_total
+        ephn_mat = sum(m.weight.numel() for n, m in model.named_modules() if isinstance(m, nn.Linear) and n.startswith("lz_pre."))
+        lz_fwd = 2.0 * (0.18 * ephn_mat + 0.5 * lz.cap_M * cfg.d_model)
+        fwd = fwd + lz_fwd
     return {"matmul_params": int(round(matmul)) if not tc_on else matmul,
             "fwd_flops_per_token": fwd, "train_flops_per_token": 3 * fwd,
             "attn_mean_ctx": ctx, "attention_share": attn_fwd / fwd, "deltanet_share": dn_fwd / fwd}
