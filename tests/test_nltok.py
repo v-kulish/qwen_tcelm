@@ -182,3 +182,175 @@ def test_nl1_raw_zero_step_tax_vs_nl1_fixed_and_nl2b():
     assert e_2a.lm_steps == len(b_ids), "NL2a must have 0 step reduction (-2+1+1=0)!"
     assert e_fix.lm_steps == len(b_ids) - e_fix.n_disc_matches, "NL1-fixed must save 1 LM step per match!"
     assert e_2b.lm_steps == len(b_ids) - e_2b.n_disc_matches, "NL2b must save 1 LM step per match!"
+
+
+@pytest.mark.parametrize("scope_mode", ["punct_clause", "phrase_punct", "entropy_clause"])
+@pytest.mark.parametrize("mode", ["NL1-fixed", "NL2b"])
+def test_scope_walls_zero_clause_open_frames_and_bijection(scope_mode: str, mode: str):
+    """P0.8b: Verify deterministic scope walls preserve 100% bijection, zero clause open frames, batch parity & save/load."""
+    base_tok_cache = {}
+    base_enc_cache = {}
+    tok = train_nl_tokenizer(
+        SAMPLE_CORPUS,
+        mode=mode,
+        v_total=420,
+        window_W=4,
+        onset="cap64k",
+        disc_policy="quota",
+        disc_quota=0.15,
+        fixed_gaps=(1, 2, 3, 4),
+        min_count=3,
+        scope_mode=scope_mode,
+        min_pmi=1.5,
+        max_gap_entropy=1.5 if mode == "NL2b" else None,
+        ban_punct_pairs=True,
+        base_tok_cache=base_tok_cache,
+        base_enc_cache=base_enc_cache,
+        cache_key="unit_scope",
+    )
+    assert tok.actual_vocab_size <= 420
+    assert len(tok.scope_wall_ids) > 0
+
+    # Batch encode parity with single-doc encode + 100% lossless round-trip + dropout round-trip
+    docs = SAMPLE_CORPUS[:7]
+    batch_encs = tok.encode_batch(docs, return_spans=True)
+    rng = random.Random(99)
+    for d, b_enc in zip(docs, batch_encs):
+        s_enc = tok.encode(d, return_spans=True)
+        assert b_enc.tokens == s_enc.tokens
+        assert b_enc.gaps == s_enc.gaps
+        assert b_enc.spans == s_enc.spans
+        dec, diag = tok.decode(b_enc.tokens, b_enc.gaps, return_diag=True)
+        assert dec == d
+        assert diag["valid"] is True
+
+        drop_enc = tok.encode(d, derivation_dropout=0.5, rng=rng)
+        dec_d, diag_d = tok.decode(drop_enc.tokens, drop_enc.gaps, return_diag=True)
+        assert dec_d == d
+        assert diag_d["valid"] is True
+
+    # Clause/sentence open-frame rate MUST be strictly 0.0% across [.!?\n] walls!
+    pbp = compute_pbp_audit(tok, docs, n_cuts=60, seed=11)
+    assert pbp["pbp_clause_open_frame_rate"] == 0.0, f"Open frame leaked across wall in {scope_mode}/{mode}: {pbp}"
+
+    # Save / load must preserve scope_wall_ids identically
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / f"{mode}_{scope_mode}.json"
+        tok.save(p)
+        tok2 = NLTokenizer.load(p)
+        assert tok2.scope_wall_ids == tok.scope_wall_ids
+        for d in docs:
+            assert tok2.encode(d).tokens == tok.encode(d).tokens
+
+
+def test_balanced_delim_guard():
+    """Verify ban_punct_pairs allows true matched brackets/quotes while rejecting stray punctuation pairs."""
+    from tcelm.nltok.codec import _is_balanced_delim_pair
+
+    for a, b in [(" (", ")"), ("[", "]"), (" {", "}"), ("<", ">"), (' "', '"'), (" “", "”"), (" „", "“")]:
+        assert _is_balanced_delim_pair(a, b) is True, f"Should allow balanced pair {(a, b)}"
+    for a, b in [(",", ","), (".", ","), (" -", "-"), (":", ";"), (".", "."), (" ,", " .")]:
+        assert _is_balanced_delim_pair(a, b) is False, f"Should reject unbalanced punct pair {(a, b)}"
+
+
+def test_vectorized_ngram_bpb_matches_exact_reference():
+    """Verify fast NumPy compute_ngram_bpb matches exact pure-Python reference to <1e-10 on all 4 LMs."""
+    import math
+    from collections import Counter, defaultdict
+    from tcelm.nltok.codec import EncodedStream
+
+    v_total = 32
+    W = 4
+    D = 0.75
+    alpha = 0.05
+    def _mk(toks, gaps):
+        return EncodedStream(
+            tokens=toks,
+            gaps=gaps,
+            n_base_tokens=len(toks),
+            n_contig_tokens=len(toks),
+            n_disc_matches=sum(1 for g in gaps if g >= 0),
+            n_fixed_matches=0,
+            n_slot_matches=0,
+        )
+
+    train_streams = [
+        _mk([1, 2, 3, 4, 2, 3, 5], [-1, 1, -1, -1, 2, -1, -1]),
+        _mk([1, 2, 6, 4, 2, 3, 1], [-1, 1, -1, -1, 1, -1, -1]),
+        _mk([7, 2, 3, 8, 2, 6, 5], [-1, 3, -1, -1, 2, -1, -1]),
+    ]
+    test_streams = [
+        _mk([1, 2, 3, 9, 2, 6, 10], [-1, 1, -1, -1, 2, -1, -1]),
+        _mk([11, 2, 3, 4, 5], [-1, 3, -1, -1, -1]),
+    ]
+    test_bytes = 40
+
+    got = compute_ngram_bpb(train_streams, test_streams, test_bytes, v_total, W, "NL2b", bigram_discount=D, unigram_alpha=alpha)
+
+    # Pure-Python reference
+    BOS = -1
+    uni = Counter()
+    bi = defaultdict(Counter)
+    ctx_tot = Counter()
+    cont = Counter()
+    gap_cond = defaultdict(Counter)
+    gap_glob = Counter()
+    n_tr = 0
+    for st in train_streams:
+        prev = BOS
+        for t, g in zip(st.tokens, st.gaps):
+            uni[t] += 1
+            bi[prev][t] += 1
+            ctx_tot[prev] += 1
+            n_tr += 1
+            prev = t
+            if g >= 0:
+                gap_cond[t][g] += 1
+                gap_glob[g] += 1
+    tot_bi_types = 0
+    for u, mp in bi.items():
+        for w in mp:
+            cont[w] += 1
+            tot_bi_types += 1
+
+    denom_u = n_tr + alpha * v_total
+    denom_kn = tot_bi_types + alpha * v_total
+    g_tot = sum(gap_glob.values())
+
+    b_h1 = b_abs = b_wb = b_kn = b_gap = 0.0
+    hits = 0
+    n_te = 0
+    for st in test_streams:
+        prev = BOS
+        for t, g in zip(st.tokens, st.gaps):
+            n_te += 1
+            pu = (uni[t] + alpha) / denom_u
+            pkn = (cont[t] + alpha) / denom_kn
+            b_h1 += -math.log2(pu)
+            ct = ctx_tot[prev]
+            if ct > 0:
+                c_bi = bi[prev].get(t, 0)
+                if c_bi > 0:
+                    hits += 1
+                nu = len(bi[prev])
+                lam = (D * nu) / ct
+                b_abs += -math.log2(max(c_bi - D, 0.0) / ct + lam * pu)
+                b_wb += -math.log2((c_bi + nu * pu) / (ct + nu))
+                b_kn += -math.log2(max(c_bi - D, 0.0) / ct + lam * pkn)
+            else:
+                b_abs += -math.log2(pu)
+                b_wb += -math.log2(pu)
+                b_kn += -math.log2(pkn)
+            if g >= 0:
+                pg_glob = (gap_glob[g] + 1.0) / (g_tot + W + 1)
+                nt = sum(gap_cond[t].values())
+                pg = (gap_cond[t][g] + 2.0 * pg_glob) / (nt + 2.0) if nt > 0 else pg_glob
+                b_gap += -math.log2(pg)
+            prev = t
+
+    assert abs(got["h1_total_bpb"] - (b_h1 + b_gap) / test_bytes) < 1e-10
+    assert abs(got["h2_total_bpb"] - (b_abs + b_gap) / test_bytes) < 1e-10
+    assert abs(got["h2_wb_total_bpb"] - (b_wb + b_gap) / test_bytes) < 1e-10
+    assert abs(got["h2_kn_total_bpb"] - (b_kn + b_gap) / test_bytes) < 1e-10
+    assert abs(got["gap_cond_bpb"] - b_gap / test_bytes) < 1e-10
+    assert abs(got["bigram_hit_rate"] - hits / n_te) < 1e-10
