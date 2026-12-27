@@ -1,0 +1,19 @@
+{
+  "mode": "reload",
+  "ckpt": "runs/p1_s2_freeze_d2p5B/checkpoints/step_002384",
+  "export": "runs/p1_s2_freeze_d2p5B/exports/final_2.49981B_decayed_step002384",
+  "device": "cuda",
+  "lz_pre": false,
+  "two_clock": "off",
+  "windows": 4,
+  "len": 512,
+  "logit_cos_mean": 0.999996542930603,
+  "logit_cos_min": 0.9999920725822449,
+  "argmax_agree": 0.990234375,
+  "nll_ckpt_mean": 2.4592318534851074,
+  "nll_export_mean": 2.4592409133911133,
+  "nll_mean_abs_diff": 9.059906005859375e-06,
+  "nll_max_abs_diff": 0.07926511764526367,
+  "cos_tol": 0.99998,
+  "pass": true
+}
