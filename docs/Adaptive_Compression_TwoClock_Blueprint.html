@@ -954,6 +954,39 @@ where λ_eq := − Δlog(bpb_B1) / Δlog(FLOPs_B1)         # prevents shrinking 
 </tbody></table></div>
 </div></section>
 
+<section class="band" id="track3c-addendum"><div class="w">
+<h2>Addendum (2026-12-27) · Track 3C (<code>NL-Tok</code> Non-Linear Tokenization) &amp; Phase 0 Extension (<code>P0.8</code>)</h2>
+<p class="lead">Extends Track 3 beyond contiguous static (<code>3A · INT-Pre</code>) and contiguous dynamic (<code>3B · LZ-Pre</code>) compression to <b>non-linear / discontinuous tokenization</b>—replacing the free-monoid concatenation assumption with MDL-gated Skip-BPE term algebras and collision-free open-slot decoding across all phases (CPU <code>P0.8</code> → Spark <code>110M</code> → NAISS <code>280M × 6B</code> / <code>1B</code>) without modifying already-frozen runs.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Variant</th><th>Algebra &amp; Decoding</th><th>Fix Status</th><th>Exact Compression &amp; BPB Accounting</th></tr></thead>
+<tbody>
+<tr><td><code>B0</code></td><td>Standard regex byte-level BPE</td><td>Baseline</td><td>Contiguous tokens inside pre-tokens</td></tr>
+<tr><td><code>B1-MW</code></td><td>Two-stage cross-whitespace BPE (SuperBPE-style)</td><td><b>Mandatory Control</b></td><td>Isolates multi-word merging from true discontinuity (<code>M25</code>)</td></tr>
+<tr><td><code>NL1-raw</code></td><td>Nested 1-hole <code>[a □ b] &lt;interior&gt; &lt;/slot&gt;</code> (prefix stack)</td><td><i>No-fix ablation</i></td><td>Suffers <b><code>−2+1+1=0</code></b> LM-step tax (<code>M24</code>); tests pure upfront commitment entropy</td></tr>
+<tr><td><code>NL1-fixed</code></td><td>Zero-delimiter fixed-arity <code>[a □_c b]</code> (<code>c ∈ {1,2}</code> subtrees) + optional variable fallback</td><td><b>Fix #1</b></td><td>Saves <b><code>−1</code> full LM step</b> per fixed-gap match; 100% bijective mixed-arity prefix stack</td></tr>
+<tr><td><code>NL2a</code></td><td>Crossing-capable inline <code>[a □ b] [&lt;GAP=k&gt;]</code> (relative open-slot index)</td><td><i>No-fix ablation</i></td><td>Collision-free for crossing spans, but pays inline <code>&lt;GAP=k&gt;</code> length tax (<code>−2+1+1=0</code>)</td></tr>
+<tr><td><code>NL2b</code></td><td>Crossing-capable factored dual-head <code>(tok_id, gap_k)</code> in one step</td><td><b>Fix #2</b></td><td>Saves <b><code>−1</code> LM step</b> per match; BPB strictly adds <code>−log₂ P(k | h_t, tok_t)</code> (<code>M24</code>)</td></tr>
+</tbody></table></div>
+
+<h3>New Hypotheses (<code>H19</code>–<code>H22</code>) &amp; Invalidity Guards (<code>M24</code>–<code>M27</code>)</h3>
+<div class="tw"><table>
+<thead><tr><th>ID</th><th>Statement / Guard</th><th>Settled / Enforced By</th></tr></thead>
+<tbody>
+<tr><td><b>H19 / M24</b></td><td>Naive <code>NL1-raw</code> &amp; <code>NL2a</code> pay the <code>−2+1+1=0</code> delimiter tax; zero-delimiter <code>NL1-fixed</code> and factored <code>NL2b</code> achieve real <code>bytes/LM-step</code> and held-out MDL/bigram <code>bpb</code> gains over both <code>B0</code> and <code>B1-MW</code> when all auxiliary tokens and conditional gap bits are charged.</td><td><code>P0.8</code> (CPU gate)</td></tr>
+<tr><td><b>H20 / M27</b></td><td>Early-stage Skip-BPE (<code>V_seed ≈ 0.15·V</code>) captures non-concatenative Semitic roots (<code>AR</code>/<code>HE</code>) and Swedish double-definiteness before contiguous BPE saturates surface forms, outperforming late-stage (<code>0.80·V</code>) intra-word.</td><td><code>P0.8</code> (CPU gate)</td></tr>
+<tr><td><b>H21 / M25</b></td><td>At matched raw UTF-8 bytes &amp; matched FLOPs (Spark <code>110M</code> → NAISS <code>280M × 6B</code>), winning <code>NL-Tok</code> improves discontinuous syntax (<code>MultiBLiMP</code>, Swedish <i>partikelverb</i> &amp; double definiteness, German <i>Satzklammer</i>, balanced code) and gap-length loss curves without hurting <code>EN</code>/<code>SV</code> BPB vs. <code>B0</code> &amp; <code>B1-MW</code>.</td><td><code>Tier C-NL</code>, Phase 2 NAISS</td></tr>
+<tr><td><b>H22 / M26</b></td><td>Because lookahead Skip-BPE breaks prefix consistency, <code>10–15%</code> stochastic derivation dropout (Fix #3) prevents mid-frame Prompt Boundary Problem (PBP) collapse vs. <code>0%</code> dropout, verified via mid-frame continuation probes, <code>10k</code>-sample invalid-decode checks, and relative open-slot collision-free decoding.</td><td><code>P0.8</code> + <code>Tier C-NL</code> ablation</td></tr>
+</tbody></table></div>
+
+<h3>Phased Integration Schedule (Zero Impact on Frozen Runs)</h3>
+<ul>
+  <li><b>Phase 0 Addendum (<code>P0.8</code>, 0 GPU-h, CPU-only):</b> 5-domain gradient (<code>EN</code>, <code>SV</code>, <code>DE</code>, <code>AR</code>/<code>HE</code>, <code>Code/HTML</code>) at <code>V ∈ {8k, 32k}</code> (+<code>64k</code> check) and <code>W ∈ {3, 6, 12}</code>; strict UD alignment (<code>en_ewt</code>, <code>sv_talbanken</code>, <code>de_gsd</code>, <code>ar_padt</code>, <code>he_htb</code>), held-out bigram MDL <code>bpb</code>, Rényi efficiency, and PBP split audit. Preregistered in <code>docs/prereg/phase0_addendum_p08_nltok.md</code>.</li>
+  <li><b>Phase 1 Spark Addendum (<code>Tier C-NL</code>, ~30–40 Spark GPU-h, gated on <code>P0.8</code>):</b> <code>110M × 2B</code> byte-matched <code>B1</code>-backbone screen on local <code>EN+SV+Code</code> (<code>swe-data-v1</code>) comparing <code>B0</code>, <code>B1-MW</code>, and top <code>P0.8</code> winner(s) + <code>0%</code> vs. <code>15%</code> derivation dropout.</li>
+  <li><b>Phase 2 &amp; 3 NAISS Scale-Up (~30–45 H100-h at <code>280M × 6B</code>; conditional <code>0.5B–1B</code>):</b> Direct scale-matched integration into <code>naiss_280m_6b</code> alongside Tracks 1, 2, 3A, 3B, plus Phase 3 orthogonal composition test (<code>TC-H3 + NL-Tok</code>).</li>
+</ul>
+</div></section>
+
 <aside id="dock" hidden aria-live="polite"><div class="w">
   <div><b id="dock-t"></b><p id="dock-d"></p><a id="dock-l" href="#glossary">Jump to glossary</a></div>
   <button type="button" id="dock-x">Close</button>

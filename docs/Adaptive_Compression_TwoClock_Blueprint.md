@@ -9,7 +9,7 @@
 
 This document specifies a unified experimental program investigating **where adaptive, multi-rate compression belongs in language model pretraining**:
 
-1. **At the input/output boundary (Track 3):** Learning or adapting discrete compression *during* pretraining—both **static vocabulary evolution** via *Implicit Neural Tokenizers* (INTs; Minixhofer et al., 2026) and **dynamic per-document local dictionaries** (causal LZ-style macro-tokens embedded via a hash hypernetwork).
+1. **At the input/output boundary (Track 3):** Learning or adapting discrete compression *during* pretraining—spanning **static vocabulary evolution** via *Implicit Neural Tokenizers* (INTs; Minixhofer et al., 2026; **Track 3A**), **dynamic per-document local dictionaries** (causal LZ-style macro-tokens embedded via a hash hypernetwork; **Track 3B**), and **non-linear / discontinuous tokenization** breaking the contiguous free-monoid assumption via Skip-BPE term algebras and factored open-slot decoding (**Track 3C · `NL-Tok`**).
 2. **In the middle of depth (Track 2):** Running a **Two-Clock Hybrid** where per-token **Gated DeltaNet** encoder (`E`) and decoder (`D`) layers bracket a chunk-rate (`K = 4`) global-attention reasoner (`R`), evaluated with both **continuous regularized latents** (SIGReg + temporal straightening) and **sparse coherence-bounded dictionary latents** (`s`-sparse signed OMP; Massimino, 2026).
 3. **Across the training schedule (Track 1):** **Soft depth-ordered staging** (early encoder freezing and top-only WSD learning-rate decay), replacing hard gradient-cut staging which incurs a documented myopia tax and contradicts role specialization.
 
@@ -42,6 +42,7 @@ We test relaxing each constraint **independently first**, and only composing win
 | **Internal clock & latent bottleneck** | **Track 2 (Two-Clock Hybrid + Option C)** | Per-token Gated DeltaNet `E, D`; chunk-rate (`K=4`) global-attn `R`; continuous regularized (`TC-C1`) or `s`-sparse OMP (`TC-S1`) latents | ~16× KV reduction vs. dense; wider/deeper `R` at matched FLOPs; long-range retrieval | Exact-copy loss under pooling (H12); exposure bias / flip-rate instability in discrete latents |
 | **Input/output boundary (static)** | **Track 3A (Curriculum INT)** | Neural tokenizer surrogate `(F_θ(e), G_θ(e))` + hash EPHN `f_φ` updated via xNES during pretraining, frozen before decay | Better FLOPs-vs-bpb Pareto front across morphology, code, math, multilingual | Compute-cheating (shrinking tokens to buy FLOPs); moving-target instability; `β=1` vocab PG divergence |
 | **Input/output boundary (dynamic)** | **Track 3B (Causal Local LZ + `f_φ`)** | Document-local repeated n-grams promoted causally to macro-tokens embedded via `f_φ` | Compresses document-local entities/jargon; relieves DeltaNet overwriting on exact repeats | Prefix-inconsistency / flip-rate under edits; sparse macro-token learning; serving complexity if on output |
+| **Input/output boundary (structural / non-linear)** | **Track 3C (`NL-Tok`: Skip-BPE + Non-Linear Decoding)** | Statistically discovered discontinuous tokens `(a, □, b)` via MDL Skip-BPE, decoded by prefix stack (`NL1-raw`, `NL1-fixed`) or collision-free open-slot dual-head (`NL2b`) | Captures split syntax (*partikelverb*, *Satzklammer*, double definiteness), non-concatenative roots (AR/HE), and paired delimiters at lower BPB/steps | `-2+1+1=0` delimiter length tax (`M24`); non-prefix-consistent PBP (`M25`); derivation-choice entropy & invalid decodes (`M26`) |
 
 ### 1.2 Formal Specifications
 
@@ -116,6 +117,22 @@ We bridge classical adaptive dictionary compression and neural LMs via a **stric
 - Maintain exact causal counts of adjacent base-token `n`-grams (`n ∈ {2, 3, 4}`) strictly within the prefix `x_{<t}` already seen. Once an `n`-gram reaches count `≥ c_min` (default `c_min = 2`), register it as macro-token `m = (t_1, …, t_n) ∈ V_doc` using deterministic greedy longest-match / left-to-right non-overlapping merging on subsequent positions `≥ t` (**prefix-consistent by construction**: future tokens never alter past merges).
 - **Input embedding:** Compute `Emb(m) = f_φ(t_1, …, t_n, E_LM)` using the same lightweight hash+mean hypernetwork architecture as INT Appendix F (`Mean(Emb(t_i)) + zero-init MLP residual`).
 - **Output interface (Wave 1 clean variant):** Compress the *context/prefix* stream into macro-tokens while keeping next-token targets in the base vocabulary (exact UTF-8 bpb with zero exposure-bias or dynamic-softmax confounds; Phase 2/3 can test adding a `256`-way local-macro pointer head).
+
+#### Track 3C: Non-Linear / Discontinuous Tokenization (`NL-Tok`)
+
+Standard tokenizers assume text is a free monoid under contiguous concatenation: `decode(t_1, …, t_m) = s(t_1) ∘ … ∘ s(t_m)`. Real language and code violate contiguity systematically—both *inter-word* (Swedish split *partikelverb* `"tycker inte om"`, Swedish double definiteness `"den stora röda bilen"`, German *Satzklammer* `"hat … gelesen"`, English separable phrasal verbs `"pick … up"`, paired code/HTML delimiters) and *intra-word* (Arabic/Hebrew Semitic consonantal roots `k-t-b` interleaved with vocalic templates).
+
+Track 3C generalizes BPE to **MDL-gated Skip-BPE** over gappy pairs `(a, □, b)` within window `1 ≤ d ≤ W` (strictly competing against a contiguous cross-whitespace **SuperBPE-style control `B1-MW`** at identical total vocabulary budget `V_total`, counting every auxiliary delimiter/gap token inside `V_total`). A discontinuous merge is admitted under Minimum Description Length only when net bits saved exceed gap-specification entropy (`ΔL_merge(a, b) > H(gap | a, b)`). We explicitly compare **no-fix vs. fixed** formalisms:
+
+1. **`NL1-raw` (Naive Nested 1-Hole Slot-BPE, *no-fix ablation*):** Replaces nested `(a, …, b)` with prefix-order `[a □ b] <interior> </slot>`, decoded by an `O(N)` stack machine. **Mathematical catch (`M24`):** Replacing 2 single tokens `(a, b)` with `[a □ b]` + `</slot>` saves `−2 + 1 + 1 = 0` LM tokens! It isolates whether upfront joint commitment lowers BPB despite zero length reduction.
+2. **`NL1-fixed` (Fixed-Gap Zero-Delimiter + Hybrid Slot-BPE, *Fix #1*):** Assigns fixed child-arity discontinuous tokens `[a □_c b]` (`c ∈ {1, 2}` direct interior subtrees) that auto-close in the prefix stack decoder with **zero `</slot>` token**, saving `1` full LM step per match (`3 → 2` tokens); optionally pairs with variable `</slot>` fallback for wider gaps `3 ≤ d ≤ W`.
+3. **`NL2a` (Inline Gap-Tag BPE, *crossing spans, no-fix ablation*):** Emits `[a □ b] [<GAP=k>]` using **collision-free relative open-slot indexing** (`k` = count of unclaimed surface slots strictly between `i` and `j`; decoder places `a` at first free slot `cur` and `b` at the `(k+1)`-th free slot after `cur`, which is bijective and 100% collision-free even for arbitrarily crossing spans `A_1 … B_1 … A_2 … B_2`). Measures the inline tag sequence-length tax (`−2 + 1 + 1 = 0`).
+4. **`NL2b` (Factored Conditional Dual-Head, *crossing spans, Fix #2*):** Uses the exact same collision-free open-slot bijection as `NL2a`, but predicts `(tok_id, gap_k)` in a **single** Transformer step (`−1` LM step per match) via a lightweight conditional gap head `P(k | h_t, Emb(tok_t))`. Exact BPB strictly sums both terms:
+   ```text
+   Bits_NL2b = ∑_t [ −log_2 P(tok_t | ctx_<t)  +  1[arity(tok_t)=1] · (−log_2 P(k_t | ctx_<t, tok_t)) ]
+   ```
+5. **`NL3` (Two-Stage Decode-Then-Order, *Phase 2 optional*):** Canonical frame-first LM stream plus lightweight pointer/permutation linearizer (tested only if `NL2b` shows crossing-span gains limited by prefix commitment).
+6. **Non-Prefix-Consistency Mitigation (No-Fix vs. Fix #3):** Because lookahead merging breaks prefix consistency (`M25`), Phase 1/2 LMs ablate `0%` (no-fix) vs. `10–15%` **stochastic derivation dropout** during training so models remain calibrated when prompts terminate mid-frame.
 
 ### 1.3 Compute & Memory Accounting Formula
 
@@ -221,6 +238,10 @@ Every architectural choice and abort rule in this blueprint is anchored in three
 | **H16** | Track 3A | Pretraining from scratch with a 3-phase Curriculum INT (`Warmup → Evolve → Lock-in before decay`) with elasticity `λ_eq` beats fixed BPE at equal FLOPs. | Open (explicit open question in INT §6) | `INT-Pre` |
 | **H17** | Track 3B | Causal per-document local macro-tokens (`M=256`, `c_min=2`) yield `≥ 8–10%` compression at 4k (`≥ 15%` at 16k+) with bounded prefix-edit flip rate and high overlap with repeated-5-gram copy tokens. | Open | `P0.6` |
 | **H18** | Track 3B | Pretraining a DeltaNet hybrid with causal local macro-tokens + hash-EPHN `f_φ` (`LZ-Pre`) cuts DeltaNet’s copy-token loss gap vs. `B0` and widens wins at `16k–32k`. | Open (gated on `P0.6`) | `LZ-Pre`, Phase 3 |
+| **H19** | Track 3C | Naive arity-1 `NL1-raw` (`[a □ b] … </slot>`) incurs the `−2+1+1=0` step tax and underperforms `B1-MW` on `bytes/step`, whereas zero-delimiter `NL1-fixed` and factored `NL2b` achieve genuine net compression and held-out MDL/bigram `bpb` wins over *both* `B0` and `B1-MW` on high-discontinuity regimes (`SV`, `DE`, `AR/HE`, `Code`). | Open (CPU gate) | `P0.8` |
+| **H20** | Track 3C | Early-stage Skip-BPE (enabling discontinuous competition at `V_seed ≪ V_total`) captures Semitic consonantal root-template structure (`AR`/`HE`) and Swedish double-definiteness far better than late-stage Skip-BPE (`0.80·V_total`), which is already saturated by contiguous surface forms. | Open (CPU gate) | `P0.8` |
+| **H21** | Track 3C | At matched raw UTF-8 bytes and matched total FLOPs (`110M` Spark → `280M × 6B` NAISS), the winning `NL-Tok` arm (`NL1-fixed` or `NL2b`) improves targeted discontinuous syntax (`MultiBLiMP`, Swedish *partikelverb*/double-definiteness, German *Satzklammer*, balanced code) and gap-length loss curves without regressing aggregate `EN`/`SV` BPB vs. `B0` and `B1-MW`. | Open (gated on `P0.8`) | `Tier C-NL`, Phase 2 NAISS |
+| **H22** | Track 3C | Stochastic derivation dropout (`10–15%`) eliminates catastrophic mid-frame Prompt Boundary Problem (PBP) degradation in `NL-Tok` relative to `0%`-dropout `NL-Tok`, at negligible (`≤ 0.002 bpb`) cost to canonical BPB. | Open (gated on `P0.8`) | `Tier C-NL` (no-fix vs. fix) |
 
 ---
 
@@ -305,6 +326,24 @@ Run sequentially through `scripts/spark_queue.sh` / `scripts/memguard.sh` (holdi
   4. **Downstream Prelude `Δbpb`** when substituted into `P0.4`’s held-middle band.
 - **Go / Kill Gate for `TC-S1`:** Advance `TC-S1` to Phase 1B **only if** `s`-sparse signed OMP (or RFSQ) beats 1-NN VQ on downstream `Δbpb`, stays within `≤ 2×` of EMA/continuous flip-rate, maintains `0.0%` negative weights, and delivers `≥ 10×` state compression over dense vectors.
 
+#### `P0.8 (NL-0)` · Non-Linear / Discontinuous Tokenizer MDL, Alignment & PBP Gate (CPU-Only, 0 GPU-h)
+- **Target Corpora (5-Domain Typology Gradient, strict train/test doc-hash split):**
+  1. **English (`EN`):** local `swe_llm/data/tok_sample_v2/fineweb_edu.parquet` + `UD_en_ewt` test treebank;
+  2. **Swedish (`SV`):** local `swe_llm/data/tok_sample_v2/fineweb2hq_swe.parquet` + `UD_sv_talbanken` test treebank (anchored also against existing `swe_llm` `A_64k` / `Bm_64k`);
+  3. **German (`DE`):** local `swe_llm/data/tok_sample_v2/fineweb2hq_deu.parquet` + `UD_de_gsd` test treebank;
+  4. **Arabic (`AR`) & Hebrew (`HE`):** lightweight FineWeb-2 (`arb_Arab`, `heb_Hebr`) slices + `UD_ar_padt` / `UD_he_htb` test treebanks (non-concatenative morphology positive controls);
+  5. **Code & Markup (`Code`):** Python + HTML/XML corpus (structural delimiter ground truth).
+- **Controlled Ablation Matrix (all matched at exact `V_total ∈ {8k, 32k}`, plus `64k` check on `SV`/`DE`/`AR`; `W ∈ {3, 6, 12}`):**
+  - `B0` (standard BPE), `B1-MW` (SuperBPE-style contiguous cross-whitespace control), `NL1-raw` (naive `</slot>`, no-fix), `NL1-fixed` (zero-delimiter `c ∈ {1, 2}` + optional variable fallback, Fix #1), `NL2a` (inline `<GAP=k>`, crossing, no-fix), `NL2b` (factored `(tok, k)` dual-head, crossing, Fix #2); plus **late-stage (`0.80·V`) vs. early-stage (`0.15·V`)** Skip-BPE comparison and **Unified MDL competition vs. fixed quota (`α ∈ {5%, 15%}`)**.
+- **Six Mandatory CPU Metrics (strictly on held-out test split):**
+  1. `100%` byte-exact lossless round-trip decode;
+  2. True sequence compression (`bytes / LM step`, counting every `</slot>` and `<GAP=k>`);
+  3. Held-out unigram `H_1` and smoothed bigram `H_2` cross-entropy in **bits/byte** (strictly adding conditional gap bits `−log_2 P(k | tok)` for `NL2b`);
+  4. Vocabulary utilization & Rényi efficiency (`α = 2.5`);
+  5. **Prompt-Boundary Split Rate (PBP):** fraction of 2,000 random prefix cuts that alter prior tokenization or land strictly inside an active discontinuous span;
+  6. **Gold Discontinuous Alignment:** UD `compound:prt` (*partikelverb* / phrasal verbs / German separable verbs), Swedish double definiteness (`det` + `Definite=Def`), German *Satzklammer* (`aux`…verb), Semitic root-family sharing (`AR`/`HE`), and paired code delimiters.
+- **Go / Kill Gate for Track 3C (`NL-Tok`):** Advance to Phase 1 Spark (`Tier C-NL` `110M`) and Phase 2 NAISS (`280M × 6B`) **only if** at least one variant (`NL1-fixed` or `NL2b`) passes `100%` lossless roundtrip, achieves strictly higher `bytes/LM-step` than `B0` AND lower held-out MDL/bigram `bpb` than **both** `B0` and `B1-MW` on `≥ 2` of `{SV, DE, AR, HE, Code}` without regressing `EN` by `> 1%`, and exhibits a bounded PBP open-frame rate controllable by derivation dropout. Preregistered in `docs/prereg/phase0_addendum_p08_nltok.md`.
+
 ---
 
 ### 5.4 Phase 1B: Focused Screening Arms & Exact Schedules
@@ -351,6 +390,12 @@ All arms share `K = 4` fixed chunks, strict causal shift `m(t) = ⌊(t−1)/4⌋
   - `20–80%` tokens: full plateau (`p_local = 0.9` or `1.0`, keeping `10%` unmerged dropout as regularizer).
   - `80–100%` tokens: `20%` `1−√` WSD decay.
 
+#### Track 3C · Non-Linear / Discontinuous Tokenization (`NL-Tok`, ~30–45 H100-h — *gated on `P0.8`*)
+- Built on the exact `B1` GDN-hybrid backbone (`110M × 2B` byte-matched Spark micro-screen first → `280M × 6B` NAISS scale-matched arms):
+  - **Mandatory matched controls:** `B0` (standard BPE, `V = 32k` or `64k` bilingual `EN+SV+Code`) AND **`B1-MW` (SuperBPE-style contiguous cross-whitespace BPE)** on identical raw UTF-8 bytes.
+  - **Candidate arms:** Top `P0.8` winner(s) (`NL1-fixed` zero-delimiter / hybrid and/or `NL2b` factored conditional `(tok_id, gap_k)` dual-head with relative open-slot decoding), plus a **no-fix vs. fix ablation** (`0%` vs. `15%` stochastic derivation dropout; and at `110M` Spark, `NL1-raw` vs. `NL1-fixed` if `P0.8` shows any ambiguity).
+  - **Evaluation suite:** Exact canonical UTF-8 BPB (strictly summing `</slot>` or conditional `gap_k` NLL bits), free-sampling invalid-decode rate (`10k` samples), inference throughput (`bytes/sec` + mean emission buffer delay), **gap-length loss curve** (`d = 0, 1–2, 3–5, 6–10, >10`), **prompt-boundary mid-frame split probe**, and `MultiBLiMP` (`EN`, `SV`, `DE`, `AR`/`HE`) + custom long-filler Swedish *partikelverb* & double-definiteness minimal pairs.
+
 ### 5.5 Phase 2 & Phase 3 (Replication, Confirmation & NAISS Scale-Up)
 
 - **Phase 2 (~60–80 H100-h):**
@@ -367,12 +412,12 @@ All arms share `K = 4` fixed chunks, strict causal shift `m(t) = ⌊(t−1)/4⌋
 
 | Phase | Hardware | Contents | Est. H100-h (All Arms) | Est. H100-h (Gated Typical) |
 |---|---|---|---:|---:|
-| **Phase 0** | Local DGX Spark | `P0.1`–`P0.7` (Prelude 9B, Olmo 7B, LZ-0, Latent Zoo) | **0 h** | **0 h** |
+| **Phase 0** | Local DGX Spark | `P0.1`–`P0.7b` (Prelude 9B, Olmo 7B, LZ-0, Latent Zoo) + **`P0.8` (CPU NL-Tok 5-domain gate)** | **0 h** | **0 h** |
 | **Phase 1A** | H100 / NAISS | Baselines `B0` (3s), `B1` (3s + 4B/8B branches), `B2` (1s) | ~84 h | ~84 h |
-| **Phase 1B** | H100 / NAISS | Track 1 (`S1, S2`, ~12h) + Track 2 (`TC-H1/H2/H3/C1/S1`, ~57h) + Track 3A (`INT-Swe`, `INT-Pre`, ~31h) + Track 3B (`LZ-Pre`, ~14h) | ~114 h | ~87–101 h *(if `P0.6`/`P0.7` prunes 1–2 arms)* |
+| **Phase 1B** | H100 / NAISS | Track 1 (`S1, S2`, ~12h) + Track 2 (`TC-H1/H2/H3/C1/S1`, ~57h) + Track 3A (`INT-Swe`, `INT-Pre`, ~31h) + Track 3B (`LZ-Pre`, ~14h) + **Track 3C (`B1-MW` + `NL-Tok` winner, ~30–45h, gated on `P0.8`)** | ~159 h | ~105–140 h *(gated by `P0.6`/`P0.7`/`P0.8`)* |
 | **Phase 2** | H100 / NAISS | +2 seeds on top 1–2 winners (~22–44h) + `0.48B × 10B` confirmation (~35h) | ~79 h | ~57–79 h |
-| **Subtotal (Waves 0–2)** | | **Fits inside ~200–280 GPU-h budget** | **~277 h** | **~228–264 h** |
-| **Phase 3 (NAISS)** | NAISS Multi-Node | `1B × 20B` scale-up + `32k` long-context + composition | ~150–300 h | ~150–300 h |
+| **Subtotal (Waves 0–2)** | | **Fits inside ~250–320 GPU-h NAISS allocation** | **~322 h** | **~246–303 h** |
+| **Phase 3 (NAISS)** | NAISS Multi-Node | `1B × 20B` scale-up + `32k` long-context + composition (`TC-H3 + NL-Tok` / `INT` / `LZ-Pre`) | ~150–350 h | ~150–350 h |
 
 ---
 
@@ -417,6 +462,10 @@ Every item below comes directly from a failure that already occurred in `qwen_tc
 | **M21** | **CONFOUND** | **Step-0 sanity checks on tiny micro-batches, or missing `1/w` LR & fusion norm** | TCELM `S2`: 8-sequence step-0 check (`+7.2%` grad norm) had the *opposite sign* of the full 256-sequence batch (`−16%`). DLCM failed without `1/w` width-scaled LR and fusion normalization. | Run step-0 checks on the **full global batch**; apply `RMSNorm` + zero/small gate at `E/R/D` fusion and `1/w` LR scaling on wide `R`. |
 | **M22** | **CONFOUND** | **Undertrained screens hiding late-emerging failures, or unrealistic training mixes** | TCELM `S-b` passed at `2.5B` (`0.07`) and failed at `10B` (`0.27`). Prelude `X-d0`’s `40%` oracle plan mix caused `5–10×` over-trust on realistic errors. SNCM’s `50%` conditioning corruption caused repetition collapse that *lowered* GPT-2 PPL! | Screen at **20 tpp** (`280M × 6B`); always check **unigram entropy + consecutive repetition** alongside PPL; train decoders on realistic/noisy states, never oracle-only. |
 | **M23** | **FATAL (Ops)** | **Queue & cluster hygiene violations** | Relative `stop_after_steps` broke resumes (`D-052`); chained GPU tests got skipped (`H4`); dirty git syncs invalidated provenance (`D-072`). | Use absolute `train.stop_at_step`; run GPU tests as standalone jobs; sync only from clean git trees (`dirty: false`); guard every new module with `scripts/hs_abort_watch.py`; hold `~/.spark_gpu.lock` on Spark (`D-024`). |
+| **M24** | **FATAL (Track 3C)** | **Ignoring the `−2 + 1 + 1 = 0` delimiter tax or omitting gap-head NLL in `NL-Tok` BPB** | Arity-1 `[a □ b]` + explicit `</slot>` (or inline `<GAP=k>`) saves **zero** LM tokens; omitting `</slot>` or `−log_2 P(k | h_t, tok_t)` from the NLL numerator artificially inflates BPB and compression claims. | Count every auxiliary token inside `V_total` and `bytes/LM-step`; sum conditional `gap_k` NLL into exact UTF-8 BPB; directly compare `NL1-raw` / `NL2a` (no-fix) against zero-delimiter `NL1-fixed` and factored `NL2b`. |
+| **M25** | **FATAL (Track 3C)** | **Evaluating `NL-Tok` without a `B1-MW` cross-whitespace control or mid-frame Prompt Boundary (PBP) audit** | Without `B1-MW` (SuperBPE-style), multi-word gains masquerade as discontinuity. Because lookahead Skip-BPE is non-prefix-consistent, prompts ending mid-frame fail silently unless tested and regularized. | Always include matched-byte `B1-MW` alongside `B0`; quantify mid-frame PBP split rates in `P0.8`; ablate `0%` vs. `10–15%` stochastic derivation dropout and score mid-frame continuation slices. |
+| **M26** | **CONFOUND (Track 3C)** | **Unchecked derivation ambiguity, minimal-pair tokenization asymmetry, or slot-collision decode failures** | Non-linear tokenizers admit many valid derivations of string `x`; canonical BPB is an upper bound (mass leaked to non-canonical derivations hurts canonical BPB, and asymmetric tokenization of good/bad minimal pairs can skew BLiMP). Absolute gap indices can collide during free sampling. | Use collision-free **relative open-slot indexing** for `NL2a/b`; report `10k`-sample invalid-decode rate, emission buffer lag (`bytes/sec`), canonicality mass, and prompt-continuation calibration alongside minimal pairs. |
+| **M27** | **CONFOUND (Track 3C)** | **Enabling Skip-BPE only at late vocab saturation (`0.80·V`) on non-concatenative scripts (`AR`/`HE`)** | By `0.80·V`, contiguous BPE has already memorized frequent vowelized surface forms, starving intra-word root+template merges. | Explicitly compare **early-stage (`0.15·V`)** vs. **late-stage (`0.80·V`)** Skip-BPE in `P0.8` across both intra-word (`AR`/`HE`/`SV`) and inter-word (`EN`/`SV`/`DE`/`Code`) regimes. |
 
 ### 6.4 Mandatory Pre-Launch Gate Checklist (Per H100 / NAISS Arm)
 
@@ -527,7 +576,17 @@ Whether written up as a formal paper (COLM / NeurIPS / ICLR) or a comprehensive 
 - **Waleffe, R., et al. (2024).** An empirical study of Mamba-based language models (8B). `arXiv:2406.07887`.
 - **Yang, S., et al. (2024).** Gated Delta Networks: Improving Mamba2 with delta rule. `arXiv:2412.06464`.
 
-### End-to-End Learned Tokenization & Online Adaptive Compression
+### End-to-End Learned Tokenization, Non-Linear Tokenization & Online Adaptive Compression
+- **Dyer, C., et al. (2016).** Recurrent neural network grammars (RNNGs). *NAACL 2016*.
+- **Gazit, B., et al. (2025).** SPLINTER: Non-concatenative morphological tokenization for Semitic languages. *ACL 2025 Findings*.
+- **Gu, J., Liu, Q., & Cho, K. (2019).** Insertion-based decoding with automatically inferred generation order (IndIGO). *TACL 2019*.
+- **Liu, A., et al. (2025).** SuperBPE: Space travel for language models (cross-whitespace multi-word BPE). `arXiv:2503.13423`.
+- **Pannatier, A., Courdier, E., & Fleuret, F. (2024).** $\sigma$-GPTs: A new approach to autoregressive models (position-tagged arbitrary-order generation). *ECML-PKDD 2024*.
+- **Sartran, L., et al. (2022).** Transformer grammars: Augmenting Transformer language models with syntactic inductive biases at scale. *TACL 2022*.
+- **Schmidt, C. W., et al. (2025).** Boundless Byte Pair Encoding: Breaking the pre-tokenization barrier.
+- **Stern, M., Chan, W., Kiros, J., & Uszkoreit, J. (2019).** Insertion Transformer: Flexible sequence generation via insertion operations. *ICML 2019*.
+- **Vieira, T., et al. (2025b).** Language models over canonical byte-pair encodings. *ICML 2025*.
+- **Zouhar, V., et al. (2023).** Tokenization and the noiseless channel (Rényi efficiency). *ACL 2023*.
 - **Cheng, X., et al. (2026).** Conditional memory via scalable lookup (hash embeddings). *ACL 2026*.
 - **Dauncey, S., & Wattenhofer, R. (2026).** You can learn tokenization end-to-end with reinforcement learning. *ICML 2026*.
 - **Geng, S., et al. (2025).** zip2zip: Inference-time adaptive vocabularies for language models via token compression. *Tokenization Workshop 2025*.
@@ -569,4 +628,14 @@ All seven local Phase 0 experiments (`P0.1`–`P0.7`) were executed on `spark-e6
 | **Internal Latent Bottleneck `TC-S1` vs `TC-C1`** (`P0.7`) | Continuous `C0_Cont` (`+0.368 bpb`) beats all frozen discrete bottlenecks **3.8×–6.4×**. `C4_OMP_Signed` validates SNCM physics (`0.00%` neg wt vs `57.84%` unsigned, `MaxCos=0.600`, `2.2×` lower flip than VQ, highest `Pop RSA=0.371`, best discrete `+1.390`) but fails frozen utilization (`0.21 < 0.50`). `H14` dissociation confirmed (`C2_RFSQ` beats `C3_VQ` on MSE yet loses `+0.45 bpb`). | **`KILL` frozen `TC-S1` (Option C-ii)** → **Promote Option C-i continuous `TC-C1`** with gentler `SIGReg ~ 1e-3` (since `0.05` over-regularized `C1_SIGReg_Curv`). |
 | **Track 3B Causal Local Macros `LZ-Pre`** (`P0.6`) | `n4_c2_M512` passes all unit tests (`600/600` prefix-consistent, `75/75` causal/roundtrip) with `11.1%` Web, `17.0%` Swedish, `11.6%` PG-19 32k, `19.6%` Python savings and `0.0%` avalanche. | **`GO` — Unlock Track 3B (`LZ-Pre`)** with `n4_c2_M512` for matched-byte-budget pretraining. |
 | **Soft Depth-Ordered Staging `L_E`** (`P0.3`) | Orthogonal Procrustes fails everywhere (`+0.360..+0.585`, prereg `L_E = None`), proving anisotropic linear drift (SPACE Prop. 4); Ridge Linear collapses `pre→post k=8` 5.7× to `+0.0324` (`< +0.0375` native decay gap) and `2.6T→post k=18` 70× to `+0.0571`. | **Track 1 staging viable at `L_E ≈ 22%`** ONLY with an unconstrained linear adapter / slow-LR schedule (no hard freezing without rescaling). |
+
+---
+
+## Addendum (2026-12-27): Track 3C (`NL-Tok` Non-Linear Tokenization) & Phase 0 Extension (`P0.8`)
+
+To test whether breaking the contiguous free-monoid assumption of standard subword tokenization improves compression, morphosyntactic generalization, and compute efficiency across both small local screens and full NAISS-scale models, we extend the program cleanly without disturbing already-frozen Phase 0 (`P0.1`–`P0.7b`) or Phase 1 Spark (`phase1_local_spark.md`) runs:
+
+1. **Reopened Phase 0 CPU Gate (`P0.8`, `docs/prereg/phase0_addendum_p08_nltok.md`):** Zero-GPU-hour 5-domain (`EN`, `SV`, `DE`, `AR`/`HE`, `Code`) benchmark comparing `B0`, `B1-MW` (SuperBPE-style control), `NL1-raw` (no-fix `</slot>`), `NL1-fixed` (Fix #1 zero-delimiter fixed-gap + hybrid), `NL2a` (no-fix inline `<GAP=k>`), and `NL2b` (Fix #2 factored conditional dual-head using collision-free relative open-slot indexing), including early- vs. late-stage Skip-BPE, held-out bigram MDL bits/byte, UD/structural capture, and mid-frame PBP split rates.
+2. **Phase 1 Spark Addendum (`Tier C-NL`, `110M × 2B` matched bytes):** Gated strictly on `P0.8`; tests `B0`, `B1-MW`, and the winning `NL-Tok` arm(s) (including `0%` vs. `15%` derivation-dropout no-fix vs. fix ablation) on our `110M` `B1` backbone over byte-matched `EN + SV + Code` (`swe-data-v1`).
+3. **Phase 2 & 3 NAISS Scale-Up (`280M × 6B` → `0.5B–1B`):** Promotes the winning Track 3C configuration into the identical `280M × 6B` NAISS matrix alongside Track 1 (`S2`), Track 2 (`TC-H3`/`TC-C1`), Track 3A (`INT-Pre`), and Track 3B (`LZ-Pre`), followed by `0.5B–1B` scaling and Track 2 × Track 3C composition (`TC-H3 + NL-Tok`).
 
