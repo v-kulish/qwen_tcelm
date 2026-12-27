@@ -140,9 +140,9 @@ def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bf
     # H6 slow heads, Two-Clock, and LZ-Pre change forward semantics beyond HF Qwen3.5
     hf_complete = (
         not any(k.startswith(FORWARD_EXTRAS) or k.endswith(EXTRA_SUFFIXES) for k in extras)
-        and not mc.slow_heads.enabled
-        and not mc.two_clock.enabled
-        and not mc.lz_pre.enabled
+        and not getattr(getattr(mc, "slow_heads", None), "enabled", False)
+        and not getattr(getattr(mc, "two_clock", None), "enabled", False)
+        and not getattr(getattr(mc, "lz_pre", None), "enabled", False)
     )
     # TCELM exports (tokenizer "") keep their exact key set; swe exports add "tokenizer"
     (out / "tcelm_export.json").write_text(json.dumps({"dtype": str(dtype), "hf_complete": hf_complete,
