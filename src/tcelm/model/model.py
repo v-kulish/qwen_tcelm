@@ -94,7 +94,7 @@ class FusedProjection:
 
 
 # ===================================================================================== compiled pieces
-_COMPILE = {"on": False}
+_COMPILE = {"on": False, "dynamic": False}
 
 
 def _maybe_compiled(fn):
@@ -104,9 +104,10 @@ def _maybe_compiled(fn):
     def wrapper(*args):
         if not _COMPILE["on"]:
             return fn(*args)
-        if "f" not in compiled:
-            compiled["f"] = torch.compile(fn, dynamic=False)
-        return compiled["f"](*args)
+        key = "f_dyn" if _COMPILE["dynamic"] else "f"
+        if key not in compiled:
+            compiled[key] = torch.compile(fn, dynamic=_COMPILE["dynamic"])
+        return compiled[key](*args)
 
     wrapper.__name__ = fn.__name__
     wrapper.eager = fn
@@ -157,8 +158,9 @@ def slow_heads_f(g, beta, mask, g_const: float, beta_scale: float):
     return torch.where(mask, torch.full_like(g, g_const), g), torch.where(mask, beta * beta_scale, beta)
 
 
-def set_compile(on: bool):
+def set_compile(on: bool, dynamic: bool = False):
     _COMPILE["on"] = on
+    _COMPILE["dynamic"] = bool(dynamic)
     if on:
         import torch._dynamo
 

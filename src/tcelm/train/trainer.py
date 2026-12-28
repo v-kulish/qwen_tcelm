@@ -392,7 +392,7 @@ def train(cfg: Config) -> dict:
             print("resume check: " + json.dumps({k: resume_check[k] for k in ("lr_match", "data_position_match",
                                                                               "optim_match")}))
     from tcelm.model.model import set_compile
-    set_compile(cfg.train.compile)
+    set_compile(cfg.train.compile, dynamic=bool(cfg.model.two_clock.enabled or cfg.model.lz_pre.enabled))
     if cfg.train.compile and (len(aux) or cfg.model.mtp.enabled) and (cfg.train.diag_every > 0 or cfg.train.e2_monitor_every > 0):
         # The aux gradient dashboard (diagnostic steps) calls autograd.grad(retain_graph=True) through the compiled
         # backward, which compiled backward functions with donated buffers refuse. Donated buffers only reuse
