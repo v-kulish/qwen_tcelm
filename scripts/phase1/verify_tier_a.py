@@ -309,14 +309,21 @@ def mode_step0(args) -> int:
 def mode_cal_audit(args) -> int:
     cal_path = Path(args.cal_run) / "metrics.jsonl"
     rows = [json.loads(line) for line in cal_path.read_text().splitlines() if line.strip()]
-    dose_rows = [r for r in rows if "aux/sigreg_curv/dose_hat" in r or "dose/sigreg_curv/D_hat" in r]
-    # Support both trainer key naming styles
-    d_key = next((k for r in rows for k in r if "dose" in k.lower() and ("d_hat" in k.lower() or "dose_hat" in k.lower() or k.endswith("/D"))), None)
-    l_key = next((k for r in rows for k in r if "sigreg_curv" in k and ("lambda" in k or "weight" in k)), None)
+    # Support trainer D-062 key naming (dose/ratio_backbone, aux/sigreg_curv_coef) and legacy aliases
+    d_pref = ("dose/ratio_backbone", "aux/sigreg_curv/dose_hat", "dose/sigreg_curv/D_hat")
+    d_key = next((k for k in d_pref if any(k in r for r in rows)), None)
+    if d_key is None:
+        d_key = next((k for r in rows for k in r if "dose" in k.lower() and ("d_hat" in k.lower() or "dose_hat" in k.lower() or "ratio_backbone" in k.lower() or k.endswith("/D"))), None)
+    d_layers_key = "dose/ratio_layers" if any("dose/ratio_layers" in r for r in rows) else None
+    l_pref = ("aux/sigreg_curv_coef",)
+    l_key = next((k for k in l_pref if any(k in r for r in rows)), None)
+    if l_key is None:
+        l_key = next((k for r in rows for k in r if "sigreg_curv" in k and ("coef" in k or "lambda" in k or "weight" in k)), None)
     all_finite = all(math.isfinite(float(r.get("loss", float("nan")))) and math.isfinite(float(r.get("ce", float("nan")))) for r in rows)
     last_steps = rows[-min(50, len(rows)) :]
     ce_tail = float(np.mean([r["ce"] for r in last_steps]))
     d_vals = [float(r[d_key]) for r in rows if d_key and d_key in r]
+    d_layers_vals = [float(r[d_layers_key]) for r in rows if d_layers_key and d_layers_key in r]
     l_vals = [float(r[l_key]) for r in rows if l_key and l_key in r]
 
     ce_gap = None
@@ -332,6 +339,7 @@ def mode_cal_audit(args) -> int:
                 ce_gap = float(np.mean([cal_by_step[s] - ref_by_step[s] for s in tail_steps]))
 
     d_tail = float(np.mean(d_vals[-min(5, len(d_vals)) :])) if d_vals else float("nan")
+    d_layers_tail = float(np.mean(d_layers_vals[-min(5, len(d_layers_vals)) :])) if d_layers_vals else None
     in_band = bool(d_vals and (0.025 <= d_tail <= 0.10))
     ce_ok = bool(ce_gap is None or ce_gap <= 0.03)
     res = {
@@ -345,6 +353,8 @@ def mode_cal_audit(args) -> int:
         "dose_key": d_key,
         "dose_tail_mean": d_tail,
         "dose_trace": d_vals,
+        "dose_layers_tail_mean": d_layers_tail,
+        "dose_layers_trace": d_layers_vals,
         "lambda_key": l_key,
         "lambda_trace": l_vals,
         "dose_in_band_0p025_0p10": in_band,

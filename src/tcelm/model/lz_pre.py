@@ -318,8 +318,15 @@ class HashMeanEPHN(nn.Module):
         h_feat = torch.cat(hs, dim=-1).to(mean_emb.dtype)
         l_feat = self.len_emb((uniq_lens - 2).clamp(min=0, max=max(0, self.n_max - 2))).to(mean_emb.dtype)
         x_norm = F.rms_norm(mean_emb.float(), (self.d_model,), eps=self.eps).to(mean_emb.dtype)
-        z = torch.cat([h_feat, x_norm, l_feat], dim=-1)
-        delta = self.w_d(F.silu(self.w_g(z)) * self.w_u(z)).to(mean_emb.dtype)
+        # INT Appendix F scale-matching: normalize SwiGLU input & hidden activations and scale the
+        # residual by sigma_LM = RMS(embed_weight) with a smooth ±2*sigma_LM bound so tied output
+        # logits (h @ uniq_emb^T) stay scale-matched to base logits under high pretraining LRs.
+        sigma_lm = embed_weight.detach().float().pow(2).mean().sqrt().clamp(min=1e-4)
+        z_cat = torch.cat([h_feat, x_norm, l_feat], dim=-1)
+        z = F.rms_norm(z_cat.float(), (z_cat.shape[-1],), eps=self.eps).to(mean_emb.dtype)
+        a = F.silu(self.w_g(z)) * self.w_u(z)
+        a = F.rms_norm(a.float(), (a.shape[-1],), eps=self.eps).to(mean_emb.dtype)
+        delta = (2.0 * sigma_lm * torch.tanh(self.w_d(a).float() * 0.5)).to(mean_emb.dtype)
         return mean_emb + delta
 
 
