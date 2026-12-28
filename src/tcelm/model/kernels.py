@@ -36,7 +36,10 @@ def rms_norm_gated_torch(x: torch.Tensor, gate: torch.Tensor, weight: torch.Tens
 
 
 def rms_norm_gated_fla(x: torch.Tensor, gate: torch.Tensor, weight: torch.Tensor, eps: float) -> torch.Tensor:
-    from fla.modules.fused_norm_gate import rms_norm_gated
+    try:
+        from fla.modules.fused_norm_gate import rms_norm_gated
+    except ModuleNotFoundError:
+        from fla.modules.norm.fused_norm_gate import rms_norm_gated
 
     return rms_norm_gated(x=x, g=gate, weight=weight, bias=None, activation="swish", eps=eps)
 
@@ -171,7 +174,10 @@ ATTN_BACKENDS = {"varlen": attn_varlen, "sdpa": attn_sdpa_segments, "sdpa_math":
 
 def causal_conv_fla(x, weight, cu_seqlens):
     """x [N, C]; weight [C, W]; SiLU activation. Resets at segment starts."""
-    from fla.modules.convolution import causal_conv1d
+    try:
+        from fla.modules.convolution import causal_conv1d
+    except ModuleNotFoundError:
+        from fla.modules.causal_conv1d import causal_conv1d
 
     y, _ = causal_conv1d(x[None], weight=weight, bias=None, activation="silu", cu_seqlens=cu_seqlens.to(torch.int32))
     return y[0]

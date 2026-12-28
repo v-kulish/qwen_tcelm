@@ -1,0 +1,14 @@
+# NAISS Phase 1B (280M): Track 1 S2 plain top-only decay (layers.0..3 frozen = 25% of 16L, no StageAdapter).
+# Launch with: --resume /proj/sellma/users/x_vadku/runs/naiss_280m_6b_b1_s0/checkpoints/step_004578
+include: [naiss_280m_6b_b1.yaml]
+run: {name: naiss_280m_s2_freeze_s0, branch_of: naiss_280m_6b_b1_s0@4578, out_dir: runs}
+train:
+  ckpt_milestones: []
+  ckpt_keep: 1
+  soft_staging:
+    enabled: true
+    freeze_layers: 4
+    start_step: 4578
+    bottom_lr_scale: 0.0
+    allow_fresh_optim: false
+    rewarm_steps: 0

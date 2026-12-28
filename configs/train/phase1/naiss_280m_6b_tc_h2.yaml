@@ -1,0 +1,6 @@
+# NAISS Phase 1B (280M x 6B): TC-H2 (mean-pool full chunk-4 R on layers 7..10, Tier A #1 winner).
+include: [naiss_280m_6b_tc_h1.yaml]
+run: {name: naiss_280m_6b_tc_h2_s0, out_dir: runs}
+model:
+  two_clock:
+    mode: h2_mean

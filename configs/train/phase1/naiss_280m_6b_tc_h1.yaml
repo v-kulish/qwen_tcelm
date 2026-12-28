@@ -1,0 +1,14 @@
+# NAISS Phase 1B (280M x 6B): TC-H1 (concat-pool full chunk-4 R on layers 7..10, promoted from Tier A).
+include: [naiss_280m_6b_b1.yaml]
+run: {name: naiss_280m_6b_tc_h1_s0, out_dir: runs}
+model:
+  two_clock:
+    enabled: true
+    mode: h1_concat
+    b_lo: 7
+    b_hi: 10
+    stride: 4
+    sink_tokens: 4
+    latent_tap: exit
+train:
+  ckpt_milestones: [4578]

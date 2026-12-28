@@ -31,9 +31,8 @@ import numpy as np
 import pyarrow.parquet as pq
 from transformers import AutoTokenizer
 
-ROOT = Path("/home/dianegative/qwen_tcelm")
+ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "reports" / "phase0"
-OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def causal_lz_encode(
@@ -444,6 +443,7 @@ def main():
         "gate_evaluation": gate_candidates,
         "overall_verdict": overall_verdict,
     }
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "p06_lz0_audit.json").write_text(json.dumps(out, indent=2))
 
     # Write concise Markdown report

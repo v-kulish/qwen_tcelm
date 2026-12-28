@@ -1,0 +1,19 @@
+{
+  "mode": "reload",
+  "ckpt": "runs/p1_smoke_280m_b2/checkpoints/step_000100",
+  "export": "runs/p1_smoke_280m_b2/exports/final_0.104858B_decayed_step000100",
+  "device": "cuda",
+  "lz_pre": false,
+  "two_clock": "off",
+  "windows": 4,
+  "len": 512,
+  "logit_cos_mean": 0.9999979734420776,
+  "logit_cos_min": 0.9999940395355225,
+  "argmax_agree": 0.994140625,
+  "nll_ckpt_mean": 5.509337902069092,
+  "nll_export_mean": 5.509284019470215,
+  "nll_mean_abs_diff": 5.3882598876953125e-05,
+  "nll_max_abs_diff": 0.036322593688964844,
+  "cos_tol": 0.99998,
+  "pass": true
+}

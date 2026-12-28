@@ -8,6 +8,7 @@ import torch.nn as nn
 # published. Others: vendor dense (no sparsity) figures.
 PEAK_BF16_FLOPS = {
     "NVIDIA GB10": 82e12,
+    "NVIDIA H200": 989e12,
     "NVIDIA H100 80GB HBM3": 989e12,
     "NVIDIA H100": 989e12,
     "NVIDIA H100 PCIe": 756e12,
@@ -71,15 +72,22 @@ def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None
     if tc_on:
         r_set = set(range(tc.b_lo, tc.b_hi + 1))
         n_attn_tok = sum(1 for i, t in enumerate(types) if t == "full" and i not in r_set)
-        n_attn_chunk = len(r_set)
-        n_dn = sum(1 for i, t in enumerate(types) if t == "linear" and i not in r_set)
+        if tc.mode == "h3_dual":
+            n_attn_chunk = len(r_set)
+            n_dn_tok = sum(1 for i, t in enumerate(types) if t == "linear" and i not in r_set)
+            n_dn_chunk = 0
+        else:  # h1_concat / h2_mean: R layers follow layer_types at 1/K chunk rate
+            n_attn_chunk = sum(1 for i, t in enumerate(types) if t == "full" and i in r_set)
+            n_dn_tok = sum(1 for i, t in enumerate(types) if t == "linear" and i not in r_set)
+            n_dn_chunk = sum(1 for i, t in enumerate(types) if t == "linear" and i in r_set)
         attn_fwd = (n_attn_tok + n_attn_chunk / (tc.stride ** 2)) * 4 * cfg.n_heads * cfg.head_dim * ctx
+        n_dn_eff = n_dn_tok + n_dn_chunk / tc.stride
     else:
-        n_attn, n_dn = types.count("full"), types.count("linear")
+        n_attn, n_dn_eff = types.count("full"), float(types.count("linear"))
         attn_fwd = n_attn * 4 * cfg.n_heads * cfg.head_dim * ctx
     C = 64  # fla chunk size
     hv, dk, dv = cfg.dn_num_v_heads, cfg.dn_head_k_dim, cfg.dn_head_v_dim
-    dn_fwd = n_dn * hv * (6 * dk * dv + 4 * C * (dk + dv))
+    dn_fwd = n_dn_eff * hv * (6 * dk * dv + 4 * C * (dk + dv))
     fwd = 2 * matmul + attn_fwd + dn_fwd
     lz = getattr(cfg, "lz_pre", None)
     if lz is not None and lz.enabled:
@@ -153,8 +161,15 @@ def kv_state_bytes(cfg, seq_len: int = 4096, dtype_bytes: int = 2) -> dict:
     tc_on = bool(tc and tc.enabled)
     r_set = set(range(tc.b_lo, tc.b_hi + 1)) if tc_on else set()
     n_attn_tok = sum(1 for i, t in enumerate(types) if t == "full" and i not in r_set)
-    n_attn_chunk = len(r_set)
-    n_dn = sum(1 for i, t in enumerate(types) if t == "linear" and i not in r_set)
+    if tc_on and tc.mode == "h3_dual":
+        n_attn_chunk = len(r_set)
+        n_dn = sum(1 for i, t in enumerate(types) if t == "linear" and i not in r_set)
+    elif tc_on:
+        n_attn_chunk = sum(1 for i, t in enumerate(types) if t == "full" and i in r_set)
+        n_dn = sum(1 for t in types if t == "linear")
+    else:
+        n_attn_chunk = 0
+        n_dn = types.count("linear")
 
     # Full-rate KV: 2 (K,V) * n_kv_heads * head_dim * dtype_bytes per token per layer
     kv_per_tok_layer = 2 * cfg.n_kv_heads * cfg.head_dim * dtype_bytes
