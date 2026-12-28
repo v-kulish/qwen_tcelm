@@ -1,0 +1,390 @@
+{
+  "ckpt": "runs/p1_s2_freeze_lin_d2p5B/exports/final_2.49981B_decayed_step002384",
+  "protocol": "packed",
+  "sets": {
+    "val_fwe_small": {
+      "loss": 2.798760042922621,
+      "bpb": 0.8812766757610172,
+      "tokens": 10005037,
+      "bytes": 45840213.0
+    }
+  },
+  "val_long_4k": {
+    "n_windows": 6208,
+    "n_books": 250,
+    "mean_loss": 3.3443067401189155,
+    "bins64": [
+      {
+        "pos_start": 0,
+        "pos_end": 64,
+        "loss": 4.161290768712149
+      },
+      {
+        "pos_start": 64,
+        "pos_end": 128,
+        "loss": 3.640770282306318
+      },
+      {
+        "pos_start": 128,
+        "pos_end": 192,
+        "loss": 3.53755171621429
+      },
+      {
+        "pos_start": 192,
+        "pos_end": 256,
+        "loss": 3.4992268464584027
+      },
+      {
+        "pos_start": 256,
+        "pos_end": 320,
+        "loss": 3.4628033783276995
+      },
+      {
+        "pos_start": 320,
+        "pos_end": 384,
+        "loss": 3.436432277911215
+      },
+      {
+        "pos_start": 384,
+        "pos_end": 448,
+        "loss": 3.4180930930869327
+      },
+      {
+        "pos_start": 448,
+        "pos_end": 512,
+        "loss": 3.4021219945784598
+      },
+      {
+        "pos_start": 512,
+        "pos_end": 576,
+        "loss": 3.3948350106028835
+      },
+      {
+        "pos_start": 576,
+        "pos_end": 640,
+        "loss": 3.377521441228245
+      },
+      {
+        "pos_start": 640,
+        "pos_end": 704,
+        "loss": 3.372804100517981
+      },
+      {
+        "pos_start": 704,
+        "pos_end": 768,
+        "loss": 3.3670168282294815
+      },
+      {
+        "pos_start": 768,
+        "pos_end": 832,
+        "loss": 3.3607061050741485
+      },
+      {
+        "pos_start": 832,
+        "pos_end": 896,
+        "loss": 3.3536510506622297
+      },
+      {
+        "pos_start": 896,
+        "pos_end": 960,
+        "loss": 3.3622480853122965
+      },
+      {
+        "pos_start": 960,
+        "pos_end": 1024,
+        "loss": 3.359293372139066
+      },
+      {
+        "pos_start": 1024,
+        "pos_end": 1088,
+        "loss": 3.34356804589893
+      },
+      {
+        "pos_start": 1088,
+        "pos_end": 1152,
+        "loss": 3.3354665174702993
+      },
+      {
+        "pos_start": 1152,
+        "pos_end": 1216,
+        "loss": 3.334830869476047
+      },
+      {
+        "pos_start": 1216,
+        "pos_end": 1280,
+        "loss": 3.3316980960588487
+      },
+      {
+        "pos_start": 1280,
+        "pos_end": 1344,
+        "loss": 3.335240327421176
+      },
+      {
+        "pos_start": 1344,
+        "pos_end": 1408,
+        "loss": 3.3277195694099797
+      },
+      {
+        "pos_start": 1408,
+        "pos_end": 1472,
+        "loss": 3.312572899748229
+      },
+      {
+        "pos_start": 1472,
+        "pos_end": 1536,
+        "loss": 3.3088942203627374
+      },
+      {
+        "pos_start": 1536,
+        "pos_end": 1600,
+        "loss": 3.3159040586554553
+      },
+      {
+        "pos_start": 1600,
+        "pos_end": 1664,
+        "loss": 3.3153735281849457
+      },
+      {
+        "pos_start": 1664,
+        "pos_end": 1728,
+        "loss": 3.321253195396377
+      },
+      {
+        "pos_start": 1728,
+        "pos_end": 1792,
+        "loss": 3.3173084924718577
+      },
+      {
+        "pos_start": 1792,
+        "pos_end": 1856,
+        "loss": 3.311500654299264
+      },
+      {
+        "pos_start": 1856,
+        "pos_end": 1920,
+        "loss": 3.3113010596011563
+      },
+      {
+        "pos_start": 1920,
+        "pos_end": 1984,
+        "loss": 3.301195029730047
+      },
+      {
+        "pos_start": 1984,
+        "pos_end": 2048,
+        "loss": 3.302223981833552
+      },
+      {
+        "pos_start": 2048,
+        "pos_end": 2112,
+        "loss": 3.2970851928103952
+      },
+      {
+        "pos_start": 2112,
+        "pos_end": 2176,
+        "loss": 3.306517926878424
+      },
+      {
+        "pos_start": 2176,
+        "pos_end": 2240,
+        "loss": 3.3120554875742028
+      },
+      {
+        "pos_start": 2240,
+        "pos_end": 2304,
+        "loss": 3.3133780670343853
+      },
+      {
+        "pos_start": 2304,
+        "pos_end": 2368,
+        "loss": 3.3171032673032537
+      },
+      {
+        "pos_start": 2368,
+        "pos_end": 2432,
+        "loss": 3.310523188877746
+      },
+      {
+        "pos_start": 2432,
+        "pos_end": 2496,
+        "loss": 3.292591511730517
+      },
+      {
+        "pos_start": 2496,
+        "pos_end": 2560,
+        "loss": 3.29957814080888
+      },
+      {
+        "pos_start": 2560,
+        "pos_end": 2624,
+        "loss": 3.3052581099870237
+      },
+      {
+        "pos_start": 2624,
+        "pos_end": 2688,
+        "loss": 3.3073876276828
+      },
+      {
+        "pos_start": 2688,
+        "pos_end": 2752,
+        "loss": 3.308228869738791
+      },
+      {
+        "pos_start": 2752,
+        "pos_end": 2816,
+        "loss": 3.3064158602966094
+      },
+      {
+        "pos_start": 2816,
+        "pos_end": 2880,
+        "loss": 3.2891872089423653
+      },
+      {
+        "pos_start": 2880,
+        "pos_end": 2944,
+        "loss": 3.2928651501190798
+      },
+      {
+        "pos_start": 2944,
+        "pos_end": 3008,
+        "loss": 3.3005540014914145
+      },
+      {
+        "pos_start": 3008,
+        "pos_end": 3072,
+        "loss": 3.286000511155452
+      },
+      {
+        "pos_start": 3072,
+        "pos_end": 3136,
+        "loss": 3.292721189624239
+      },
+      {
+        "pos_start": 3136,
+        "pos_end": 3200,
+        "loss": 3.29816021784555
+      },
+      {
+        "pos_start": 3200,
+        "pos_end": 3264,
+        "loss": 3.293309730342682
+      },
+      {
+        "pos_start": 3264,
+        "pos_end": 3328,
+        "loss": 3.2970839668141654
+      },
+      {
+        "pos_start": 3328,
+        "pos_end": 3392,
+        "loss": 3.2781414345104904
+      },
+      {
+        "pos_start": 3392,
+        "pos_end": 3456,
+        "loss": 3.2807794163161663
+      },
+      {
+        "pos_start": 3456,
+        "pos_end": 3520,
+        "loss": 3.291878822919676
+      },
+      {
+        "pos_start": 3520,
+        "pos_end": 3584,
+        "loss": 3.2760021338885132
+      },
+      {
+        "pos_start": 3584,
+        "pos_end": 3648,
+        "loss": 3.2882824353976337
+      },
+      {
+        "pos_start": 3648,
+        "pos_end": 3712,
+        "loss": 3.2805509649103053
+      },
+      {
+        "pos_start": 3712,
+        "pos_end": 3776,
+        "loss": 3.28480647924664
+      },
+      {
+        "pos_start": 3776,
+        "pos_end": 3840,
+        "loss": 3.274128758699337
+      },
+      {
+        "pos_start": 3840,
+        "pos_end": 3904,
+        "loss": 3.274560787176472
+      },
+      {
+        "pos_start": 3904,
+        "pos_end": 3968,
+        "loss": 3.278750679648275
+      },
+      {
+        "pos_start": 3968,
+        "pos_end": 4032,
+        "loss": 3.2817223785776077
+      },
+      {
+        "pos_start": 4032,
+        "pos_end": 4096,
+        "loss": 3.2876049518807995
+      }
+    ]
+  },
+  "seconds": 1209.9,
+  "peak_gpu_mem_gb": 5.3,
+  "provenance": {
+    "git": {
+      "commit": "f13c9ee0cb2aad9feccd5d9935b1a23b14288e78",
+      "dirty": true
+    },
+    "container_digest": null,
+    "libraries": {
+      "python": "3.12.3",
+      "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+      "machine": "aarch64",
+      "torch": "2.14.0+cu130",
+      "triton": "3.8.0",
+      "fla": "0.6.0",
+      "transformers": "5.23.0",
+      "flash_attn": null,
+      "lm_eval": "0.4.13",
+      "numpy": "2.5.5",
+      "tokenizers": "0.23.3",
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device_name": "NVIDIA GB10",
+      "device_capability": [
+        12,
+        1
+      ],
+      "device_count": 1
+    },
+    "hostname": "spark-e63b",
+    "driver": "580.173.02",
+    "torch_build": {
+      "version": "2.14.0+cu130",
+      "git_version": "08187d9e0fba026dc8217405802ab5381dc88d90",
+      "cuda": "13.0"
+    },
+    "argv": [
+      "/home/dianegative/qwen_tcelm/src/tcelm/eval/run.py",
+      "internal",
+      "--ckpt",
+      "runs/p1_s2_freeze_lin_d2p5B/exports/final_2.49981B_decayed_step002384",
+      "--sets",
+      "val_fwe_small",
+      "--no-freq",
+      "--no-ece",
+      "--compile",
+      "--out",
+      "reports/phase1_local/long_p1_s2_freeze_lin_d2p5B.json"
+    ],
+    "finished_at": "2026-12-28T11:12:37"
+  }
+}
