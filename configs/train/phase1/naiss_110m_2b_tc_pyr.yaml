@@ -1,0 +1,9 @@
+# NAISS Hopper Phase 1B 110M x 2B micro-screen: Pyramidal / Multi-Scale Clocks (K = 2 -> 4 -> 8 across R=L5..7).
+# Smooth hierarchical phrase (K=2) -> clause (K=4) -> sentence (K=8) cascade + calibrated SIGReg+Curv on exit K=8.
+include: [naiss_110m_2b_tc_c1.yaml]
+run: {name: p1b_110m_tc_pyr_s0, out_dir: runs}
+model:
+  two_clock:
+    mode: h3_pyramid
+    stride: 4
+    pyramid_strides: [2, 4, 8]

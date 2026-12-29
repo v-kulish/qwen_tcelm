@@ -1,20 +1,26 @@
-"""Track 2 Two-Clock chunk-rate middle band R (TC-H1, TC-H2, locked TC-H3).
+"""Track 2 Two-Clock chunk-rate middle band R (TC-H1, TC-H2, TC-H3) and Phase 1B extensions:
+  - Item 2: Looped Slow-Clock Thinking (`TwoClockLoopMod`, recurrent chunk-rate R passes)
+  - Pyramidal / Multi-Scale Clocks (`h3_pyramid`, e.g. K = 2 -> 4 -> 8 across R)
+  - Dynamic / Entropy-Gated Causal Boundaries (`h3_dynamic`, variable span [1..12], rate-regularized)
 
 Strict causality invariant (verified bit-exact by tests/test_twoclock.py):
-  Within each document segment [s, e) of length L_seg and chunk stride K (default 4):
-    - Complete chunks m = 0 .. M_seg - 1 cover tokens [s + m*K, s + (m+1)*K).
-      Chunk 0 covers tokens [0..K-1] (the >= 4 prefix sink tokens, preserved intact).
-    - Chunk-rate causal attention runs over cu_chunks with RoPE positions (m+1)*K - 1,
-      so chunk output a_c[m] depends ONLY on tokens [0 .. (m+1)*K - 1].
-    - Every token t at segment position p reads strictly preceding chunk m(t) = (p // K) - 1
-      for p >= K, and ZERO for p < K. Since (p // K) * K - 1 <= p - 1 < p, no future
-      token at >= t + 1 can ever influence position <= t.
-    - In TC-H3 (h3_dual), a synchronized chunk stream c_m runs alongside the per-token stream
-      x_t across all layers in R, keeping lag constant at 1 chunk (1..K tokens) regardless of
-      the depth L_R of R (zero compounding lag).
+  Within each document segment [s, e) of length L_seg:
+    - Fixed stride K: complete chunks m = 0 .. M_seg - 1 cover tokens [s + m*K, s + (m+1)*K).
+      Chunk-rate causal attention runs over cu_chunks with RoPE positions (m+1)*K - 1, so chunk
+      output a_c[m] depends ONLY on tokens [0 .. (m+1)*K - 1]. Every token t at segment position p
+      reads strictly preceding chunk m(t) = (p // K) - 1 (0 for p < K).
+    - Pyramidal K_0 -> K_1 -> ...: transitioning K_prev -> K_cur downsamples r = K_cur // K_prev
+      completed fine chunks [r*m .. (r+1)*m - 1] (covering tokens [0 .. (m+1)*K_cur - 1]) into
+      coarse chunk m (or strictly causal upsampling from (m // r) - 1 if K_cur < K_prev).
+    - Dynamic boundaries: causal gate p_b[t] depends ONLY on x_<=t; chunk m closes at e_m when
+      p_b[e_m] >= 0.5 (with span >= min_span) OR span == max_span; token t reads ONLY the most
+      recent completed chunk with e_m < t (zero before the first completed chunk).
+    - Looped R: T_think - 1 extra chunk-rate passes run strictly over causal chunk attention + MLP
+      on c_m (never touching future chunks) before the final dual-stream broadcast to x_t.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import torch
@@ -37,6 +43,7 @@ class ChunkPlan:
     tok_read_chunk: torch.Tensor      # int64 [N] global chunk index m(t) = (p // K) - 1 (clamped >= 0)
     tok_read_valid: torch.Tensor      # bool  [N] True where p >= K and segment has >= 1 complete chunk
     tok_offset: torch.Tensor          # int64 [N] p % K in {0..K-1}
+    seg_chunk_counts: list[int]       # length S_orig: chunks per original doc segment (for pyramid mapping)
 
 
 def build_chunk_plan(cu_seqlens: torch.Tensor, cu_seqlens_list: list[int], n_tokens: int, stride: int) -> ChunkPlan:
@@ -49,6 +56,7 @@ def build_chunk_plan(cu_seqlens: torch.Tensor, cu_seqlens_list: list[int], n_tok
     chunk_tok_rows = []
     chunk_pos = []
     cu_c = [0]
+    seg_counts: list[int] = []
     tok_read = torch.zeros(n_tokens, dtype=torch.long)
     tok_valid = torch.zeros(n_tokens, dtype=torch.bool)
     tok_off = torch.zeros(n_tokens, dtype=torch.long)
@@ -57,24 +65,20 @@ def build_chunk_plan(cu_seqlens: torch.Tensor, cu_seqlens_list: list[int], n_tok
     for s, e in zip(seg_starts, seg_ends):
         L = e - s
         if L <= 0:
+            seg_counts.append(0)
             continue
         p = torch.arange(L, dtype=torch.long)
         tok_off[s:e] = p % K_s
         m_seg = L // K_s
+        seg_counts.append(m_seg)
         if m_seg > 0:
-            # Complete chunks 0 .. m_seg - 1
             base = s + torch.arange(m_seg, dtype=torch.long) * K_s
             rows = base[:, None] + torch.arange(K_s, dtype=torch.long)[None, :]
             chunk_tok_rows.append(rows)
             chunk_pos.append((torch.arange(m_seg, dtype=torch.long) + 1) * K_s - 1)
             cu_c.append(g_chunk + m_seg)
-            # Token at local position p reads chunk (p // K_s) - 1 when p >= K_s
             read_local = (p // K_s) - 1
             valid = read_local >= 0
-            # Note: read_local <= (L - 1) // K_s - 1 <= m_seg - 1 ALWAYS!
-            # Wait: check L = 4*q + r (0 <= r < 4): max p = 4q + r - 1 -> p // 4 <= q;
-            # if r == 0: max p = 4q - 1 -> p // 4 = q - 1 -> read_local <= q - 2 < m_seg.
-            # if r >= 1: max p = 4q + r - 1 -> p // 4 = q -> read_local <= q - 1 = m_seg - 1!
             tok_read[s:e] = torch.where(valid, g_chunk + read_local.clamp(min=0), torch.zeros_like(read_local))
             tok_valid[s:e] = valid
             g_chunk += m_seg
@@ -100,11 +104,12 @@ def build_chunk_plan(cu_seqlens: torch.Tensor, cu_seqlens_list: list[int], n_tok
         tok_read_chunk=tok_read.to(dev, non_blocking=True),
         tok_read_valid=tok_valid.to(dev, non_blocking=True),
         tok_offset=tok_off.to(dev, non_blocking=True),
+        seg_chunk_counts=seg_counts,
     )
 
 
-def make_chunk_context(plan: ChunkPlan, rot_dim: int, rope_theta: float):
-    """Build a SeqContext for chunk-rate GatedAttention."""
+def make_chunk_context(plan, rot_dim: int, rope_theta: float):
+    """Build a SeqContext for chunk-rate GatedAttention (works for both ChunkPlan & DynamicChunkPlan)."""
     from tcelm.model.model import SeqContext
 
     if plan.n_chunks == 0:
@@ -114,35 +119,336 @@ def make_chunk_context(plan: ChunkPlan, rot_dim: int, rope_theta: float):
     return SeqContext(plan.cu_chunks, plan.max_chunks, plan.chunk_pos_ids, cos, sin, plan.cu_chunks_list)
 
 
+def transfer_pyramid_chunk_state(
+    c_prev: torch.Tensor | None,
+    plan_prev: ChunkPlan,
+    plan_cur: ChunkPlan,
+) -> torch.Tensor | None:
+    """Strictly causal transfer of chunk stream c between consecutive pyramid strides K_prev -> K_cur.
+    - Equal stride (K_cur == K_prev): identity.
+    - Downsample (K_cur = r * K_prev): mean-pool the r completed fine chunks [r*m .. (r+1)*m - 1]
+      inside each document segment (covering exact same tokens [0..(m+1)*K_cur - 1], zero future leak).
+    - Upsample (K_prev = r * K_cur): causal lag-1 read of coarse chunk (m // r) - 1 (0 for m < r).
+    """
+    if c_prev is None or plan_cur.n_chunks == 0:
+        return None
+    if plan_cur.stride == plan_prev.stride:
+        return c_prev
+    dev = c_prev.device
+    if plan_cur.stride > plan_prev.stride:
+        assert plan_cur.stride % plan_prev.stride == 0, (plan_prev.stride, plan_cur.stride)
+        r = plan_cur.stride // plan_prev.stride
+        rows = []
+        off_p = 0
+        for mp, mc in zip(plan_prev.seg_chunk_counts, plan_cur.seg_chunk_counts):
+            if mc > 0:
+                base = off_p + torch.arange(mc, dtype=torch.long) * r
+                rows.append(base[:, None] + torch.arange(r, dtype=torch.long)[None, :])
+            off_p += mp
+        idx = torch.cat(rows, dim=0).to(dev, non_blocking=True)  # [M_cur, r]
+        return c_prev[idx].mean(dim=1)
+    # Causal upsample (K_prev = r * K_cur)
+    assert plan_prev.stride % plan_cur.stride == 0, (plan_prev.stride, plan_cur.stride)
+    r = plan_prev.stride // plan_cur.stride
+    read_idx = torch.zeros(plan_cur.n_chunks, dtype=torch.long)
+    read_val = torch.zeros(plan_cur.n_chunks, dtype=torch.bool)
+    off_p = off_c = 0
+    for mp, mc in zip(plan_prev.seg_chunk_counts, plan_cur.seg_chunk_counts):
+        if mc > 0 and mp > 0:
+            loc = (torch.arange(mc, dtype=torch.long) // r) - 1
+            v = loc >= 0
+            read_idx[off_c : off_c + mc] = torch.where(v, off_p + loc.clamp(min=0), torch.zeros_like(loc))
+            read_val[off_c : off_c + mc] = v
+        off_p += mp
+        off_c += mc
+    out = c_prev[read_idx.to(dev, non_blocking=True)]
+    return out * read_val.to(dev, non_blocking=True)[:, None].to(out.dtype)
+
+
+# ==============================================================================
+# Item 2: Looped Slow-Clock Thinking Module (Recurrent R)
+# ==============================================================================
+class TwoClockLoopMod(nn.Module):
+    """Lightweight step-conditioning & residual damping for looped slow-clock R passes.
+    Uses fixed sinusoidal step encodings projected via zero-init `step_proj`, so test-time
+    extrapolation to T_think > max(loop_train_steps) (e.g. T=8) stays smooth and bounded."""
+
+    def __init__(self, d_model: int, enc_dim: int = 32):
+        super().__init__()
+        self.enc_dim = int(enc_dim)
+        self.step_proj = nn.Linear(self.enc_dim, d_model, bias=False)
+        self.loop_logit = nn.Parameter(torch.zeros(1))  # sigmoid(0) = 0.5 initial residual damping
+        half = self.enc_dim // 2
+        freqs = torch.exp(-math.log(1000.0) * torch.arange(half, dtype=torch.float32) / max(1, half - 1))
+        self.register_buffer("step_freqs", freqs, persistent=False)
+
+    @torch.no_grad()
+    def init(self, gen: torch.Generator | None = None):
+        self.step_proj.weight.zero_()
+        self.loop_logit.zero_()
+
+    def step_bias(self, step_idx: int, dtype: torch.dtype) -> torch.Tensor:
+        ang = float(step_idx + 1) * self.step_freqs
+        enc = torch.cat([torch.sin(ang), torch.cos(ang)], dim=0)
+        return F.linear(enc.to(self.step_proj.weight.dtype), self.step_proj.weight).to(dtype)
+
+    def damp(self, dtype: torch.dtype) -> torch.Tensor:
+        return torch.sigmoid(self.loop_logit).to(dtype)
+
+
+# ==============================================================================
+# Dynamic / Entropy-Gated Causal Clock Boundaries (h3_dynamic)
+# ==============================================================================
+@dataclass
+class DynamicChunkPlan:
+    n_chunks: int
+    n_tokens: int
+    cu_chunks: torch.Tensor          # int32 [S_active + 1]
+    cu_chunks_list: list[int]
+    max_chunks: int
+    chunk_pos_ids: torch.Tensor      # int64 [M] segment-relative pos of closing token e_m
+    chunk_tok_end: torch.Tensor      # int64 [M] global token index of closing token e_m
+    tok_to_chunk: torch.Tensor       # int64 [N] chunk id m for tokens inside a completed chunk, else -1
+    tok_read_chunk: torch.Tensor     # int64 [N] global index of most recent completed chunk with e_m < t
+    tok_read_valid: torch.Tensor     # bool  [N] True where a strictly preceding completed chunk exists
+    tok_offset: torch.Tensor         # int64 [N] clamped (t - 1 - e_{m(t)}) in [0, max_span - 1]
+    mean_span: float
+    clipped_frac: float
+
+
+@torch.jit.script
+def _scan_dyn_boundaries_cpu(
+    cand: torch.Tensor,
+    cu: torch.Tensor,
+    min_span: int,
+    max_span: int,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, int]:
+    """Fast TorchScript C++ strictly causal dynamic boundary scan on CPU int64/bool tensors."""
+    n = cand.shape[0]
+    n_segs = cu.shape[0] - 1
+    tok_to_chunk = torch.full((n,), -1, dtype=torch.long)
+    tok_read_chunk = torch.zeros((n,), dtype=torch.long)
+    tok_read_valid = torch.zeros((n,), dtype=torch.bool)
+    tok_offset = torch.zeros((n,), dtype=torch.long)
+
+    # Worst-case upper bound on chunks is n (when min_span == 1)
+    chunk_pos = torch.empty((n,), dtype=torch.long)
+    chunk_end = torch.empty((n,), dtype=torch.long)
+    cu_chunks = torch.empty((n_segs + 1,), dtype=torch.int32)
+    cu_chunks[0] = 0
+
+    g_chunk = 0
+    cu_ptr = 1
+    clipped = 0
+
+    for si in range(n_segs):
+        s = int(cu[si].item())
+        e = int(cu[si + 1].item())
+        if e <= s:
+            continue
+        cur_start = s
+        last_chunk = -1
+        last_end = -1
+        seg_m = 0
+        for t in range(s, e):
+            if last_chunk >= 0:
+                tok_read_chunk[t] = last_chunk
+                tok_read_valid[t] = True
+                off = t - 1 - last_end
+                if off >= max_span:
+                    off = max_span - 1
+                tok_offset[t] = off
+            span = t - cur_start + 1
+            hit_max = span >= max_span
+            fire = hit_max or (span >= min_span and bool(cand[t].item()))
+            if fire:
+                if hit_max and not bool(cand[t].item()):
+                    clipped += 1
+                for j in range(cur_start, t + 1):
+                    tok_to_chunk[j] = g_chunk
+                chunk_pos[g_chunk] = t - s
+                chunk_end[g_chunk] = t
+                last_chunk = g_chunk
+                last_end = t
+                g_chunk += 1
+                seg_m += 1
+                cur_start = t + 1
+        if seg_m > 0:
+            cu_chunks[cu_ptr] = g_chunk
+            cu_ptr += 1
+
+    return (
+        chunk_pos[:g_chunk],
+        chunk_end[:g_chunk],
+        cu_chunks[:cu_ptr],
+        tok_to_chunk,
+        tok_read_chunk,
+        tok_read_valid,
+        tok_offset,
+        clipped,
+    )
+
+
+class DynamicBoundaryGate(nn.Module):
+    """Strictly causal boundary gate for `h3_dynamic` (reads only x_<=t from encoder E).
+    Combines a lightweight learned MLP projection on RMSNorm(x_t) with causal cosine
+    dissimilarity (1 - cos(x_t, x_{t-1})) within each document, initialized to tick near
+    1 / target_stride."""
+
+    def __init__(self, d_model: int, norm_eps: float, target_stride: float = 4.0, gate_temp: float = 1.0):
+        super().__init__()
+        self.eps = norm_eps
+        self.target_stride = float(target_stride)
+        self.gate_temp = float(gate_temp)
+        self.norm = nn.Parameter(torch.zeros(d_model))
+        self.proj = nn.Linear(d_model, 1, bias=False)
+        self.cos_weight = nn.Parameter(torch.tensor(1.0))
+        p_star = min(0.95, max(0.05, 1.0 / max(1.0, self.target_stride)))
+        self.bias = nn.Parameter(torch.tensor(math.log(p_star / (1.0 - p_star)) - 0.5))
+
+    @torch.no_grad()
+    def init(self, gen: torch.Generator | None = None, std: float = 0.02):
+        self.norm.zero_()
+        if gen is not None:
+            self.proj.weight.copy_(torch.randn(self.proj.weight.shape, generator=gen) * (std * 0.1))
+        else:
+            self.proj.weight.zero_()
+        self.cos_weight.fill_(1.0)
+        p_star = min(0.95, max(0.05, 1.0 / max(1.0, self.target_stride)))
+        self.bias.fill_(math.log(p_star / (1.0 - p_star)) - 0.5)
+
+    def forward(self, x: torch.Tensor, cu_seqlens: torch.Tensor) -> torch.Tensor:
+        """Return causal boundary probabilities p_b [N] in (0, 1) (fp32)."""
+        n, d = x.shape
+        with torch.amp.autocast(x.device.type, enabled=False):
+            xf = x.float()
+            xn = F.rms_norm(xf, (d,), weight=(1.0 + self.norm.float()), eps=self.eps)
+            # Causal shift-right within document boundaries (zero at each doc start)
+            prev = torch.zeros_like(xn)
+            if n > 1:
+                prev[1:] = xn[:-1]
+            starts = cu_seqlens[:-1].long()
+            starts = starts[starts < n]
+            if starts.numel() > 0:
+                prev[starts] = 0.0
+            cos_sim = F.cosine_similarity(xn, prev, dim=-1, eps=1e-6)
+            if starts.numel() > 0:
+                cos_sim[starts] = 1.0  # doc start has no prior transition spike
+            dissim = 1.0 - cos_sim  # in [0, 2], higher when representation shifts sharply
+            logit = F.linear(xn, self.proj.weight.float()).squeeze(-1) + self.cos_weight.float() * dissim + self.bias.float()
+            return torch.sigmoid(logit / max(1e-3, self.gate_temp))
+
+
+def build_dynamic_chunk_plan(
+    p_b: torch.Tensor,
+    cu_seqlens: torch.Tensor,
+    min_span: int = 1,
+    max_span: int = 12,
+) -> DynamicChunkPlan:
+    """Build DynamicChunkPlan on `p_b.device` via fast TorchScript causal scan."""
+    dev = p_b.device
+    cand_cpu = (p_b.detach() >= 0.5).to(device="cpu", dtype=torch.bool)
+    cu_cpu = cu_seqlens.detach().to(device="cpu", dtype=torch.long)
+    c_pos, c_end, cu_c, t2c, trc, trv, toff, clipped = _scan_dyn_boundaries_cpu(
+        cand_cpu, cu_cpu, int(min_span), int(max_span)
+    )
+    m = int(c_pos.shape[0])
+    cu_list = cu_c.tolist()
+    max_c = max((b - a for a, b in zip(cu_list[:-1], cu_list[1:])), default=0)
+    n_tok = int(p_b.shape[0])
+    # Covered tokens for mean span (completed chunks only)
+    covered = int((t2c >= 0).sum().item())
+    mean_span = float(covered / max(1, m)) if m > 0 else float(max_span)
+    return DynamicChunkPlan(
+        n_chunks=m,
+        n_tokens=n_tok,
+        cu_chunks=cu_c.to(dev, non_blocking=True),
+        cu_chunks_list=cu_list,
+        max_chunks=max_c,
+        chunk_pos_ids=c_pos.to(dev, non_blocking=True),
+        chunk_tok_end=c_end.to(dev, non_blocking=True),
+        tok_to_chunk=t2c.to(dev, non_blocking=True),
+        tok_read_chunk=trc.to(dev, non_blocking=True),
+        tok_read_valid=trv.to(dev, non_blocking=True),
+        tok_offset=toff.to(dev, non_blocking=True),
+        mean_span=mean_span,
+        clipped_frac=float(clipped / max(1, m)),
+    )
+
+
+def compute_dyn_rate_loss(p_b: torch.Tensor, plan: DynamicChunkPlan, target_stride: float) -> torch.Tensor:
+    """H-Net style load-balancing ratio loss + gentle mean anchor targeting mean stride `target_stride`.
+    Zero gradient at equilibrium (F_real == 1/target_stride and G_prob == 1/target_stride)."""
+    n_r = max(1.01, float(target_stride))
+    p_star = 1.0 / n_r
+    f_real = float(plan.n_chunks) / max(1.0, float(plan.n_tokens))
+    g_prob = p_b.float().mean()
+    # H-Net Eq. (10): d/dg = (n_r / (n_r - 1)) * (n_r * f_real - 1.0)
+    l_ratio = (n_r / (n_r - 1.0)) * ((n_r - 1.0) * f_real * g_prob + (1.0 - f_real) * (1.0 - g_prob))
+    l_anchor = 0.5 * ((g_prob - p_star) ** 2)
+    return (l_ratio - 1.0) + l_anchor
+
+
+# ==============================================================================
+# Dual-Stream Layer (supports Fixed K, Pyramidal K_l, Looped Chunk Pass, Dynamic K)
+# ==============================================================================
 class TwoClockDualLayer(nn.Module):
-    """Locked TC-H3 layer (h3_dual): chunk-4 GatedAttention + per-token SwiGLU MLP, synchronized
-    dual chunk/token streams with zero compounding lag and >= 4 prefix sinks (chunk 0).
+    """Locked TC-H3 layer (`h3_dual`), also supporting per-layer pyramidal strides (`h3_pyramid`),
+    chunk-rate looped refinement (`chunk_think_step`), and variable-span dynamic boundaries (`forward_dynamic`).
 
     Parameter names keep standard `input_layernorm`, `self_attn`, `post_attention_layernorm`, `mlp`
     plus 4 compact extras (`chunk_norm`, `c_in_proj`, `offset_in`, `offset_out`) saved to
     `tcelm_extra.safetensors` by `export_hf`.
     """
 
-    def __init__(self, cfg: ModelConfig):
+    def __init__(self, cfg: ModelConfig, stride: int | None = None, offset_slots: int | None = None):
         super().__init__()
         from tcelm.model.model import GatedAttention, Linear, MLP, ZCRMSNorm
 
         self.layer_type = "full"
         self.eps = cfg.norm_eps
-        self.stride = int(cfg.two_clock.stride)
+        self.stride = int(stride if stride is not None else cfg.two_clock.stride)
+        slots = int(offset_slots if offset_slots is not None else self.stride)
         d = cfg.d_model
         self.input_layernorm = ZCRMSNorm(d, cfg.norm_eps)
         self.chunk_norm = ZCRMSNorm(d, cfg.norm_eps)
         self.c_in_proj = Linear(d, d, bias=False)
-        self.offset_in = nn.Parameter(torch.zeros((self.stride, d)))
+        self.offset_in = nn.Parameter(torch.zeros((slots, d)))
         self.self_attn = GatedAttention(cfg)
-        self.offset_out = nn.Parameter(torch.zeros((self.stride, d)))
+        self.offset_out = nn.Parameter(torch.zeros((slots, d)))
         self.post_attention_layernorm = ZCRMSNorm(d, cfg.norm_eps)
         self.mlp = MLP(d, cfg.ffn_dim)
 
     @property
     def mixer(self):
         return self.self_attn
+
+    def init_chunk_state(self, x: torch.Tensor, plan: ChunkPlan, pending=None) -> torch.Tensor | None:
+        """Build initial chunk state c^(0) from x at entry to R (used by Item 2 looped slow clock)."""
+        from tcelm.model.model import add_rmsnorm_f, rmsnorm_f
+
+        if plan.n_chunks == 0:
+            return None
+        if pending is None:
+            n_x = rmsnorm_f(x, self.input_layernorm.weight, self.eps)
+            x_cur = x
+        else:
+            x_cur, n_x = add_rmsnorm_f(x, pending, self.input_layernorm.weight, self.eps)
+        w_in = ((1.0 / self.stride) + self.offset_in[: self.stride]).to(n_x.dtype)[None, :, :]
+        p_n = (n_x[plan.chunk_tok_idx] * w_in).sum(dim=1)
+        c_base = (x_cur[plan.chunk_tok_idx] * w_in).sum(dim=1)
+        return c_base + self.c_in_proj(p_n)
+
+    def chunk_think_step(self, c: torch.Tensor, chunk_ctx, damp: torch.Tensor) -> torch.Tensor:
+        """One pure chunk-rate thinking pass (ChunkAttn + ChunkMLP at L/K) for Item 2 looped R."""
+        from tcelm.model.model import rmsnorm_f
+
+        c_n = rmsnorm_f(c, self.chunk_norm.weight, self.eps)
+        a_c = self.self_attn(c_n, chunk_ctx, None)
+        c = c + damp * a_c
+        c_m = rmsnorm_f(c, self.post_attention_layernorm.weight, self.eps)
+        c = c + damp * self.mlp(c_m)
+        return c
 
     def forward(self, x, chunk_state, plan: ChunkPlan, chunk_ctx, diag=None, pending=None):
         from tcelm.model.model import add_rmsnorm_f, rmsnorm_f
@@ -153,7 +459,7 @@ class TwoClockDualLayer(nn.Module):
             x, n_x = add_rmsnorm_f(x, pending, self.input_layernorm.weight, self.eps)
 
         if plan.n_chunks > 0:
-            w_in = ((1.0 / self.stride) + self.offset_in).to(n_x.dtype)[None, :, :]  # [1, K, d]
+            w_in = ((1.0 / self.stride) + self.offset_in[: self.stride]).to(n_x.dtype)[None, :, :]  # [1, K, d]
             p_n = (n_x[plan.chunk_tok_idx] * w_in).sum(dim=1)  # [M, d]
             c_delta = self.c_in_proj(p_n)
             if chunk_state is None:
@@ -167,6 +473,64 @@ class TwoClockDualLayer(nn.Module):
             # Strictly causal broadcast: token t reads a_c[m(t)] for m(t) = (p // K) - 1; 0 for p < K
             scale_r = (1.0 + self.offset_out[plan.tok_offset]).to(a_c.dtype)
             delta_c = a_c[plan.tok_read_chunk] * scale_r
+            delta_c = delta_c * plan.tok_read_valid[:, None].to(delta_c.dtype)
+        else:
+            c = chunk_state
+            delta_c = torch.zeros_like(x)
+
+        x, n2 = add_rmsnorm_f(x, delta_c, self.post_attention_layernorm.weight, self.eps)
+        return x, self.mlp(n2), c
+
+    def forward_dynamic(
+        self,
+        x: torch.Tensor,
+        chunk_state: torch.Tensor | None,
+        plan: DynamicChunkPlan,
+        chunk_ctx,
+        p_b: torch.Tensor,
+        diag=None,
+        pending=None,
+    ):
+        """Variable-span causal dual-stream forward for `h3_dynamic` (vectorized GPU index_add_)."""
+        from tcelm.model.model import add_rmsnorm_f, rmsnorm_f
+
+        if pending is None:
+            n_x = rmsnorm_f(x, self.input_layernorm.weight, self.eps)
+        else:
+            x, n_x = add_rmsnorm_f(x, pending, self.input_layernorm.weight, self.eps)
+
+        if plan.n_chunks > 0:
+            m = plan.n_chunks
+            d = x.shape[-1]
+            valid_pool = plan.tok_to_chunk >= 0
+            m_idx = plan.tok_to_chunk[valid_pool]
+            # Differentiable positive per-token weights within each variable-length chunk
+            w_raw = (1.0 + 0.5 * p_b[valid_pool].float())
+            w_sum = torch.zeros(m, device=x.device, dtype=torch.float32)
+            w_sum.index_add_(0, m_idx, w_raw)
+            alpha = (w_raw / w_sum[m_idx].clamp(min=1e-6)).to(n_x.dtype)
+
+            # Vectorized weighted pooling of normalized token states into [M, d]
+            p_n = torch.zeros((m, d), device=x.device, dtype=n_x.dtype)
+            p_n.index_add_(0, m_idx, (n_x[valid_pool] * alpha[:, None]).to(p_n.dtype))
+            c_delta = self.c_in_proj(p_n)
+
+            if chunk_state is None:
+                c_base = torch.zeros((m, d), device=x.device, dtype=x.dtype)
+                alpha_x = alpha.to(x.dtype)
+                c_base.index_add_(0, m_idx, (x[valid_pool] * alpha_x[:, None]).to(c_base.dtype))
+                c = c_base + c_delta
+            else:
+                c = chunk_state + c_delta
+
+            c_n = rmsnorm_f(c, self.chunk_norm.weight, self.eps)
+            a_c = self.self_attn(c_n, chunk_ctx, diag)
+            c = c + a_c
+
+            # Strictly causal broadcast modulated by smooth boundary confidence gate (0.5 + 0.5 * p_b[e_m])
+            gate_c = (0.5 + 0.5 * p_b[plan.chunk_tok_end]).to(a_c.dtype)
+            scale_r = (1.0 + self.offset_out[plan.tok_offset]).to(a_c.dtype)
+            delta_c = a_c[plan.tok_read_chunk] * gate_c[plan.tok_read_chunk, None] * scale_r
             delta_c = delta_c * plan.tok_read_valid[:, None].to(delta_c.dtype)
         else:
             c = chunk_state
@@ -206,8 +570,6 @@ class TwoClockBoundary(nn.Module):
 
     @torch.no_grad()
     def init(self, gen: torch.Generator, std: float, n_layers: int = 16):
-        import math
-
         if self.pool_proj is not None:
             self.pool_proj.weight.copy_(
                 torch.randn(self.pool_proj.weight.shape, generator=gen) * (std / math.sqrt(self.stride))
@@ -228,7 +590,6 @@ class TwoClockBoundary(nn.Module):
         if self.mode == "h1_concat":
             cn = rmsnorm_f(chunks, self.pool_norm.weight, self.eps)
             return self.pool_proj(cn.reshape(plan.n_chunks, -1))
-        # h2_mean: parameter-free mean pooling
         return chunks.mean(dim=1)
 
     def unpool(self, c_out: torch.Tensor, plan: ChunkPlan, n_tokens: int) -> torch.Tensor:

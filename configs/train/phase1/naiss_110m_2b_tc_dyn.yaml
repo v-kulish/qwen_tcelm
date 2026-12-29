@@ -1,0 +1,14 @@
+# NAISS Hopper Phase 1B 110M x 2B micro-screen: Dynamic / Entropy-Gated Causal Clock Boundaries (h3_dynamic).
+# Causal learned+cosine boundary gate from E with bounded span [1, 12], H-Net rate-balance loss targeting K_bar=4.0,
+# paired with calibrated SIGReg+Curv on variable-span chunk latents.
+include: [naiss_110m_2b_tc_c1.yaml]
+run: {name: p1b_110m_tc_dyn_s0, out_dir: runs}
+model:
+  two_clock:
+    mode: h3_dynamic
+    stride: 4
+    dyn_target_stride: 4.0
+    dyn_min_span: 1
+    dyn_max_span: 12
+    dyn_rate_loss_weight: 0.05
+    dyn_gate_temp: 1.0

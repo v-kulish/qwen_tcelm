@@ -382,6 +382,8 @@ class ModelOutput:
     diag: dict = field(default_factory=dict)
     chunk_latents: torch.Tensor | None = None          # Track 2 TC-C1: live chunk states [M, d]
     chunk_cu_seqlens: torch.Tensor | None = None       # Track 2 TC-C1: int32 [S+1] chunk doc boundaries
+    tc_aux_loss: torch.Tensor | None = None            # Track 2 Phase 1B: dynamic rate-balance loss (outside CE)
+    tc_stats: dict = field(default_factory=dict)       # Track 2 Phase 1B: loop / dynamic clock diagnostics
     lz_stats: dict = field(default_factory=dict)       # Track 3B LZ-Pre compression diagnostics
     gap_ce: torch.Tensor | None = None                 # Track 3C NL2b factored gap NLL per token step
 
@@ -501,13 +503,21 @@ class TCELM(nn.Module):
             from tcelm.model.twoclock import TwoClockBoundary, TwoClockDualLayer
 
             assert 0 <= tc.b_lo <= tc.b_hi < cfg.n_layers, (tc.b_lo, tc.b_hi, cfg.n_layers)
-            assert tc.stride >= 2 and tc.mode in ("h3_dual", "h1_concat", "h2_mean"), tc
+            assert tc.stride >= 2 and tc.mode in ("h3_dual", "h1_concat", "h2_mean", "h3_pyramid", "h3_dynamic"), tc
+            if tc.mode == "h3_pyramid":
+                assert len(tc.pyramid_strides) == (tc.b_hi - tc.b_lo + 1), (tc.pyramid_strides, tc.b_lo, tc.b_hi)
             ltypes = cfg.layer_types()
-            self.layers = nn.ModuleList([
-                TwoClockDualLayer(cfg) if (tc.mode == "h3_dual" and tc.b_lo <= i <= tc.b_hi)
-                else DecoderLayer(cfg, ltypes[i])
-                for i in range(cfg.n_layers)
-            ])
+            layers_list = []
+            for i in range(cfg.n_layers):
+                if tc.b_lo <= i <= tc.b_hi and tc.mode == "h3_dual":
+                    layers_list.append(TwoClockDualLayer(cfg))
+                elif tc.b_lo <= i <= tc.b_hi and tc.mode == "h3_pyramid":
+                    layers_list.append(TwoClockDualLayer(cfg, stride=int(tc.pyramid_strides[i - tc.b_lo])))
+                elif tc.b_lo <= i <= tc.b_hi and tc.mode == "h3_dynamic":
+                    layers_list.append(TwoClockDualLayer(cfg, stride=int(tc.stride), offset_slots=int(tc.dyn_max_span)))
+                else:
+                    layers_list.append(DecoderLayer(cfg, ltypes[i]))
+            self.layers = nn.ModuleList(layers_list)
         else:
             self.layers = nn.ModuleList([DecoderLayer(cfg, t) for t in cfg.layer_types()])
         self.norm = ZCRMSNorm(cfg.d_model, cfg.norm_eps)
@@ -525,6 +535,25 @@ class TCELM(nn.Module):
             self.two_clock = TwoClockBoundary(cfg)
             if init_seed is not None:
                 self.two_clock.init(torch.Generator().manual_seed(init_seed + 5_000_003), cfg.init_std, cfg.n_layers)
+        self.tc_loop = None
+        if tc.enabled and int(tc.loop_max_steps) > 1:
+            from tcelm.model.twoclock import TwoClockLoopMod
+
+            assert tc.mode == "h3_dual", f"loop_max_steps > 1 currently requires h3_dual, got {tc.mode}"
+            self.tc_loop = TwoClockLoopMod(cfg.d_model)
+            if init_seed is not None:
+                self.tc_loop.init(torch.Generator().manual_seed(init_seed + 8_000_003))
+        self.tc_dyn_gate = None
+        if tc.enabled and tc.mode == "h3_dynamic":
+            from tcelm.model.twoclock import DynamicBoundaryGate
+
+            self.tc_dyn_gate = DynamicBoundaryGate(
+                cfg.d_model, cfg.norm_eps, target_stride=tc.dyn_target_stride, gate_temp=tc.dyn_gate_temp
+            )
+            if init_seed is not None:
+                self.tc_dyn_gate.init(torch.Generator().manual_seed(init_seed + 9_000_003), cfg.init_std)
+        self._tc_loop_override: int | None = None
+        self._tc_loop_call_idx: int = 0
         # optional modules are built after the base init with their own RNG streams, so enabling them
         # never perturbs base-model initialization (T10)
         self.mtp = None
@@ -742,6 +771,10 @@ class TCELM(nn.Module):
     def set_lz_p_local(self, p: float) -> None:
         self._lz_p_local = float(p)
 
+    def set_tc_loop_steps(self, steps: int | None) -> None:
+        """Override Item 2 looped slow-clock iteration count at eval time (None = config default)."""
+        self._tc_loop_override = None if steps is None else max(1, int(steps))
+
     # ---------------------------------------------------------------------------------- forward
     def forward(self, input_ids, cu_seqlens, labels=None, position_ids=None, max_seqlen=None,
                 return_hidden_layers=None, z_coef: float = 0.0, ce_chunk: int = 8192, collect_diag: bool = False,
@@ -803,12 +836,27 @@ class TCELM(nn.Module):
         tc = self.cfg.two_clock
         tc_on = tc.enabled
         tc_plan = tc_ctx = None
+        tc_pyr_plans: dict[int, object] = {}
+        tc_pyr_ctxs: dict[int, object] = {}
+        dyn_p_b = dyn_plan = dyn_ctx = None
         c_stream = c_pending = x_skip_tc = None
         if tc_on:
-            from tcelm.model.twoclock import build_chunk_plan, make_chunk_context
+            from tcelm.model.twoclock import (
+                build_chunk_plan,
+                build_dynamic_chunk_plan,
+                compute_dyn_rate_loss,
+                make_chunk_context,
+                transfer_pyramid_chunk_state,
+            )
 
-            tc_plan = build_chunk_plan(ctx.cu_seqlens, ctx.cu_seqlens_list, n, tc.stride)
-            tc_ctx = make_chunk_context(tc_plan, self.rot_dim, self.cfg.rope_theta)
+            if tc.mode == "h3_pyramid":
+                for s_k in sorted({int(s) for s in tc.pyramid_strides}):
+                    pl = build_chunk_plan(ctx.cu_seqlens, ctx.cu_seqlens_list, n, s_k)
+                    tc_pyr_plans[s_k] = pl
+                    tc_pyr_ctxs[s_k] = make_chunk_context(pl, self.rot_dim, self.cfg.rope_theta)
+            elif tc.mode != "h3_dynamic":
+                tc_plan = build_chunk_plan(ctx.cu_seqlens, ctx.cu_seqlens_list, n, tc.stride)
+                tc_ctx = make_chunk_context(tc_plan, self.rot_dim, self.cfg.rope_theta)
         for i, layer in enumerate(self.layers):
             if freeze_n > 0 and i == freeze_n:
                 x = (x if pending is None else x + pending).detach()
@@ -832,6 +880,28 @@ class TCELM(nn.Module):
             d = {} if collect_diag else None
             if tc_on and tc.b_lo <= i <= tc.b_hi:
                 if tc.mode == "h3_dual":
+                    if i == tc.b_lo and self.tc_loop is not None:
+                        if self._tc_loop_override is not None:
+                            t_steps = int(self._tc_loop_override)
+                        elif self.training:
+                            s_opts = [int(v) for v in (tc.loop_train_steps or [1])]
+                            t_steps = s_opts[self._tc_loop_call_idx % len(s_opts)]
+                            self._tc_loop_call_idx += 1
+                        else:
+                            t_steps = int(tc.loop_eval_steps)
+                        out.tc_stats["loop_steps"] = float(t_steps)
+                        if t_steps > 1 and tc_plan.n_chunks > 0:
+                            c_stream = layer.init_chunk_state(x, tc_plan, pending)
+                            damp = self.tc_loop.damp(c_stream.dtype)
+                            for t_it in range(t_steps - 1):
+                                c_stream = c_stream + self.tc_loop.step_bias(t_it, c_stream.dtype)[None, :]
+                                for li in range(tc.b_lo, tc.b_hi + 1):
+                                    if self.activation_checkpointing and self.training and torch.is_grad_enabled():
+                                        c_stream = checkpoint(
+                                            self.layers[li].chunk_think_step, c_stream, tc_ctx, damp, use_reentrant=False
+                                        )
+                                    else:
+                                        c_stream = self.layers[li].chunk_think_step(c_stream, tc_ctx, damp)
                     if i < freeze_n:
                         with torch.no_grad():
                             x, pending, c_stream = layer(x, c_stream, tc_plan, tc_ctx, d, pending)
@@ -845,6 +915,56 @@ class TCELM(nn.Module):
                         out.chunk_latents, out.chunk_cu_seqlens = c_stream, tc_plan.cu_chunks
                     if i == tc.b_hi and tc.latent_tap == "exit" and c_stream is not None:
                         out.chunk_latents, out.chunk_cu_seqlens = c_stream, tc_plan.cu_chunks
+                elif tc.mode == "h3_pyramid":
+                    s_cur = int(tc.pyramid_strides[i - tc.b_lo])
+                    plan_cur = tc_pyr_plans[s_cur]
+                    ctx_cur = tc_pyr_ctxs[s_cur]
+                    if i > tc.b_lo:
+                        s_prev = int(tc.pyramid_strides[i - 1 - tc.b_lo])
+                        c_stream = transfer_pyramid_chunk_state(c_stream, tc_pyr_plans[s_prev], plan_cur)
+                    if i < freeze_n:
+                        with torch.no_grad():
+                            x, pending, c_stream = layer(x, c_stream, plan_cur, ctx_cur, d, pending)
+                    elif self.activation_checkpointing and self.training and torch.is_grad_enabled():
+                        x, pending, c_stream = checkpoint(
+                            layer, x, c_stream, plan_cur, ctx_cur, d, pending, use_reentrant=False
+                        )
+                    else:
+                        x, pending, c_stream = layer(x, c_stream, plan_cur, ctx_cur, d, pending)
+                    if i == tc.b_lo and tc.latent_tap == "entry" and c_stream is not None:
+                        out.chunk_latents, out.chunk_cu_seqlens = c_stream, plan_cur.cu_chunks
+                    if i == tc.b_hi and tc.latent_tap == "exit" and c_stream is not None:
+                        out.chunk_latents, out.chunk_cu_seqlens = c_stream, plan_cur.cu_chunks
+                elif tc.mode == "h3_dynamic":
+                    if i == tc.b_lo:
+                        if pending is not None:
+                            x = x + pending
+                            pending = None
+                        dyn_p_b = self.tc_dyn_gate(x, ctx.cu_seqlens)
+                        dyn_plan = build_dynamic_chunk_plan(dyn_p_b, ctx.cu_seqlens, tc.dyn_min_span, tc.dyn_max_span)
+                        dyn_ctx = make_chunk_context(dyn_plan, self.rot_dim, self.cfg.rope_theta)
+                        rate_loss = compute_dyn_rate_loss(dyn_p_b, dyn_plan, tc.dyn_target_stride)
+                        out.tc_aux_loss = float(tc.dyn_rate_loss_weight) * rate_loss
+                        out.tc_stats = {
+                            "dyn_mean_span": float(dyn_plan.mean_span),
+                            "dyn_tick_rate": float(dyn_plan.n_chunks) / max(1, n),
+                            "dyn_prob_mean": float(dyn_p_b.detach().mean().item()),
+                            "dyn_clipped_frac": float(dyn_plan.clipped_frac),
+                            "dyn_rate_loss": float(rate_loss.detach().item()),
+                        }
+                    if i < freeze_n:
+                        with torch.no_grad():
+                            x, pending, c_stream = layer.forward_dynamic(x, c_stream, dyn_plan, dyn_ctx, dyn_p_b, d, pending)
+                    elif self.activation_checkpointing and self.training and torch.is_grad_enabled():
+                        x, pending, c_stream = checkpoint(
+                            layer.forward_dynamic, x, c_stream, dyn_plan, dyn_ctx, dyn_p_b, d, pending, use_reentrant=False
+                        )
+                    else:
+                        x, pending, c_stream = layer.forward_dynamic(x, c_stream, dyn_plan, dyn_ctx, dyn_p_b, d, pending)
+                    if i == tc.b_lo and tc.latent_tap == "entry" and c_stream is not None:
+                        out.chunk_latents, out.chunk_cu_seqlens = c_stream, dyn_plan.cu_chunks
+                    if i == tc.b_hi and tc.latent_tap == "exit" and c_stream is not None:
+                        out.chunk_latents, out.chunk_cu_seqlens = c_stream, dyn_plan.cu_chunks
                 else:  # h1_concat / h2_mean: full chunk-rate R
                     if i == tc.b_lo:
                         x_skip_tc = x if pending is None else x + pending
@@ -910,6 +1030,8 @@ class TCELM(nn.Module):
                     ce = ce + gap_ce
                     loss = loss + gap_ce
                 out.loss, out.ce, out.z = loss, ce, z
+                if out.tc_aux_loss is not None:
+                    out.loss = out.loss + out.tc_aux_loss
                 if self.mtp is not None and mtp_labels is not None:
                     next_emb = self.embed_tokens(labels.clamp(min=0)).to(h_last.dtype)
                     hm = self.mtp(h_last, next_emb, ctx)

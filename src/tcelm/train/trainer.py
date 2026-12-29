@@ -568,6 +568,7 @@ def train(cfg: Config) -> dict:
         aux_acc: dict = {}
         aux_items: dict = {}
         lz_acc: dict = {}
+        tc_acc: dict = {}
         diag, dash = {}, {}
         t0 = time.time()
         model.prepare_weights(torch.bfloat16)  # bf16 weight copies for this step's micro-batches
@@ -637,6 +638,9 @@ def train(cfg: Config) -> dict:
             if out.lz_stats:
                 for _lk, _lv in out.lz_stats.items():
                     lz_acc[_lk] = lz_acc.get(_lk, 0.0) + float(_lv) / len(mbs)
+            if out.tc_stats:
+                for _tk, _tv in out.tc_stats.items():
+                    tc_acc[_tk] = tc_acc.get(_tk, 0.0) + float(_tv) / len(mbs)
             if diag_step and i == 0:
                 diag = out.diag
         if aborted:
@@ -728,6 +732,8 @@ def train(cfg: Config) -> dict:
             rec[f"aux/{k}"] = float(v)
         for k, v in lz_acc.items():
             rec[f"lz/{k}"] = float(v)
+        for k, v in tc_acc.items():
+            rec[f"tc/{k}"] = float(v)
         if monitor is not None and update % cfg.train.e2_monitor_every == 0:
             for _m in aux.losses.values():
                 if hasattr(_m, "heads"):

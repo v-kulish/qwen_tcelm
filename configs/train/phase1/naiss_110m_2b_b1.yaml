@@ -1,0 +1,8 @@
+# NAISS Hopper Phase 1B 110M x 2B micro-screen: B1 (12L 3:1 GDN/FullAttn hybrid control).
+# Matched 2.000B tokens (1907 steps x 256 x 4096) on 1x H200 (~1.1h / ~1.1 GPU-h).
+include: [micro_110m_b1.yaml]
+run: {name: p1b_110m_b1_s0, out_dir: runs}
+data:
+  micro_batch_seqs: 16
+train:
+  ckpt_milestones: []

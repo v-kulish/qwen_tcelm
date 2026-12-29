@@ -261,3 +261,185 @@ def test_twoclock_export_hf_and_reload(tmp_path, mode: str):
         l_load = (reloaded(ids, cu).hidden @ reloaded.output_weight.T).reshape(-1)
     cos = F.cosine_similarity(l_live, l_load, dim=0).item()
     assert cos >= 0.99998, f"{mode}: reload cosine {cos} < 0.99998"
+
+
+# ======================================================================================
+# Phase 1B Extensions: Looped R (Item 2), Pyramidal Clocks, Dynamic Boundaries, FM Head
+# ======================================================================================
+def _tiny_p1b_cfg(variant: str) -> ModelConfig:
+    base = dict(
+        vocab_size=256,
+        d_model=64,
+        n_layers=6,
+        layer_pattern=["linear", "linear", "linear", "full"],
+        ffn_dim=128,
+        n_heads=4,
+        n_kv_heads=2,
+        head_dim=16,
+        dn_num_k_heads=4,
+        dn_num_v_heads=4,
+        dn_head_k_dim=16,
+        dn_head_v_dim=16,
+        attn_backend="sdpa",
+        dn_backend="naive",
+        conv_backend="torch",
+        gated_norm_backend="torch",
+    )
+    if variant == "loop":
+        tc = TwoClockConfig(
+            enabled=True, mode="h3_dual", stride=4, b_lo=2, b_hi=4, sink_tokens=4, latent_tap="exit",
+            loop_max_steps=4, loop_train_steps=[1, 2, 4], loop_eval_steps=4,
+        )
+    elif variant == "pyramid":
+        tc = TwoClockConfig(
+            enabled=True, mode="h3_pyramid", stride=4, b_lo=2, b_hi=4, sink_tokens=4, latent_tap="exit",
+            pyramid_strides=[2, 4, 8],
+        )
+    elif variant == "dynamic":
+        tc = TwoClockConfig(
+            enabled=True, mode="h3_dynamic", stride=4, b_lo=2, b_hi=4, sink_tokens=4, latent_tap="exit",
+            dyn_target_stride=4.0, dyn_min_span=1, dyn_max_span=12, dyn_rate_loss_weight=0.05,
+        )
+    else:
+        raise ValueError(variant)
+    return ModelConfig(**base, two_clock=tc)
+
+
+@pytest.mark.parametrize("variant", ["loop", "pyramid", "dynamic"])
+def test_phase1b_twoclock_bit_exact_causality(variant: str):
+    """M10 strict causality gate for all Phase 1B extensions: mutating token pos must leave
+    logits[:pos] bit-exact 0.0 in FP32, isolate documents bit-exact 0.0, and causally reach later tokens."""
+    cfg = _tiny_p1b_cfg(variant)
+    m = TCELM(cfg, init_seed=37).eval()
+    # Multi-doc varlen: short doc (3), main doc (20), tail doc (14) -> total 37 tokens
+    cu = torch.tensor([0, 3, 23, 37], dtype=torch.int32)
+    gen = torch.Generator().manual_seed(99)
+    ids = torch.randint(1, 250, (37,), generator=gen, dtype=torch.long)
+
+    with torch.no_grad():
+        base_logits = m(ids, cu).hidden @ m.output_weight.T
+        for pos in [1, 3, 4, 5, 7, 10, 11, 15, 19, 22, 23, 27, 31]:
+            mut = ids.clone()
+            mut[pos] = (mut[pos] + 19) % 250 + 1
+            mut_logits = m(mut, cu).hidden @ m.output_weight.T
+            diff_prefix = (mut_logits[:pos] - base_logits[:pos]).abs().max().item()
+            assert diff_prefix == 0.0, f"{variant}: causality leak at pos={pos}, max_diff={diff_prefix}"
+
+        # Document isolation + positive control: mutate token 0 of Doc 1 (global idx 3)
+        mut = ids.clone()
+        mut[3] = (mut[3] + 29) % 250 + 1
+        mut_logits = m(mut, cu).hidden @ m.output_weight.T
+        assert (mut_logits[:3] - base_logits[:3]).abs().max().item() == 0.0
+        assert (mut_logits[23:] - base_logits[23:]).abs().max().item() == 0.0
+        # Must reach downstream tokens in Doc 1 (e.g. p=12 -> global idx 15)
+        assert (mut_logits[15] - base_logits[15]).abs().max().item() > 1e-4
+
+    # Extra check for loop: T=8 extrapolation stays bit-exact causal too
+    if variant == "loop":
+        m.set_tc_loop_steps(8)
+        with torch.no_grad():
+            b8 = m(ids, cu).hidden @ m.output_weight.T
+            mut = ids.clone()
+            mut[11] = (mut[11] + 13) % 250 + 1
+            m8 = m(mut, cu).hidden @ m.output_weight.T
+            assert (m8[:11] - b8[:11]).abs().max().item() == 0.0
+            assert (m8[19] - b8[19]).abs().max().item() > 1e-4
+        m.set_tc_loop_steps(None)
+
+
+def test_phase1b_gradients_and_rate_loss():
+    """Verify non-zero finite gradients through tc_loop, h3_pyramid, tc_dyn_gate, and LatentWorldFMLoss."""
+    from tcelm.hooks.latent_fm import LatentWorldFMLoss
+    from tcelm.model.twoclock import DynamicChunkPlan, compute_dyn_rate_loss
+
+    cu = torch.tensor([0, 20, 40], dtype=torch.int32)
+    ids = torch.randint(1, 250, (40,), generator=torch.Generator().manual_seed(5), dtype=torch.long)
+    lab = ids.clone()
+    lab[:-1] = ids[1:]
+    lab[19] = -100
+    lab[39] = -100
+
+    # 1. Looped R: train cycling hits T=1, 2, 4 and produces non-zero grads on tc_loop params
+    m_loop = TCELM(_tiny_p1b_cfg("loop"), init_seed=12).train()
+    seen_steps = []
+    for _ in range(3):
+        out = m_loop(ids, cu, labels=lab)
+        seen_steps.append(int(out.tc_stats["loop_steps"]))
+        assert torch.isfinite(out.loss)
+        (out.loss / 3.0).backward()
+    assert seen_steps == [1, 2, 4]
+    assert m_loop.tc_loop.step_proj.weight.grad is not None and m_loop.tc_loop.step_proj.weight.grad.abs().max() > 0
+    assert m_loop.tc_loop.loop_logit.grad is not None and m_loop.tc_loop.loop_logit.grad.abs().max() > 0
+
+    # 2. Pyramidal [2, 4, 8]: chunk_latents at exit have stride 8 -> 2 + 2 = 4 chunks
+    m_pyr = TCELM(_tiny_p1b_cfg("pyramid"), init_seed=13).train()
+    out_p = m_pyr(ids, cu, labels=lab)
+    assert out_p.chunk_latents is not None and out_p.chunk_latents.shape == (4, 64)
+    out_p.loss.backward()
+    for li in (2, 3, 4):
+        assert m_pyr.layers[li].self_attn.q_proj.weight.grad.abs().max() > 0
+
+    # 3. Dynamic boundaries: non-zero grads into tc_dyn_gate from CE + rate loss, and rate-loss gradient sign check
+    m_dyn = TCELM(_tiny_p1b_cfg("dynamic"), init_seed=14).train()
+    out_d = m_dyn(ids, cu, labels=lab)
+    assert out_d.tc_aux_loss is not None and torch.isfinite(out_d.loss)
+    assert "dyn_mean_span" in out_d.tc_stats
+    out_d.loss.backward()
+    assert m_dyn.tc_dyn_gate.proj.weight.grad is not None and m_dyn.tc_dyn_gate.proj.weight.grad.abs().max() > 0
+    assert m_dyn.tc_dyn_gate.bias.grad is not None and torch.isfinite(m_dyn.tc_dyn_gate.bias.grad)
+
+    # Rate-loss sign test: when realized tick rate > 0.25, gradient wrt mean p_b must be positive (pushes p_b down)
+    p_hi = torch.full((40,), 0.6, requires_grad=True)
+    fake_hi = DynamicChunkPlan(20, 40, cu, [0, 20], 20, cu[:1], cu[:1], cu[:1], cu[:1], cu[:1].bool(), cu[:1], 2.0, 0.0)
+    compute_dyn_rate_loss(p_hi, fake_hi, 4.0).backward()
+    assert p_hi.grad.mean().item() > 0.0
+    p_lo = torch.full((40,), 0.1, requires_grad=True)
+    fake_lo = DynamicChunkPlan(4, 40, cu, [0, 4], 4, cu[:1], cu[:1], cu[:1], cu[:1], cu[:1].bool(), cu[:1], 10.0, 0.0)
+    compute_dyn_rate_loss(p_lo, fake_lo, 4.0).backward()
+    assert p_lo.grad.mean().item() < 0.0
+
+    # 4. LatentWorldFMLoss (Items 3 & 4): joint forward/backward + Heun ODE sampling + H=4 rollout
+    cfg_tc = _tiny_cfg(mode="h3_dual", n_layers=6, b_lo=2, b_hi=4, stride=4)
+    m_tc = TCELM(cfg_tc, init_seed=15).train()
+    fm = LatentWorldFMLoss(model_cfg=cfg_tc, hidden_dim=64, time_dim=16, backbone_grad_scale=0.25)
+    out_t = m_tc(ids, cu, labels=lab)
+    l_fm = fm(out_t, types.SimpleNamespace(cu_seqlens=cu), step=1)
+    assert torch.isfinite(l_fm) and l_fm.item() > 0.0
+    assert "fm_mse" in fm.log_items and "dyn_h1_cos" in fm.log_items
+    (out_t.loss + 0.05 * l_fm).backward()
+    assert fm.fm_out.weight.grad.abs().max() > 0
+    assert m_tc.layers[2].self_attn.q_proj.weight.grad.abs().max() > 0
+    z_m = F.rms_norm(out_t.chunk_latents[:2].detach(), (64,))
+    z_p = F.rms_norm(out_t.chunk_latents[2:4].detach(), (64,))
+    samp = fm.sample_next_chunk_fm(z_m, z_p, n_steps=5, n_samples=3, seed=0)
+    assert samp.shape == (2, 3, 64) and torch.isfinite(samp).all()
+    traj = fm.rollout_latent_world_model(z_m, z_p, horizon=4, use_fm=True, n_steps=4, seed=1)
+    assert traj.shape == (2, 4, 64) and torch.isfinite(traj).all()
+
+
+@pytest.mark.parametrize("variant", ["loop", "pyramid", "dynamic"])
+def test_phase1b_export_hf_and_reload(tmp_path, variant: str):
+    """M14 export/reload gate for all Phase 1B extensions (cos >= 0.99998) + FLOPs/KV accounting."""
+    mc = _tiny_p1b_cfg(variant)
+    m = TCELM(mc, init_seed=41).eval()
+    f = model_flops_per_token(m, 128)
+    kv = kv_state_bytes(mc, 128)
+    assert f["train_flops_per_token"] > 0 and kv["total_cache_mb"] > 0
+
+    run_dir = tmp_path / f"run_{variant}"
+    run_dir.mkdir(parents=True)
+    cfg_path = run_dir / "config.resolved.yaml"
+    save_config(Config(model=mc), cfg_path)
+
+    exp_dir = run_dir / "exports" / "final_bf16"
+    export_state_dict(mc, m.state_dict(), exp_dir, dtype=torch.bfloat16)
+    reloaded, _ = load_model(exp_dir, device="cpu", config=cfg_path)
+    reloaded = reloaded.float().eval()
+
+    ids = torch.randint(1, 250, (32,), generator=torch.Generator().manual_seed(17), dtype=torch.long)
+    cu = torch.tensor([0, 14, 32], dtype=torch.int32)
+    with torch.no_grad():
+        l_live = (m(ids, cu).hidden @ m.output_weight.T).reshape(-1)
+        l_load = (reloaded(ids, cu).hidden @ reloaded.output_weight.T).reshape(-1)
+    cos = F.cosine_similarity(l_live, l_load, dim=0).item()
+    assert cos >= 0.99998, f"{variant}: reload cosine {cos} < 0.99998"

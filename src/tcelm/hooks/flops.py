@@ -38,6 +38,21 @@ def stream_mean_ctx(source, seq_ids) -> float:
     return visits / max(queries, 1)
 
 
+def _tc_layer_stride(tc, li: int) -> float:
+    if tc.mode == "h3_pyramid":
+        return float(tc.pyramid_strides[li - tc.b_lo])
+    if tc.mode == "h3_dynamic":
+        return float(tc.dyn_target_stride)
+    return float(tc.stride)
+
+
+def _tc_mean_loops(tc) -> float:
+    if int(getattr(tc, "loop_max_steps", 1)) <= 1:
+        return 1.0
+    opts = list(getattr(tc, "loop_train_steps", [1]) or [1])
+    return sum(float(v) for v in opts) / max(1, len(opts))
+
+
 def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None = None) -> dict:
     """Training FLOPs/token = 3 x forward. Forward: 2 x (all matmul weights incl. the tied output
     head) + attention scores/values + DeltaNet chunked recurrence.
@@ -47,6 +62,8 @@ def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None
     cfg = model.cfg
     tc = getattr(cfg, "two_clock", None)
     tc_on = bool(tc and tc.enabled)
+    tc_dual_modes = ("h3_dual", "h3_pyramid", "h3_dynamic")
+    mean_loops = _tc_mean_loops(tc) if tc_on else 1.0
     matmul = 0.0
     for n, m in model.named_modules():
         if isinstance(m, nn.Linear):
@@ -56,15 +73,21 @@ def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None
             if tc_on:
                 if n.startswith("two_clock."):
                     w = w / tc.stride
+                elif n.startswith("tc_loop."):
+                    w = w * max(0.0, mean_loops - 1.0) / max(1.0, float(tc.stride))
                 elif n.startswith("layers."):
                     parts = n.split(".")
                     li = int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else -1
                     if tc.b_lo <= li <= tc.b_hi:
-                        if tc.mode == "h3_dual":
+                        s_l = _tc_layer_stride(tc, li)
+                        if tc.mode in tc_dual_modes:
                             if ".mlp." not in n:
-                                w = w / tc.stride
+                                w = w * mean_loops / s_l
+                            elif mean_loops > 1.0:
+                                # Extra T-1 thinking passes run MLP at chunk rate 1/s_l on top of final 1x token MLP
+                                w = w * (1.0 + (mean_loops - 1.0) / s_l)
                         else:  # h1_concat / h2_mean: entire R layer runs at 1/K rate
-                            w = w / tc.stride
+                            w = w / s_l
             matmul += w
     matmul += cfg.vocab_size * cfg.d_model  # output head (tied with the embedding)
     ctx = (seq_len + 1) / 2 if mean_ctx is None else mean_ctx
@@ -72,16 +95,16 @@ def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None
     if tc_on:
         r_set = set(range(tc.b_lo, tc.b_hi + 1))
         n_attn_tok = sum(1 for i, t in enumerate(types) if t == "full" and i not in r_set)
-        if tc.mode == "h3_dual":
-            n_attn_chunk = len(r_set)
+        if tc.mode in tc_dual_modes:
+            chunk_attn_factor = sum(mean_loops / (_tc_layer_stride(tc, i) ** 2) for i in r_set)
             n_dn_tok = sum(1 for i, t in enumerate(types) if t == "linear" and i not in r_set)
-            n_dn_chunk = 0
+            n_dn_chunk = 0.0
         else:  # h1_concat / h2_mean: R layers follow layer_types at 1/K chunk rate
-            n_attn_chunk = sum(1 for i, t in enumerate(types) if t == "full" and i in r_set)
+            chunk_attn_factor = sum(1.0 / (_tc_layer_stride(tc, i) ** 2) for i in r_set if types[i] == "full")
             n_dn_tok = sum(1 for i, t in enumerate(types) if t == "linear" and i not in r_set)
-            n_dn_chunk = sum(1 for i, t in enumerate(types) if t == "linear" and i in r_set)
-        attn_fwd = (n_attn_tok + n_attn_chunk / (tc.stride ** 2)) * 4 * cfg.n_heads * cfg.head_dim * ctx
-        n_dn_eff = n_dn_tok + n_dn_chunk / tc.stride
+            n_dn_chunk = sum(1.0 / _tc_layer_stride(tc, i) for i in r_set if types[i] == "linear")
+        attn_fwd = (n_attn_tok + chunk_attn_factor) * 4 * cfg.n_heads * cfg.head_dim * ctx
+        n_dn_eff = n_dn_tok + n_dn_chunk
     else:
         n_attn, n_dn_eff = types.count("full"), float(types.count("linear"))
         attn_fwd = n_attn * 4 * cfg.n_heads * cfg.head_dim * ctx
@@ -161,19 +184,23 @@ def kv_state_bytes(cfg, seq_len: int = 4096, dtype_bytes: int = 2) -> dict:
     tc_on = bool(tc and tc.enabled)
     r_set = set(range(tc.b_lo, tc.b_hi + 1)) if tc_on else set()
     n_attn_tok = sum(1 for i, t in enumerate(types) if t == "full" and i not in r_set)
-    if tc_on and tc.mode == "h3_dual":
+    tc_dual_modes = ("h3_dual", "h3_pyramid", "h3_dynamic")
+    if tc_on and tc.mode in tc_dual_modes:
         n_attn_chunk = len(r_set)
+        chunk_kv_equiv = sum(1.0 / _tc_layer_stride(tc, i) for i in r_set)
         n_dn = sum(1 for i, t in enumerate(types) if t == "linear" and i not in r_set)
     elif tc_on:
         n_attn_chunk = sum(1 for i, t in enumerate(types) if t == "full" and i in r_set)
+        chunk_kv_equiv = sum(1.0 / _tc_layer_stride(tc, i) for i in r_set if types[i] == "full")
         n_dn = sum(1 for t in types if t == "linear")
     else:
         n_attn_chunk = 0
+        chunk_kv_equiv = 0.0
         n_dn = types.count("linear")
 
     # Full-rate KV: 2 (K,V) * n_kv_heads * head_dim * dtype_bytes per token per layer
     kv_per_tok_layer = 2 * cfg.n_kv_heads * cfg.head_dim * dtype_bytes
-    eff_kv_layers = n_attn_tok + (n_attn_chunk / tc.stride if tc_on else 0.0)
+    eff_kv_layers = n_attn_tok + chunk_kv_equiv
     kv_bytes_per_tok = eff_kv_layers * kv_per_tok_layer
     kv_total_bytes = kv_bytes_per_tok * seq_len
     # GDN recurrent state (fp32): Hv * Dk * Dv * 4 + short conv buffer (conv_dim * (k-1) * dtype_bytes) per GDN layer

@@ -1,0 +1,27 @@
+# NAISS Hopper Phase 1B 110M x 2B micro-screen: TC-C1 (K=4 dual-stream R=L5..7 + calibrated SIGReg+Curv).
+# Calibrated lambda_ref=0.60, weight=0.15, target=0.05 (from Hopper Stage H0 dose audit JOBID 227206).
+include: [naiss_110m_2b_b1.yaml]
+run: {name: p1b_110m_tc_c1_s0, out_dir: runs}
+model:
+  two_clock:
+    enabled: true
+    mode: h3_dual
+    stride: 4
+    b_lo: 5
+    b_hi: 7
+    sink_tokens: 4
+    latent_tap: exit
+train:
+  e2_monitor_every: 50
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.15
+    warmup_steps: 100
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.25
+      controller:
+        lambda_ref: 0.60
+        target: 0.05

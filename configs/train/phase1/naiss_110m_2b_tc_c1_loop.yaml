@@ -1,0 +1,10 @@
+# NAISS Hopper Phase 1B 110M x 2B micro-screen: Item 2 — TC-C1-Loop (Looped Slow-Clock R).
+# Cycles T_think in {1, 2, 4} chunk-rate passes through R=L5..7 during training; default eval T=4
+# (supports post-training test-time scaling sweep across T_think in {1, 2, 4, 8}).
+include: [naiss_110m_2b_tc_c1.yaml]
+run: {name: p1b_110m_tc_c1_loop_s0, out_dir: runs}
+model:
+  two_clock:
+    loop_max_steps: 4
+    loop_train_steps: [1, 2, 4]
+    loop_eval_steps: 4

@@ -1,0 +1,29 @@
+# NAISS Hopper Phase 1B 110M x 2B micro-screen: Items 3 & 4 — TC-C1-FM (Next-Chunk World Model + Conditional Flow Matching).
+# Trains conditional flow-matching velocity head (Item 4) + h=1,2 deterministic latent world model (Item 3)
+# jointly on TC-C1's SIGReg+Curv chunk manifold. Keeps final milestone step 1907 so aux FM head is preserved for eval.
+include: [naiss_110m_2b_tc_c1.yaml]
+run: {name: p1b_110m_tc_c1_fm_s0, out_dir: runs}
+train:
+  ckpt_milestones: [1907]
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.15
+    warmup_steps: 100
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.25
+      controller:
+        lambda_ref: 0.60
+        target: 0.05
+  - name: latent_fm
+    module: tcelm.hooks.latent_fm:LatentWorldFMLoss
+    weight: 0.05
+    warmup_steps: 100
+    kwargs:
+      hidden_dim: 512
+      time_dim: 64
+      fm_weight: 1.0
+      dyn_weight: 0.5
+      backbone_grad_scale: 0.15
