@@ -1035,7 +1035,7 @@ class TCELM(nn.Module):
                         g_logits = self.predict_gap_logits(h[gm], labels[gm])
                         gap_ce = F.cross_entropy(g_logits.float(), tg[gm], reduction="sum") / n_valid
                     else:
-                        gap_ce = h.new_zeros((), dtype=torch.float32)
+                        gap_ce = sum(p.sum() for p in self.gap_head.parameters()) * 0.0
                     out.gap_ce = gap_ce
                     ce = ce + gap_ce
                     loss = loss + gap_ce

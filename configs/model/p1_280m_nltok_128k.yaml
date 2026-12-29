@@ -1,0 +1,7 @@
+# Track 3C Phase 2 Scale-Up: 280M-class (~229M non-emb + 131.1M tied 128k emb = ~360M total) SV+EN backbone.
+# Exact Phase 1 280M B1 3:1 GDN/FullAttn architecture (16L, d=1024, ffn=2816, H=8, KV=2, D=128) with V_total=128,000.
+include: [p1_280m_b1.yaml]
+model:
+  vocab_size: 128000
+  tie_embeddings: true
+  max_seq_len: 4096

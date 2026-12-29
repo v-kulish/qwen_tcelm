@@ -1,0 +1,14 @@
+# Track 3C 280M SV+EN Scale-Up Arm 3/3: NL2b crossing-capable discontinuous BPE + factored dual-head (p=0.15 dropout).
+# Winner of the 110M dropout sweep (beat B1-MW on Iso-FLOP BPB and won minimal pairs over both B0 and B1-MW).
+include: [nltok_280m_b0.yaml]
+run: {name: nltok_280m_nl2b_drop15, out_dir: runs}
+model:
+  nltok_gap:
+    enabled: true
+    max_gap: 4
+    hidden_dim: 384
+data:
+  train_dir: data/nltok_280m_128k/nl2b_drop15/train
+  val_dir: data/nltok_280m_128k/nl2b_drop15/val
+  manifest: data/nltok_280m_128k/nl2b_drop15/manifest.json
+  tokenizer: data/nltok_pilot_128k/tokenizers/nl2b

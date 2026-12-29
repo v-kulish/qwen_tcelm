@@ -1,0 +1,9 @@
+# Track 3C 280M SV+EN Scale-Up Arm 2/3: B1-MW contiguous cross-whitespace BPE (V=128,000).
+# Trains matched Iso-FLOP (~4.475B tok) + 20% Iso-Data decay branch (22.00 GB UTF-8 -> ~3.92B tok).
+include: [nltok_280m_b0.yaml]
+run: {name: nltok_280m_b1mw, out_dir: runs}
+data:
+  train_dir: data/nltok_280m_128k/b1mw/train
+  val_dir: data/nltok_280m_128k/b1mw/val
+  manifest: data/nltok_280m_128k/b1mw/manifest.json
+  tokenizer: data/nltok_pilot_128k/tokenizers/b1mw

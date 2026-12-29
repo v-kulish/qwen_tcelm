@@ -1,0 +1,38 @@
+# Track 3C 280M SV+EN Scale-Up Arm 1/3: B0 standard regex ByteLevel BPE (V=128,000).
+# Iso-Data = 22.00 GB exact raw UTF-8 (11 GB SV + 11 GB EN) -> ~4.475B tokens (~4,268 steps @ 2^20 tok/step).
+# Exact total_steps & decay_start are passed by sbatch_nltok_280m_arm.sh from data/nltok_280m_128k/summary.json.
+include: [../../model/p1_280m_nltok_128k.yaml]
+run: {name: nltok_280m_b0, out_dir: runs}
+data:
+  train_dir: data/nltok_280m_128k/b0/train
+  val_dir: data/nltok_280m_128k/b0/val
+  manifest: data/nltok_280m_128k/b0/manifest.json
+  tokenizer: data/nltok_pilot_128k/tokenizers/b0
+  seq_len: 4096
+  global_batch_seqs: 256
+  micro_batch_seqs: 8
+  val_sets: [val_sv, val_en]
+train:
+  total_steps: 4268
+  warmup_steps: 250             # ~5.9% gentle warmup (avoids early 128k-vocab bf16 grad spikes)
+  decay_start: 3414             # 80% WSD stable -> 20% 1-sqrt decay
+  decay_shape: 1-sqrt
+  peak_lr: 3.0e-3
+  beta1: 0.9
+  beta2: 0.95
+  eps: 1.0e-8
+  weight_decay: 0.1
+  grad_clip: 1.0
+  z_loss: 1.0e-4
+  ce_chunk_tokens: 4096
+  init_seed: 0
+  compile: true
+  ckpt_every: 500
+  ckpt_keep: 1
+  ckpt_milestones: []
+  export_every_tokens: 0.0
+  export_final: true
+  log_every: 1
+  diag_every: 200
+  val_every: 500
+  log_doc_masked_flops: true
