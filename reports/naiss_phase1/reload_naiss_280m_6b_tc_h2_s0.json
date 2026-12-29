@@ -1,0 +1,19 @@
+{
+  "mode": "reload",
+  "ckpt": "/proj/sellma/users/x_vadku/runs/naiss_280m_6b_tc_h2_s0/checkpoints/step_005722",
+  "export": "/proj/sellma/users/x_vadku/runs/naiss_280m_6b_tc_h2_s0/exports/final_5.99995B_decayed_step005722",
+  "device": "cuda",
+  "lz_pre": false,
+  "two_clock": "h2_mean",
+  "windows": 4,
+  "len": 512,
+  "logit_cos_mean": 0.9999964237213135,
+  "logit_cos_min": 0.9999903440475464,
+  "argmax_agree": 0.9921875,
+  "nll_ckpt_mean": 2.4261667728424072,
+  "nll_export_mean": 2.426440954208374,
+  "nll_mean_abs_diff": 0.0002741813659667969,
+  "nll_max_abs_diff": 0.09765100479125977,
+  "cos_tol": 0.99998,
+  "pass": true
+}

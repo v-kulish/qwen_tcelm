@@ -1,0 +1,74 @@
+{
+  "ckpt": "/proj/sellma/users/x_vadku/runs/naiss_280m_6b_tc_h3_s0/exports/final_5.99995B_decayed_step005722",
+  "protocol": "doc",
+  "sets": {
+    "val_fwe": {
+      "loss": 2.720669797770778,
+      "bpb": 0.8566637707908858,
+      "tokens": 24974647,
+      "bytes": 114429851
+    },
+    "val_web_raw": {
+      "loss": 2.920429277425481,
+      "bpb": 0.9090186817723243,
+      "tokens": 24968032,
+      "bytes": 115726478
+    },
+    "val_cosmo": {
+      "loss": 1.791507758752029,
+      "bpb": 0.4975741619133776,
+      "tokens": 24965974,
+      "bytes": 129683262
+    }
+  },
+  "peak_gpu_mem_gb": 4.45,
+  "provenance": {
+    "git": {
+      "commit": "b3d0c5a7dea33336137bc9b3e232eb2f0f5ecdc9",
+      "dirty": false
+    },
+    "container_digest": null,
+    "libraries": {
+      "python": "3.12.15",
+      "platform": "Linux-5.14.0-741.36.2.el9_9.x86_64-x86_64-with-glibc2.34",
+      "machine": "x86_64",
+      "torch": "2.13.0+cu129",
+      "triton": "3.7.1",
+      "fla": "0.6.2",
+      "transformers": "5.27.1",
+      "flash_attn": null,
+      "lm_eval": null,
+      "numpy": "2.6.0",
+      "tokenizers": "0.23.3",
+      "cuda": "12.9",
+      "cudnn": 92000,
+      "device_name": "NVIDIA H200",
+      "device_capability": [
+        9,
+        0
+      ],
+      "device_count": 1
+    },
+    "hostname": "node112",
+    "driver": "580.196.11",
+    "torch_build": {
+      "version": "2.13.0+cu129",
+      "git_version": "cf30153c4c131c8164ee7798e5022d810682e2cb",
+      "cuda": "12.9"
+    },
+    "argv": [
+      "/proj/sellma/users/x_vadku/pretrain1/src/tcelm/eval/run.py",
+      "docval",
+      "--exact-bytes",
+      "--ckpt",
+      "/proj/sellma/users/x_vadku/runs/naiss_280m_6b_tc_h3_s0/exports/final_5.99995B_decayed_step005722",
+      "--sets",
+      "val_fwe",
+      "val_web_raw",
+      "val_cosmo",
+      "--out",
+      "/proj/sellma/users/x_vadku/runs/reports_naiss_phase1/docval_naiss_280m_6b_tc_h3_s0.json"
+    ],
+    "finished_at": "2026-12-29T11:01:52"
+  }
+}
