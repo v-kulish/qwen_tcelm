@@ -1,5 +1,7 @@
 # NAISS Phase 1B (280M x 6B): TC-C1 (TC-H3 + gentle SIGReg + 2nd-order curvature under D-062 dose controller).
-# Update controller.lambda_ref if Spark cal_280m_tc_c1 indicates a tighter setting before NAISS launch.
+# Calibrated from Hopper Stage H0 p1_cal_280m_tc_c1 (JOBID 227206): at lambda=0.02, realized dose/lambda was
+# r = 0.10-0.16 (stable) rising to 0.42 (late decay), so lambda_ref=0.02 capped dose at 0.004 vs target D*=0.05.
+# Setting lambda_ref=0.60 (lam_0=0.15, bounds=[0.01875, 0.60]) brackets r in [0.083, 2.67] cleanly over full 6B.
 include: [naiss_280m_6b_tc_h3.yaml]
 run: {name: naiss_280m_6b_tc_c1_s0, out_dir: runs}
 train:
@@ -7,12 +9,12 @@ train:
 aux:
   - name: sigreg_curv
     module: tcelm.hooks.latent_reg:SIGRegCurvLoss
-    weight: 0.005
+    weight: 0.15
     warmup_steps: 286
     kwargs:
       n_slices: 64
       n_t: 17
       curv_ratio: 0.25
       controller:
-        lambda_ref: 0.02
+        lambda_ref: 0.60
         target: 0.05

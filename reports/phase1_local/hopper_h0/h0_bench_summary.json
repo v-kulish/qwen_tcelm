@@ -1,0 +1,93 @@
+[
+  {
+    "name": "bench_b0_mb16",
+    "med_tok_s": 252128.8,
+    "step_s": 4.159,
+    "max_mem_gb": 46.12,
+    "est_6b_gpu_h": 6.61
+  },
+  {
+    "name": "bench_b0_mb32",
+    "med_tok_s": 256811.2,
+    "step_s": 4.083,
+    "max_mem_gb": 85.34,
+    "est_6b_gpu_h": 6.49
+  },
+  {
+    "name": "bench_b1_mb16",
+    "med_tok_s": 214552.8,
+    "step_s": 4.887,
+    "max_mem_gb": 51.75,
+    "est_6b_gpu_h": 7.77
+  },
+  {
+    "name": "bench_b1_mb32",
+    "med_tok_s": 220099.1,
+    "step_s": 4.764,
+    "max_mem_gb": 96.3,
+    "est_6b_gpu_h": 7.57
+  },
+  {
+    "name": "bench_b1_mb8",
+    "med_tok_s": 206142.1,
+    "step_s": 5.087,
+    "max_mem_gb": 29.47,
+    "est_6b_gpu_h": 8.08
+  },
+  {
+    "name": "bench_b2_mb16",
+    "med_tok_s": 204585.7,
+    "step_s": 5.125,
+    "max_mem_gb": 53.62,
+    "est_6b_gpu_h": 8.15
+  },
+  {
+    "name": "bench_b2_mb32",
+    "med_tok_s": 209745.8,
+    "step_s": 4.999,
+    "max_mem_gb": 99.96,
+    "est_6b_gpu_h": 7.95
+  },
+  {
+    "name": "bench_lz_pre_mb16",
+    "med_tok_s": 129131.6,
+    "step_s": 8.12,
+    "max_mem_gb": 53.83,
+    "est_6b_gpu_h": 12.91
+  },
+  {
+    "name": "bench_lz_pre_mb32",
+    "med_tok_s": 129948.2,
+    "step_s": 8.069,
+    "max_mem_gb": 97.8,
+    "est_6b_gpu_h": 12.83
+  },
+  {
+    "name": "bench_tc_h1_mb16",
+    "med_tok_s": 231426.5,
+    "step_s": 4.531,
+    "max_mem_gb": 43.72,
+    "est_6b_gpu_h": 7.2
+  },
+  {
+    "name": "bench_tc_h1_mb32",
+    "med_tok_s": 235872.8,
+    "step_s": 4.446,
+    "max_mem_gb": 80.18,
+    "est_6b_gpu_h": 7.07
+  },
+  {
+    "name": "bench_tc_h3_mb16",
+    "med_tok_s": 182739.5,
+    "step_s": 5.738,
+    "max_mem_gb": 49.53,
+    "est_6b_gpu_h": 9.12
+  },
+  {
+    "name": "bench_tc_h3_mb32",
+    "med_tok_s": 187173.5,
+    "step_s": 5.602,
+    "max_mem_gb": 91.87,
+    "est_6b_gpu_h": 8.9
+  }
+]
