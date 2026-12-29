@@ -1,0 +1,12 @@
+# Track 3C NL2b Dropout Sweep Arm 3/3 (Iso-Data, 1.60 GB): derivation_dropout = 0.15 on 80% WSD trunk (steps 0..865)
+# -> exact doc-boundary switch to canonical dropout = 0.0 during 20% WSD 1-sqrt decay (steps 866..1083).
+include: [nltok_110m_nl2b.yaml]
+run: {name: nltok_110m_nl2b_drop15_cool0_isodata, out_dir: runs}
+data:
+  train_dir: data/nltok_pilot_128k/nl2b_drop15_cool0_iso/train
+  val_dir: data/nltok_pilot_128k/nl2b_drop15_cool0_iso/val
+  manifest: data/nltok_pilot_128k/nl2b_drop15_cool0_iso/manifest.json
+train:
+  total_steps: 1083
+  decay_start: 866
+  ckpt_milestones: []
