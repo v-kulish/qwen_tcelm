@@ -1,0 +1,114 @@
+{
+  "ckpt": "/proj/sellma/users/x_vadku/runs/p1b_110m_tc_c1_fm_v2_s0/exports/final_1.99963B_decayed_step001907",
+  "protocol": "copy_lookup_v1",
+  "accounting": {
+    "total_params": 127769812,
+    "backbone_params": 127769812,
+    "embedding_params": 37748736,
+    "aux_params": 0,
+    "train_flops_per_token_backbone": 790761312.0,
+    "train_flops_per_token_aux": 0.0,
+    "flops_per_token_teacher": 0.0,
+    "train_flops_per_token_total": 790761312.0,
+    "detail": {
+      "matmul_params": 121469952.0,
+      "fwd_flops_per_token": 263587104.0,
+      "train_flops_per_token": 790761312.0,
+      "attn_mean_ctx": 2048.5,
+      "attention_share": 0.05222531675904751,
+      "deltanet_share": 0.0261062847748424
+    }
+  },
+  "kv_cache_4k": {
+    "seq_len": 4096,
+    "n_attn_tok_layers": 2,
+    "n_attn_chunk_layers": 3,
+    "n_gdn_layers": 7,
+    "eff_kv_layers": 2.75,
+    "kv_bytes_per_token": 2816.0,
+    "kv_total_mb": 11.0,
+    "gdn_state_mb": 2.71728515625,
+    "total_cache_mb": 13.71728515625,
+    "total_cache_bytes_per_token_at_L": 3511.625
+  },
+  "sets": {
+    "val_fwe": {
+      "all": {
+        "loss": 3.023453581501055,
+        "bpb": 0.9520020209957588,
+        "tokens": 24974647,
+        "bytes": 114429851
+      },
+      "copy_long": {
+        "loss": 0.6050379776786564,
+        "bpb": 0.2545390506387751,
+        "tokens": 693014,
+        "bytes": 2376538
+      },
+      "copy_short": {
+        "loss": 0.3878964756066764,
+        "bpb": 0.18177604909263095,
+        "tokens": 685583,
+        "bytes": 2110638
+      },
+      "noncopy": {
+        "loss": 3.1710583296939836,
+        "bpb": 0.981864996928734,
+        "tokens": 23596050,
+        "bytes": 109942675
+      },
+      "copy_long_frac": 0.027748700512163396,
+      "copy_short_frac": 0.02745115876913095
+    },
+    "val_web_raw": {
+      "all": {
+        "loss": 3.218150406398933,
+        "bpb": 1.0016879582677969,
+        "tokens": 24968032,
+        "bytes": 115726478
+      },
+      "copy_long": {
+        "loss": 0.6383311275100803,
+        "bpb": 0.2514695427534826,
+        "tokens": 581910,
+        "bytes": 2131037
+      },
+      "copy_short": {
+        "loss": 0.4007371844773612,
+        "bpb": 0.17601807402602324,
+        "tokens": 533294,
+        "bytes": 1751635
+      },
+      "noncopy": {
+        "loss": 3.3440781246279685,
+        "bpb": 1.0289135649252295,
+        "tokens": 23852828,
+        "bytes": 111843806
+      },
+      "copy_long_frac": 0.023306202106757955,
+      "copy_short_frac": 0.0213590722728968
+    }
+  },
+  "kv_lookup": {
+    "ctx_1024": {
+      "n_prompts": 64,
+      "mean_ctx_tokens": 1287.1,
+      "target_val_nll": 0.7048132369693901,
+      "greedy_exact_match": 0.40625,
+      "greedy_token_acc": 0.578125
+    },
+    "ctx_3800": {
+      "n_prompts": 64,
+      "mean_ctx_tokens": 3796.7,
+      "target_val_nll": 1.3774761063978076,
+      "greedy_exact_match": 0.046875,
+      "greedy_token_acc": 0.3013392857142857
+    }
+  },
+  "latency_4k": {
+    "seq_len": 4096,
+    "prefill_ms": 21.08,
+    "prefill_tok_per_s": 194264.3
+  },
+  "seconds": 164.3
+}

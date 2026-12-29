@@ -1,0 +1,74 @@
+{
+  "ckpt": "/proj/sellma/users/x_vadku/runs/p1b_110m_tc_dyn_v2_s0/exports/final_1.99963B_decayed_step001907",
+  "protocol": "doc",
+  "sets": {
+    "val_fwe": {
+      "loss": 3.0277873790407597,
+      "bpb": 0.9533666141357457,
+      "tokens": 24974647,
+      "bytes": 114429851
+    },
+    "val_web_raw": {
+      "loss": 3.2239724317279337,
+      "bpb": 1.003500133563642,
+      "tokens": 24968032,
+      "bytes": 115726478
+    },
+    "val_cosmo": {
+      "loss": 2.185496100431265,
+      "bpb": 0.6070006592070586,
+      "tokens": 24965974,
+      "bytes": 129683262
+    }
+  },
+  "peak_gpu_mem_gb": 3.87,
+  "provenance": {
+    "git": {
+      "commit": "ed17034e2d29ce9284d74fb7324fd3d1f8882e57",
+      "dirty": false
+    },
+    "container_digest": null,
+    "libraries": {
+      "python": "3.12.15",
+      "platform": "Linux-5.14.0-741.36.2.el9_9.x86_64-x86_64-with-glibc2.34",
+      "machine": "x86_64",
+      "torch": "2.13.0+cu129",
+      "triton": "3.7.1",
+      "fla": "0.6.2",
+      "transformers": "5.27.1",
+      "flash_attn": null,
+      "lm_eval": null,
+      "numpy": "2.6.0",
+      "tokenizers": "0.23.3",
+      "cuda": "12.9",
+      "cudnn": 92000,
+      "device_name": "NVIDIA H200",
+      "device_capability": [
+        9,
+        0
+      ],
+      "device_count": 1
+    },
+    "hostname": "node112",
+    "driver": "580.196.11",
+    "torch_build": {
+      "version": "2.13.0+cu129",
+      "git_version": "cf30153c4c131c8164ee7798e5022d810682e2cb",
+      "cuda": "12.9"
+    },
+    "argv": [
+      "/proj/sellma/users/x_vadku/pretrain1/src/tcelm/eval/run.py",
+      "docval",
+      "--exact-bytes",
+      "--ckpt",
+      "/proj/sellma/users/x_vadku/runs/p1b_110m_tc_dyn_v2_s0/exports/final_1.99963B_decayed_step001907",
+      "--sets",
+      "val_fwe",
+      "val_web_raw",
+      "val_cosmo",
+      "--out",
+      "/proj/sellma/users/x_vadku/runs/reports_naiss_phase1b_110m/docval_p1b_110m_tc_dyn_v2_s0.json"
+    ],
+    "finished_at": "2026-12-29T15:20:20"
+  }
+}

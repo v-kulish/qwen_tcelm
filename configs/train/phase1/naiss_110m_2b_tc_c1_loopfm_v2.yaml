@@ -1,0 +1,11 @@
+# NAISS Hopper Phase 1B v2 Combo (110M x 2B):
+# Combines the #1 BPB arm (TC-C1-Loop-v2: latent recurrence T in {1,2,4}) with the
+# #1 KV-lookup & zero-inference-cost world-model arm (TC-C1-FM-v2: Next-Chunk World Model
+# + Conditional OT Flow Matching) on the anti-collapse SIGReg v2 full-rank manifold.
+include: [naiss_110m_2b_tc_c1_fm_v2.yaml]
+run: {name: p1b_110m_tc_c1_loopfm_v2_s0, out_dir: runs}
+model:
+  two_clock:
+    loop_max_steps: 4
+    loop_train_steps: [1, 2, 4]
+    loop_eval_steps: 4

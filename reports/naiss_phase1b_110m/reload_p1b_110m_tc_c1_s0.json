@@ -1,0 +1,19 @@
+{
+  "mode": "reload",
+  "ckpt": "/proj/sellma/users/x_vadku/runs/p1b_110m_tc_c1_s0/checkpoints/step_001907",
+  "export": "/proj/sellma/users/x_vadku/runs/p1b_110m_tc_c1_s0/exports/final_1.99963B_decayed_step001907",
+  "device": "cuda",
+  "lz_pre": false,
+  "two_clock": "h3_dual",
+  "windows": 4,
+  "len": 512,
+  "logit_cos_mean": 0.9999964237213135,
+  "logit_cos_min": 0.9999881982803345,
+  "argmax_agree": 0.98046875,
+  "nll_ckpt_mean": 2.6814446449279785,
+  "nll_export_mean": 2.6811389923095703,
+  "nll_mean_abs_diff": 0.0003056526184082031,
+  "nll_max_abs_diff": 0.10124492645263672,
+  "cos_tol": 0.99998,
+  "pass": true
+}
