@@ -31,18 +31,29 @@ r1_reader/
 *.onnx
 *.parquet
 *.arrow
+*.pkl
+*.pickle
+*.h5
+*.hdf5
 *.tar
 *.tar.gz
 *.tgz
 *.zst
 
-# machine-local files: local paths, operational queues, credentials
+# machine-local files: local paths, operational queues, credentials, agent runtime, cluster logs
 configs/queues/spark.queue
 .env
 *.env
 *.pem
 *.key
 known_hosts
+.claude/
+slurm-*.out
+slurm_*.out
+slurm_*.err
+.DS_Store
+*.swp
+*~
 
 # third-party write-ups kept locally
 gemini_report.md
