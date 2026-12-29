@@ -138,6 +138,18 @@ class LZPreConfig:
 
 
 @dataclass
+class NLTokGapConfig:
+    """Phase 1 Track 3C (NL-Tok NL2b): factored dual-head (token_id, gap_k) for crossing-capable
+    non-linear tokenization. Computes exact causal joint NLL:
+      p(tok_{t+1}, gap_{t+1} | h_t) = p(tok_{t+1} | h_t) * p(gap_{t+1} | h_t, emb(tok_{t+1})),
+    adding gap NLL only where target token is arity-1 (target_gap >= 0), and feeds gap_emb(input_gap)
+    into the input residual stream. Disabled for all other models (no modules built)."""
+    enabled: bool = False
+    max_gap: int = 4
+    hidden_dim: int = 384
+
+
+@dataclass
 class SoftStagingConfig:
     """Track 1 S2 (Adaptive Compression Blueprint §3.1): freeze or damp bottom layers `0..freeze_layers-1`
     starting at `start_step` (1-based update index; 0 = active from start / resume).
@@ -209,6 +221,8 @@ class ModelConfig:
     two_clock: TwoClockConfig = field(default_factory=TwoClockConfig)
     # Phase 1 Track 3B: LZ-Pre strictly causal local macro compression + HashMeanEPHN (off for baseline)
     lz_pre: LZPreConfig = field(default_factory=LZPreConfig)
+    # Phase 1 Track 3C: NL2b factored dual-head (tok_id, gap_k) (off for baseline)
+    nltok_gap: NLTokGapConfig = field(default_factory=NLTokGapConfig)
 
     def layer_types(self) -> list[str]:
         p = self.layer_pattern

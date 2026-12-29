@@ -383,6 +383,7 @@ class ModelOutput:
     chunk_latents: torch.Tensor | None = None          # Track 2 TC-C1: live chunk states [M, d]
     chunk_cu_seqlens: torch.Tensor | None = None       # Track 2 TC-C1: int32 [S+1] chunk doc boundaries
     lz_stats: dict = field(default_factory=dict)       # Track 3B LZ-Pre compression diagnostics
+    gap_ce: torch.Tensor | None = None                 # Track 3C NL2b factored gap NLL per token step
 
 
 class MTPHead(nn.Module):
@@ -568,6 +569,25 @@ class TCELM(nn.Module):
             self.lz_pre = LZPreModule(cfg)
             if init_seed is not None:
                 self.lz_pre.init(torch.Generator().manual_seed(init_seed + 6_000_003), cfg.init_std)
+        self.gap_emb = self.gap_head = None
+        if cfg.nltok_gap.enabled:  # Track 3C NL2b: factored dual-head (token_id, gap_k)
+            ng = cfg.nltok_gap
+            self.gap_emb = nn.Embedding(ng.max_gap + 2, cfg.d_model)
+            nn.init.zeros_(self.gap_emb.weight)
+            self.gap_head = nn.Sequential(
+                nn.Linear(2 * cfg.d_model, ng.hidden_dim, bias=True),
+                nn.SiLU(),
+                nn.Linear(ng.hidden_dim, ng.max_gap + 1, bias=True),
+            )
+            if init_seed is not None:
+                g_gen = torch.Generator().manual_seed(init_seed + 7_000_003)
+                with torch.no_grad():
+                    self.gap_head[0].weight.copy_(
+                        torch.randn(self.gap_head[0].weight.shape, generator=g_gen) * cfg.init_std
+                    )
+                    self.gap_head[0].bias.zero_()
+                    self.gap_head[2].weight.zero_()
+                    self.gap_head[2].bias.zero_()
         self._lz_p_local = 1.0
         self._lz_step = 0
         self._frozen_bottom_layers = 0  # set by trainer when Track 1 S2 hard-freezes bottom layers
@@ -725,7 +745,7 @@ class TCELM(nn.Module):
     # ---------------------------------------------------------------------------------- forward
     def forward(self, input_ids, cu_seqlens, labels=None, position_ids=None, max_seqlen=None,
                 return_hidden_layers=None, z_coef: float = 0.0, ce_chunk: int = 8192, collect_diag: bool = False,
-                mtp_labels=None, meta_ids=None):
+                mtp_labels=None, meta_ids=None, input_gaps=None, target_gaps=None):
         """input_ids [N] (or [1, N]); labels [N] with IGNORE=-100 where no target.
 
         return_hidden_layers: iterable of ints in [0, n_layers]; 0 = embedding output,
@@ -761,6 +781,8 @@ class TCELM(nn.Module):
             if freeze_n > 0:
                 with torch.no_grad():
                     x = self.embed_tokens(input_ids)
+                    if input_gaps is not None and self.gap_emb is not None:
+                        x = x + self.gap_emb((input_gaps.reshape(-1) + 1).clamp(min=0, max=self.cfg.nltok_gap.max_gap + 1))
                     if meta_ids is not None and self.genre_emb is not None:
                         meta_ids = meta_ids.reshape(-1, 2)
                         x = x + self.genre_emb(meta_ids[:, 0]) + self.era_emb(meta_ids[:, 1])
@@ -768,6 +790,8 @@ class TCELM(nn.Module):
                         x = x.to(torch.get_autocast_dtype("cuda"))
             else:
                 x = self.embed_tokens(input_ids)
+                if input_gaps is not None and self.gap_emb is not None:
+                    x = x + self.gap_emb((input_gaps.reshape(-1) + 1).clamp(min=0, max=self.cfg.nltok_gap.max_gap + 1))
                 if meta_ids is not None and self.genre_emb is not None:
                     meta_ids = meta_ids.reshape(-1, 2)
                     x = x + self.genre_emb(meta_ids[:, 0]) + self.era_emb(meta_ids[:, 1])
@@ -873,6 +897,18 @@ class TCELM(nn.Module):
             else:
                 loss, ce, z = chunked_linear_ce(h, self.output_weight, labels, z_coef=z_coef, chunk=ce_chunk,
                                                 bias=self.logit_bias(), w_lp=self._out_w_lp)
+                if self.gap_head is not None and target_gaps is not None:
+                    tg = target_gaps.reshape(-1)
+                    gm = (labels != IGNORE) & (tg >= 0)
+                    if gm.any():
+                        n_valid = (labels != IGNORE).sum().clamp(min=1)
+                        g_logits = self.predict_gap_logits(h[gm], labels[gm])
+                        gap_ce = F.cross_entropy(g_logits.float(), tg[gm], reduction="sum") / n_valid
+                    else:
+                        gap_ce = h.new_zeros((), dtype=torch.float32)
+                    out.gap_ce = gap_ce
+                    ce = ce + gap_ce
+                    loss = loss + gap_ce
                 out.loss, out.ce, out.z = loss, ce, z
                 if self.mtp is not None and mtp_labels is not None:
                     next_emb = self.embed_tokens(labels.clamp(min=0)).to(h_last.dtype)
@@ -884,12 +920,32 @@ class TCELM(nn.Module):
                     out.loss = out.loss + self.cfg.mtp.loss_weight * mloss
         return out
 
+    def predict_gap_logits(self, h: torch.Tensor, tok_ids: torch.Tensor) -> torch.Tensor:
+        """Factored NL2b gap distribution p(gap_{t+1} | h_t, emb(tok_{t+1})) [M, max_gap + 1]."""
+        assert self.gap_head is not None
+        e_tok = self.embed_tokens(tok_ids).to(h.dtype)
+        inp = torch.cat([h, e_tok], dim=-1)
+        if not torch.is_autocast_enabled("cuda"):
+            inp = inp.to(self.gap_head[0].weight.dtype)
+        return self.gap_head(inp)
+
     @torch.no_grad()
-    def token_nll(self, input_ids, cu_seqlens, labels, want_conf=False, ce_chunk=8192):
+    def token_nll(self, input_ids, cu_seqlens, labels, want_conf=False, ce_chunk=8192,
+                  input_gaps=None, target_gaps=None):
         if self.lz_pre is None:
-            out = self.forward(input_ids, cu_seqlens)
-            return token_logprobs(out.hidden, self.output_weight, labels, chunk=ce_chunk, bias=self.logit_bias(),
-                                  want_conf=want_conf)
+            out = self.forward(input_ids, cu_seqlens, input_gaps=input_gaps)
+            nll, conf, corr = token_logprobs(out.hidden, self.output_weight, labels, chunk=ce_chunk,
+                                             bias=self.logit_bias(), want_conf=want_conf)
+            if self.gap_head is not None and target_gaps is not None:
+                lab = labels.reshape(-1)
+                tg = target_gaps.reshape(-1)
+                gm = (lab != IGNORE) & (tg >= 0)
+                if gm.any():
+                    g_logits = self.predict_gap_logits(out.hidden[gm], lab[gm]).float()
+                    g_nll = F.cross_entropy(g_logits, tg[gm], reduction="none")
+                    nll = nll.clone()
+                    nll[gm] = nll[gm] + g_nll
+            return nll, conf, corr
         # LZ-Pre exact per-macro NLL over V_base U D_{a_{j+1}}, mapped losslessly onto base target slots
         if input_ids.dim() == 2:
             input_ids = input_ids.reshape(-1)

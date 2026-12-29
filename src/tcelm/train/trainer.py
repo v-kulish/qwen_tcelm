@@ -192,7 +192,8 @@ def evaluate(model, cfg: Config, device, sets: list[str], max_tokens: int = 0, m
                 mb = mb.to(device)
                 with torch.autocast("cuda", dtype=torch.bfloat16):
                     o = raw(mb.input_ids, mb.cu_seqlens, labels=mb.labels, max_seqlen=mb.max_seqlen,
-                            ce_chunk=cfg.train.ce_chunk_tokens, meta_ids=mb.meta_ids if use_meta else None)
+                            ce_chunk=cfg.train.ce_chunk_tokens, meta_ids=mb.meta_ids if use_meta else None,
+                            input_gaps=mb.input_gaps, target_gaps=mb.target_gaps)
                 nll_sum += o.ce.item() * mb.n_tokens
                 n_tok += mb.n_tokens
             nbytes = vs.doc_nbytes.sum() if not max_tokens else vs.doc_nbytes.sum() * n_tok / (vs.n_tokens - 1)
@@ -514,7 +515,8 @@ def train(cfg: Config) -> dict:
                                         collect_diag=diag_p and i == 0,
                                         return_hidden_layers=aux.hidden_layers or None,
                                         mtp_labels=mtp_labels_from(mb.labels, mb.cu_seqlens) if model.mtp else None,
-                                        meta_ids=meta_ids_for(mb, cfg, update))
+                                        meta_ids=meta_ids_for(mb, cfg, update),
+                                        input_gaps=mb.input_gaps, target_gaps=mb.target_gaps)
                     ce_p += out.ce.detach() / len(mbs)
                     z_p += out.z.detach() / len(mbs)
                     del out
@@ -561,6 +563,8 @@ def train(cfg: Config) -> dict:
         ce_acc = torch.zeros((), device=device)
         z_acc = torch.zeros((), device=device)
         mtp_acc = torch.zeros((), device=device)
+        gap_acc = torch.zeros((), device=device)
+        has_gap_ce = False
         aux_acc: dict = {}
         aux_items: dict = {}
         lz_acc: dict = {}
@@ -590,7 +594,8 @@ def train(cfg: Config) -> dict:
                                     collect_diag=diag_step and i == 0,
                                     return_hidden_layers=aux.hidden_layers or None,
                                     mtp_labels=mtp_labels_from(mb.labels, mb.cu_seqlens) if model.mtp else None,
-                                    meta_ids=meta_ids_for(mb, cfg, update))
+                                    meta_ids=meta_ids_for(mb, cfg, update),
+                                    input_gaps=mb.input_gaps, target_gaps=mb.target_gaps)
                     loss = out.loss
                     if len(aux):
                         aux_total, parts = aux.compute(out, mb, update)
@@ -626,6 +631,9 @@ def train(cfg: Config) -> dict:
             z_acc += out.z.detach() / len(mbs)
             if out.mtp_ce is not None:
                 mtp_acc += out.mtp_ce.detach() / len(mbs)
+            if out.gap_ce is not None:
+                gap_acc += out.gap_ce.detach() / len(mbs)
+                has_gap_ce = True
             if out.lz_stats:
                 for _lk, _lv in out.lz_stats.items():
                     lz_acc[_lk] = lz_acc.get(_lk, 0.0) + float(_lv) / len(mbs)
@@ -655,7 +663,7 @@ def train(cfg: Config) -> dict:
             result["preempted"] = True
             break
         if world > 1:
-            for t in (ce_acc, z_acc, mtp_acc):
+            for t in (ce_acc, z_acc, mtp_acc, gap_acc):
                 dist.all_reduce(t, op=dist.ReduceOp.AVG)
         if dose_step:
             # global-batch mean gradients: |grad aux|, |grad CE|, their ratio and cosine per group (planning-agent
@@ -707,6 +715,8 @@ def train(cfg: Config) -> dict:
                "mem_reserved_gb": torch.cuda.memory_reserved() / 2**30, "time": time.time()}
         if gn_aux is not None:
             rec["grad_norm_aux"] = gn_aux.item()
+        if has_gap_ce:
+            rec["gap_ce"] = gap_acc.item()
         if flops_dm is not None:
             rec["mfu_doc_masked"] = flops_dm * tps / step_time / peak
         if model.mtp is not None:

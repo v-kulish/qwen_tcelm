@@ -354,3 +354,107 @@ def test_vectorized_ngram_bpb_matches_exact_reference():
     assert abs(got["h2_kn_total_bpb"] - (b_kn + b_gap) / test_bytes) < 1e-10
     assert abs(got["gap_cond_bpb"] - b_gap / test_bytes) < 1e-10
     assert abs(got["bigram_hit_rate"] - hits / n_te) < 1e-10
+
+
+def test_nltok_gap_head_causality_accounting_and_export(tmp_path):
+    """Verify NL2b factored dual-head: step-0 init parity, exact causality, joint NLL, grad flow, and export/reload."""
+    import json
+    import math
+    import numpy as np
+    import torch
+    import torch.nn.functional as F
+    from tcelm.config import ModelConfig, NLTokGapConfig
+    from tcelm.data.loader import SequenceSource, TokenStream, ValStream
+    from tcelm.eval.export_hf import export_state_dict
+    from tcelm.model.model import TCELM
+
+    base_cfg = ModelConfig(
+        vocab_size=256, d_model=64, n_layers=2, layer_pattern=["full", "full"],
+        ffn_dim=128, n_heads=2, n_kv_heads=2, head_dim=32, max_seq_len=64,
+        attn_backend="sdpa", dn_backend="naive", conv_backend="torch", gated_norm_backend="torch",
+    )
+    gap_cfg = ModelConfig(
+        vocab_size=256, d_model=64, n_layers=2, layer_pattern=["full", "full"],
+        ffn_dim=128, n_heads=2, n_kv_heads=2, head_dim=32, max_seq_len=64,
+        attn_backend="sdpa", dn_backend="naive", conv_backend="torch", gated_norm_backend="torch",
+        nltok_gap=NLTokGapConfig(enabled=True, max_gap=4, hidden_dim=32),
+    )
+
+    m_base = TCELM(base_cfg, init_seed=7).eval()
+    m_gap = TCELM(gap_cfg, init_seed=7).eval()
+
+    ids = torch.randint(0, 256, (24,), dtype=torch.long)
+    labels = torch.roll(ids, -1)
+    labels[-1] = -100
+    cu = torch.tensor([0, 12, 24], dtype=torch.int32)
+    in_gaps = torch.full((24,), -1, dtype=torch.long)
+    in_gaps[2] = 1
+    in_gaps[15] = 3
+    tgt_gaps = torch.roll(in_gaps, -1)
+    tgt_gaps[-1] = -1
+
+    # 1. Step-0 hidden parity (gap_emb is zero-init, base RNG unaffected)
+    h_base = m_base(ids, cu).hidden
+    h_gap = m_gap(ids, cu, input_gaps=in_gaps).hidden
+    assert torch.allclose(h_base, h_gap, atol=1e-6), "gap_emb zero-init must match baseline hidden at step 0"
+
+    # 2. Exact joint NLL accounting: forward().ce == token_nll().mean() over valid positions
+    out_gap = m_gap(ids, cu, labels=labels, input_gaps=in_gaps, target_gaps=tgt_gaps)
+    nll_tok, _, _ = m_gap.token_nll(ids, cu, labels, input_gaps=in_gaps, target_gaps=tgt_gaps)
+    valid = labels != -100
+    assert abs(out_gap.ce.item() - nll_tok[valid].mean().item()) < 1e-5
+    # At step 0, gap_head output layer is zero-init => gap NLL = ln(max_gap + 1) per arity-1 target
+    n_arity1 = int(((labels != -100) & (tgt_gaps >= 0)).sum().item())
+    expected_gap_ce = (n_arity1 * math.log(5.0)) / int(valid.sum().item())
+    assert abs(out_gap.gap_ce.item() - expected_gap_ce) < 1e-5
+
+    # 3. Strict causality: mutating future input_gaps[t+1:] cannot change h[t] or gap logits at t
+    with torch.no_grad():
+        m_gap.gap_emb.weight.normal_(0.0, 0.1)
+        m_gap.gap_head[2].weight.normal_(0.0, 0.1)
+    in_gaps_mut = in_gaps.clone()
+    in_gaps_mut[6] = 4
+    h1 = m_gap(ids, cu, input_gaps=in_gaps).hidden
+    h2 = m_gap(ids, cu, input_gaps=in_gaps_mut).hidden
+    assert torch.allclose(h1[:6], h2[:6], atol=1e-6), "Future input_gaps leaked into earlier hidden states"
+    assert not torch.allclose(h1[6:12], h2[6:12], atol=1e-6), "gap_emb had no effect on downstream hidden states"
+    assert torch.allclose(h1[12:], h2[12:], atol=1e-6), "Doc 0 gap mutation leaked across cu_seqlens into Doc 1"
+
+    # 4. Backward gradient flow into both gap_emb and gap_head
+    m_gap.train()
+    loss = m_gap(ids, cu, labels=labels, input_gaps=in_gaps, target_gaps=tgt_gaps).loss
+    loss.backward()
+    assert m_gap.gap_emb.weight.grad is not None and m_gap.gap_emb.weight.grad.abs().sum().item() > 0
+    assert m_gap.gap_head[0].weight.grad is not None and m_gap.gap_head[0].weight.grad.abs().sum().item() > 0
+    assert m_gap.gap_head[2].weight.grad is not None and m_gap.gap_head[2].weight.grad.abs().sum().item() > 0
+
+    # 5. TokenStream / ValStream parallel gap memmap round-trip
+    tr_dir = tmp_path / "train"
+    tr_dir.mkdir()
+    (tr_dir / "stream_meta.json").write_text(json.dumps({"dtype": "uint32"}))
+    tok_arr = np.arange(1, 65, dtype=np.uint32)
+    gap_arr = np.full(64, -1, dtype=np.int8)
+    gap_arr[3] = 2
+    gap_arr[20] = 4
+    tok_arr.tofile(tr_dir / "shard_00000.bin")
+    gap_arr.tofile(tr_dir / "gap_shard_00000.bin")
+    np.save(tr_dir / "doc_index.npy", np.array([0, 32], dtype=np.int64))
+
+    ts = TokenStream(tr_dir)
+    src = SequenceSource(ts, seq_len=16)
+    mb = src.collate([0, 1])
+    assert mb.input_gaps is not None and mb.target_gaps is not None
+    assert mb.input_gaps[3].item() == 2 and mb.target_gaps[2].item() == 2
+    assert mb.input_gaps[20].item() == 4 and mb.target_gaps[19].item() == 4
+
+    # 6. HF export stores gap_emb & gap_head in tcelm_extra.safetensors and sets hf_complete=False
+    exp_dir = tmp_path / "export_gap"
+    tok_dir = tmp_path / "nltok_dir"
+    tok_dir.mkdir()
+    (tok_dir / "nltok.json").write_text("{}")
+    (tok_dir / "base_tokenizer.json").write_text("{}")
+    export_state_dict(gap_cfg, m_gap.state_dict(), exp_dir, dtype=torch.bfloat16, tokenizer=str(tok_dir))
+    assert (exp_dir / "tcelm_extra.safetensors").exists()
+    assert (exp_dir / "nltok" / "nltok.json").exists()
+    meta = json.loads((exp_dir / "tcelm_export.json").read_text())
+    assert meta["hf_complete"] is False

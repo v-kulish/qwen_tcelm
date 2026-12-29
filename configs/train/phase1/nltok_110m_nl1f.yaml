@@ -1,0 +1,11 @@
+# Track 3C Tier C-NL (110M, 128k SV+EN): NL1-fixed (fixed-gap-len 1-hole nested templates, zero </slot> tax).
+# Iso-FLOP finishes at step 1242 (325.6M tok); milestone at 859 enables matched 20% Iso-Data decay to 1074 (1.60 GB).
+include: [nltok_110m_b0.yaml]
+run: {name: nltok_110m_nl1f, out_dir: runs}
+data:
+  train_dir: data/nltok_pilot_128k/nl1f/train
+  val_dir: data/nltok_pilot_128k/nl1f/val
+  manifest: data/nltok_pilot_128k/nl1f/manifest.json
+  tokenizer: data/nltok_pilot_128k/tokenizers/nl1f
+train:
+  ckpt_milestones: [859]

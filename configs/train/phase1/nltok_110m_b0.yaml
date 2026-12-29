@@ -1,0 +1,37 @@
+# Track 3C Tier C-NL (110M non-emb, 128k bilingual SV+EN): B0 standard BPE baseline.
+# Exact Iso-Data (1.60 GB raw UTF-8) AND Iso-FLOP (1242 steps x 262,144 tok = 325.6M tok).
+include: [../../model/p1_110m_nltok_128k.yaml]
+run: {name: nltok_110m_b0, out_dir: runs}
+data:
+  train_dir: data/nltok_pilot_128k/b0/train
+  val_dir: data/nltok_pilot_128k/b0/val
+  manifest: data/nltok_pilot_128k/b0/manifest.json
+  tokenizer: data/nltok_pilot_128k/tokenizers/b0
+  seq_len: 2048
+  global_batch_seqs: 128
+  micro_batch_seqs: 16
+  val_sets: [val_sv, val_en]
+train:
+  total_steps: 1242             # 325.6M tokens = 1.60 GB raw UTF-8 for B0
+  warmup_steps: 62              # ~5% warmup
+  decay_start: 994              # 80% WSD stable -> 20% 1-sqrt decay (248 steps)
+  decay_shape: 1-sqrt
+  peak_lr: 4.0e-3
+  beta1: 0.9
+  beta2: 0.95
+  eps: 1.0e-8
+  weight_decay: 0.1
+  grad_clip: 1.0
+  z_loss: 1.0e-4
+  ce_chunk_tokens: 4096
+  init_seed: 0
+  compile: true
+  ckpt_every: 500
+  ckpt_keep: 1
+  ckpt_milestones: []
+  export_every_tokens: 0.0
+  export_final: true
+  log_every: 1
+  diag_every: 200
+  val_every: 250
+  log_doc_masked_flops: true

@@ -1,0 +1,11 @@
+# Track 3C Tier C-NL (110M, 128k SV+EN): B1-MW contiguous multi-word BPE control.
+# Iso-FLOP finishes at step 1242 (325.6M tok); milestone at 870 enables matched 20% Iso-Data decay to 1087 (1.60 GB).
+include: [nltok_110m_b0.yaml]
+run: {name: nltok_110m_b1mw, out_dir: runs}
+data:
+  train_dir: data/nltok_pilot_128k/b1mw/train
+  val_dir: data/nltok_pilot_128k/b1mw/val
+  manifest: data/nltok_pilot_128k/b1mw/manifest.json
+  tokenizer: data/nltok_pilot_128k/tokenizers/b1mw
+train:
+  ckpt_milestones: [870]

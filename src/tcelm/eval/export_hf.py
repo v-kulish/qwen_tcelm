@@ -42,9 +42,9 @@ def hf_config(mc: ModelConfig, eos_id: int = 0):
 # modules outside the HF Qwen3.5 layout: saved to tcelm_extra.safetensors next to the HF weights (HF ignores the file;
 # tcelm.eval.run.load_model reads it). FORWARD_EXTRAS change the next-token forward pass, so an export holding them is
 # not complete as an HF model (tcelm_export.json "hf_complete": false; benchmarks then go through our model code).
-EXTRA_PREFIXES = ("mtp.", "ctx_register.", "output_bias", "stage_adapter.", "two_clock.", "lz_pre.")
+EXTRA_PREFIXES = ("mtp.", "ctx_register.", "output_bias", "stage_adapter.", "two_clock.", "lz_pre.", "gap_emb.", "gap_head.")
 EXTRA_SUFFIXES = (".chunk_norm.weight", ".c_in_proj.weight", ".offset_in", ".offset_out")
-FORWARD_EXTRAS = ("ctx_register.", "output_bias", "stage_adapter.", "two_clock.", "lz_pre.")  # changes next-token forward (hf_complete=false)
+FORWARD_EXTRAS = ("ctx_register.", "output_bias", "stage_adapter.", "two_clock.", "lz_pre.", "gap_emb.", "gap_head.")  # changes next-token forward (hf_complete=false)
 
 
 def _is_extra(k: str) -> bool:
@@ -110,26 +110,38 @@ def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bf
         from tcelm.tokenizer import resolve_tokenizer_dir
 
         tdir = resolve_tokenizer_dir(tokenizer)
-        shutil.copy(tdir / "tokenizer.json", out / "tokenizer.json")
-        tc = tdir / "tokenizer_config.json"
-        eos = Tokenizer.from_file(str(tdir / "tokenizer.json")).id_to_token(0)
-        (out / "tokenizer_config.json").write_text(tc.read_text() if tc.exists() else json.dumps(
-            {"tokenizer_class": "PreTrainedTokenizerFast", "bos_token": None, "eos_token": eos,
-             "pad_token": eos, "model_max_length": mc.max_seq_len}, indent=2))
-        if (tdir / "tokbm_state.json").exists():  # Bm (planner's task 2026-12-09 eve §3.6): the export carries its encoder
-            import hashlib
+        if tdir.is_file() or (tdir / "nltok.json").exists():  # Track 3C NL-Tok file or directory
+            if tdir.is_file():
+                shutil.copy(tdir, out / "nltok.json")
+                meta = {**(meta or {}), "nltok_file": "nltok.json"}
+            else:
+                dst = out / "nltok"
+                dst.mkdir(exist_ok=True)
+                for fname in ("nltok.json", "base_tokenizer.json"):
+                    if (tdir / fname).exists():
+                        shutil.copy(tdir / fname, dst / fname)
+                meta = {**(meta or {}), "nltok_dir": "nltok"}
+        else:
+            shutil.copy(tdir / "tokenizer.json", out / "tokenizer.json")
+            tc = tdir / "tokenizer_config.json"
+            eos = Tokenizer.from_file(str(tdir / "tokenizer.json")).id_to_token(0)
+            (out / "tokenizer_config.json").write_text(tc.read_text() if tc.exists() else json.dumps(
+                {"tokenizer_class": "PreTrainedTokenizerFast", "bos_token": None, "eos_token": eos,
+                 "pad_token": eos, "model_max_length": mc.max_seq_len}, indent=2))
+            if (tdir / "tokbm_state.json").exists():  # Bm (planner's task 2026-12-09 eve §3.6): the export carries its encoder
+                import hashlib
 
-            from tcelm.tokenizer import SweTokenizer
+                from tcelm.tokenizer import SweTokenizer
 
-            SweTokenizer(tdir)  # asserts the encoder's class (TokBm), so the copied directory is known to load
-            dst = out / "tokenizer_swe"
-            dst.mkdir(exist_ok=True)
-            tok_files = {}
-            for f in sorted(tdir.iterdir()):
-                if f.is_file():
-                    shutil.copy(f, dst / f.name)
-                    tok_files[f.name] = hashlib.sha256((dst / f.name).read_bytes()).hexdigest()
-            meta = {**(meta or {}), "tokenizer_dir": "tokenizer_swe", "tokenizer_files_sha256": tok_files}
+                SweTokenizer(tdir)  # asserts the encoder's class (TokBm), so the copied directory is known to load
+                dst = out / "tokenizer_swe"
+                dst.mkdir(exist_ok=True)
+                tok_files = {}
+                for f in sorted(tdir.iterdir()):
+                    if f.is_file():
+                        shutil.copy(f, dst / f.name)
+                        tok_files[f.name] = hashlib.sha256((dst / f.name).read_bytes()).hexdigest()
+                meta = {**(meta or {}), "tokenizer_dir": "tokenizer_swe", "tokenizer_files_sha256": tok_files}
     else:
         AutoTokenizer.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1]).save_pretrained(out)
     extras = {k: v.detach().to(dtype).contiguous() for k, v in sd.items() if _is_extra(k)}
@@ -137,12 +149,13 @@ def export_state_dict(mc: ModelConfig, sd: dict, out: str | Path, dtype=torch.bf
         from safetensors.torch import save_file
 
         save_file(extras, str(out / "tcelm_extra.safetensors"))
-    # H6 slow heads, Two-Clock, and LZ-Pre change forward semantics beyond HF Qwen3.5
+    # H6 slow heads, Two-Clock, LZ-Pre, and NL2b gap head change forward semantics beyond HF Qwen3.5
     hf_complete = (
         not any(k.startswith(FORWARD_EXTRAS) or k.endswith(EXTRA_SUFFIXES) for k in extras)
         and not getattr(getattr(mc, "slow_heads", None), "enabled", False)
         and not getattr(getattr(mc, "two_clock", None), "enabled", False)
         and not getattr(getattr(mc, "lz_pre", None), "enabled", False)
+        and not getattr(getattr(mc, "nltok_gap", None), "enabled", False)
     )
     # TCELM exports (tokenizer "") keep their exact key set; swe exports add "tokenizer"
     (out / "tcelm_export.json").write_text(json.dumps({"dtype": str(dtype), "hf_complete": hf_complete,

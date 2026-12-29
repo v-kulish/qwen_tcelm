@@ -40,6 +40,16 @@ class TokenStream:
         di = self.dir / "doc_index.npy"
         self.doc_starts = np.load(di, mmap_mode="r") if di.exists() else np.zeros(1, np.int64)
         self.files = [f.name for f in files]
+        gap_files = [self.dir / f"gap_{f.name}" for f in files]
+        self.gap_mms = (
+            [np.memmap(gf, dtype=np.int8, mode="r") for gf in gap_files]
+            if all(gf.exists() for gf in gap_files)
+            else None
+        )
+        if self.gap_mms is not None:
+            for m, gm in zip(self.mms, self.gap_mms):
+                if len(m) != len(gm):
+                    raise ValueError(f"gap shard length mismatch: {len(gm)} != {len(m)}")
         self.meta = None  # swellm R4: per-document (genre, era) ids, 0 = none
         if metadata:
             m = np.load(self.dir / "doc_meta.npz")
@@ -56,6 +66,24 @@ class TokenStream:
             lo = pos - self.bounds[s]
             k = min(end - pos, self.bounds[s + 1] - pos)
             out[o:o + k] = self.mms[s][lo:lo + k]
+            pos += k
+            o += k
+            s += 1
+        return out
+
+    def read_gaps(self, start: int, length: int) -> np.ndarray | None:
+        if self.gap_mms is None:
+            return None
+        end = start + length
+        if start < 0 or end > self.n_tokens:
+            raise IndexError(f"read_gaps [{start}, {end}) outside stream of {self.n_tokens}")
+        out = np.empty(length, dtype=np.int8)
+        s = int(np.searchsorted(self.bounds, start, side="right")) - 1
+        pos, o = start, 0
+        while pos < end:
+            lo = pos - self.bounds[s]
+            k = min(end - pos, self.bounds[s + 1] - pos)
+            out[o:o + k] = self.gap_mms[s][lo:lo + k]
             pos += k
             o += k
             s += 1
@@ -89,6 +117,10 @@ class ValStream(TokenStream):
         self.doc_starts = idx["doc_starts"][:-1]
         self.doc_nbytes = idx["doc_nbytes"]
         self.files = [f"{name}.bin"]
+        gf = self.dir / f"{name}.gaps.bin"
+        self.gap_mms = [np.memmap(gf, dtype=np.int8, mode="r")] if gf.exists() else None
+        if self.gap_mms is not None and len(self.gap_mms[0]) != len(mm):
+            raise ValueError(f"val gap length mismatch for {name}: {len(self.gap_mms[0])} != {len(mm)}")
         # swellm R4: true per-document labels, if the set carries them
         self.meta = np.stack([idx["genre"], idx["era"]], 1).astype(np.int64) if metadata and "genre" in idx else None
 
@@ -101,14 +133,18 @@ class MicroBatch:
     max_seqlen: int
     seq_ids: list                 # global (physical) sequence indices
     n_tokens: int
-    meta_ids: torch.Tensor | None = None  # swellm R4: [m*T, 2] int64 (genre, era), None without metadata
+    meta_ids: torch.Tensor | None = None     # swellm R4: [m*T, 2] int64 (genre, era), None without metadata
+    input_gaps: torch.Tensor | None = None   # Track 3C NL2b: [m*T] int64 (-1 for arity-0, 0..W for arity-1)
+    target_gaps: torch.Tensor | None = None  # Track 3C NL2b: [m*T] int64 (-1 for arity-0, 0..W for arity-1)
 
     def to(self, device, non_blocking=True):
         return MicroBatch(self.input_ids.to(device, non_blocking=non_blocking),
                           self.labels.to(device, non_blocking=non_blocking),
                           self.cu_seqlens.to(device, non_blocking=non_blocking), self.max_seqlen, self.seq_ids,
                           self.n_tokens,
-                          None if self.meta_ids is None else self.meta_ids.to(device, non_blocking=non_blocking))
+                          None if self.meta_ids is None else self.meta_ids.to(device, non_blocking=non_blocking),
+                          None if self.input_gaps is None else self.input_gaps.to(device, non_blocking=non_blocking),
+                          None if self.target_gaps is None else self.target_gaps.to(device, non_blocking=non_blocking))
 
 
 class SequenceSource:
@@ -128,11 +164,15 @@ class SequenceSource:
         return toks, cu
 
     def collate(self, seq_ids: list[int], lengths: list[int] | None = None) -> MicroBatch:
-        toks, cus, metas, off = [], [], [], 0
+        toks, gaps, cus, metas, off = [], [], [], [], 0
         has_meta = getattr(self.stream, "meta", None) is not None
+        has_gaps = getattr(self.stream, "gap_mms", None) is not None
         for j, i in enumerate(seq_ids):
-            t, cu = self.sequence(i, None if lengths is None else lengths[j])
+            L = self.T if lengths is None else lengths[j]
+            t, cu = self.sequence(i, L)
             toks.append(t)
+            if has_gaps:
+                gaps.append(self.stream.read_gaps(i * self.T, L + 1))
             if has_meta:
                 metas.append(self.stream.meta_ids(i * self.T, cu))
             last = j == len(seq_ids) - 1
@@ -142,8 +182,11 @@ class SequenceSource:
         lab = np.concatenate([t[1:] for t in toks]).astype(np.int64)
         cu = np.concatenate(cus).astype(np.int32)
         max_len = int(np.diff(cu).max())
+        ig = torch.from_numpy(np.concatenate([g[:-1] for g in gaps]).astype(np.int64)) if has_gaps else None
+        tg = torch.from_numpy(np.concatenate([g[1:] for g in gaps]).astype(np.int64)) if has_gaps else None
         return MicroBatch(torch.from_numpy(ids), torch.from_numpy(lab), torch.from_numpy(cu), max_len,
-                          list(seq_ids), len(ids), torch.from_numpy(np.concatenate(metas)) if has_meta else None)
+                          list(seq_ids), len(ids), torch.from_numpy(np.concatenate(metas)) if has_meta else None,
+                          ig, tg)
 
 
 class BatchPlan:
