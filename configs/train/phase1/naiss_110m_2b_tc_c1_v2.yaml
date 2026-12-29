@@ -1,0 +1,20 @@
+# NAISS Hopper Phase 1B v2 Fix Pack (110M x 2B): TC-C1-v2 (Full-Rank Isotropy SIGReg+IsoCov+Curv).
+# Addresses Phase 0 Probe 0A catch (4-D carrier collapse in v1): adds per-channel variance floor (var_weight=0.5),
+# log1p off-diagonal correlation penalty (iso_weight=0.15), and channel-standardized curvature (curv_ratio=0.05).
+include: [naiss_110m_2b_tc_c1.yaml]
+run: {name: p1b_110m_tc_c1_v2_s0, out_dir: runs}
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.10
+    warmup_steps: 100
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.05
+      var_weight: 0.5
+      iso_weight: 0.15
+      channel_norm_curv: true
+      controller:
+        lambda_ref: 0.40
+        target: 0.05

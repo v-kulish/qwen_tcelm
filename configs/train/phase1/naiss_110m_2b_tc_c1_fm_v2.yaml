@@ -1,0 +1,32 @@
+# NAISS Hopper Phase 1B v2 Fix Pack (110M x 2B): Items 3 & 4 — TC-C1-FM-v2 on full-rank manifold.
+# Trains Next-Chunk World Model + Conditional OT Flow-Matching head on a full-rank isotropic manifold
+# (preventing Probe 0A's 4-D carrier collapse). Keeps milestone step 1907 so extra.pt FM head is preserved.
+include: [naiss_110m_2b_tc_c1_v2.yaml]
+run: {name: p1b_110m_tc_c1_fm_v2_s0, out_dir: runs}
+train:
+  ckpt_milestones: [1907]
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.10
+    warmup_steps: 100
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.05
+      var_weight: 0.5
+      iso_weight: 0.15
+      channel_norm_curv: true
+      controller:
+        lambda_ref: 0.40
+        target: 0.05
+  - name: latent_fm
+    module: tcelm.hooks.latent_fm:LatentWorldFMLoss
+    weight: 0.05
+    warmup_steps: 100
+    kwargs:
+      hidden_dim: 512
+      time_dim: 64
+      fm_weight: 1.0
+      dyn_weight: 0.5
+      backbone_grad_scale: 0.15

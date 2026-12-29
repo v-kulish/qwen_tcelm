@@ -548,7 +548,11 @@ class TCELM(nn.Module):
             from tcelm.model.twoclock import DynamicBoundaryGate
 
             self.tc_dyn_gate = DynamicBoundaryGate(
-                cfg.d_model, cfg.norm_eps, target_stride=tc.dyn_target_stride, gate_temp=tc.dyn_gate_temp
+                cfg.d_model,
+                cfg.norm_eps,
+                target_stride=tc.dyn_target_stride,
+                gate_temp=tc.dyn_gate_temp,
+                gate_hidden=tc.dyn_gate_hidden,
             )
             if init_seed is not None:
                 self.tc_dyn_gate.init(torch.Generator().manual_seed(init_seed + 9_000_003), cfg.init_std)
@@ -941,7 +945,13 @@ class TCELM(nn.Module):
                             x = x + pending
                             pending = None
                         dyn_p_b = self.tc_dyn_gate(x, ctx.cu_seqlens)
-                        dyn_plan = build_dynamic_chunk_plan(dyn_p_b, ctx.cu_seqlens, tc.dyn_min_span, tc.dyn_max_span)
+                        dyn_plan = build_dynamic_chunk_plan(
+                            dyn_p_b,
+                            ctx.cu_seqlens,
+                            tc.dyn_min_span,
+                            tc.dyn_max_span,
+                            cu_seqlens_list=ctx.cu_seqlens_list,
+                        )
                         dyn_ctx = make_chunk_context(dyn_plan, self.rot_dim, self.cfg.rope_theta)
                         rate_loss = compute_dyn_rate_loss(dyn_p_b, dyn_plan, tc.dyn_target_stride)
                         out.tc_aux_loss = float(tc.dyn_rate_loss_weight) * rate_loss

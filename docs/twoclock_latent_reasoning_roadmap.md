@@ -55,3 +55,22 @@ Because the slow band `R` runs at `L/K` (`4×–16×` fewer positions than the s
 ### Item 4 — Iterative Latent Refinement *(Conditional Flow Matching / Diffusion in `R`)*
 - **Idea:** Replace single-shot deterministic chunk prediction with `4–8` conditional flow-matching or denoising steps over `c_{m+1}` in the `TC-C1` Gaussian latent space (connecting directly to distributional latent modeling in continuous neural tokenizers).
 - **Goal:** Turn each slow-clock tick from a greedy snapshot into coarse-to-fine latent refinement, naturally supporting multi-modal future continuations and test-time step scaling.
+
+---
+
+## 4. Phase 0 Probe Findings, v2 Fixes & Post-Phase-1 Two-Group Promotion Policy
+
+*Updated 2026-12-29 after `JOBID 228007` (`reports/phase0_latent_probes/phase0_latent_probes_280m.json`).*
+
+### 4A. Phase 0 Shortcomings Diagnosed & Addressed in Phase 1B v2 Fix Pack
+1. **Probe 0A — `TC-C1` 4-D Low-Rank Carrier Collapse:** Unregularized `TC-H3` (`PR=163.1`, `h=1` Ridge `R²=0.374`) and `TC-H2` (`PR=107.3`, `R²=0.489`) maintain rich manifolds, whereas `TC-C1` collapsed onto 4 inflated slow Gaussian directions (`PR=3.86`, `d99=4`, `raw_norm=4,804`) because 1D sliced Epps-Pulley passes a 4-D Gaussian while `curv_ratio=0.25` rewards slow low-D drift.
+   - **Fix (`SIGRegCurvLoss v2`):** Per-channel mean/variance floor (`var_weight=0.5`, blocks axis-aligned collapse) + `log1p` off-diagonal correlation isotropy (`iso_weight=0.15`, blocks rotated collapse) + per-channel standardized curvature (`channel_norm_curv=true`, gentler `curv_ratio=0.05`) + live `pr` logging.
+2. **Probe 0B — Dynamic Boundary Gate & Throughput:** Predictive entropy + `min_span=2` achieved `86.5%` word-start alignment (`+12.3 pp` vs fixed `K=4`) and `19.1%` end-of-chunk punctuation (`~2×` fixed `K=4`), while raw surprisal degraded mid-word splits (`13.4%`) and fixed thresholds drifted across domains (`K̄=6.45` on Cosmopedia).
+   - **Fix (`TC-Dyn v2`):** `dyn_min_span=2`, upgraded 2-layer causal `[x_t, x_t - x_{t-1}]` + cosine gate (`dyn_gate_hidden=64`) with H-Net rate loss (`K̄=4.0`), and `94×` faster bytearray+vectorized boundary scan (`41 ms/step` vs `3,875 ms/step`).
+3. **Probe 0C — KV Retrieval Gap vs `B1` (`kv_3800`):** Chunk beam search lifted `TC-C1` `kv_1024` by `+14.1 pp` (`57.8% → 71.9%`) and beat token beam on external `B1` fluency (`0.872` vs `0.918`), but Two-Clock still trails `B1` on long-range exact KV lookup (`kv_3800`).
+   - **Fix / Scale Design:** Full-rank `SIGReg v2` restores high-D key/value capacity inside `R`; `TC-Pyr` (`K = 2 → 4 → 8`) preserves fine `K=2` resolution at `R` entry; and at `0.5B`/`1B` (24L–28L) we retain full-resolution FullAttn anchor layers flanking `R`.
+
+### 4B. Post-Phase-1 Two-Group Candidate Selection Policy (Avoid Premature Pruning)
+After Phase 1 (`280M × 6B` Wave 1A + `110M × 2B` Phase 1B v1/v2 + Track 3C Spark pilot) finishes, select a **generous, non-narrow slate** of Two-Clock candidates across **two distinct groups** (keeping ~3–4 candidates per group, ~5–7 distinct architectures total alongside `B1`, so experimental setups with stronger scaling curves aren't pruned prematurely):
+- **Group 1 — Cheapest at Inference with Good Quality Retention (Pareto-Efficiency Track):** Lowest KV-cache footprint & FLOPs/tok within a tight BPB and retrieval envelope (e.g., `TC-H2` full chunk-rate `R`, `TC-Pyr v2` `K=2→4→8` / `4→8`, `TC-C1 v2` fixed `K=4` / `K=8` at `0.5B+`, `TC-Dyn v2` with `min_span=2`).
+- **Group 2 — Best Overall Quality & Latent Reasoning Ceiling:** Strongest BPB + long-range retrieval + test-time compute scaling (e.g., `B1` anchor, `TC-C1 v2`, `TC-C1-Loop v2` with `T_think ∈ {1, 2, 4, 8}`, `TC-C1-FM v2` with full-rank world model + Heun ODE FM, plus top `TC-Pyr v2` / `TC-Dyn v2` contenders if competitive on quality, and orthogonal accelerators like `S2-Freeze` / `LZ-Pre` where justified).

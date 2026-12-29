@@ -443,3 +443,130 @@ def test_phase1b_export_hf_and_reload(tmp_path, variant: str):
         l_load = (reloaded(ids, cu).hidden @ reloaded.output_weight.T).reshape(-1)
     cos = F.cosine_similarity(l_live, l_load, dim=0).item()
     assert cos >= 0.99998, f"{variant}: reload cosine {cos} < 0.99998"
+
+
+def test_sigreg_v2_anti_collapse_and_pr():
+    """Phase 0A fix: SIGRegCurvLoss v2 strongly penalizes both axis-aligned and rotated 4-D collapse."""
+    from types import SimpleNamespace
+    from tcelm.hooks.latent_reg import SIGRegCurvLoss
+
+    torch.manual_seed(7)
+    M, d = 512, 64
+    cu_c = torch.tensor([0, 128, 256, 384, 512], dtype=torch.int32)
+    z_iso = torch.randn(M, d)
+    z_ax4 = torch.cat([torch.randn(M, 4) * 50.0, torch.randn(M, d - 4) * 0.05], dim=-1)
+    Q, _ = torch.linalg.qr(torch.randn(d, 4))
+    z_rot4 = torch.randn(M, 4) @ Q.t() * 50.0 + 0.01 * torch.randn(M, d)
+
+    loss_fn = SIGRegCurvLoss(curv_ratio=0.05, var_weight=0.5, iso_weight=0.15, channel_norm_curv=True)
+
+    def _run(z):
+        z_req = z.clone().requires_grad_(True)
+        out = SimpleNamespace(chunk_latents=z_req, chunk_cu_seqlens=cu_c, hidden=z_req)
+        lv = loss_fn(out, None, step=1)
+        lv.backward()
+        assert z_req.grad is not None and torch.isfinite(z_req.grad).all()
+        return float(lv.item()), {k: float(v) for k, v in loss_fn.log_items.items()}
+
+    l_iso, st_iso = _run(z_iso)
+    l_ax4, st_ax4 = _run(z_ax4)
+    l_rot4, st_rot4 = _run(z_rot4)
+
+    assert st_iso["pr"] > 40.0 and st_ax4["pr"] < 5.0 and st_rot4["pr"] < 5.0
+    assert l_ax4 > l_iso + 0.25, f"axis-aligned 4D collapse not penalized enough: {l_ax4} vs {l_iso}"
+    assert l_rot4 > l_iso + 0.20, f"rotated 4D collapse not penalized enough: {l_rot4} vs {l_iso}"
+    # Even if the 4 collapsed channels are ultra-smooth (exact TC-C1 v1 cheat: slow drift with curv~0),
+    # v2 still strongly penalizes it above isotropic!
+    t = torch.linspace(0.0, 2.0, M).unsqueeze(1)
+    slow4 = torch.cat([torch.sin(t), torch.cos(t), torch.sin(2 * t), torch.cos(2 * t)], dim=1) * 50.0
+    z_cheat = torch.cat([slow4, torch.randn(M, d - 4) * 0.05], dim=-1)
+    l_cheat, st_cheat = _run(z_cheat)
+    assert st_cheat["pr"] < 5.0 and l_cheat > l_iso + 0.25, f"smooth 4D cheat not blocked: {l_cheat} vs {l_iso}"
+
+
+@pytest.mark.parametrize("min_span", [1, 2])
+def test_fast_dynamic_plan_matches_reference_and_v2_gate_causality(tmp_path, min_span: int):
+    """Fast bytearray+vectorized dynamic plan matches naive causal loop bit-for-bit, and v2 MLP gate
+    (dyn_gate_hidden=16, min_span=2) satisfies bit-exact FP32 causality and M14 export/reload."""
+    from tcelm.model.twoclock import build_dynamic_chunk_plan
+
+    torch.manual_seed(13)
+    # Mix of short (len 1), empty-chunk, normal, and long-clipping segments
+    cu_list = [0, 1, 3, 20, 20, 45, 50]
+    n = cu_list[-1]
+    p_b = torch.rand(n)
+    cu = torch.tensor(cu_list, dtype=torch.int32)
+    max_span = 6
+    plan = build_dynamic_chunk_plan(p_b, cu, min_span=min_span, max_span=max_span, cu_seqlens_list=cu_list)
+
+    # Naive reference scan
+    cand = (p_b >= 0.5).tolist()
+    ref_t2c = [-1] * n
+    ref_trc = [0] * n
+    ref_trv = [False] * n
+    ref_toff = [0] * n
+    ref_cpos, ref_cend, ref_cuc = [], [], [0]
+    g = 0
+    for s, e in zip(cu_list[:-1], cu_list[1:]):
+        cur_start, last_c, last_e, seg_m = s, -1, -1, 0
+        for t in range(s, e):
+            if last_c >= 0:
+                ref_trc[t] = last_c
+                ref_trv[t] = True
+                ref_toff[t] = min(max_span - 1, t - 1 - last_e)
+            span = t - cur_start + 1
+            if span >= max_span or (span >= min_span and cand[t]):
+                for j in range(cur_start, t + 1):
+                    ref_t2c[j] = g
+                ref_cpos.append(t - s)
+                ref_cend.append(t)
+                last_c, last_e = g, t
+                g += 1
+                seg_m += 1
+                cur_start = t + 1
+        if seg_m > 0:
+            ref_cuc.append(g)
+
+    assert plan.n_chunks == g
+    assert plan.cu_chunks_list == ref_cuc
+    assert plan.chunk_pos_ids.tolist() == ref_cpos
+    assert plan.chunk_tok_end.tolist() == ref_cend
+    assert plan.tok_to_chunk.tolist() == ref_t2c
+    assert plan.tok_read_chunk.tolist() == ref_trc
+    assert plan.tok_read_valid.tolist() == ref_trv
+    assert plan.tok_offset.tolist() == ref_toff
+
+    # Causality + M14 reload for TC-Dyn v2 gate (dyn_gate_hidden=16, min_span=2)
+    if min_span == 2:
+        mc = _tiny_p1b_cfg("dynamic")
+        mc.two_clock.dyn_min_span = 2
+        mc.two_clock.dyn_gate_hidden = 16
+        m = TCELM(mc, init_seed=53).eval()
+        ids = torch.randint(1, 250, (36,), generator=torch.Generator().manual_seed(29), dtype=torch.long)
+        cu_d = torch.tensor([0, 18, 36], dtype=torch.int32)
+        with torch.no_grad():
+            h1 = m(ids, cu_d).hidden
+            ids2 = ids.clone()
+            ids2[10:] = (ids2[10:] + 7) % 250 + 1
+            h2 = m(ids2, cu_d).hidden
+            assert (h1[:10] - h2[:10]).abs().max().item() == 0.0
+            # Positive control: perturbing pos 0 affects later tokens
+            ids3 = ids.clone()
+            ids3[0] = (ids3[0] + 5) % 250 + 1
+            h3 = m(ids3, cu_d).hidden
+            assert (h1[4:18] - h3[4:18]).abs().max().item() > 1e-4
+            # Doc isolation: perturbing doc 0 never affects doc 1
+            assert (h1[18:] - h3[18:]).abs().max().item() == 0.0
+
+        run_dir = tmp_path / "run_dyn_v2"
+        run_dir.mkdir(parents=True)
+        cfg_path = run_dir / "config.resolved.yaml"
+        save_config(Config(model=mc), cfg_path)
+        exp_dir = run_dir / "exports" / "final_bf16"
+        export_state_dict(mc, m.state_dict(), exp_dir, dtype=torch.bfloat16)
+        reloaded, _ = load_model(exp_dir, device="cpu", config=cfg_path)
+        reloaded = reloaded.float().eval()
+        with torch.no_grad():
+            l_live = (m(ids, cu_d).hidden @ m.output_weight.T).reshape(-1)
+            l_load = (reloaded(ids, cu_d).hidden @ reloaded.output_weight.T).reshape(-1)
+        assert F.cosine_similarity(l_live, l_load, dim=0).item() >= 0.99998

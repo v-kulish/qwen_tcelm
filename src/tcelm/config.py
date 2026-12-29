@@ -137,6 +137,7 @@ class TwoClockConfig:
     dyn_max_span: int = 12
     dyn_rate_loss_weight: float = 0.05
     dyn_gate_temp: float = 1.0
+    dyn_gate_hidden: int = 0    # 0 = linear gate (v1); >0 = 2-layer causal [x_t, x_t - x_{t-1}] MLP (v2)
 
 
 @dataclass

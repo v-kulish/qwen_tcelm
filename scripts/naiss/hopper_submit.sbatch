@@ -51,6 +51,10 @@ export TOKENIZERS_PARALLELISM=false
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
 export NCCL_DEBUG="${NCCL_DEBUG:-WARN}"
 export NCCL_ASYNC_ERROR_HANDLING=1
+# Isolate Triton & TorchInductor caches to node-local /tmp so concurrent jobs never hit NFS stale handles
+export TRITON_CACHE_DIR="${TRITON_CACHE_DIR:-/tmp/triton_cache_${USER}_${SLURM_JOB_ID:-local}}"
+export TORCHINDUCTOR_CACHE_DIR="${TORCHINDUCTOR_CACHE_DIR:-/tmp/inductor_cache_${USER}_${SLURM_JOB_ID:-local}}"
+mkdir -p "$TRITON_CACHE_DIR" "$TORCHINDUCTOR_CACHE_DIR"
 
 # Translate --resume <val> to run.resume=<val> and force run.out_dir into project runs dir unless overridden
 TRAIN_ARGS=()

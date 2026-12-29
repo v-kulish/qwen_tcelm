@@ -1,0 +1,8 @@
+# NAISS Hopper Phase 1B v2 Fix Pack (110M x 2B): Pyramidal K = 2 -> 4 -> 8 on full-rank manifold.
+include: [naiss_110m_2b_tc_c1_v2.yaml]
+run: {name: p1b_110m_tc_pyr_v2_s0, out_dir: runs}
+model:
+  two_clock:
+    mode: h3_pyramid
+    stride: 4
+    pyramid_strides: [2, 4, 8]
