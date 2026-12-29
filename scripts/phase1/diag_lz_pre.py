@@ -128,6 +128,7 @@ def diag_macro_vs_base_and_timing(model, vs: ValStream, tok_bytes: np.ndarray, d
         with torch.amp.autocast("cuda", dtype=torch.bfloat16):
             ctx = model.make_context(plan.cu_macros, plan.n_macros, position_ids=plan.macro_pos_ids, max_seqlen=plan.max_macros)
             x, uniq_emb = model.lz_pre.embed_inputs(plan, model.embed_tokens.weight)
+            x = x.to(torch.bfloat16)
         torch.cuda.synchronize()
         t_embed += time.perf_counter() - ts
 
@@ -282,6 +283,103 @@ def diag_macro_vs_base_and_timing(model, vs: ValStream, tok_bytes: np.ndarray, d
     }
 
 
+@torch.no_grad()
+def diag_kv_mechanism(model, prompts, tok, device: torch.device) -> dict:
+    """Isolate KV-lookup failure modes:
+      1. Boundary-merge skip rate in teacher-forced eval_kv_lookup (tgt_valid=False across pref/val seam).
+      2. Greedy with LZ-compressed prefix + BASE-ONLY output (separates input scrambling from output macro competition).
+      3. Inspect first 3 prompts' predicted vs gold tokens under p_local=1.0, base-only output, and p_local=0.0.
+    """
+    n_prompts = len(prompts)
+    n_boundary_merged = 0
+    n_val_toks_total = 0
+    n_val_toks_skipped = 0
+    base_only_exact = 0
+    base_only_tok = 0
+    base_only_tot = 0
+    samples = []
+
+    for idx, (pref_ids, val_ids) in enumerate(prompts):
+        full = pref_ids + val_ids
+        ids = torch.tensor(full[:-1], dtype=torch.long, device=device)
+        lab = torch.full((len(full) - 1,), IGNORE, dtype=torch.long, device=device)
+        v_start = len(pref_ids) - 1
+        lab[v_start:] = torch.tensor(val_ids, dtype=torch.long, device=device)
+        cu = torch.tensor([0, len(ids)], dtype=torch.int32, device=device)
+        plan = model.lz_pre.encode_batch(ids, cu, lab, p_local=1.0, seed=0)
+        # Check which value token positions received a valid macro
+        covered = np.zeros(len(val_ids), dtype=bool)
+        st = plan.tgt_base_start.cpu().numpy()
+        ln = plan.tgt_base_len.cpu().numpy()
+        ok = plan.tgt_valid.cpu().numpy()
+        for s_i, l_i, o_i in zip(st, ln, ok):
+            if o_i:
+                for r in range(int(l_i)):
+                    pos = int(s_i) + r - v_start
+                    if 0 <= pos < len(val_ids):
+                        covered[pos] = True
+        skipped = int((~covered).sum())
+        if skipped > 0:
+            n_boundary_merged += 1
+        n_val_toks_total += len(val_ids)
+        n_val_toks_skipped += skipped
+
+        # Greedy with LZ-compressed prefix but suppressing local macros at output (base-only output)
+        cur = list(pref_ids)
+        gen_bo: list[int] = []
+        while len(gen_bo) < len(val_ids):
+            ids_g = torch.tensor(cur, dtype=torch.long, device=device)
+            cu_g = torch.tensor([0, len(cur)], dtype=torch.int32, device=device)
+            p_g = model.lz_pre.encode_batch(ids_g, cu_g, None, p_local=1.0, seed=0)
+            ctx_g = model.make_context(p_g.cu_macros, p_g.n_macros, position_ids=p_g.macro_pos_ids, max_seqlen=p_g.max_macros)
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                x_g, _ = model.lz_pre.embed_inputs(p_g, model.embed_tokens.weight)
+                x_g = x_g.to(torch.bfloat16)
+                pending = None
+                for layer in model.layers:
+                    x_g, pending = layer(x_g, ctx_g, None, pending)
+                _, h_g = add_rmsnorm_f(x_g, pending, model.norm.weight, model.cfg.norm_eps)
+            h_last = h_g[-1].float()
+            logits = h_last @ model.output_weight.float().t()
+            b = model.logit_bias()
+            if b is not None:
+                logits = logits + b.float()
+            nxt_id = int(logits.argmax().item())
+            gen_bo.append(nxt_id)
+            cur.append(nxt_id)
+        if gen_bo == val_ids:
+            base_only_exact += 1
+        base_only_tok += sum(1 for a, b in zip(gen_bo, val_ids) if a == b)
+        base_only_tot += len(val_ids)
+
+        if idx < 3:
+            # Also get full p_local=1.0 greedy output
+            cur1 = list(pref_ids)
+            gen1: list[int] = []
+            while len(gen1) < len(val_ids):
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                    nxt1 = model.lz_greedy_next(cur1, device=device)
+                gen1.extend(nxt1)
+                cur1.extend(nxt1)
+            gen1 = gen1[: len(val_ids)]
+            samples.append({
+                "prompt_idx": idx,
+                "gold": tok.decode(val_ids),
+                "p1_full_greedy": tok.decode(gen1),
+                "p1_base_only_out": tok.decode(gen_bo),
+                "val_toks_skipped_tf": skipped,
+            })
+
+    return {
+        "n_prompts": n_prompts,
+        "prompts_with_tf_boundary_skip": n_boundary_merged,
+        "val_toks_skipped_tf_pct": round(100.0 * n_val_toks_skipped / max(1, n_val_toks_total), 2),
+        "lz_input_base_only_output_exact_acc": base_only_exact / max(1, n_prompts),
+        "lz_input_base_only_output_tok_acc": base_only_tok / max(1, base_only_tot),
+        "sample_traces": samples,
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", required=True)
@@ -296,23 +394,27 @@ def main():
     tok_bytes = _exact_token_bytes_for_cfg(cfg)
     tok = SmolLM2Tokenizer()
 
-    vs_fwe = ValStream(Path(args.val_dir) / "val_fwe")
+    vs_fwe = ValStream(Path(args.val_dir), "val_fwe")
     prompts_1k = build_synthetic_kv_prompts(tok, target_ctx_tokens=1024, n_prompts=64, seed=2026)
 
     print("[diag_lz_pre] 1. Running p_local=1.0 (default) on val_fwe (250 docs) + kv_1024...", flush=True)
     strata_p1 = eval_copy_strata(model, vs_fwe, tok_bytes, device, seq_len=4096, max_docs=250)
     kv_p1 = eval_kv_lookup(model, prompts_1k, device, do_greedy=True)
 
-    print("[diag_lz_pre] 2. Running p_local=0.0 (macros OFF, exact same weights) on val_fwe (250 docs) + kv_1024...", flush=True)
+    print("[diag_lz_pre] 2. Running KV mechanism audit (boundary skips + LZ-input base-only output)...", flush=True)
+    kv_mech = diag_kv_mechanism(model, prompts_1k, tok, device)
+
+    print("[diag_lz_pre] 3. Running p_local=0.0 (macros OFF, exact same weights) on val_fwe (250 docs) + kv_1024...", flush=True)
     strata_p0, kv_p0, ms_p0 = eval_p0_copy_and_kv(model, vs_fwe, tok_bytes, prompts_1k, device, max_docs=250)
 
-    print("[diag_lz_pre] 3. Running macro-vs-base NLL, probability split, EPHN geometry & timing audit...", flush=True)
+    print("[diag_lz_pre] 4. Running macro-vs-base NLL, probability split, EPHN geometry & timing audit...", flush=True)
     detail = diag_macro_vs_base_and_timing(model, vs_fwe, tok_bytes, device, max_docs=120)
 
     payload = {
         "ckpt": args.ckpt,
         "elapsed_s": round(time.time() - t0, 1),
         "p_local_1": {"val_fwe_250": strata_p1, "kv_1024": kv_p1},
+        "kv_mechanism": kv_mech,
         "p_local_0": {"val_fwe_250": strata_p0, "kv_1024": kv_p0, "prefill_4k_ms": round(ms_p0, 2)},
         "detail": detail,
     }
