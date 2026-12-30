@@ -1,0 +1,252 @@
+{
+  "ckpt": "/proj/sellma/users/x_vadku/runs/nltok_280m_b1mw/exports/final_4.46169B_decayed_step004255",
+  "tokenizer": "data/nltok_pilot_128k/tokenizers/b1mw",
+  "mode": "B1-MW",
+  "val": {
+    "val_sv": {
+      "n_docs": 2428,
+      "n_tokens": 1398491,
+      "n_bytes": 8015298,
+      "bytes_per_token": 5.731390477307326,
+      "total_bpb": 0.8901176817186932,
+      "token_bpb": 0.8901176817186932,
+      "gap_bpb": 0.0,
+      "mean_nll_per_tok": 3.53616797735845
+    },
+    "val_en": {
+      "n_docs": 1749,
+      "n_tokens": 1455734,
+      "n_bytes": 8000788,
+      "bytes_per_token": 5.496050789498631,
+      "total_bpb": 0.9237588417947191,
+      "token_bpb": 0.9237588417947191,
+      "gap_bpb": 0.0,
+      "mean_nll_per_tok": 3.5191259191019553
+    },
+    "combined": {
+      "n_tokens": 2854225,
+      "n_bytes": 16016086,
+      "bytes_per_token": 5.611360702117037,
+      "total_bpb": 0.9069230229139357,
+      "token_bpb": 0.9069230229139357,
+      "gap_bpb": 0.0
+    }
+  },
+  "free_generation": {
+    "n_samples": 128,
+    "gen_steps_total": 13996,
+    "gen_bytes_total": 78067,
+    "valid_decode_rate_pct": 100.0,
+    "invalid_decode_rate_pct": 0.0,
+    "mean_unclosed_slots": 0.0,
+    "mean_stray_closes": 0.0,
+    "mean_unfilled_holes": 0.0,
+    "mean_buffer_lag_tokens": 0.0,
+    "bytes_per_step": 5.577807945127179,
+    "bytes_per_sec": 4395.948329638412,
+    "disc_firing_rate_pct": 0.0,
+    "elapsed_s": 17.76
+  },
+  "gap_stratified": {
+    "sv": {
+      "gap_0": {
+        "n_clauses": 250,
+        "bytes": 27774,
+        "tokens": 4695,
+        "bytes_per_token": 5.915654952076677,
+        "bpb": 1.1368160940102146,
+        "gap_bpb": 0.0
+      },
+      "gap_1": {
+        "n_clauses": 250,
+        "bytes": 34155,
+        "tokens": 5923,
+        "bytes_per_token": 5.76650346108391,
+        "bpb": 1.0580458970504905,
+        "gap_bpb": 0.0
+      },
+      "gap_2": {
+        "n_clauses": 250,
+        "bytes": 39728,
+        "tokens": 6894,
+        "bytes_per_token": 5.762692196112561,
+        "bpb": 1.0952519410147725,
+        "gap_bpb": 0.0
+      },
+      "gap_3": {
+        "n_clauses": 250,
+        "bytes": 41584,
+        "tokens": 7751,
+        "bytes_per_token": 5.364985163204747,
+        "bpb": 1.1889454948176885,
+        "gap_bpb": 0.0
+      },
+      "gap_4": {
+        "n_clauses": 250,
+        "bytes": 39242,
+        "tokens": 7542,
+        "bytes_per_token": 5.203129143463272,
+        "bpb": 1.2161811010253174,
+        "gap_bpb": 0.0
+      }
+    },
+    "en": {
+      "gap_0": {
+        "n_clauses": 250,
+        "bytes": 29812,
+        "tokens": 5881,
+        "bytes_per_token": 5.069205917360993,
+        "bpb": 1.2926335701938507,
+        "gap_bpb": 0.0
+      },
+      "gap_1": {
+        "n_clauses": 250,
+        "bytes": 35027,
+        "tokens": 6552,
+        "bytes_per_token": 5.346001221001221,
+        "bpb": 1.1681733033510382,
+        "gap_bpb": 0.0
+      },
+      "gap_2": {
+        "n_clauses": 250,
+        "bytes": 39860,
+        "tokens": 7868,
+        "bytes_per_token": 5.066090493136756,
+        "bpb": 1.241169979922136,
+        "gap_bpb": 0.0
+      },
+      "gap_3": {
+        "n_clauses": 250,
+        "bytes": 42366,
+        "tokens": 8380,
+        "bytes_per_token": 5.055608591885441,
+        "bpb": 1.2151363223852438,
+        "gap_bpb": 0.0
+      },
+      "gap_4": {
+        "n_clauses": 250,
+        "bytes": 44259,
+        "tokens": 8807,
+        "bytes_per_token": 5.025434313614171,
+        "bpb": 1.2545263817186743,
+        "gap_bpb": 0.0
+      }
+    }
+  },
+  "minimal_pairs": {
+    "sv_partikelverb": {
+      "n_pairs": 128,
+      "acc": 0.9453125,
+      "mean_margin_bits": 11.105419299898093,
+      "by_L": {
+        "1": {
+          "n": 32,
+          "acc": 0.9375,
+          "mean_margin_bits": 12.292778450041899
+        },
+        "3": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 11.366427120693285
+        },
+        "6": {
+          "n": 32,
+          "acc": 0.96875,
+          "mean_margin_bits": 11.558776911037535
+        },
+        "10": {
+          "n": 32,
+          "acc": 0.875,
+          "mean_margin_bits": 9.203694717819655
+        }
+      }
+    },
+    "sv_double_def": {
+      "n_pairs": 128,
+      "acc": 1.0,
+      "mean_margin_bits": 14.231582485600093,
+      "by_L": {
+        "1": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 15.919550907828135
+        },
+        "3": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 15.344021237304679
+        },
+        "6": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 14.033685629984795
+        },
+        "10": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 11.629072167282764
+        }
+      }
+    },
+    "en_phrasal_corr": {
+      "n_pairs": 128,
+      "acc": 0.921875,
+      "mean_margin_bits": 6.612775397999876,
+      "by_L": {
+        "1": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 9.877417971531788
+        },
+        "3": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 7.129548716155816
+        },
+        "6": {
+          "n": 32,
+          "acc": 0.96875,
+          "mean_margin_bits": 6.659498297612788
+        },
+        "10": {
+          "n": 32,
+          "acc": 0.71875,
+          "mean_margin_bits": 2.784636606699111
+        }
+      }
+    },
+    "balanced_delim": {
+      "n_pairs": 128,
+      "acc": 1.0,
+      "mean_margin_bits": 12.343933400342966,
+      "by_L": {
+        "1": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 13.497002890064733
+        },
+        "3": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 12.996331047870521
+        },
+        "6": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 11.001681489823916
+        },
+        "10": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 11.880718173612696
+        }
+      }
+    },
+    "overall": {
+      "n_pairs": 512,
+      "acc": 0.966796875,
+      "mean_margin_bits": 11.073427645960257
+    }
+  },
+  "elapsed_s": 67.2
+}

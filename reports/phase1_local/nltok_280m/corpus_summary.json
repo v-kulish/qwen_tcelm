@@ -1,0 +1,145 @@
+{
+  "v_total_model": 128000,
+  "eos_id": 127999,
+  "tokens_per_step": 1048576,
+  "raw_manifest": {
+    "seed": 42,
+    "sv": {
+      "tok_docs": 14680,
+      "tok_bytes": 40000197,
+      "val_docs": 2428,
+      "val_bytes": 8015298,
+      "iso_docs": 3384796,
+      "iso_bytes": 11000005861,
+      "over_docs": 672832,
+      "over_bytes": 2200004805
+    },
+    "en": {
+      "tok_docs": 8852,
+      "tok_bytes": 40004771,
+      "val_docs": 1749,
+      "val_bytes": 8000788,
+      "iso_docs": 2559039,
+      "iso_bytes": 11000001799,
+      "over_docs": 507373,
+      "over_bytes": 2200013162
+    },
+    "iso_docs": 5943835,
+    "iso_bytes": 22000007660,
+    "over_docs": 1180205,
+    "over_bytes": 4400017967,
+    "total_docs": 7124040,
+    "total_bytes": 26400025627,
+    "iso_zst": {
+      "path": "data/nltok_280m_128k/raw_iso_22gb.jsonl.zst",
+      "n_docs": 5943835,
+      "zst_bytes": 7878283115,
+      "sha256": "69aff53d9f4a719868d0e189866b7e586394eaa943db5e1b17a6ffde98d07a17",
+      "elapsed_s": 53.4
+    },
+    "over_zst": {
+      "path": "data/nltok_280m_128k/raw_over_4p4gb.jsonl.zst",
+      "n_docs": 1180205,
+      "zst_bytes": 1569588748,
+      "sha256": "01e5312d4b21118fb680ff5e4d24fcadb199b9f5456f4aa493a5dcddb2ce329f",
+      "elapsed_s": 10.8
+    },
+    "elapsed_s": 299.9
+  },
+  "arms": {
+    "b0": {
+      "arm": "b0",
+      "tokenizer": "data/nltok_pilot_128k/tokenizers/b0",
+      "mode": "B0",
+      "derivation_dropout": 0.0,
+      "v_total_model": 128000,
+      "eos_id": 127999,
+      "train": {
+        "n_docs": 7124040,
+        "n_shards": 22,
+        "total_tokens": 5353665404,
+        "total_bytes": 26400025627,
+        "bytes_per_token": 4.931205750601294,
+        "iso_data_docs": 5943835,
+        "iso_data_bytes": 22000007660,
+        "iso_data_tokens": 4462136442,
+        "iso_data_bytes_per_token": 4.930375380932827,
+        "disc_rate_pct": 0.0,
+        "n_crossing_pairs": 0,
+        "stream_sha256": "b06e4401f53375f2b2f73c89933e0c52a17d5266c944160bc981e721aefad5de",
+        "elapsed_s": 858.6
+      }
+    },
+    "b1mw": {
+      "arm": "b1mw",
+      "tokenizer": "data/nltok_pilot_128k/tokenizers/b1mw",
+      "mode": "B1-MW",
+      "derivation_dropout": 0.0,
+      "v_total_model": 128000,
+      "eos_id": 127999,
+      "train": {
+        "n_docs": 7124040,
+        "n_shards": 19,
+        "total_tokens": 4675454721,
+        "total_bytes": 26400025627,
+        "bytes_per_token": 5.646515088344922,
+        "iso_data_docs": 5943835,
+        "iso_data_bytes": 22000007660,
+        "iso_data_tokens": 3897007475,
+        "iso_data_bytes_per_token": 5.64535936898607,
+        "disc_rate_pct": 0.0,
+        "n_crossing_pairs": 0,
+        "stream_sha256": "1a4f76eeef61e5dc6458a0e4fa30fc769bc4c59a021c9a97b19866f61c915510",
+        "elapsed_s": 987.2
+      }
+    },
+    "nl2b_drop15": {
+      "arm": "nl2b_drop15",
+      "tokenizer": "data/nltok_pilot_128k/tokenizers/nl2b",
+      "mode": "NL2b",
+      "derivation_dropout": 0.15,
+      "v_total_model": 128000,
+      "eos_id": 127999,
+      "train": {
+        "n_docs": 7124040,
+        "n_shards": 19,
+        "total_tokens": 4657563080,
+        "total_bytes": 26400025627,
+        "bytes_per_token": 5.668205706190887,
+        "iso_data_docs": 5943835,
+        "iso_data_bytes": 22000007660,
+        "iso_data_tokens": 3882107829,
+        "iso_data_bytes_per_token": 5.667026427152856,
+        "disc_rate_pct": 0.6125763518376224,
+        "n_crossing_pairs": 170879,
+        "stream_sha256": "ad3842051f3b87e7e2812d2c9d78d154dbac58944528799984769db0e0e009d5",
+        "elapsed_s": 1198.0
+      }
+    }
+  },
+  "schedules": {
+    "b0": {
+      "iso_flop_steps": 4255,
+      "iso_flop_decay_start": 3404,
+      "iso_data_steps": 4255,
+      "iso_data_decay_start": 3404,
+      "max_available_steps": 5105
+    },
+    "b1mw": {
+      "iso_flop_steps": 4255,
+      "iso_flop_decay_start": 3404,
+      "iso_data_steps": 3716,
+      "iso_data_decay_start": 2973,
+      "max_available_steps": 4458
+    },
+    "nl2b_drop15": {
+      "iso_flop_steps": 4255,
+      "iso_flop_decay_start": 3404,
+      "iso_data_steps": 3702,
+      "iso_data_decay_start": 2962,
+      "max_available_steps": 4441
+    }
+  },
+  "iso_flop_steps": 4255,
+  "iso_flop_decay_start": 3404
+}

@@ -74,3 +74,40 @@ Because the slow band `R` runs at `L/K` (`4×–16×` fewer positions than the s
 After Phase 1 (`280M × 6B` Wave 1A + `110M × 2B` Phase 1B v1/v2 + Track 3C Spark pilot) finishes, select a **generous, non-narrow slate** of Two-Clock candidates across **two distinct groups** (keeping ~3–4 candidates per group, ~5–7 distinct architectures total alongside `B1`, so experimental setups with stronger scaling curves aren't pruned prematurely):
 - **Group 1 — Cheapest at Inference with Good Quality Retention (Pareto-Efficiency Track):** Lowest KV-cache footprint & FLOPs/tok within a tight BPB and retrieval envelope (e.g., `TC-H2` full chunk-rate `R`, `TC-Pyr v2` `K=2→4→8` / `4→8`, `TC-C1 v2` fixed `K=4` / `K=8` at `0.5B+`, `TC-Dyn v2` with `min_span=2`).
 - **Group 2 — Best Overall Quality & Latent Reasoning Ceiling:** Strongest BPB + long-range retrieval + test-time compute scaling (e.g., `B1` anchor, `TC-C1 v2`, `TC-C1-Loop v2` with `T_think ∈ {1, 2, 4, 8}`, `TC-C1-FM v2` with full-rank world model + Heun ODE FM, plus top `TC-Pyr v2` / `TC-Dyn v2` contenders if competitive on quality, and orthogonal accelerators like `S2-Freeze` / `LZ-Pre` where justified).
+
+---
+
+## 5. Moving Further Beyond Greedy Decoding on Top of `TC-C1-Loop v2`
+
+*Logged 2026-12-30 alongside 280M `TC-C1-Loop v2 × {B1-MW, NL2b}` Wave 2.*
+
+Currently, `TC-C1-Loop v2` performs **single-trajectory iterative latent refinement** (`T=4/8` slow-clock loops before emitting tokens), while token + `NL2b` `gap_k` emission remains **1-step myopic autoregressive** (greedy `argmax` or single-path top-$p$, with `NL2b` adding only structural forward commitment to the closing half `b` of `[a □ b]`). Three natural non-greedy extensions sit cleanly on top of this stack:
+
+1. **Adaptive Per-Chunk Compute Halting (`ACT` / Entropy-Triggered `T_think`):**
+   - Replace fixed `T=4` across all chunks with a lightweight halting gate or surprisal trigger: spend `T=1` on easy/predictable chunks and `T=8–16` on high-entropy decision chunks, keeping mean inference cost near `T ≈ 2` while concentrating latent depth where it matters.
+2. **Chunk-Level Beam Search / Best-of-$N$ with Verifier Head:**
+   - Branch $B$ candidate trajectories once every $K$ tokens ($K=4$ or $K=8$) instead of every token, score each $K$-token rollout via cumulative log-prob + a lightweight chunk value/verifier head, and prune at chunk boundaries ($K\times$ cheaper than token-level beam search).
+3. **Chunk-Parallel Drafting & Speculative Verification:**
+   - Condition a lightweight $K$-token parallel draft head (or `MTP` block) on the refined slow-clock chunk state `c_stream` to draft all $K$ fast tokens jointly, then verify/refine in a single fast-stream pass before committing.
+
+---
+
+## 6. Retrofitting Pretrained Open-Source Models (`2B–4B` Dry-Run → `9B–12B`)
+
+*Logged 2026-12-30 for post-Phase-2 / NAISS scale-up planning.*
+
+Rather than pretraining a `9B–12B` model from scratch, both `TC-C1-Loop v2 (K=4)` and `NL2b (p=0.15)` can be retrofitted onto a pretrained open-source **Base** checkpoint (best architectural match: **`Qwen3.5-9B-Base`**, which shares the `3:1 GDN/FullAttn` hybrid; standard dense Transformers such as `Qwen3-8B/14B`, `Llama-3-8B`, or `Gemma/Mistral-12B` also work via standard chunk attention):
+
+- **Zero-Init Residual Graft (`TC-C1-Loop v2`):**
+  - Keep all pretrained weights intact; attach the dual slow chunk stream on the middle ~25% of layers with **zero-initialized** slow→fast injection (`c_out_proj`/`offset_out`) and `TwoClockLoopMod.step_proj` so step-0 behavior is identical to the base model.
+  - **Stage A (Graft warmup, `1–2B` tok):** Freeze backbone (or `0.1×` LR) and train only the grafted slow-clock projections + `SIGReg v2` (`D-062`), optionally with mild fast-stream middle-band dropout so the backbone recruits the slow clock instead of treating it as a lazy residual.
+  - **Stage B (Joint CPT, `25–50B` tok on `8× H200` FSDP):** Unfreeze full backbone with WSD cooldown (and remember to relax `SIGReg v2` `ctrl/lambda` during cooldown!).
+- **Additive `NL2b` Extension (Optional, pending Wave 2 + Phase 2 findings):**
+  - Preserve the entire base vocabulary; append/repurpose `~4k–16k` high-value SV/EN multi-word + `[a □ b]` tokens initialized via Fast Vocabulary Transfer (`0.5*(E(a)+E(b))`), zero-init `gap_emb`, add tiny `gap_head`, enforce hard chat special-token boundaries (`<|im_start|>`, `<|im_end|>`, `<think>`), and anneal derivation dropout `p: 0.50 → 0.15` over the first `~2B` tok.
+- **Required Post-Training Pass (Low Cost vs CPT):**
+  - **SFT + DPO (`~15–50 GPU-h` at `9B`):** Required to recover/build chat & instruction following (using staged Swedish post-training data in `/proj/sellma`).
+  - **Reasoning RL / GRPO (`~50–150 GPU-h` at `9B`):** Unlocks much larger `T_think = 1 → 4 → 8` test-time scaling gains on math/code/reasoning than web-text CPT alone.
+- **Calibrated Hopper `H200` Budgets (`~20M tok/GPU-h` at `9B`, `~14–15M tok/GPU-h` at `12B`):**
+  - **Recommended first dry-run (`2B–4B`, `15–20B` tok):** `~200–400 GPU-h` (validates graft recruitment + `T=4 > T=1` vs matched unmodified-base CPT control before committing `9B` compute).
+  - **`9B` CPT (`5–10B` feasibility / `25–50B` full adaptation):** `250–500 GPU-h` / `1,250–2,500 GPU-h`.
+  - **`12B` CPT (`5–10B` feasibility / `25–50B` full adaptation):** `350–700 GPU-h` / `1,700–3,400 GPU-h`.
