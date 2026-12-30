@@ -129,3 +129,15 @@ Two clean incremental ablations extend `TC-C1-Loop v2` (both include the `D-062`
 - **Parked — Lesson 3 (Delayed Mixed-Depth Switch at ~50% Pretraining):**
   - `loop_zero_init_exit=true` (sets `exit_proj.bias = -8.0` so $\beta_i \approx 3.35 \times 10^{-4}$ and step-0 `T=4` matches `T=1` to `cosine > 0.9999`) is already wired and unit-tested in `TwoClockLoopModV3`.
   - **Revisit trigger:** Bring back up when planning **Phase 2 `0.5B–1B+` multi-billion-token runs** or **`9B–12B` retrofitting** (where branching looped variants off a shared 50% $k=1$ trunk saves tens-to-hundreds of GPU-h). At `280M × 3.25B` (`~6.5 GPU-h`/run), training end-to-end mixed-depth keeps `v3-1` / `v3-2` directly comparable to `Loop v2`.
+
+---
+
+## 8. Parked Follow-Up — Early-Layer Freeze (`S2-Freeze`) × Minimal Pairs & Iso-FLOP Composition
+
+*Logged 2026-12-30 per user request.*
+
+- **Idea:** Once the top `280M` / `0.5B` Two-Clock + `NL2b` candidates are narrowed down, compose **early-layer freezing (`S2-Freeze` — freezing bottom encoder layers during the final decay/late-pretraining phase)** with the selected candidates and evaluate them under a strict **Iso-FLOP** comparison (including the full Stage 3 **minimal-pair suite**: `SV-PV`, `SV-DD`, `EN-PC`, `Delim` across gap lengths `L ∈ {1, 3, 6, 10}`, plus SV/EN BPB).
+- **Why worth testing:**
+  - In Track 1 (`S2-Freeze`), freezing the bottom `6/28` layers during cooldown ran **16% faster** and beat the matched unfrozen fresh-AdamW control across all validation splits (`~−0.0011` bpb), meaning under **Iso-FLOP** the saved backward compute buys ~16% more tokens / optimizer steps for the slow band `R` and upper decoder `D`.
+  - On `Two-Clock + NL2b`, freezing early fast-encoder layers `E` after lexical/morphological representations stabilize lets the extra Iso-FLOP budget go directly into slow-clock latent reasoning (`R`) and long-range discontinuous syntax (`SV-PV`, `SV-DD`, `EN-PC`) — and tests whether freezing `E` preserves or sharpens long-gap minimal-pair margins rather than hurting subword/gap sensitivity.
+- **Revisit trigger:** After the `280M` Wave 3 (`FM v2`, `Dyn v2`) + Wave 4 (`Loop v3-1`, `Loop v3-2`) leaderboard locks our winning candidates for Phase 2 (`0.5B+`).
