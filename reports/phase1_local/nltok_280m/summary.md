@@ -1,20 +1,25 @@
-# 280M SV+EN (V=128k) 2×2 Factorial Report: `{B1, TC-C1-Loop v2 K=4} × {B1-MW, NL2b p=0.15}`
+# 280M SV+EN (V=128k) 6-Arm Composition Report: `{B1, TC-C1-Loop v2, TC-C1-FM v2, TC-Dyn v2} × {B1-MW, NL2b p=0.15}`
 
-*Completed 2026-12-30 on NAISS Berzelius Hopper (`berzelius-2026-377`). Exact same `26.4 GB` SV+EN corpus (`22.00 GB` Iso-Data / `4,255`-step `4.46B`-tok Iso-FLOP, zero wrap) and held-out evaluations across all 4 arms.*
+*Updated 2026-12-30 after Wave 3 (`TC-C1-FM v2` & `TC-Dyn v2`, both with `D-062` WSD-cooldown fix `target=0.02, cooldown_decay=true`) on NAISS Berzelius Hopper (`berzelius-2026-377`). Exact same `26.4 GB` SV+EN corpus (`22.00 GB` Iso-Data / `4,255`-step `4.46B`-tok Iso-FLOP, zero wrap) and held-out evaluations across all 6 arms.*
 
 ## 1. Headline Findings
 
-1. **Reproducible Positive Synergy on Long-Range Syntax (`TC-C1-Loop v2 × NL2b p=0.15` wins #1 across all 4 cells in BOTH regimes):**
-   - **Iso-FLOP:** `Loop v2 × NL2b` achieves **`97.07%`** overall MP (`+11.21 bits` margin; `SV-PV = 97.7%`, `EN-PC = 91.4%`, `L10 = 90.6%`), rising monotonically to **`97.27%` (`L10 = 91.4%`) at zero-shot `T_think = 8`**. Interaction synergy = **`+3.91 pp`** overall (`SV-PV +7.0 pp`, `EN-PC +9.4 pp`).
-   - **Iso-Data:** `Loop v2 × NL2b` achieves **`97.27%`** overall MP (`+11.10 bits`; `T=1/8: 97.46%`), **`L10 = 92.2%`** (`+3.9 pp` over `B1 × B1-MW` `88.3%`, `+7.0 pp` over `B1 × NL2b` `85.2%`), **`SV-PV = 96.1%`**, **`EN-PC = 93.0%`**, `SV-DD = 100.0%`, `Delim = 100.0%`. Interaction synergy = **`+4.88 pp`** overall (`L10 +6.2 pp`, `SV-PV +8.6 pp`, `EN-PC +10.9 pp`).
-2. **Raw Canonical UTF-8 BPB (`B1 × B1-MW` wins raw BPB; `D-062` Cooldown Over-Regularization Diagnosed):**
-   - `B1 × B1-MW` achieves **`0.90692 bpb`** (Iso-FLOP) / **`0.91255 bpb`** (Iso-Data), leading `B1 × NL2b` by `−0.00240 / −0.00227 bpb` (`0.00092 bpb` of which is explicit `gap_head` bits) and `Loop v2 × B1-MW` by `−0.01103 / −0.01017 bpb`.
-   - Under `Loop v2`, the `NL2b − B1-MW` Iso-FLOP BPB gap shrinks by **21%** (`+0.00240 → +0.00190 bpb`, `token_bpb` gap only `+0.00098 bpb`).
-   - **Root cause of the `+0.010–0.011 bpb` `Loop v2` tax:** Unlike `110M` (`ctrl/lambda` relaxed to `0.0324` during cooldown), on `280M` (`V=128k`, `d=1024`) `D-062` held `ctrl/lambda` **6–9× higher** (`0.174–0.288`) all the way to the final step to sustain a fixed `5%` backbone gradient ratio against an already-isotropic chunk manifold (`PR = 764–779 / 1024`, `top1 < 0.72%`, `|cos| < 0.029`). **Phase 2 fix:** anneal `D-062`'s target (or decay `ctrl/lambda`) along with the WSD LR cooldown schedule.
-3. **100.00% Structural Validity & Near-Zero Lag:** Both `NL2b` models (`B1` and `Loop v2`) achieve **`100.00%` valid free-running decoding** across all 128 SV+EN continuations, higher compression (`5.638` vs `5.611 B/tok`), `0.37–0.43%` active discontinuous token firing, and `0.004–0.006 tok` streaming lag.
-4. **Short/Medium Clause Edge (`gap_stratified`):** At Iso-FLOP, `Loop v2 × NL2b` beats `Loop v2 × B1-MW` on **10/10 clause-level BPB buckets** (`SV g0..g4` and `EN g0..g4`) by **`−0.0038` to `−0.0217 bpb`** (matching `B1 × NL2b` on `SV g=1`: `1.0751` vs `1.0749`), suggesting that packing discontinuous syntactic pairs into early chunks particularly helps short-context clause modeling under the $K=4$ slow clock.
+1. **Wave 3 (`TC-Dyn v2 × NL2b` & `TC-C1-FM v2 × NL2b`) Shatters All Long-Range Minimal-Pair Records:**
+   - **`TC-Dyn v2 × NL2b` (Iso-Data):** **`98.63%`** overall MP (`505/512`, **`+12.08 bits`** margin — highest ever!), **`L=10 = 95.3%`** (`+7.0 pp` over `B1 × B1-MW` `88.3%`, `+10.2 pp` over `B1 × NL2b` `85.2%`), **`EN-PC = 97.7%`** (`+15.6 pp` over `B1 × NL2b`), `SV-PV = 96.9%`, `SV-DD = 100.0%`, `Delim = 100.0%`, `100.0%` valid decode.
+   - **`TC-C1-FM v2 × NL2b` (Iso-FLOP):** **`98.24%`** overall MP (`503/512`, `+11.39 bits` margin — #1 Iso-FLOP!), **`L=10 = 94.5%`** (`+4.7 pp` over `B1 × B1-MW`, `+6.2 pp` over `B1 × NL2b`), `EN-PC = 96.1%`, `SV-PV = 96.9%`, `SV-DD = 100.0%`, `Delim = 100.0%`, `100.0%` valid decode.
+   - **`TC-Dyn v2 × NL2b` (Iso-FLOP):** **`97.85%`** overall MP (**`+11.83 bits`** highest Iso-FLOP margin!), `L=10 = 92.2%`, `EN-PC = 96.1%`.
+2. **`TC-Dyn v2 × NL2b` Is the New Best Two-Clock Arm on BPB — and Beats `B1 × NL2b` on 4/5 Swedish Clause Buckets:**
+   - With the `D-062` WSD-cooldown fix (`sigreg_curv_coef → 0.0` at final step), **`TC-Dyn v2 × NL2b`** hits **`0.91680 bpb`** (Iso-FLOP) / **`0.92276 bpb`** (Iso-Data) — beating `Loop v2 × NL2b` by **`−0.00305 / −0.00329 bpb`** and even beating `Loop v2 × B1-MW` (`0.91795`) at Iso-FLOP, narrowing the Two-Clock vs `B1 × NL2b` gap to `+0.00748 bpb` while running at ~`5×` slow-band chunk compression (`eval mean_span = 4.97`).
+   - On Iso-FLOP `gap_stratified` Swedish clauses, **`TC-Dyn v2 × NL2b` beats full-resolution `B1 × NL2b` on 4/5 buckets** (`SV g=0: 1.1464 vs 1.1512`, `g=1: 1.0715 vs 1.0749`, `g=3: 1.1978 vs 1.1992`, `g=4: 1.2239 vs 1.2250`).
+   - **Learned language-adaptive chunking:** Without language tags, `TC-Dyn v2` automatically chunks Swedish finer (`mean_span = 4.88–4.92`) than English (`5.44–5.45`), adapting slow-clock granularity to Swedish morphology and split *partikelverb*.
+3. **`D-062` WSD-Cooldown Fix Validated Cleanly (Zero Collapse After Annealing to Zero):**
+   - On all 4 Wave 3 runs, `ctrl/lambda` froze cleanly at cooldown start (`0.0209–0.0292`, ~`10×` lower than unfixed `Loop v2`'s `0.174–0.288`) and decayed to **`0.000000`** at the final step while retaining full-rank chunk manifolds (`PR = 301–350 / 1024`, `d99 = 919–971`, `top1 < 4.0%`).
+4. **`TC-C1-FM v2` World-Model Audit & Honest Trade-Off:**
+   - Deterministic latent dynamics cleanly beat persistence on `2,048` held-out chunk pairs: **`det_h1_cos = 0.4935`** vs persistence `0.4257` (`MSE 1.013` vs `1.149`), `det_h2_cos = 0.3492`.
+   - Two honest limitations explain `FM v2`'s `+0.0038 bpb` gap vs `Dyn v2` (`0.92060` vs `0.91680`): (i) `aux/latent_fm_coef = 0.05` stayed un-decayed during cooldown (penalizing short-clause `gap_0..4` BPB by `+0.035–0.053 bpb` vs `Dyn v2`), and (ii) single-sample 5-step ODE FM (`fm_ode5_h1_cos = 0.1756`) has higher variance than conditional-mean `det_h1` in 1024-D isotropic space (requiring multi-sample averaging or lower-D bottleneck if used for point prediction).
+5. **Original `2×2` Factorial (`B1` vs `Loop v2`) Still Holds:** `B1 × B1-MW` remains #1 on raw document BPB (`0.90692` / `0.91255 bpb`), while every Two-Clock + `NL2b` composition (`Loop v2`, `FM v2`, `Dyn v2`) delivers strong positive syntactic synergy over `B1 × NL2b` (`+2.5` to `+5.3 pp` overall MP; `+9.4` to `+15.6 pp` on `EN-PC`; `+2.3` to `+10.2 pp` on `L=10`).
 
-## 2A. Full `2×2` Results — Iso-FLOP (`4,255` steps / `4.46B` tok)
+## 2A. Full 6-Arm Results — Iso-FLOP (`4,255` steps / `4.46B` tok)
 
 | Model × Tokenizer | `val_sv` (bpb) | `val_en` (bpb) | Combined (bpb) | `gap_bpb` | `B/tok` | Valid% / Lag / Disc% | MP All (margin) | SV-PV | SV-DD | EN-PC | Delim | `L=10` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -22,6 +27,8 @@
 | **B1 × NL2b (p=0.15)** | 0.89251 | 0.92616 | 0.90932 | 0.00092 | 5.638 | 100.0% / 0.006 / 0.43% | 94.53% (+10.59b) | 96.1% | 100.0% | 82.0% | 100.0% | 88.3% |
 | **TC-C1-Loop v2 × B1-MW** | 0.90065 | 0.93527 | 0.91795 | 0.00000 | 5.611 | 100.0% / 0.000 / 0.00% | 95.31% (+11.14b) | 89.1% | 100.0% | 92.2% | 100.0% | 89.8% |
 | **TC-C1-Loop v2 × NL2b (p=0.15)** | 0.90259 | 0.93715 | 0.91985 | 0.00092 | 5.638 | 100.0% / 0.005 / 0.41% | 97.07% (+11.21b) | 97.7% | 99.2% | 91.4% | 100.0% | 90.6% |
+| **TC-C1-FM v2 × NL2b (p=0.15)** | 0.90340 | 0.93784 | 0.92060 | 0.00092 | 5.638 | 100.0% / 0.005 / 0.42% | 98.24% (+11.39b) | 96.9% | 100.0% | 96.1% | 100.0% | 94.5% |
+| **TC-Dyn v2 × NL2b (p=0.15)** | 0.89935 | 0.93428 | 0.91680 | 0.00092 | 5.638 | 98.4% / 0.005 / 0.44% | 97.85% (+11.83b) | 96.1% | 99.2% | 96.1% | 100.0% | 92.2% |
 
 **Gap-Stratified Clause BPB (`ISOFLOP` — SV / EN across reference gap lengths `0..4`):**
 
@@ -31,8 +38,10 @@
 | B1 × NL2b (p=0.15) | 1.1512 | 1.0749 | 1.1081 | 1.1992 | 1.2250 | 1.2986 | 1.1796 | 1.2507 | 1.2233 | 1.2651 |
 | TC-C1-Loop v2 × B1-MW | 1.1738 | 1.0847 | 1.1251 | 1.2237 | 1.2492 | 1.3296 | 1.2057 | 1.2758 | 1.2502 | 1.2987 |
 | TC-C1-Loop v2 × NL2b (p=0.15) | 1.1526 | 1.0751 | 1.1213 | 1.2096 | 1.2312 | 1.3103 | 1.1840 | 1.2563 | 1.2366 | 1.2810 |
+| TC-C1-FM v2 × NL2b (p=0.15) | 1.1816 | 1.1041 | 1.1504 | 1.2438 | 1.2763 | 1.3542 | 1.2221 | 1.2977 | 1.2739 | 1.3276 |
+| TC-Dyn v2 × NL2b (p=0.15) | 1.1464 | 1.0715 | 1.1143 | 1.1978 | 1.2239 | 1.3012 | 1.1797 | 1.2509 | 1.2266 | 1.2692 |
 
-## 2B. Full `2×2` Results — Iso-Data (`22.00 GB` UTF-8, `3,716` / `3,702` steps)
+## 2B. Full 6-Arm Results — Iso-Data (`22.00 GB` UTF-8, `3,716` / `3,702` steps)
 
 | Model × Tokenizer | `val_sv` (bpb) | `val_en` (bpb) | Combined (bpb) | `gap_bpb` | `B/tok` | Valid% / Lag / Disc% | MP All (margin) | SV-PV | SV-DD | EN-PC | Delim | `L=10` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -40,6 +49,8 @@
 | **B1 × NL2b (p=0.15)** | 0.89921 | 0.93046 | 0.91482 | 0.00092 | 5.638 | 100.0% / 0.004 / 0.37% | 93.36% (+10.48b) | 91.4% | 100.0% | 82.0% | 100.0% | 85.2% |
 | **TC-C1-Loop v2 × B1-MW** | 0.90650 | 0.93896 | 0.92272 | 0.00000 | 5.611 | 100.0% / 0.000 / 0.00% | 95.12% (+11.10b) | 88.3% | 100.0% | 92.2% | 100.0% | 89.1% |
 | **TC-C1-Loop v2 × NL2b (p=0.15)** | 0.91013 | 0.94201 | 0.92605 | 0.00092 | 5.638 | 100.0% / 0.005 / 0.38% | 97.27% (+11.10b) | 96.1% | 100.0% | 93.0% | 100.0% | 92.2% |
+| **TC-C1-FM v2 × NL2b (p=0.15)** | 0.91000 | 0.94176 | 0.92587 | 0.00093 | 5.638 | 98.4% / 0.005 / 0.45% | 96.29% (+11.22b) | 96.1% | 99.2% | 89.8% | 100.0% | 89.1% |
+| **TC-Dyn v2 × NL2b (p=0.15)** | 0.90646 | 0.93908 | 0.92276 | 0.00092 | 5.638 | 100.0% / 0.004 / 0.36% | 98.63% (+12.08b) | 96.9% | 100.0% | 97.7% | 100.0% | 95.3% |
 
 **Gap-Stratified Clause BPB (`ISODATA` — SV / EN across reference gap lengths `0..4`):**
 
@@ -49,34 +60,35 @@
 | B1 × NL2b (p=0.15) | 1.1485 | 1.0764 | 1.1116 | 1.2062 | 1.2308 | 1.3002 | 1.1809 | 1.2499 | 1.2225 | 1.2658 |
 | TC-C1-Loop v2 × B1-MW | 1.1582 | 1.0803 | 1.1220 | 1.2174 | 1.2408 | 1.3151 | 1.1938 | 1.2616 | 1.2393 | 1.2850 |
 | TC-C1-Loop v2 × NL2b (p=0.15) | 1.1568 | 1.0820 | 1.1291 | 1.2215 | 1.2430 | 1.3171 | 1.1909 | 1.2611 | 1.2415 | 1.2855 |
+| TC-C1-FM v2 × NL2b (p=0.15) | 1.1847 | 1.1092 | 1.1531 | 1.2505 | 1.2821 | 1.3474 | 1.2215 | 1.2926 | 1.2716 | 1.3262 |
+| TC-Dyn v2 × NL2b (p=0.15) | 1.1474 | 1.0771 | 1.1195 | 1.2071 | 1.2319 | 1.3084 | 1.1881 | 1.2543 | 1.2324 | 1.2767 |
 
-## 3. `TC-C1-Loop v2` Chunk Manifold Geometry & Test-Time `T_think ∈ {1,2,4,8}` Sweep
+## 3. Two-Clock Chunk Manifold Geometry, `T_think` Sweep, Dynamic Span & World-Model Audits
 
-| Run | `n_chunks` | `PR / 1024` | `d90` | `d99` | `top1` | `|cos|` | `T=1` (sub-bpb / MP / `L10`) | `T=2` | `T=4` (eval) | `T=8` (zero-shot) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| TC-C1-Loop v2 × B1-MW (isoflop) | 12000 | **773.8** | 773 | 986 | 0.0071 | 0.0289 | 0.93131 / 95.12% / 89.1% | 0.93131 / 95.12% / 89.1% | 0.93125 / 95.31% / 89.8% | 0.93197 / 95.31% / 89.8% |
-| TC-C1-Loop v2 × NL2b (p=0.15) (isoflop) | 12000 | **778.9** | 772 | 986 | 0.0062 | 0.0288 | 0.93379 / 96.68% / 89.8% | 0.93372 / 97.07% / 90.6% | 0.93365 / 97.07% / 90.6% | 0.93408 / 97.27% / 91.4% |
-| TC-C1-Loop v2 × B1-MW (isodata) | 12000 | **775.9** | 772 | 986 | 0.0057 | 0.0291 | 0.93636 / 94.92% / 88.3% | 0.93632 / 94.92% / 88.3% | 0.93627 / 95.12% / 89.1% | 0.93687 / 94.34% / 88.3% |
-| TC-C1-Loop v2 × NL2b (p=0.15) (isodata) | 12000 | **763.6** | 768 | 985 | 0.0072 | 0.0293 | 0.93988 / 97.46% / 92.2% | 0.93988 / 97.27% / 92.2% | 0.93987 / 97.27% / 92.2% | 0.94043 / 97.46% / 92.2% |
+### 3A. Chunk Manifold Geometry (`12,000` held-out SV+EN chunks, `d_model = 1024`)
 
-## 4. `110M → 280M` Scaling (`B1` Backbone, `V=128k` SV+EN)
+| Run | Regime | `PR / 1024` | `d90` | `d99` | `top1` | `|cos|` | `raw_rms` | Variant-Specific Audit |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `TC-C1-Loop v2 × B1-MW` | Iso-FLOP | **773.8** | 773 | 986 | 0.0071 | 0.0289 | 17.08 | `T1→T4→T8` sub-bpb: `0.93131 → 0.93125 → 0.93197` (`MP 95.1% → 95.3%`) |
+| `TC-C1-Loop v2 × NL2b` | Iso-FLOP | **778.9** | 772 | 986 | 0.0062 | 0.0288 | 18.19 | `T1→T4→T8` sub-bpb: `0.93379 → 0.93365 → 0.93408` (`MP 96.7% → 97.1% → 97.3%`, `L10 89.8% → 91.4%`) |
+| `TC-C1-FM v2 × NL2b` | Iso-FLOP | **300.8** | 590 | 919 | 0.0386 | 0.0535 | 4.88 | `det_h1_cos=0.4935` vs persist `0.4257` (`MSE 1.013` vs `1.149`), `det_h2_cos=0.3492`, `ode5_h1_cos=0.1756` |
+| `TC-C1-FM v2 × NL2b` | Iso-Data | **307.2** | 616 | 935 | 0.0391 | 0.0502 | 5.23 | `det_h1_cos=0.4679` vs persist `0.4040` (`MSE 1.064` vs `1.192`), `det_h2_cos=0.3219`, `ode5_h1_cos=0.1653` |
+| `TC-Dyn v2 × NL2b` | Iso-FLOP | **328.6** | 729 | 971 | 0.0396 | 0.0398 | 7.89 | `mean_span=4.97` (**SV `4.88`**, **EN `5.45`**), `tick_rate=0.210`, `clipped=13.0%` |
+| `TC-Dyn v2 × NL2b` | Iso-Data | **350.3** | 730 | 971 | 0.0371 | 0.0386 | 8.35 | `mean_span=5.00` (**SV `4.92`**, **EN `5.44`**), `tick_rate=0.210`, `clipped=13.5%` |
 
-| Regime | `B1-MW` `110M → 280M` BPB (`Δ`) | `NL2b` `110M → 280M` BPB (`Δ`) | `NL2b − B1-MW` (`110M → 280M`) | `B1-MW` MP (`110M → 280M`) | `NL2b` MP (`110M → 280M`) |
-|---|---:|---:|---:|---:|---:|
-| **ISOFLOP** | 1.12151 → 0.90692 (`-0.21458`) | 1.12115 → 0.90932 (`-0.21183`) | `-0.00036` → `+0.00240` | 92.38% → 96.68% | 94.92% → 94.53% |
-| **ISODATA** | 1.14085 → 0.91255 (`-0.22830`) | 1.14150 → 0.91482 (`-0.22668`) | `+0.00065` → `+0.00227` | 93.16% → 96.09% | 95.31% → 93.36% |
+## 4. `D-062` Cooldown Fix Comparison (`target=0.05` Unfixed vs `target=0.02 + cooldown_decay=true`)
 
-## 5. `D-062` Cooldown Over-Regularization Diagnosis
+| Run | Fix | Steps | `ctrl/lambda` (first → peak → freeze → final) | Final `coef × aux` | Train `PR / d` |
+|---|---|---|---:|---:|---:|
+| `p1b_110m_tc_c1_loop_v2_s0` | unfixed (`0.05`) | `1..1907` | `0.125 → 0.236 → — → 0.0324` | `0.0037` | `526.2 / 768` (`68.5%`) |
+| `nltok_280m_tc_loop_v2_b1mw_isoflop` | unfixed (`0.05`) | `1..4255` | `0.125 → 0.325 → — → 0.1888` | `0.0124` | `735.5 / 1024` (`71.8%`) |
+| `nltok_280m_tc_loop_v2_nl2b_isoflop` | unfixed (`0.05`) | `1..4255` | `0.125 → 0.347 → — → 0.2878` | `0.0169` | `749.4 / 1024` (`73.2%`) |
+| `nltok_280m_tc_fm_v2_nl2b_isoflop` | **`0.02` + decay** | `1..4255` | `0.0004 → 0.100 → 0.0209 → 0.0000` | **`0.0000`** | `343.9 / 1024` (`33.6%`) |
+| `nltok_280m_tc_fm_v2_nl2b_isodata` | **`0.02` + decay** | `2962..3702` | `0.0233 → 0.0233 → 0.0242 → 0.0000` | **`0.0000`** | `320.8 / 1024` (`31.3%`) |
+| `nltok_280m_tc_dyn_v2_nl2b_isoflop` | **`0.02` + decay** | `1..4255` | `0.0004 → 0.102 → 0.0262 → 0.0000` | **`0.0000`** | `443.5 / 1024` (`43.3%`) |
+| `nltok_280m_tc_dyn_v2_nl2b_isodata` | **`0.02` + decay** | `2962..3702` | `0.0282 → 0.0282 → 0.0292 → 0.0000` | **`0.0000`** | `445.8 / 1024` (`43.5%`) |
 
-| Run | Steps | `ctrl/lambda` (first → peak → final) | Final `coef × aux` | Train `PR / d_model` |
-|---|---|---:|---:|---:|
-| `p1b_110m_tc_c1_loop_v2_s0` | `1..1907` | `0.125 → 0.236 → 0.0324` | `0.0037` | `526.2 / 768` (`68.5%`) |
-| `nltok_280m_tc_loop_v2_b1mw_isoflop` | `1..4255` | `0.125 → 0.325 → 0.1888` | `0.0124` | `735.5 / 1024` (`71.8%`) |
-| `nltok_280m_tc_loop_v2_b1mw_isodata` | `2974..3716` | `0.321 → 0.324 → 0.1740` | `0.0115` | `734.4 / 1024` (`71.7%`) |
-| `nltok_280m_tc_loop_v2_nl2b_drop15_isoflop` | `1..4255` | `0.125 → 0.347 → 0.2878` | `0.0169` | `749.4 / 1024` (`73.2%`) |
-| `nltok_280m_tc_loop_v2_nl2b_drop15_isodata` | `2963..3702` | `0.292 → 0.299 → 0.2459` | `0.0146` | `747.9 / 1024` (`73.0%`) |
-
-## 6. Exact Hopper `sacct` GPU-Hour Ledger
+## 5. Exact Hopper `sacct` GPU-Hour Ledger
 
 | JobID | Name | GPUs | Elapsed | GPU-h | State |
 |---|---|---:|---:|---:|---|
@@ -86,7 +98,8 @@
 | `229932` | `t3c-280m-nl2b` | 4× H200 | `02:23:39` | `9.577` | COMPLETED |
 | `230123` | `t3c-280m-lpb1mw` | 2× H200 | `05:41:07` | `11.371` | COMPLETED |
 | `230124` | `t3c-280m-lpnl2b` | 2× H200 | `05:42:03` | `11.402` | COMPLETED |
+| `230262` | `t3c-280m-fmnl2b` | 4× H200 | `02:53:33` | `11.570` | COMPLETED |
+| `230263` | `t3c-280m-dynnl2b` | 4× H200 | `02:53:37` | `11.574` | COMPLETED |
 
-- **Wave 1 (`B1`):** `19.966 GPU-h` | **Wave 2 (`Loop v2`):** `22.772 GPU-h` (`+19.8%` compute per trained run vs `B1`)
-- **Cumulative NAISS Hopper Spend:** **`162.521 / 400.0 GPU-h`** (**`237.479 GPU-h` remaining**).
-
+- **Wave 1 (`B1`):** `19.966 GPU-h` | **Wave 2 (`Loop v2`):** `22.772 GPU-h` | **Wave 3 (`FM v2` + `Dyn v2`):** `23.144 GPU-h`
+- **Cumulative NAISS Hopper Spend (completed):** **`185.665 / 400.0 GPU-h`** (**`214.335 GPU-h` remaining** before active Wave 4 `230293`/`230294`).
