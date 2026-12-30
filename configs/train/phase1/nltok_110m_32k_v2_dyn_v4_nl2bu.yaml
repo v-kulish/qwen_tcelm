@@ -1,5 +1,5 @@
 # 110M x 32k SV+EN Clean NL2b-U Wave (1x H200): TC-Dyn v4 (R=L5..7, min=2, max=8) x clean NL2b-U (v20k_pmi2p5_s50, p=0.05).
-# Fixes D1 (zero-smear STE smooth) + D2 (gate-only aux detach + WSD cooldown + dose_step isolation) + N1/N2/N3.
+# Fixes D1 (crisp c_init=c_raw zero-smear + real bounded CE-only gate_c + sh=0.10) + D2 (gate-only aux detach + WSD cooldown + dose_step isolation) + N1/N2/N3.
 include: [nltok_110m_32k_v2_b1_nl2bu.yaml]
 run: {name: nltok_110m_32k_v2_dyn_v4_nl2bu, out_dir: runs}
 model:
@@ -16,10 +16,10 @@ model:
     dyn_min_span: 2
     dyn_max_span: 8
     dyn_rate_loss_weight: 0.05
-    dyn_sharpness_weight: 0.02
+    dyn_sharpness_weight: 0.10
     dyn_clip_penalty_weight: 0.10
-    dyn_smooth_chunk: true
-    dyn_ste_smooth: true
+    dyn_smooth_chunk: false
+    dyn_ste_smooth: false
     dyn_aux_detach_x: true
     dyn_cooldown_decay: true
     dyn_span_emb: true

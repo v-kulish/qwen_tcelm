@@ -1229,7 +1229,7 @@ class TCELM(nn.Module):
                 elif tc.mode == "h3_dynamic":
                     dyn_ver = getattr(tc, "dyn_version", "v2")
                     is_dyn_v4 = dyn_ver == "v4"
-                    dyn_ste_smooth = bool(getattr(tc, "dyn_ste_smooth", False) or is_dyn_v4)
+                    dyn_ste_smooth = bool(getattr(tc, "dyn_ste_smooth", False))
                     dyn_smooth = bool(getattr(tc, "dyn_smooth_chunk", False) or dyn_ste_smooth)
                     dyn_aux_detach = bool(getattr(tc, "dyn_aux_detach_x", False) or is_dyn_v4)
                     if i == tc.b_lo:

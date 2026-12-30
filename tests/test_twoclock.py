@@ -1968,6 +1968,8 @@ def test_loop_dyn_d1_loop_fm_a2_k8_and_t1_warmup_lock(tmp_path):
             assert c.model.two_clock.dyn_loop_pb_grad_norm is pb_norm
             if mode == "h3_dynamic":
                 assert c.model.two_clock.dyn_version == "v4"
+                assert c.model.two_clock.dyn_smooth_chunk is False and c.model.two_clock.dyn_ste_smooth is False
+                assert abs(c.model.two_clock.dyn_sharpness_weight - 0.10) < 1e-9
             if lmax > 1:
                 assert c.model.two_clock.loop_version == "v4"
                 assert c.model.two_clock.loop_damp_init_logit == -3.0
