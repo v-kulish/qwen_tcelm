@@ -131,24 +131,24 @@ class TwoClockConfig:
     loop_max_steps: int = 1
     loop_train_steps: list = field(default_factory=lambda: [1])
     loop_eval_steps: int = 1
-    # Loop v3-1 (Dory 2.0 / ELR Lessons 1 & 2): input re-injection + adaptive-delta gate +
-    # (tau=i/k, kappa=k/K) FiLM conditioning + guaranteed k=1 microbatch per optimizer step.
+    # Loop v3 (legacy Wave 4 checkpoints) & Loop v4 (clean bounded TwoClockLoopModV4):
     # Default loop_version="v2" preserves 100% bit-exact backwards compatibility with v2 checkpoints.
-    loop_version: str = "v2"             # "v2" (legacy TwoClockLoopMod) | "v3" (TwoClockLoopModV3)
-    loop_cond_dim: int = 64              # conditioning MLP width for (tau_i, kappa) -> per-layer FiLM
-    loop_delta_gate_rank: int = 64       # bottleneck rank for per-chunk/channel adaptive-delta step gate
-    loop_zero_init_exit: bool = False    # False: sigmoid(0)=0.5 (scratch); True: identity exit (for delayed switch)
+    loop_version: str = "v2"             # "v2" | "v3" (legacy) | "v4" (bounded attn-only TwoClockLoopModV4)
+    loop_cond_dim: int = 64              # conditioning MLP width for (tau_i, kappa)
+    loop_delta_gate_rank: int = 64       # v3 legacy only (unused by v4)
+    loop_zero_init_exit: bool = False    # False: damp~=0.25 (v4) / beta~=0.5 (v3); True: identity exit (parked Lesson 3)
+    loop_think_mlp: bool = False         # v4: False = pure chunk-attn thinking (no token-MLP pollution / rms explosion)
+    loop_rms_cap_ratio: float = 1.5      # v4: soft per-chunk RMS ceiling <= ratio * rms(c_0) across all T (<=0 disables)
     loop_one_loop_microbatch: bool = False  # True: guarantee k=1 inside every optimizer step (zero one-loop tax)
-    # Loop v3-2 (Dory 2.0 Lessons 4 & 5): online pretraining Self-Depth Distillation +
-    # training-aligned Last-Loop KV Caching (+ inference self-speculative decoding audit).
-    loop_distill_weight: float = 0.0     # >0 enables online teacher-forced forward-KL depth distillation
-    loop_distill_temp: float = 1.0       # temperature tau for tau^2 * KL(p_teacher || p_student)
-    loop_distill_mode: str = "ladder"    # "ladder" (k -> k-1) | "to_one" (k -> 1)
-    loop_dd_start_frac: float = 0.25     # fraction of total_steps before turning on depth distillation
-    loop_dd_ramp_frac: float = 0.10      # linear ramp fraction after start_frac
-    loop_dd_cooldown_decay: bool = False # optionally anneal DD weight to 0 with WSD cooldown
-    loop_last_kv_train_prob: float = 0.0 # prob of Last-Loop KV alignment pass on T>1 microbatches
-    loop_last_kv_eval: bool = False      # default Last-Loop KV mode during eval/inference
+    # PARKED (removed from pretraining after Wave 4 forensics; fields kept for Wave 4 config reload & post-training):
+    loop_distill_weight: float = 0.0     # parked: post-training OPD / distillation only (ignored during pretraining)
+    loop_distill_temp: float = 1.0       # parked
+    loop_distill_mode: str = "ladder"    # parked
+    loop_dd_start_frac: float = 0.25     # parked
+    loop_dd_ramp_frac: float = 0.10      # parked
+    loop_dd_cooldown_decay: bool = False # parked
+    loop_last_kv_train_prob: float = 0.0 # parked: training-time LLKV pass removed from pretraining
+    loop_last_kv_eval: bool = False      # inference/eval-time Last-Loop KV mode (1x KV cache; zero pretraining cost)
     # Phase 1B extension 3: Dynamic / entropy-gated causal boundaries
     dyn_version: str = "v2"              # "v2" (existing) | "v3" (STE rate+sharp+clip, H-Net smooth, span_emb, Triton scan)
     dyn_target_stride: float = 4.0

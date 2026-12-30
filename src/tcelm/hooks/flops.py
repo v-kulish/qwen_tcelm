@@ -74,12 +74,11 @@ def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None
                 if n.startswith("two_clock."):
                     w = w / tc.stride
                 elif n.startswith("tc_loop."):
-                    # v3 cond_in/cond_out/layer_films/final_bc_proj run once per loop (tiny),
-                    # delta_in/delta_out run per chunk per thinking pass (mean_loops - 1) / stride.
+                    # Only legacy v3 delta_in/delta_out run per chunk per thinking pass ((mean_loops - 1) / stride).
+                    # All conditioning projections (v2 step_proj, v3 cond/film/final_bc, v4 cond/layer_step_proj)
+                    # run once per loop on a single 1D vector (divided by seq_len).
                     s_loop = max(1.0, _tc_layer_stride(tc, tc.b_lo))
                     if ".delta_" in n or "delta_in" in n or "delta_out" in n:
-                        w = w * max(0.0, mean_loops - 1.0) / s_loop
-                    elif "step_proj" in n:
                         w = w * max(0.0, mean_loops - 1.0) / s_loop
                     else:
                         w = w * mean_loops / max(1.0, float(seq_len))
@@ -89,10 +88,14 @@ def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None
                     if tc.b_lo <= li <= tc.b_hi:
                         s_l = _tc_layer_stride(tc, li)
                         if tc.mode in tc_dual_modes:
-                            if ".mlp." not in n:
+                            if ".c_in_proj" in n:
+                                w = w / s_l
+                            elif ".mlp." not in n:
                                 w = w * mean_loops / s_l
-                            elif mean_loops > 1.0:
-                                # Extra T-1 thinking passes run MLP at chunk rate 1/s_l on top of final 1x token MLP
+                            elif mean_loops > 1.0 and (
+                                getattr(tc, "loop_version", "v2") != "v4" or bool(getattr(tc, "loop_think_mlp", False))
+                            ):
+                                # Legacy v2/v3 (or v4 with loop_think_mlp=True): extra T-1 passes run MLP at chunk rate 1/s_l
                                 w = w * (1.0 + (mean_loops - 1.0) / s_l)
                         else:  # h1_concat / h2_mean: entire R layer runs at 1/K rate
                             w = w / s_l

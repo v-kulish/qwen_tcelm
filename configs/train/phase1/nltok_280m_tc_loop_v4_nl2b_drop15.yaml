@@ -1,0 +1,55 @@
+# Track 3C + Track 2 Composition (280M SV+EN): NL2b (p=0.15) + TC-C1-Loop v4 (K=4).
+# Clean, bounded, zero-bloat successor to Wave 4 Loop v3-1/v3-2:
+#   1. TwoClockLoopModV4: compact (tau_i, kappa) per-layer additive step bias (0.27M vs 1.83M in v3;
+#      zero dead FiLM/broadcast params), bounded per-layer sigmoid damping (~0.25), scalar c_0 anchor,
+#      and soft per-chunk RMS ceiling (<= 1.5x rms(c_0)) blocking v3's 13,683x chunk_rms explosion.
+#   2. Attention-only chunk thinking (`loop_think_mlp: false`, no token-stream MLP pollution) and
+#      single c_0 pooling (`skip_pool=True`, no duplicate c_in_proj GEMM or -c_d0 hack).
+#   3. Guaranteed k=1 microbatch anchoring (`loop_one_loop_microbatch: true`, zero T=1 tax).
+#   4. Self-Depth Distillation & training-time Last-Loop KV pass REMOVED from pretraining (parked in
+#      docs/twoclock_latent_reasoning_roadmap.md §10 for post-training / future scale-up). Primary val
+#      uses train-matched Per-Loop KV (`loop_last_kv_eval: false`), while `--tc-loop-audit` still audits
+#      zero-shot Last-Loop KV (`T4_last_kv`, 1x KV cache) and self-speculative acceptance.
+#   5. SIGRegCurvLoss v2 with D-062 WSD cooldown + `rms_cap: 32.0` anti-norm-gaming guardrail.
+include: [nltok_280m_nl2b_drop15.yaml]
+run: {name: nltok_280m_tc_loop_v4_nl2b_drop15, out_dir: runs}
+model:
+  two_clock:
+    enabled: true
+    mode: h3_dual
+    b_lo: 7
+    b_hi: 10
+    stride: 4
+    sink_tokens: 4
+    latent_tap: exit
+    loop_version: v4
+    loop_max_steps: 4
+    loop_train_steps: [1, 2, 3, 4]
+    loop_eval_steps: 4
+    loop_cond_dim: 64
+    loop_zero_init_exit: false
+    loop_think_mlp: false
+    loop_rms_cap_ratio: 1.5
+    loop_one_loop_microbatch: true
+    loop_last_kv_eval: false
+train:
+  e2_monitor_every: 50
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.10
+    warmup_steps: 250
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.05
+      var_weight: 0.5
+      iso_weight: 0.15
+      channel_norm_curv: true
+      rms_cap: 32.0
+      rms_cap_weight: 0.05
+      controller:
+        lambda_ref: 0.40
+        target: 0.02
+        cooldown_decay: true
+        cooldown_floor: 0.0

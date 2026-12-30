@@ -9,6 +9,8 @@ Validated by Phase 0 P0.7 + P0.7b:
 """
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn.functional as F
 
@@ -98,6 +100,8 @@ class SIGRegCurvLoss(AuxLoss):
         iso_weight: float = 0.0,
         channel_norm_curv: bool = False,
         slice_seed: int = 20261226,
+        rms_cap: float = 0.0,
+        rms_cap_weight: float = 0.05,
         controller: dict | None = None,
     ):
         super().__init__()
@@ -110,6 +114,8 @@ class SIGRegCurvLoss(AuxLoss):
         self.iso_weight = float(iso_weight)
         self.channel_norm_curv = bool(channel_norm_curv)
         self.slice_seed = int(slice_seed)
+        self.rms_cap = float(rms_cap)
+        self.rms_cap_weight = float(rms_cap_weight)
         self._call_count = 0
         self.log_items: dict = {}
         self.controller = dict(controller) if controller else None
@@ -156,6 +162,11 @@ class SIGRegCurvLoss(AuxLoss):
         self._call_count += 1
         seed = self.slice_seed + int(step) * 1009 + self._call_count
         l_sig = sigreg_epps_pulley(z, self.n_slices, self.n_t, seed=seed)
+        chunk_rms = z.float().pow(2).mean().add(1e-12).sqrt()
+        if self.rms_cap > 0.0 and self.rms_cap_weight > 0.0:
+            l_rms = F.relu(chunk_rms.log() - math.log(self.rms_cap)).pow(2)
+        else:
+            l_rms = z.new_zeros((), dtype=torch.float32)
         use_v2 = (self.var_weight > 0.0) or (self.iso_weight > 0.0) or self.channel_norm_curv
         if use_v2:
             l_var, l_iso, z_ch, pr = fullrank_isotropy_loss(z)
@@ -166,14 +177,17 @@ class SIGRegCurvLoss(AuxLoss):
                 else z.new_zeros((), dtype=torch.float32)
             )
             total = l_sig + self.curv_ratio * l_curv + self.var_weight * l_var + self.iso_weight * l_iso
+            if self.rms_cap > 0.0 and self.rms_cap_weight > 0.0:
+                total = total + self.rms_cap_weight * l_rms
             self.log_items = {
                 "sigreg": l_sig.detach(),
                 "curv": l_curv.detach(),
                 "var": l_var.detach(),
                 "iso": l_iso.detach(),
                 "pr": pr.detach(),
-                "chunk_rms": z.detach().float().pow(2).mean().sqrt(),
+                "chunk_rms": chunk_rms.detach(),
                 "n_chunks": float(z.shape[0]),
+                **({"rms_pen": l_rms.detach()} if self.rms_cap > 0.0 else {}),
             }
             return total
 
@@ -185,11 +199,14 @@ class SIGRegCurvLoss(AuxLoss):
             tr = C.diagonal().sum()
             pr = (tr * tr) / (C.pow(2).sum() + 1e-12)
         total = l_sig + self.curv_ratio * l_curv
+        if self.rms_cap > 0.0 and self.rms_cap_weight > 0.0:
+            total = total + self.rms_cap_weight * l_rms
         self.log_items = {
             "sigreg": l_sig.detach(),
             "curv": l_curv.detach(),
             "pr": pr.detach(),
-            "chunk_rms": z.detach().float().pow(2).mean().sqrt(),
+            "chunk_rms": chunk_rms.detach(),
             "n_chunks": float(z.shape[0]),
+            **({"rms_pen": l_rms.detach()} if self.rms_cap > 0.0 else {}),
         }
         return total

@@ -302,6 +302,10 @@ class TwoClockLoopModV3(nn.Module):
             self._cond_cache.clear()
         return super().train(mode)
 
+    def _load_from_state_dict(self, *args, **kwargs):
+        self._cond_cache.clear()
+        return super()._load_from_state_dict(*args, **kwargs)
+
     @torch.no_grad()
     def init(self, gen: torch.Generator | None = None, std: float = 0.02):
         for lin in (self.cond_in, self.cond_out, self.delta_in):
@@ -329,7 +333,8 @@ class TwoClockLoopModV3(nn.Module):
 
     def cond_vec(self, loop_i: int, total_k: int, dtype: torch.dtype) -> torch.Tensor:
         """Compute conditioning vector c_i [cond_dim] for 1-based loop_i in [1..total_k]."""
-        if not self.training:
+        use_cache = (not self.training) and (not torch.is_grad_enabled())
+        if use_cache:
             key = (int(loop_i), int(total_k), str(self.cond_freqs.device), dtype)
             cached = self._cond_cache.get(key)
             if cached is not None:
@@ -340,7 +345,7 @@ class TwoClockLoopModV3(nn.Module):
         w_dt = self.cond_in.weight.dtype
         h = F.silu(F.linear(feat.to(w_dt), self.cond_in.weight, self.cond_in.bias))
         c = F.linear(h, self.cond_out.weight, self.cond_out.bias).to(dtype)
-        if not self.training:
+        if use_cache:
             self._cond_cache[(int(loop_i), int(total_k), str(self.cond_freqs.device), dtype)] = c
         return c
 
@@ -389,6 +394,131 @@ class TwoClockLoopModV3(nn.Module):
 
     def zero_touch(self) -> torch.Tensor:
         """Zero scalar keeping every v3 parameter in the autograd graph for DDP safety on T=1 / empty chunks."""
+        return sum(p.sum() for p in self.parameters()) * 0.0
+
+
+class TwoClockLoopModV4(nn.Module):
+    """Clean, bounded, zero-bloat loop module for `TC-C1-Loop v4` (fixes all Wave 4 v3-1/v3-2 pathologies):
+      1. Compact normalized progress + budget conditioning `(tau_i = i/k, kappa = k/K_max)` -> zero-init
+         per-layer additive step bias `[n_r_layers, d_model]` (0.27M params vs 1.83M in v3; zero dead params).
+      2. Bounded per-layer sigmoid residual damping `damp_l = sigmoid(layer_damp_logits[l])` inside R
+         (init ~= 0.25 from scratch, or ~= 3.35e-4 when `zero_init_exit=True` for parked Lesson 3).
+      3. Compact scalar convex anchor `w_anc = sigmoid(anchor_logit)` re-injecting `c_0` on loops `i >= 2`.
+      4. Soft per-chunk RMS ceiling (`<= rms_cap_ratio * rms(c_0)`) making v3's 13,683x chunk_rms runaway
+         and SIGRegCurv norm-gaming mathematically impossible across any T_think (including T=8/16).
+      5. Pairs with attention-only `chunk_think_step` (`use_mlp=False`, no token-MLP pollution) and
+         single-pool `skip_pool=True` (no double `c_in_proj` GEMM, no `- c_d0` hack, exact T=1 identity).
+    """
+
+    def __init__(
+        self,
+        d_model: int,
+        n_r_layers: int,
+        loop_max_steps: int = 4,
+        cond_dim: int = 64,
+        enc_dim: int = 32,
+        norm_eps: float = 1e-6,
+        zero_init_exit: bool = False,
+        rms_cap_ratio: float = 1.5,
+    ):
+        super().__init__()
+        self.d_model = int(d_model)
+        self.n_r_layers = int(n_r_layers)
+        self.loop_max_steps = max(1, int(loop_max_steps))
+        self.cond_dim = int(cond_dim)
+        self.enc_dim = int(enc_dim)
+        self.eps = float(norm_eps)
+        self.zero_init_exit = bool(zero_init_exit)
+        self.rms_cap_ratio = float(rms_cap_ratio)
+
+        half = self.enc_dim // 2
+        freqs = torch.exp(math.log(100.0) * torch.arange(half, dtype=torch.float32) / max(1, half - 1))
+        self.register_buffer("cond_freqs", freqs, persistent=False)
+
+        self.cond_in = nn.Linear(2 * self.enc_dim, self.cond_dim, bias=True)
+        self.cond_out = nn.Linear(self.cond_dim, self.cond_dim, bias=True)
+        self.layer_step_proj = nn.Linear(self.cond_dim, self.n_r_layers * self.d_model, bias=False)
+        # Per-layer bounded residual damping inside chunk_think_step (init sigmoid(-1.1) ~= 0.25, or -8.0 ~= 3.35e-4)
+        self.layer_damp_logits = nn.Parameter(
+            torch.full((self.n_r_layers,), -8.0 if self.zero_init_exit else -1.1, dtype=torch.float32)
+        )
+        # Scalar convex grounding weight toward c_0 on loops i >= 2 (init sigmoid(-2.0) ~= 0.119)
+        self.anchor_logit = nn.Parameter(torch.tensor(-2.0, dtype=torch.float32))
+        self._cond_cache: dict[tuple[int, int, str, torch.dtype], torch.Tensor] = {}
+
+    def train(self, mode: bool = True):
+        if mode:
+            self._cond_cache.clear()
+        return super().train(mode)
+
+    def _load_from_state_dict(self, *args, **kwargs):
+        self._cond_cache.clear()
+        return super()._load_from_state_dict(*args, **kwargs)
+
+    @torch.no_grad()
+    def init(self, gen: torch.Generator | None = None, std: float = 0.02):
+        for lin in (self.cond_in, self.cond_out):
+            if gen is not None:
+                lin.weight.copy_(torch.randn(lin.weight.shape, generator=gen) * std)
+            else:
+                nn.init.normal_(lin.weight, std=std)
+            if lin.bias is not None:
+                lin.bias.zero_()
+        self.layer_step_proj.weight.zero_()
+        self.layer_damp_logits.fill_(-8.0 if self.zero_init_exit else -1.1)
+        self.anchor_logit.fill_(-2.0)
+        self._cond_cache.clear()
+
+    def _encode_scalar(self, val: float) -> torch.Tensor:
+        ang = float(val) * math.pi * self.cond_freqs
+        return torch.cat([torch.sin(ang), torch.cos(ang)], dim=0)
+
+    def step_biases(self, loop_i: int, total_k: int, dtype: torch.dtype) -> torch.Tensor:
+        """Return per-layer additive norm biases [n_r_layers, d_model] for 1-based loop_i in [1..total_k]."""
+        use_cache = (not self.training) and (not torch.is_grad_enabled())
+        if use_cache:
+            key = (int(loop_i), int(total_k), str(self.cond_freqs.device), dtype)
+            cached = self._cond_cache.get(key)
+            if cached is not None:
+                return cached
+        tau = float(loop_i) / float(max(1, total_k))
+        kappa = float(total_k) / float(self.loop_max_steps)
+        feat = torch.cat([self._encode_scalar(tau), self._encode_scalar(kappa)], dim=0)
+        w_dt = self.cond_in.weight.dtype
+        h = F.silu(F.linear(feat.to(w_dt), self.cond_in.weight, self.cond_in.bias))
+        c = F.linear(h, self.cond_out.weight, self.cond_out.bias)
+        sb = F.linear(c.to(self.layer_step_proj.weight.dtype), self.layer_step_proj.weight)
+        sb = sb.view(self.n_r_layers, self.d_model).to(dtype)
+        if use_cache:
+            self._cond_cache[(int(loop_i), int(total_k), str(self.cond_freqs.device), dtype)] = sb
+        return sb
+
+    def layer_damps(self, dtype: torch.dtype) -> torch.Tensor:
+        """Return per-layer bounded residual damping [n_r_layers] strictly in (0, 1)."""
+        return torch.sigmoid(self.layer_damp_logits.float()).to(dtype)
+
+    def reinject_anchor(
+        self, c_prev: torch.Tensor, c_0: torch.Tensor, loop_i: int
+    ) -> tuple[torch.Tensor, float]:
+        """Convex anchor re-injection of c_0 (identity on loop_i == 1, active on loop_i >= 2)."""
+        w_anc = torch.sigmoid(self.anchor_logit.float()).to(c_prev.dtype)
+        if loop_i <= 1:
+            return c_prev + (w_anc * 0.0), 0.0
+        return (1.0 - w_anc) * c_prev + w_anc * c_0, float(w_anc.detach().float().item())
+
+    def bound_chunk_rms(self, c_next: torch.Tensor, c_0: torch.Tensor) -> torch.Tensor:
+        """Soft per-chunk RMS ceiling <= rms_cap_ratio * rms(c_0): exact identity for healthy updates,
+        mathematically preventing exponential norm runaway across any T_think."""
+        if self.rms_cap_ratio <= 0.0 or c_next.numel() == 0:
+            return c_next
+        c_rms = c_next.float().pow(2).mean(dim=-1, keepdim=True).add(self.eps).sqrt()
+        c0_rms = c_0.detach().float().pow(2).mean(dim=-1, keepdim=True).add(self.eps).sqrt()
+        cap = float(self.rms_cap_ratio) * c0_rms
+        scale = (cap / c_rms).clamp(max=1.0).to(c_next.dtype)
+        return c_next * scale
+
+    def zero_touch(self) -> torch.Tensor:
+        """Zero scalar keeping every v4 parameter in the autograd graph for DDP safety on T=1 / empty chunks."""
         return sum(p.sum() for p in self.parameters()) * 0.0
 
 
@@ -523,17 +653,19 @@ class DynamicBoundaryGate(nn.Module):
         target_stride: float = 4.0,
         gate_temp: float = 1.0,
         gate_hidden: int = 0,
+        init_bias_offset: float = -0.5,
     ):
         super().__init__()
         self.eps = norm_eps
         self.target_stride = float(target_stride)
         self.gate_temp = float(gate_temp)
         self.gate_hidden = int(gate_hidden)
+        self.init_bias_offset = float(init_bias_offset)
         self.norm = nn.Parameter(torch.zeros(d_model))
         self.proj = nn.Linear(d_model, 1, bias=False)
         self.cos_weight = nn.Parameter(torch.tensor(1.0))
         p_star = min(0.95, max(0.05, 1.0 / max(1.0, self.target_stride)))
-        self.bias = nn.Parameter(torch.tensor(math.log(p_star / (1.0 - p_star)) - 0.5))
+        self.bias = nn.Parameter(torch.tensor(math.log(p_star / (1.0 - p_star)) + self.init_bias_offset))
         if self.gate_hidden > 0:
             self.mlp_in = nn.Linear(2 * d_model, self.gate_hidden, bias=True)
             self.mlp_out = nn.Linear(self.gate_hidden, 1, bias=False)
@@ -550,7 +682,7 @@ class DynamicBoundaryGate(nn.Module):
             self.proj.weight.zero_()
         self.cos_weight.fill_(1.0)
         p_star = min(0.95, max(0.05, 1.0 / max(1.0, self.target_stride)))
-        self.bias.fill_(math.log(p_star / (1.0 - p_star)) - 0.5)
+        self.bias.fill_(math.log(p_star / (1.0 - p_star)) + self.init_bias_offset)
         if self.mlp_in is not None and self.mlp_out is not None:
             if gen is not None:
                 self.mlp_in.weight.copy_(torch.randn(self.mlp_in.weight.shape, generator=gen) * std)
@@ -841,11 +973,15 @@ class TwoClockDualLayer(nn.Module):
         loop_film: tuple[torch.Tensor, ...] | None = None,
         kv_last: tuple[torch.Tensor, torch.Tensor] | None = None,
         capture_kv: list | None = None,
+        step_bias: torch.Tensor | None = None,
+        use_mlp: bool = True,
     ) -> torch.Tensor:
-        """One pure chunk-rate thinking pass (ChunkAttn + ChunkMLP at L/K) for looped R (v2 & v3)."""
+        """One pure chunk-rate thinking pass at L/K for looped R (v2, v3 legacy, and v4 bounded attn-only)."""
         from tcelm.model.model import rmsnorm_f
 
         c_n = rmsnorm_f(c, self.chunk_norm.weight, self.eps)
+        if step_bias is not None:
+            c_n = c_n + step_bias.to(c_n.dtype)
         if loop_film is not None:
             s_a, b_a, g_a, s_m, b_m, g_m = loop_film
             c_n = c_n * (1.0 + s_a) + b_a
@@ -857,6 +993,8 @@ class TwoClockDualLayer(nn.Module):
             return c
         a_c = self.self_attn(c_n, chunk_ctx, None, kv_last=kv_last, capture_kv=capture_kv)
         c = c + damp * a_c
+        if not use_mlp:
+            return c
         c_m = rmsnorm_f(c, self.post_attention_layernorm.weight, self.eps)
         c = c + damp * self.mlp(c_m)
         return c
@@ -872,24 +1010,36 @@ class TwoClockDualLayer(nn.Module):
         loop_film: tuple[torch.Tensor, ...] | None = None,
         final_bc_scale: torch.Tensor | None = None,
         capture_kv: list | None = None,
+        step_bias: torch.Tensor | None = None,
+        skip_pool: bool = False,
     ):
         from tcelm.model.model import add_rmsnorm_f, rmsnorm_f
 
-        if pending is None:
+        do_skip_pool = bool(skip_pool and chunk_state is not None and plan.n_chunks > 0)
+        if do_skip_pool:
+            if pending is not None:
+                x = x + pending
+            n_x = None
+        elif pending is None:
             n_x = rmsnorm_f(x, self.input_layernorm.weight, self.eps)
         else:
             x, n_x = add_rmsnorm_f(x, pending, self.input_layernorm.weight, self.eps)
 
         if plan.n_chunks > 0:
-            w_in = ((1.0 / self.stride) + self.offset_in[: self.stride]).to(n_x.dtype)[None, :, :]  # [1, K, d]
-            p_n = (n_x[plan.chunk_tok_idx] * w_in).sum(dim=1)  # [M, d]
-            c_delta = self.c_in_proj(p_n)
-            if chunk_state is None:
-                c_base = (x[plan.chunk_tok_idx] * w_in).sum(dim=1)
-                c = c_base + c_delta
+            if do_skip_pool:
+                c = chunk_state
             else:
-                c = chunk_state + c_delta
+                w_in = ((1.0 / self.stride) + self.offset_in[: self.stride]).to(n_x.dtype)[None, :, :]  # [1, K, d]
+                p_n = (n_x[plan.chunk_tok_idx] * w_in).sum(dim=1)  # [M, d]
+                c_delta = self.c_in_proj(p_n)
+                if chunk_state is None:
+                    c_base = (x[plan.chunk_tok_idx] * w_in).sum(dim=1)
+                    c = c_base + c_delta
+                else:
+                    c = chunk_state + c_delta
             c_n = rmsnorm_f(c, self.chunk_norm.weight, self.eps)
+            if step_bias is not None:
+                c_n = c_n + step_bias.to(c_n.dtype)
             if loop_film is not None:
                 s_a, b_a, g_a, s_m, b_m, g_m = loop_film
                 c_n = c_n * (1.0 + s_a) + b_a
@@ -921,6 +1071,8 @@ class TwoClockDualLayer(nn.Module):
                 z_touch = z_touch + sum(t.sum() for t in loop_film) * 0.0
             if final_bc_scale is not None:
                 z_touch = z_touch + final_bc_scale.sum() * 0.0
+            if step_bias is not None:
+                z_touch = z_touch + step_bias.sum() * 0.0
             delta_c = torch.zeros_like(x) + z_touch.to(x.dtype)
 
         x, n2 = add_rmsnorm_f(x, delta_c, self.post_attention_layernorm.weight, self.eps)
@@ -1014,17 +1166,26 @@ class TwoClockDualLayer(nn.Module):
         loop_film: tuple[torch.Tensor, ...] | None = None,
         final_bc_scale: torch.Tensor | None = None,
         capture_kv: list | None = None,
+        step_bias: torch.Tensor | None = None,
+        skip_pool: bool = False,
     ):
         """Variable-span causal dual-stream forward for `h3_dynamic` (v2, v3, and Dyn+Loop composition)."""
         from tcelm.model.model import add_rmsnorm_f, rmsnorm_f
 
-        if pending is None:
+        do_skip_pool = bool(skip_pool and chunk_state is not None and plan.n_chunks > 0)
+        if do_skip_pool:
+            if pending is not None:
+                x = x + pending
+            n_x = None
+        elif pending is None:
             n_x = rmsnorm_f(x, self.input_layernorm.weight, self.eps)
         else:
             x, n_x = add_rmsnorm_f(x, pending, self.input_layernorm.weight, self.eps)
 
         if plan.n_chunks > 0:
-            if chunk_state is None:
+            if do_skip_pool:
+                c = chunk_state
+            elif chunk_state is None:
                 c, _ = self._pool_dynamic_chunk(
                     x, n_x, plan, p_b, need_base=True, smooth_chunk=smooth_chunk
                 )
@@ -1035,6 +1196,8 @@ class TwoClockDualLayer(nn.Module):
                 c = chunk_state + c_delta
 
             c_n = rmsnorm_f(c, self.chunk_norm.weight, self.eps)
+            if step_bias is not None:
+                c_n = c_n + step_bias.to(c_n.dtype)
             if loop_film is not None:
                 s_a, b_a, g_a, s_m, b_m, g_m = loop_film
                 c_n = c_n * (1.0 + s_a) + b_a
@@ -1073,6 +1236,8 @@ class TwoClockDualLayer(nn.Module):
                 z_touch = z_touch + sum(t.sum() for t in loop_film) * 0.0
             if final_bc_scale is not None:
                 z_touch = z_touch + final_bc_scale.sum() * 0.0
+            if step_bias is not None:
+                z_touch = z_touch + step_bias.sum() * 0.0
             delta_c = torch.zeros_like(x) + z_touch.to(x.dtype)
 
         x, n2 = add_rmsnorm_f(x, delta_c, self.post_attention_layernorm.weight, self.eps)

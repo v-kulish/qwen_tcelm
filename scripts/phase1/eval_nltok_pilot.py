@@ -181,6 +181,66 @@ def compute_streaming_buffer_lag(tok: NLTokenizer, tokens: list[int], gaps: list
     return total_depth / len(tokens)
 
 
+def _classify_decode_failure(
+    tok: NLTokenizer,
+    gen_t: list[int],
+    gen_g: list[int] | None,
+    diag: dict,
+    ended_with_eos: bool,
+    gen_steps: int,
+) -> str:
+    """Distinguish artificial `gen_steps` truncation-knife cutoffs from true mid-sequence syntax errors.
+
+    Returns `"tail_cutoff"` or `"mid_seq_invalid"`.
+      - Any stray close / malformed gap tag, or premature EOS while holes/slots remain open, is always
+        a true `"mid_seq_invalid"` error.
+      - For open-slot codecs (`NL2a` / `NL2b`), `_decode_open_slot` always fills the leftmost empty slot
+        first (`advance_cur()`), so a pair opened at step `t` with gap `k <= W` is mathematically guaranteed
+        to have all `k` preceding slots filled by step `t + k`. Thus every unfilled hole on a non-EOS
+        `gen_steps`-truncated sequence (with `stray_closes == 0`) was opened in the final `W` steps.
+      - For nested codecs (`NL1-raw` / `NL1-fixed` / `NL1-hybrid`), replay the stack with open step indices:
+        any unclosed explicit `</slot>` frame (`fixed_c is None`) opened strictly before `len(gen_t) - W`
+        was genuinely forgotten mid-sequence (`"mid_seq_invalid"`); otherwise it is a `"tail_cutoff"`.
+    """
+    if ended_with_eos or int(diag["stray_closes"]) > 0 or len(gen_t) < int(gen_steps):
+        return "mid_seq_invalid"
+    if tok.mode in ("NL2a", "NL2b"):
+        return "tail_cutoff"
+    # Nested codecs: track exact open step index per unclosed stack frame
+    w_tail = max(1, int(tok.window_W))
+    close_id = tok.slot_close_id
+    disc_by_id = tok._disc_by_id
+    # stack elements: [remaining_or_None, open_idx]
+    stack: list[list[int | None]] = []
+
+    def _finish_one() -> None:
+        while stack and stack[-1][0] is not None:
+            rem = int(stack[-1][0]) - 1
+            stack[-1][0] = rem
+            if rem == 0:
+                stack.pop()
+            else:
+                break
+
+    for idx, t in enumerate(gen_t):
+        if close_id is not None and t == close_id:
+            if stack and stack[-1][0] is None:
+                stack.pop()
+                _finish_one()
+        else:
+            r = disc_by_id.get(t)
+            if r is not None:
+                stack.append([r.fixed_c, idx])
+            else:
+                _finish_one()
+
+    cutoff = len(gen_t) - w_tail
+    for rem, open_idx in stack:
+        if rem is None and int(open_idx) < cutoff:
+            return "mid_seq_invalid"
+    return "tail_cutoff"
+
+
 # ===================================================================== Free-Running Sampling Audit
 @torch.no_grad()
 def eval_free_generation(
@@ -216,6 +276,8 @@ def eval_free_generation(
         return {"n_samples": 0}
 
     n_valid = 0
+    n_mid_seq_invalid = 0
+    n_tail_cutoff_only = 0
     unclosed_tot = 0
     stray_tot = 0
     unfilled_tot = 0
@@ -306,6 +368,12 @@ def eval_free_generation(
             text_out = tok.base_tok.decode(base_ids)
             if diag["valid"]:
                 n_valid += 1
+            else:
+                cls = _classify_decode_failure(tok, gen_t, gen_g, diag, ended_with_eos=done[j], gen_steps=gen_steps)
+                if cls == "tail_cutoff":
+                    n_tail_cutoff_only += 1
+                else:
+                    n_mid_seq_invalid += 1
             unclosed_tot += int(diag["unclosed_slots"])
             stray_tot += int(diag["stray_closes"])
             unfilled_tot += int(diag["unfilled_holes"])
@@ -322,6 +390,8 @@ def eval_free_generation(
         "gen_bytes_total": gen_bytes_tot,
         "valid_decode_rate_pct": 100.0 * n_valid / max(1, n_eval),
         "invalid_decode_rate_pct": 100.0 * (n_eval - n_valid) / max(1, n_eval),
+        "mid_seq_invalid_rate_pct": 100.0 * n_mid_seq_invalid / max(1, n_eval),
+        "tail_cutoff_hole_rate_pct": 100.0 * n_tail_cutoff_only / max(1, n_eval),
         "mean_unclosed_slots": unclosed_tot / max(1, n_eval),
         "mean_stray_closes": stray_tot / max(1, n_eval),
         "mean_unfilled_holes": unfilled_tot / max(1, n_eval),
@@ -540,13 +610,14 @@ def eval_minimal_pairs(model, tok: NLTokenizer, eos_id: int, device: torch.devic
 
 # ===================================================================== Stage 3: Gap-Stratified Clauses
 def extract_gap_stratified_clauses(
-    ref_nl1f_tok: NLTokenizer,
+    ref_tok: NLTokenizer,
     docs: list[str],
     max_per_bucket: int = 300,
 ) -> dict[str, list[str]]:
-    """Split held-out docs into clean clauses and bucket by max NL1-fixed discontinuous gap d in {0,1,2,3,4}."""
+    """Split held-out docs into clean clauses and bucket by max discontinuous gap d in {0,1,2,3,4}.
+    Supports both legacy NL1-fixed (fixed_c) and NL2b / elastic (st.gaps) reference tokenizers."""
     buckets: dict[int, list[str]] = {0: [], 1: [], 2: [], 3: [], 4: []}
-    disc_by_id = ref_nl1f_tok._disc_by_id
+    disc_by_id = ref_tok._disc_by_id
     splitter = re.compile(r"(?<=[.!?])\s+")
 
     for doc in docs:
@@ -555,12 +626,17 @@ def extract_gap_stratified_clauses(
             nb = len(s.encode("utf-8"))
             if nb < 32 or nb > 400:
                 continue
-            st = ref_nl1f_tok.encode(s)
+            st = ref_tok.encode(s)
             max_g = 0
-            for tid in st.tokens:
-                r = disc_by_id.get(tid)
-                if r is not None and r.fixed_c is not None and r.fixed_c > max_g:
-                    max_g = int(r.fixed_c)
+            if st.gaps is not None:
+                for g in st.gaps:
+                    if g > max_g:
+                        max_g = int(g)
+            else:
+                for tid in st.tokens:
+                    r = disc_by_id.get(tid)
+                    if r is not None and r.fixed_c is not None and r.fixed_c > max_g:
+                        max_g = int(r.fixed_c)
             b = min(4, max_g)
             if len(buckets[b]) < max_per_bucket:
                 buckets[b].append(s)
@@ -818,7 +894,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", required=True, help="Checkpoint dir or HF export dir")
     ap.add_argument("--tokenizer", required=True, help="NLTokenizer directory (contains nltok.json)")
-    ap.add_argument("--ref-nl1f-tokenizer", required=True, help="Reference NL1-fixed tokenizer dir for gap buckets")
+    ap.add_argument("--ref-nl1f-tokenizer", default="", help="Optional reference tokenizer dir for gap buckets (default: evaluated tokenizer)")
     ap.add_argument("--raw-val-dir", default="data/nltok_pilot_128k/raw_val")
     ap.add_argument("--eos-id", type=int, default=127999)
     ap.add_argument("--gen-samples", type=int, default=128)
@@ -833,7 +909,7 @@ def main():
     model, cfg = load_model(args.ckpt, device=device)
     set_compile(False)
     tok = NLTokenizer.load(args.tokenizer)
-    ref_tok = NLTokenizer.load(args.ref_nl1f_tokenizer)
+    ref_tok = NLTokenizer.load(args.ref_nl1f_tokenizer) if (args.ref_nl1f_tokenizer and args.ref_nl1f_tokenizer != "self") else tok
 
     val_sv = json.loads((Path(args.raw_val_dir) / "val_sv.json").read_text())
     val_en = json.loads((Path(args.raw_val_dir) / "val_en.json").read_text())
@@ -880,7 +956,9 @@ def main():
         n_samples=args.gen_samples, gen_steps=args.gen_steps,
     )
     print(
-        f"  gen: valid={gen_res.get('valid_decode_rate_pct', 0):.2f}%, "
+        f"  gen: valid={gen_res.get('valid_decode_rate_pct', 0):.2f}% "
+        f"(mid_inv={gen_res.get('mid_seq_invalid_rate_pct', 0):.2f}%, "
+        f"tail_cut={gen_res.get('tail_cutoff_hole_rate_pct', 0):.2f}%), "
         f"lag={gen_res.get('mean_buffer_lag_tokens', 0):.3f} tok, "
         f"B/step={gen_res.get('bytes_per_step', 0):.3f}, "
         f"disc={gen_res.get('disc_firing_rate_pct', 0):.2f}%",

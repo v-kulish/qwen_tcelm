@@ -158,3 +158,32 @@ Two clean incremental ablations extend `TC-C1-Loop v2` (both include the `D-062`
 - **Parked — `FM-6` (`TC-Dyn v3 + FM v3` Composition):**
   - `LatentWorldFMLoss` (`fm_version='v3'`) already accepts variable-span `out.chunk_latents` from `h3_dynamic` (`stride = round(dyn_target_stride)`), so composing `FM v3` on top of `TC-Dyn v3` requires only a YAML config once standalone `TC-Dyn v3` and `FM v3` validate individually and tokenizer design is finalized.
 
+---
+
+## 10. Wave 4 Forensics, `TC-C1-Loop v4` Cleanups & Parked Ideas
+
+*Logged 2026-12-30 after forensic inspection of Wave 1–4 Hopper `metrics.jsonl` and checkpoint weights (`model.safetensors` + `tcelm_extra.safetensors`).*
+
+### 10A. Root Causes Identified in Wave 4 (`Loop v3-1` & `v3-2`)
+1. **`chunk_rms` 1,300× explosion (`10 → 8,474 / 13,683`, steps 340–800):** Passing `c` through the token-stream SwiGLU `self.mlp` inside `chunk_think_step` with un-bounded `(1 + g_a), (1 + g_m)` (replacing `v2`'s `damp ≈ 0.25`) + additive FiLM shifts blew up `raw_rms(c)`, shrinking scale-invariant `SIGRegCurvLoss` gradients by `~1,000×` and decoupling `R` from `x` (`c_in_proj` cut 2×, `offset_out` driven negative, `KL(T4 || T1) ≈ 1e-4`). Even `Loop v2` exhibited a milder sacrificial-buffer effect (`layers.9.offset_out → -0.9999`).
+2. **Pretraining Self-Depth Distillation (`Loop v3-2`) actively collapsed the loop:** Turning shared-weight forward-KL distillation on at 25% immediately drove `loop_beta_mean` down (`0.40 → 0.20`) and crushed `L10 self_attn.o_proj` to `0.015` (`6×` smaller than `Dyn/FM`), while `dd_kl` sat at `1e-5–3e-5`, costing `+30%` GPU-h (`15.6` vs `11.5`) and hurting Iso-Data BPB (`0.9267` vs `0.9247`).
+3. **Training-time Last-Loop KV Pass 1 (`loop_last_kv_train_prob=0.5`) was unnecessary pretraining overhead:** `v3-1` (trained with `prob=0.0`) already achieved `±0.000006 bpb` eval parity under `T4_last_kv`.
+4. **Other code bugs fixed:** (a) latent `trainer.py` `wsd_cooldown_scale` argument bug (removed with pretraining DD); (b) `trainer.py` `tc_acc` denominator bug (dividing subset-only metrics like `loop_beta_mean`/`loop_anc_mean` by `len(mbs)` instead of per-key count); (c) `DynamicBoundaryGate` `-0.5` cold-start bias offset causing `100%` clipping on steps 1–10 (fixed for `dyn_version='v3'`); (d) `eval_nltok_pilot.py` free-gen truncation artifact (now separates `mid_seq_invalid_rate_pct` vs `tail_cutoff_hole_rate_pct` and makes `--ref-nl1f-tokenizer` optional).
+
+### 10B. Clean `TC-C1-Loop v4` Replacement (`configs/train/phase1/nltok_280m_tc_loop_v4_nl2b_drop15.yaml`)
+- **`TwoClockLoopModV4` (`loop_version='v4'`):** Compact `(tau_i, kappa)` sinusoidal MLP → zero-init per-layer additive step bias (`0.27M` params vs `1.83M` in `v3`; zero dead FiLM/broadcast params), bounded per-layer sigmoid damping `sigmoid(-1.1) ≈ 0.25`, scalar `c_0` anchor, and a soft per-chunk RMS ceiling (`<= 1.5 × rms(c_0)`) mathematically blocking `chunk_rms` explosion across any `T = 1..16`.
+- **Attention-only `chunk_think_step` (`loop_think_mlp=false`) + single `c_0` pooling (`skip_pool=true`):** Matches `TwoClockDualLayer.forward`'s exact `c` geometry (no token-MLP pollution), eliminates the duplicate `c_in_proj` GEMM and `- c_d0` subtraction hack, and guarantees bit-exact `T=1 == T=4` identity when damping is zeroed.
+- **Kept:** Guaranteed `k=1` microbatch anchoring (`loop_one_loop_microbatch=true`), train-matched primary eval (`loop_last_kv_eval=false`) with zero-shot `T4_last_kv` & self-speculative decoding still measured in `--tc-loop-audit`, and `SIGRegCurvLoss` optional `rms_cap=32.0` anti-norm-gaming guardrail.
+
+### 10C. Explicitly Parked Ideas (Removed from Pretraining — Return to in Post-Training or Later Scale-Up)
+1. **Self-Depth Distillation (`chunked_linear_kl` in `src/tcelm/model/loss.py`):**
+   - **Removed from pretraining.**
+   - **When to return:** **Post-training (SFT / reasoning RL / on-policy distillation)** once a looped checkpoint (`0.5B–1B+` or `9B` retrofit) demonstrates a real `T=4/8 > T=1` reasoning lift, OR revisit in **late-stage pretraining** at larger scale *only* with a frozen/EMA teacher rather than early shared-weight pretraining.
+2. **Training-Time Last-Loop KV Alignment (`attn_last_loop_kv` / `_PastAttnWithLSE` in `src/tcelm/model/twoclock_infer.py`):**
+   - **Removed from pretraining** (eval/inference-time `T4_last_kv` and `self_speculative_decode` remain active and tested).
+   - **When to return:** As a **short late-stage CPT / post-training alignment pass** (e.g., final 5–10% of steps) *only* if a deeper or larger looped model develops a measurable `T4` vs `T4_last_kv` eval gap (like Dory 2.0's `-1.4` pt zero-shot gap).
+3. **Intra-Chunk Token Mixing & `p < K` First-Chunk Blind-Spot Fix in `TwoClockDualLayer`:**
+   - **Observation:** Across `L7–L10`, `TwoClockDualLayer` has no intra-chunk token mixer and outputs `delta_c = 0` for the first `K` tokens of each doc/clause (`tok_read_valid = False`).
+   - **When to return:** Phase 2 (`0.5B+`) architectural ablation — e.g., lightweight causal depthwise conv or local sliding-window mixing on the fast `x` stream inside `R`, or pairing `TC-Dyn v3` (`min_span=2`) with `Loop v4`.
+
+

@@ -835,11 +835,11 @@ def test_loop_v3_last_kv_and_self_speculative_exactness():
 
 
 def test_loop_v3_distill_kl_and_ddp_grad_completeness():
-    """Verify Lesson 4 chunked_linear_kl exactness vs F.kl_div AND complete gradients across all
-    v3-1/v3-2 params (including T=1, T=2, T=4, Last-Loop KV, distillation, and empty chunks)."""
+    """Verify parked chunked_linear_kl exactness vs F.kl_div AND complete gradients across all
+    legacy Loop v3 params (including T=1, T=2, T=4, and empty chunks, with pretraining DD/LLKV disabled)."""
     from tcelm.model.loss import chunked_linear_kl
 
-    # 1. chunked_linear_kl exact match vs naive F.kl_div in forward + backward (fp32)
+    # 1. chunked_linear_kl exact match vs naive F.kl_div in forward + backward (fp32; parked post-training utility)
     torch.manual_seed(23)
     N, D, V = 19, 32, 67
     h_s = torch.randn(N, D, requires_grad=True)
@@ -870,44 +870,43 @@ def test_loop_v3_distill_kl_and_ddp_grad_completeness():
     assert (w.grad - w2.grad).abs().max().item() < 1e-5
     assert (b.grad - b2.grad).abs().max().item() < 1e-5
 
-    # 2. Full DDP gradient completeness across all Loop v3-1 & v3-2 execution paths + NL2b gap head
+    # 2. Full DDP gradient completeness across legacy Loop v3 execution paths + NL2b gap head
     mc = _tiny_p1b_cfg("loop")
     mc.two_clock.loop_version = "v3"
     mc.two_clock.loop_cond_dim = 32
     mc.two_clock.loop_delta_gate_rank = 16
-    mc.two_clock.loop_distill_weight = 0.05
     mc.nltok_gap.enabled = True
     mc.nltok_gap.max_gap = 4
     mc.nltok_gap.hidden_dim = 32
     m = TCELM(mc, init_seed=74).train()
+    assert not hasattr(m, "set_tc_distill"), "Pretraining depth distillation should be removed from TCELM"
 
     cases = [
-        # (T, llkv, dd_w, dd_stud, ids, cu, ig, tg)
-        (1, False, 0.0, None, torch.randint(1, 200, (24,)), torch.tensor([0, 12, 24], dtype=torch.int32),
+        (1, torch.randint(1, 200, (24,)), torch.tensor([0, 12, 24], dtype=torch.int32),
          torch.randint(-1, 5, (24,)), torch.randint(-1, 5, (24,))),
-        (2, True, 0.05, 1, torch.randint(1, 200, (24,)), torch.tensor([0, 12, 24], dtype=torch.int32),
+        (2, torch.randint(1, 200, (24,)), torch.tensor([0, 12, 24], dtype=torch.int32),
          torch.randint(-1, 5, (24,)), torch.randint(-1, 5, (24,))),
-        (4, True, 0.05, 3, torch.randint(1, 200, (24,)), torch.tensor([0, 12, 24], dtype=torch.int32),
+        (4, torch.randint(1, 200, (24,)), torch.tensor([0, 12, 24], dtype=torch.int32),
          torch.randint(-1, 5, (24,)), torch.randint(-1, 5, (24,))),
         # Empty-chunk short docs (< stride=4)
-        (4, True, 0.05, 3, torch.randint(1, 200, (6,)), torch.tensor([0, 2, 4, 6], dtype=torch.int32),
+        (4, torch.randint(1, 200, (6,)), torch.tensor([0, 2, 4, 6], dtype=torch.int32),
          torch.full((6,), -1, dtype=torch.long), torch.full((6,), -1, dtype=torch.long)),
     ]
-    for T, llkv, ddw, dds, ids, cu, ig, tg in cases:
+    for T, ids, cu, ig, tg in cases:
         m.zero_grad(set_to_none=True)
         m.set_tc_loop_steps(T)
-        m.set_tc_last_kv(llkv)
-        m.set_tc_distill(ddw, dds)
+        # Even if set_tc_last_kv(True) is requested, pretraining must keep LLKV off
+        m.set_tc_last_kv(True)
         out = m(ids, cu, labels=ids.clone(), input_gaps=ig, target_gaps=tg)
+        assert out.tc_stats.get("loop_last_kv", 0.0) == 0.0
         out.loss.backward()
         missing = [n for n, p in m.named_parameters() if p.requires_grad and p.grad is None]
-        assert not missing, f"Unused params for T={T}, llkv={llkv}, ddw={ddw}: {missing}"
+        assert not missing, f"Unused params for T={T}: {missing}"
         for n, p in m.named_parameters():
             if p.grad is not None:
-                assert torch.isfinite(p.grad).all(), f"Non-finite grad in {n} for T={T}, llkv={llkv}"
+                assert torch.isfinite(p.grad).all(), f"Non-finite grad in {n} for T={T}"
     m.set_tc_loop_steps(None)
     m.set_tc_last_kv(None)
-    m.set_tc_distill(0.0, None)
 
 
 # ======================================================================================
@@ -1112,28 +1111,25 @@ def test_dyn_v3_causality_loop_composition_and_export(tmp_path):
     m_full = TCELM(mc_full, init_seed=83).train()
     m_full.activation_checkpointing = True
     cases = [
-        (1, False, 0.0, None, torch.randint(1, 200, (32,)), torch.tensor([0, 16, 32], dtype=torch.int32)),
-        (4, True, 0.05, 3, torch.randint(1, 200, (32,)), torch.tensor([0, 16, 32], dtype=torch.int32)),
+        (1, torch.randint(1, 200, (32,)), torch.tensor([0, 16, 32], dtype=torch.int32)),
+        (4, torch.randint(1, 200, (32,)), torch.tensor([0, 16, 32], dtype=torch.int32)),
         # Empty-chunk batch (all docs shorter than min_span=2 -> 0 chunks!)
-        (4, True, 0.05, 3, torch.randint(1, 200, (3,)), torch.tensor([0, 1, 2, 3], dtype=torch.int32)),
+        (4, torch.randint(1, 200, (3,)), torch.tensor([0, 1, 2, 3], dtype=torch.int32)),
     ]
-    for T, llkv, ddw, dds, ids_c, cu_c in cases:
+    for T, ids_c, cu_c in cases:
         m_full.zero_grad(set_to_none=True)
         m_full.set_tc_loop_steps(T)
-        m_full.set_tc_last_kv(llkv)
-        m_full.set_tc_distill(ddw, dds)
         ig = torch.randint(-1, 5, ids_c.shape)
         tg = torch.randint(-1, 5, ids_c.shape)
         out = m_full(ids_c, cu_c, labels=ids_c.clone(), input_gaps=ig, target_gaps=tg)
         out.loss.backward()
         missing = [n for n, p in m_full.named_parameters() if p.requires_grad and p.grad is None]
-        assert not missing, f"Dyn+Loop v3 unused params (T={T}, llkv={llkv}, n={ids_c.numel()}): {missing}"
+        assert not missing, f"Dyn+Loop v3 unused params (T={T}, n={ids_c.numel()}): {missing}"
         for n, p in m_full.named_parameters():
             if p.grad is not None:
                 assert torch.isfinite(p.grad).all(), f"Non-finite grad in {n}"
     m_full.set_tc_loop_steps(None)
     m_full.set_tc_last_kv(None)
-    m_full.set_tc_distill(0.0, None)
 
     # 3. 280M TC-Dyn v3 config resolves cleanly
     import math
@@ -1284,6 +1280,302 @@ def test_fm_v3_all_fixes_and_reranker():
     assert fm_aux[0].kwargs["tau_schedule"] == "logit_normal"
     assert fm_aux[0].kwargs["detach_fm_backbone"] is True
     assert fm_aux[0].kwargs["backbone_grad_scale"] == 0.05
+
+
+# ======================================================================================
+# TC-C1-Loop v4 Cleanups, Bounded Chunk RMS, Single-Pool Identity, SIGReg rms_cap,
+# DynamicBoundaryGate v3 Cold-Start Fix, and Trainer tc_acc Averaging Fix
+# ======================================================================================
+def test_loop_v4_bounded_rms_single_pool_and_fixes(tmp_path):
+    """Verify all Wave 4 cleanup & Loop v4 guarantees:
+      1. Bit-exact FP32 causality & doc isolation across T in {1,2,4,8} (per-loop + eval Last-Loop KV)
+         for both h3_dual and h3_dynamic.
+      2. Single-pool skip_pool=True exact T=1 == T=4 identity (zero double-counting, zero -c_d0 hack).
+      3. Strict soft RMS ceiling (<= 1.5x rms(c_0)) even under 50x adversarial o_proj scaling at T=8.
+      4. SIGRegCurvLoss rms_cap anti-norm-gaming penalty (zero below cap, positive pushing norm down above).
+      5. DynamicBoundaryGate v3 step-0 cold-start firing (clipped_frac < 0.5, not 1.0).
+      6. DDP grad completeness (with activation_checkpointing=True & empty chunks), M14 export/reload,
+         accurate FLOP reduction vs v3, 280M Loop v4 YAML resolution, and trainer tc_acc averaging fix."""
+    import math
+
+    from tcelm.config import DataConfig, RunConfig, TrainConfig, load_config
+    from tcelm.model.twoclock import TwoClockLoopModV4
+    from tcelm.model.twoclock_infer import self_speculative_decode
+
+    cu = torch.tensor([0, 3, 23, 37], dtype=torch.int32)
+    ids = torch.randint(1, 240, (37,), generator=torch.Generator().manual_seed(404), dtype=torch.long)
+
+    # 1 & 2. Causality, doc isolation, exact single-pool T=1 == T=4 identity, and export/reload (h3_dual + h3_dynamic)
+    for mode in ("h3_dual", "h3_dynamic"):
+        mc = _tiny_dyn_v3_cfg(with_loop_v3=False) if mode == "h3_dynamic" else _tiny_p1b_cfg("loop")
+        tc = mc.two_clock
+        tc.loop_version = "v4"
+        tc.loop_max_steps = 4
+        tc.loop_train_steps = [1, 2, 3, 4]
+        tc.loop_eval_steps = 4
+        tc.loop_cond_dim = 32
+        tc.loop_think_mlp = False
+        tc.loop_rms_cap_ratio = 1.5
+        tc.loop_zero_init_exit = True
+        tc.loop_last_kv_eval = True
+        m = TCELM(mc, init_seed=94).eval()
+        assert isinstance(m.tc_loop, TwoClockLoopModV4)
+
+        with torch.no_grad():
+            # Step-0 zero_init_exit cosine > 0.999 + exact zero-damp identity (< 1e-5 diff!)
+            m.set_tc_loop_steps(1)
+            m.set_tc_last_kv(False)
+            h1 = m(ids, cu).hidden
+            m.set_tc_loop_steps(4)
+            h4 = m(ids, cu).hidden
+            assert F.cosine_similarity(h1.reshape(-1), h4.reshape(-1), dim=0).item() > 0.999
+            orig_d = m.tc_loop.layer_damp_logits.clone()
+            m.tc_loop.layer_damp_logits.fill_(-100.0)
+            h4_exact = m(ids, cu).hidden
+            m.tc_loop.layer_damp_logits.copy_(orig_d)
+            assert (h4_exact - h1).abs().max().item() < 1e-5, (
+                f"Loop v4 ({mode}) single-pool T=1!=T=4 diff={(h4_exact - h1).abs().max().item()}"
+            )
+
+            # Causality & doc isolation across T in {1, 2, 4, 8} and eval llkv in {False, True}
+            for T in (1, 2, 4, 8):
+                for llkv in (False, True):
+                    if T == 1 and llkv:
+                        continue
+                    m.set_tc_loop_steps(T)
+                    m.set_tc_last_kv(llkv)
+                    b_log = m(ids, cu).hidden @ m.output_weight.T
+                    mut = ids.clone()
+                    mut[11] = (mut[11] + 17) % 240 + 1
+                    m_log = m(mut, cu).hidden @ m.output_weight.T
+                    assert (m_log[:11] - b_log[:11]).abs().max().item() == 0.0, f"Leak {mode} T={T} llkv={llkv}"
+                    mut0 = ids.clone()
+                    mut0[3] = (mut0[3] + 23) % 240 + 1
+                    m0_log = m(mut0, cu).hidden @ m.output_weight.T
+                    assert (m0_log[:3] - b_log[:3]).abs().max().item() == 0.0
+                    assert (m0_log[23:] - b_log[23:]).abs().max().item() == 0.0
+                    assert (m0_log[15] - b_log[15]).abs().max().item() > 1e-4
+
+        # M14 export/reload parity (including eval Last-Loop KV)
+        run_dir = tmp_path / f"run_v4_{mode}"
+        run_dir.mkdir(parents=True)
+        cfg_path = run_dir / "config.resolved.yaml"
+        save_config(Config(model=mc), cfg_path)
+        exp_dir = run_dir / "exports" / "final_bf16"
+        export_state_dict(mc, m.state_dict(), exp_dir, dtype=torch.bfloat16)
+        reloaded, _ = load_model(exp_dir, device="cpu", config=cfg_path)
+        reloaded = reloaded.float().eval()
+        with torch.no_grad():
+            for llkv in (False, True):
+                m.set_tc_loop_steps(4)
+                m.set_tc_last_kv(llkv)
+                reloaded.set_tc_loop_steps(4)
+                reloaded.set_tc_last_kv(llkv)
+                l_live = (m(ids, cu).hidden @ m.output_weight.T).reshape(-1)
+                l_load = (reloaded(ids, cu).hidden @ reloaded.output_weight.T).reshape(-1)
+                assert F.cosine_similarity(l_live, l_load, dim=0).item() >= 0.99998
+
+        # Lossless self-speculative decoding works cleanly on Loop v4 (eval Last-Loop KV)
+        if mode == "h3_dual":
+            m.set_tc_loop_steps(None)
+            m.set_tc_last_kv(None)
+            prompt = ids[3:15]
+            ref_seq = prompt.clone()
+            m.set_tc_loop_steps(4)
+            m.set_tc_last_kv(True)
+            with torch.no_grad():
+                for _ in range(6):
+                    cu_p = torch.tensor([0, ref_seq.numel()], dtype=torch.int32)
+                    h_last = m(ref_seq, cu_p).hidden[-1].float()
+                    tok = int((h_last @ m.output_weight.float().T).argmax().item())
+                    ref_seq = torch.cat([ref_seq, torch.tensor([tok], dtype=torch.long)], dim=0)
+            m.set_tc_loop_steps(None)
+            m.set_tc_last_kv(None)
+            res = self_speculative_decode(m, prompt, max_new_tokens=6, draft_len=3, T_draft=1, T_verify=4, use_last_kv=True)
+            assert torch.equal(res["tokens"], ref_seq)
+
+    # 3. Adversarial chunk_rms explosion stress test (50x inflated o_proj + T=8 must stay strictly bounded!)
+    mc_adv = _tiny_p1b_cfg("loop")
+    mc_adv.two_clock.loop_version = "v4"
+    mc_adv.two_clock.loop_cond_dim = 32
+    mc_adv.two_clock.loop_rms_cap_ratio = 1.5
+    m_adv = TCELM(mc_adv, init_seed=95).eval()
+    with torch.no_grad():
+        for li in range(mc_adv.two_clock.b_lo, mc_adv.two_clock.b_hi + 1):
+            m_adv.layers[li].self_attn.o_proj.weight.mul_(50.0)
+        # Measure c_0 rms and bounded post-loop c_stream rms at T=8
+        x_e = m_adv.embed_tokens(ids)
+        ctx = m_adv.make_context(cu, ids.numel())
+        pend = None
+        for li in range(mc_adv.two_clock.b_lo):
+            x_e, pend = m_adv.layers[li](x_e, ctx, None, pend)
+        from tcelm.model.twoclock import make_chunk_context
+
+        plan_a = build_chunk_plan(ctx.cu_seqlens, ctx.cu_seqlens_list, ids.numel(), mc_adv.two_clock.stride)
+        c_ctx_a = make_chunk_context(plan_a, m_adv.rot_dim, mc_adv.rope_theta)
+        c_0_a = m_adv.layers[mc_adv.two_clock.b_lo].init_chunk_state(x_e, plan_a, pend)
+        c_loop_a, _, _ = m_adv._run_chunk_think_passes(x_e, pend, plan_a, c_ctx_a, t_steps=8, use_last_kv=False)
+        rms_0 = c_0_a.float().pow(2).mean(dim=-1).sqrt()
+        rms_8 = c_loop_a.float().pow(2).mean(dim=-1).sqrt()
+        assert (rms_8 <= 1.5001 * rms_0 + 1e-4).all(), f"v4 RMS ceiling breached: max ratio={(rms_8 / rms_0).max().item()}"
+
+    # 4. SIGRegCurvLoss rms_cap anti-norm-gaming guardrail
+    aux_cap = SIGRegCurvLoss(curv_ratio=0.05, var_weight=0.5, iso_weight=0.15, channel_norm_curv=True, rms_cap=32.0, rms_cap_weight=0.05)
+    cu_r = torch.tensor([0, 64, 128], dtype=torch.int32)
+    z_ok = torch.randn(128, 32, generator=torch.Generator().manual_seed(1)) * 10.0
+    out_ok = types.SimpleNamespace(chunk_latents=z_ok, chunk_cu_seqlens=cu_r, hidden=z_ok)
+    _ = aux_cap(out_ok, None, step=1)
+    assert float(aux_cap.log_items["rms_pen"]) == 0.0
+    z_big = (torch.randn(128, 32, generator=torch.Generator().manual_seed(1)) * 100.0).requires_grad_(True)
+    out_big = types.SimpleNamespace(chunk_latents=z_big, chunk_cu_seqlens=cu_r, hidden=z_big)
+    l_big = aux_cap(out_big, None, step=2)
+    assert float(aux_cap.log_items["rms_pen"]) > 1.0
+    l_big.backward()
+    # Radial gradient dot product with z_big must be positive (pushing norm DOWN!)
+    assert (z_big.grad * z_big.detach()).sum().item() > 0.0
+
+    # 5. DynamicBoundaryGate v3 cold-start fix: free-choice boundaries fire on step 0 (not 100% clipped!)
+    mc_d3 = _tiny_dyn_v3_cfg(with_loop_v3=False)
+    m_d3 = TCELM(mc_d3, init_seed=96).eval()
+    ids_long = torch.randint(1, 240, (256,), generator=torch.Generator().manual_seed(97), dtype=torch.long)
+    cu_long = torch.tensor([0, 128, 256], dtype=torch.int32)
+    with torch.no_grad():
+        out_d3 = m_d3(ids_long, cu_long)
+    assert out_d3.tc_stats["dyn_clipped_frac"] < 0.5, (
+        f"Dyn v3 cold-start clipped_frac still too high: {out_d3.tc_stats['dyn_clipped_frac']}"
+    )
+
+    # 6. DDP grad completeness (with activation_checkpointing=True + NL2b + empty chunks) for Loop v4
+    for mode in ("h3_dual", "h3_dynamic"):
+        mc_g = _tiny_dyn_v3_cfg(with_loop_v3=False) if mode == "h3_dynamic" else _tiny_p1b_cfg("loop")
+        mc_g.two_clock.loop_version = "v4"
+        mc_g.two_clock.loop_max_steps = 4
+        mc_g.two_clock.loop_train_steps = [1, 2, 3, 4]
+        mc_g.two_clock.loop_cond_dim = 32
+        mc_g.nltok_gap.enabled = True
+        mc_g.nltok_gap.max_gap = 4
+        mc_g.nltok_gap.hidden_dim = 32
+        mg = TCELM(mc_g, init_seed=98).train()
+        mg.activation_checkpointing = True
+        for T, ids_c, cu_c in (
+            (1, torch.randint(1, 200, (32,)), torch.tensor([0, 16, 32], dtype=torch.int32)),
+            (2, torch.randint(1, 200, (32,)), torch.tensor([0, 16, 32], dtype=torch.int32)),
+            (4, torch.randint(1, 200, (32,)), torch.tensor([0, 16, 32], dtype=torch.int32)),
+            (4, torch.randint(1, 200, (3,)), torch.tensor([0, 1, 2, 3], dtype=torch.int32)),
+        ):
+            mg.zero_grad(set_to_none=True)
+            mg.set_tc_loop_steps(T)
+            mg.set_tc_last_kv(True)  # must be ignored during pretraining
+            ig = torch.randint(-1, 5, ids_c.shape)
+            tg = torch.randint(-1, 5, ids_c.shape)
+            out_g = mg(ids_c, cu_c, labels=ids_c.clone(), input_gaps=ig, target_gaps=tg)
+            assert out_g.tc_stats.get("loop_last_kv", 0.0) == 0.0
+            out_g.loss.backward()
+            missing = [n for n, p in mg.named_parameters() if p.requires_grad and p.grad is None]
+            assert not missing, f"Loop v4 ({mode}) unused params at T={T}: {missing}"
+            for n, p in mg.named_parameters():
+                if p.grad is not None:
+                    assert torch.isfinite(p.grad).all(), f"Non-finite grad in {n}"
+        mg.set_tc_loop_steps(None)
+        mg.set_tc_last_kv(None)
+
+    # 7. FLOPs check (v4 attention-only < v3 MLP+attn) + 280M Loop v4 YAML resolution
+    c_v4 = load_config("configs/train/phase1/nltok_280m_tc_loop_v4_nl2b_drop15.yaml")
+    c_v3 = load_config("configs/train/phase1/nltok_280m_tc_loop_v3_1_nl2b_drop15.yaml")
+    assert c_v4.model.two_clock.loop_version == "v4"
+    assert c_v4.model.two_clock.loop_think_mlp is False
+    assert c_v4.model.two_clock.loop_rms_cap_ratio == 1.5
+    assert c_v4.model.two_clock.loop_one_loop_microbatch is True
+    assert c_v4.model.two_clock.loop_distill_weight == 0.0
+    assert c_v4.model.two_clock.loop_last_kv_train_prob == 0.0
+    assert c_v4.model.two_clock.loop_last_kv_eval is False
+    assert c_v4.aux[0].kwargs["rms_cap"] == 32.0
+    mc_v4_s = _tiny_p1b_cfg("loop")
+    mc_v4_s.two_clock.loop_version = "v4"
+    mc_v4_s.two_clock.loop_think_mlp = False
+    mc_v3_s = _tiny_p1b_cfg("loop")
+    mc_v3_s.two_clock.loop_version = "v3"
+    m_v4_s = TCELM(mc_v4_s, init_seed=99).eval()
+    assert model_flops_per_token(m_v4_s, 128)["train_flops_per_token"] < (
+        model_flops_per_token(TCELM(mc_v3_s, init_seed=None), 128)["train_flops_per_token"]
+    )
+    # Spec check: TwoClockLoopModV4 _cond_cache must NOT cache under grad_enabled and MUST clear on load_state_dict
+    sb_grad = m_v4_s.tc_loop.step_biases(1, 4, torch.float32)
+    assert sb_grad.requires_grad and len(m_v4_s.tc_loop._cond_cache) == 0
+    with torch.no_grad():
+        sb_before = m_v4_s.tc_loop.step_biases(1, 4, torch.float32).clone()
+        assert len(m_v4_s.tc_loop._cond_cache) == 1
+        sd_mod = {k: v.clone() for k, v in m_v4_s.tc_loop.state_dict().items()}
+        sd_mod["layer_step_proj.weight"].fill_(0.5)
+        m_v4_s.tc_loop.load_state_dict(sd_mod)
+        assert len(m_v4_s.tc_loop._cond_cache) == 0
+        sb_after = m_v4_s.tc_loop.step_biases(1, 4, torch.float32)
+        assert (sb_after - sb_before).abs().max().item() > 1e-3
+
+    # Spec check: eval_nltok_pilot._classify_decode_failure handles NL2b boundary cases & NL1 forgotten slots
+    import importlib.util
+    from pathlib import Path as _Path
+
+    _spec = importlib.util.spec_from_file_location("eval_nltok_pilot", _Path("scripts/phase1/eval_nltok_pilot.py"))
+    _ep = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_ep)
+    _nl2b_mock = types.SimpleNamespace(mode="NL2b", window_W=4, slot_close_id=None, _disc_by_id={})
+    # Non-EOS gen_steps truncation with stray_closes=0 -> tail_cutoff (even if earlier valid gapped token sits in [N-2W, N-W])
+    assert _ep._classify_decode_failure(
+        _nl2b_mock, [10] * 16, [-1] * 16, {"stray_closes": 0, "unfilled_holes": 2, "unclosed_slots": 0},
+        ended_with_eos=False, gen_steps=16,
+    ) == "tail_cutoff"
+    # Premature EOS with unfilled holes -> mid_seq_invalid
+    assert _ep._classify_decode_failure(
+        _nl2b_mock, [10] * 12, [-1] * 12, {"stray_closes": 0, "unfilled_holes": 1, "unclosed_slots": 0},
+        ended_with_eos=True, gen_steps=16,
+    ) == "mid_seq_invalid"
+    # Malformed gap tag -> mid_seq_invalid
+    assert _ep._classify_decode_failure(
+        _nl2b_mock, [10] * 16, [-1] * 16, {"stray_closes": 1, "unfilled_holes": 0, "unclosed_slots": 0},
+        ended_with_eos=False, gen_steps=16,
+    ) == "mid_seq_invalid"
+    # NL1-raw: forgotten </slot> opened at idx=1 (before 16-4=12) -> mid_seq_invalid; opened at idx=14 -> tail_cutoff
+    _nl1_mock = types.SimpleNamespace(
+        mode="NL1-raw", window_W=4, slot_close_id=99,
+        _disc_by_id={50: types.SimpleNamespace(fixed_c=None)},
+    )
+    assert _ep._classify_decode_failure(
+        _nl1_mock, [1, 50] + [1] * 14, None, {"stray_closes": 0, "unfilled_holes": 0, "unclosed_slots": 1},
+        ended_with_eos=False, gen_steps=16,
+    ) == "mid_seq_invalid"
+    assert _ep._classify_decode_failure(
+        _nl1_mock, [1] * 14 + [50, 1], None, {"stray_closes": 0, "unfilled_holes": 0, "unclosed_slots": 1},
+        ended_with_eos=False, gen_steps=16,
+    ) == "tail_cutoff"
+
+    # 8. End-to-end trainer smoke check on CUDA (if available): verifies tc_acc per-key count averaging!
+    if torch.cuda.is_available():
+        from tcelm.train.trainer import train
+
+        mc_tr = _tiny_p1b_cfg("loop")
+        mc_tr.two_clock.loop_version = "v4"
+        mc_tr.two_clock.loop_train_steps = [1, 2, 3, 4]
+        mc_tr.two_clock.loop_one_loop_microbatch = True
+        mc_tr.two_clock.loop_cond_dim = 32
+        cfg_tr = Config(
+            model=mc_tr,
+            data=DataConfig(synthetic=True, seq_len=64, global_batch_seqs=4, micro_batch_seqs=1),
+            train=TrainConfig(
+                total_steps=2, warmup_steps=1, peak_lr=1e-4, compile=False,
+                val_every=0, diag_every=0, ckpt_every=0, ckpt_milestones=[], export_final=False,
+            ),
+            run=RunConfig(name="smoke_v4_tc_acc", out_dir=str(tmp_path)),
+        )
+        train(cfg_tr)
+        rows = [json.loads(l) for l in (tmp_path / "smoke_v4_tc_acc" / "metrics.jsonl").read_text().splitlines()]
+        r0 = rows[0]
+        # True sigmoid(-1.1) ~= 0.24974 and sigmoid(-2.0) ~= 0.11920 (NOT distorted by 3/4 or 2/4!)
+        assert abs(r0["tc/loop_steps"] - 2.5) < 1e-5
+        assert abs(r0["tc/loop_damp_mean"] - (1.0 / (1.0 + math.exp(1.1)))) < 1e-3
+        assert abs(r0["tc/loop_anc_mean"] - (1.0 / (1.0 + math.exp(2.0)))) < 1e-3
+        assert r0["tc/loop_last_kv"] == 0.0
+
 
 
 

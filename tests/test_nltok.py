@@ -458,3 +458,93 @@ def test_nltok_gap_head_causality_accounting_and_export(tmp_path):
     assert (exp_dir / "nltok" / "nltok.json").exists()
     meta = json.loads((exp_dir / "tcelm_export.json").read_text())
     assert meta["hf_complete"] is False
+
+
+@pytest.mark.parametrize("allow_d0", [True, False])
+def test_joint_elastic_nl2b_d0_lossless_and_shared_id(tmp_path, allow_d0: bool):
+    """Verify unconstrained joint MDL elastic NL2b (d in {0..W}):
+      - 100% byte-exact lossless round-trip (canonical + derivation dropout 0.5)
+      - strict 0 <= k <= W gap bounds & 0.0% clause wall leaks
+      - when allow_d0=True, adjacent (k=0) and split (k>=1) occurrences share the SAME elastic token ID!
+      - exact single vs batch parity and save/load round-trip.
+    """
+    # Construct corpus with repeated elastic frames occurring at BOTH d=0 and d=1..2
+    corpus = list(SAMPLE_CORPUS) + [
+        "Hon tycker om kaffe varje dag. Hon tycker inte om te. Han tycker aldrig om regn.",
+        "De tycker om kaffe på morgonen. De tycker faktiskt om musik. Vi tycker om böcker.",
+        "She will pick up the box. She will pick the heavy box up. They pick it up quickly.",
+        "Please pick up the keys and pick the green bag up right now. Pick up everything.",
+    ] * 6
+
+    tok = train_nl_tokenizer(
+        corpus,
+        mode="NL2b",
+        v_total=460,
+        window_W=4,
+        v_base_override=320,
+        disc_policy="joint_elastic",
+        allow_d0=allow_d0,
+        min_split_frac=0.05,
+        min_count=3,
+        scope_mode="punct_clause",
+        ban_punct_pairs=True,
+        stage2_rounds=12,
+    )
+    assert tok.unified_heap is True
+    assert tok.allow_d0 is allow_d0
+    assert tok.actual_vocab_size <= 460
+    assert len(tok.disc_rules) > 0 and len(tok.contig_merges) > 0
+
+    # Batch vs single parity, strict 0 <= k <= W bounds, and 100% lossless round-trip (canonical + dropout)
+    test_docs = corpus[:8] + corpus[-4:]
+    batch_encs = tok.encode_batch(test_docs, return_spans=True)
+    rng = random.Random(77)
+    n_k0 = 0
+    n_kpos = 0
+    ids_at_k0: set[int] = set()
+    ids_at_kpos: set[int] = set()
+    for d, b_enc in zip(test_docs, batch_encs):
+        s_enc = tok.encode(d, return_spans=True)
+        assert b_enc.tokens == s_enc.tokens
+        assert b_enc.gaps == s_enc.gaps
+        assert b_enc.spans == s_enc.spans
+        assert b_enc.gaps is not None
+        for t, g in zip(b_enc.tokens, b_enc.gaps):
+            if t in tok._disc_by_id:
+                assert 0 <= g <= tok.window_W, f"Gap out of bounds: {g}"
+                if g == 0:
+                    n_k0 += 1
+                    ids_at_k0.add(t)
+                else:
+                    n_kpos += 1
+                    ids_at_kpos.add(t)
+            else:
+                assert g == -1
+        dec, diag = tok.decode(b_enc.tokens, b_enc.gaps, return_diag=True)
+        assert dec == d and diag["valid"] is True
+
+        drop_enc = tok.encode(d, derivation_dropout=0.5, rng=rng)
+        dec_d, diag_d = tok.decode(drop_enc.tokens, drop_enc.gaps, return_diag=True)
+        assert dec_d == d and diag_d["valid"] is True
+
+    assert n_kpos > 0
+    if allow_d0:
+        assert n_k0 > 0, "allow_d0=True must fire elastic tokens at gap=0!"
+        assert len(ids_at_k0 & ids_at_kpos) > 0, "Same elastic token ID must fire at BOTH k=0 and k>=1!"
+
+    # Zero clause-wall open frames across [.!?\n]
+    pbp = compute_pbp_audit(tok, test_docs, n_cuts=60, seed=13)
+    assert pbp["pbp_clause_open_frame_rate"] == 0.0, f"Wall leak in joint_elastic: {pbp}"
+
+    # Save / load round-trip (file AND dir)
+    save_path = tmp_path / "tok_dir" / "nltok.json"
+    tok.save(save_path)
+    for load_target in (save_path, save_path.parent):
+        tok2 = NLTokenizer.load(load_target)
+        assert tok2.unified_heap is True and tok2.allow_d0 is allow_d0
+        assert tok2.contig_ranks == tok.contig_ranks
+        for d in test_docs:
+            e1 = tok.encode(d)
+            e2 = tok2.encode(d)
+            assert e1.tokens == e2.tokens and e1.gaps == e2.gaps
+

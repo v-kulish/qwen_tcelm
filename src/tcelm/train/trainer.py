@@ -630,7 +630,9 @@ def train(cfg: Config) -> dict:
         aux_coef_used: dict = {}
         aux_items: dict = {}
         lz_acc: dict = {}
+        lz_cnt: dict[str, int] = {}
         tc_acc: dict = {}
+        tc_cnt: dict[str, int] = {}
         diag, dash = {}, {}
         t0 = time.time()
         model.prepare_weights(torch.bfloat16)  # bf16 weight copies for this step's micro-batches
@@ -649,73 +651,34 @@ def train(cfg: Config) -> dict:
         )
         dose_rec: dict = {}
         dose_mb: list = []  # per micro-batch {group: (ce_sq, aux_sq)} on dose steps
-        # Loop v3-1 / v3-2 per-step scheduling (Lesson 2: guaranteed k=1 in every optimizer step;
-        # Lesson 4: online pretraining Self-Depth Distillation; Lesson 5a: Last-Loop KV alignment)
+        # Loop per-step scheduling (Lesson 2: guaranteed k=1 in every optimizer step;
+        # Self-Depth Distillation & training-time Last-Loop KV pass are parked/removed from pretraining).
         tc_cfg = cfg.model.two_clock
         tc_loop_on = bool(tc_cfg.enabled and int(tc_cfg.loop_max_steps) > 1 and model.tc_loop is not None)
         mb_loop_steps: list[int] | None = None
-        dd_coef = 0.0
-        dd_coef_mb = 0.0
-        dd_mb_set: set[int] = set()
-        if tc_loop_on:
+        if tc_loop_on and tc_cfg.loop_one_loop_microbatch:
             s_opts = [int(v) for v in (tc_cfg.loop_train_steps or [1])]
-            if tc_cfg.loop_one_loop_microbatch:
-                if 1 in s_opts and len(mbs) >= len(s_opts):
-                    # Exact balanced rotation across all loop counts (e.g. [1,2,3,4,1,2,3,4] for accum=8):
-                    # guarantees k=1 in every optimizer step while preserving the exact uniform marginal.
-                    mb_loop_steps = [s_opts[(step * len(mbs) + j) % len(s_opts)] for j in range(len(mbs))]
-                elif len(mbs) >= 2:
-                    non_one = [v for v in s_opts if v > 1] or s_opts
-                    n_rem = len(mbs) - 1
-                    base_off = (step * n_rem) % len(non_one)
-                    mb_loop_steps = [1] + [non_one[(base_off + j) % len(non_one)] for j in range(n_rem)]
-                elif world > 1 and (step % world) == rank:
-                    mb_loop_steps = [1]
-                else:
-                    mb_loop_steps = [s_opts[step % len(s_opts)]]
-            elif float(tc_cfg.loop_distill_weight) > 0.0 or float(tc_cfg.loop_last_kv_train_prob) > 0.0:
+            if 1 in s_opts and len(mbs) >= len(s_opts):
+                # Exact balanced rotation across all loop counts (e.g. [1,2,3,4,1,2,3,4] for accum=8):
+                # guarantees k=1 in every optimizer step while preserving the exact uniform marginal.
                 mb_loop_steps = [s_opts[(step * len(mbs) + j) % len(s_opts)] for j in range(len(mbs))]
-            if float(tc_cfg.loop_distill_weight) > 0.0:
-                from tcelm.hooks.aux import wsd_cooldown_scale
-
-                dd_start = int(round(float(tc_cfg.loop_dd_start_frac) * total))
-                dd_ramp = max(1, int(round(float(tc_cfg.loop_dd_ramp_frac) * total)))
-                if update > dd_start:
-                    ramp_f = min(1.0, float(update - dd_start) / float(dd_ramp))
-                    dd_coef = float(tc_cfg.loop_distill_weight) * ramp_f
-                    if tc_cfg.loop_dd_cooldown_decay:
-                        dd_coef *= wsd_cooldown_scale(update, decay_start, total, cfg.train.decay_shape, floor=0.0)
-                if dd_coef > 0.0 and mb_loop_steps is not None:
-                    gt1 = [j for j, ts in enumerate(mb_loop_steps) if ts > 1]
-                    if gt1:
-                        # Distill on ~25% of microbatches (1/4 for accum=4, 2/8 for accum=8) and scale
-                        # per-microbatch weight so step-level KL weight == dd_coef regardless of NGPU/accum.
-                        n_dd = min(len(gt1), max(1, len(mbs) // 4))
-                        base_dd = (step * n_dd) % len(gt1)
-                        dd_mb_set = {gt1[(base_dd + k) % len(gt1)] for k in range(n_dd)}
-                        dd_coef_mb = dd_coef * (float(len(mbs)) / float(len(dd_mb_set)))
+            elif len(mbs) >= 2:
+                non_one = [v for v in s_opts if v > 1] or s_opts
+                n_rem = len(mbs) - 1
+                base_off = (step * n_rem) % len(non_one)
+                mb_loop_steps = [1] + [non_one[(base_off + j) % len(non_one)] for j in range(n_rem)]
+            elif world > 1 and (step % world) == rank:
+                mb_loop_steps = [1]
+            else:
+                mb_loop_steps = [s_opts[step % len(s_opts)]]
         for i, mb in enumerate(mbs):
             aux_total = None
             parts = {}
             if aborted or (world == 1 and _STOP["flag"]):
                 aborted = True
                 break
-            if tc_loop_on:
-                if mb_loop_steps is not None:
-                    t_cur = mb_loop_steps[i]
-                    model.set_tc_loop_steps(t_cur)
-                else:
-                    t_cur = 1
-                if float(tc_cfg.loop_last_kv_train_prob) > 0.0 and t_cur > 1:
-                    h_llkv = ((step * 1315423911 + i * 2654435761) & 0xFFFF) / 65536.0
-                    model.set_tc_last_kv(h_llkv < float(tc_cfg.loop_last_kv_train_prob))
-                else:
-                    model.set_tc_last_kv(False)
-                if dd_coef_mb > 0.0 and i in dd_mb_set and t_cur > 1:
-                    t_stud = 1 if tc_cfg.loop_distill_mode == "to_one" else max(1, t_cur - 1)
-                    model.set_tc_distill(dd_coef_mb, t_stud)
-                else:
-                    model.set_tc_distill(0.0, None)
+            if tc_loop_on and mb_loop_steps is not None:
+                model.set_tc_loop_steps(mb_loop_steps[i])
             mb = mb.to(device)
             last = i == len(mbs) - 1
             sync_ctx = ddp_model.no_sync() if (world > 1 and not last) else contextlib.nullcontext()
@@ -783,16 +746,16 @@ def train(cfg: Config) -> dict:
                 has_gap_ce = True
             if out.lz_stats:
                 for _lk, _lv in out.lz_stats.items():
-                    lz_acc[_lk] = lz_acc.get(_lk, 0.0) + float(_lv) / len(mbs)
+                    lz_acc[_lk] = lz_acc.get(_lk, 0.0) + float(_lv)
+                    lz_cnt[_lk] = lz_cnt.get(_lk, 0) + 1
             if out.tc_stats:
                 for _tk, _tv in out.tc_stats.items():
-                    tc_acc[_tk] = tc_acc.get(_tk, 0.0) + float(_tv) / len(mbs)
+                    tc_acc[_tk] = tc_acc.get(_tk, 0.0) + float(_tv)
+                    tc_cnt[_tk] = tc_cnt.get(_tk, 0) + 1
             if diag_step and i == 0:
                 diag = out.diag
         if tc_loop_on:
             model.set_tc_loop_steps(None)
-            model.set_tc_last_kv(None)
-            model.set_tc_distill(0.0, None)
         if aborted:
             optimizer.zero_grad(set_to_none=True)
             model.release_weights()
@@ -923,9 +886,9 @@ def train(cfg: Config) -> dict:
         for k, v in aux_items.items():
             rec[f"aux/{k}"] = float(v)
         for k, v in lz_acc.items():
-            rec[f"lz/{k}"] = float(v)
+            rec[f"lz/{k}"] = float(v) / max(1, lz_cnt.get(k, 1))
         for k, v in tc_acc.items():
-            rec[f"tc/{k}"] = float(v)
+            rec[f"tc/{k}"] = float(v) / max(1, tc_cnt.get(k, 1))
         if monitor is not None and update % cfg.train.e2_monitor_every == 0:
             for _m in aux.losses.values():
                 if hasattr(_m, "heads"):

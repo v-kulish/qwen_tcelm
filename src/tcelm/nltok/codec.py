@@ -207,6 +207,9 @@ class NLTokenizer:
         gap_token_ids: list[int] | None = None,
         scope_wall_ids: Iterable[int] | None = None,
         meta: dict | None = None,
+        unified_heap: bool = False,
+        allow_d0: bool = False,
+        contig_ranks: list[int] | None = None,
     ):
         if mode not in VALID_MODES:
             raise ValueError(f"Unknown mode {mode!r}; expected one of {VALID_MODES}")
@@ -216,16 +219,20 @@ class NLTokenizer:
         self.v_total = v_total
         self.window_W = window_W
         self.contig_merges = list(contig_merges or [])
+        self.contig_ranks = list(contig_ranks) if contig_ranks is not None else None
         self.disc_rules = list(disc_rules or [])
         self.slot_close_id = slot_close_id
         self.gap_token_ids = list(gap_token_ids) if gap_token_ids is not None else None
         self.scope_wall_ids: set[int] = set(int(x) for x in (scope_wall_ids or ()))
+        self.unified_heap = bool(unified_heap)
+        self.allow_d0 = bool(allow_d0)
         self.meta = dict(meta or {})
 
         # Fast lookup tables
         self._contig_pair_to_rule: dict[tuple[int, int], tuple[int, int]] = {}
         self._contig_expand: dict[int, tuple[int, ...]] = {}
-        for rank, (a, b, nid) in enumerate(self.contig_merges):
+        for idx, (a, b, nid) in enumerate(self.contig_merges):
+            rank = int(self.contig_ranks[idx]) if (self.contig_ranks is not None and idx < len(self.contig_ranks)) else idx
             self._contig_pair_to_rule[(a, b)] = (rank, nid)
             exp_a = self._contig_expand.get(a, (a,))
             exp_b = self._contig_expand.get(b, (b,))
@@ -310,6 +317,13 @@ class NLTokenizer:
         return_spans: bool = False,
     ) -> EncodedStream:
         """Encode pre-computed base BPE IDs into an EncodedStream (fast batch path)."""
+        if self.unified_heap:
+            return self._encode_unified_open_slot(
+                base_ids,
+                derivation_dropout=derivation_dropout,
+                rng=rng,
+                return_spans=return_spans,
+            )
         c_ids = (
             _apply_contig_merges_doc(base_ids, self._contig_pair_to_rule)
             if self.contig_merges
@@ -350,6 +364,13 @@ class NLTokenizer:
         return_spans: bool = False,
     ) -> EncodedStream:
         """Encode a UTF-8 string into an EncodedStream (100% lossless)."""
+        if self.unified_heap:
+            return self._encode_unified_open_slot(
+                self.base_tok.encode(text).ids,
+                derivation_dropout=derivation_dropout,
+                rng=rng,
+                return_spans=return_spans,
+            )
         base_ids, c_ids = self.encode_base_and_contig(text)
         return self._encode_from_contig_ids(
             c_ids,
@@ -699,6 +720,234 @@ class NLTokenizer:
             spans=matched_pairs if return_spans else None,
         )
 
+    def _encode_unified_open_slot(
+        self,
+        base_ids: list[int],
+        derivation_dropout: float = 0.0,
+        rng: random.Random | None = None,
+        return_spans: bool = False,
+    ) -> EncodedStream:
+        """Single-pass rank-ordered unified encoder executing contiguous (d=0, arity-0) and
+        elastic gapped (d in {0..W} or {1..W}, arity-1) rules in exact shared MDL rank order.
+
+        Guarantees 100% collision-free, 100% byte-exact lossless open-slot decode and strict
+        0 <= k <= W gap bounds (interior contiguous merges can only shrink k, never exceed W).
+        """
+        n = len(base_ids)
+        is_nl2b = self.mode == "NL2b"
+        if n < 2 or (not self._contig_pair_to_rule and not self._gap_lookup):
+            return EncodedStream(
+                tokens=list(base_ids),
+                gaps=[-1] * n if is_nl2b else None,
+                n_base_tokens=n,
+                n_contig_tokens=n,
+                n_disc_matches=0,
+                n_fixed_matches=0,
+                n_slot_matches=0,
+                n_crossing_pairs=0,
+                spans=[] if return_spans else None,
+            )
+
+        W = self.window_W
+        allow_d0 = self.allow_d0
+        contig_lu = self._contig_pair_to_rule
+        gap_lu = self._gap_lookup
+        walls = self.scope_wall_ids
+
+        vals = list(base_ids)
+        prev = [i - 1 for i in range(n)]
+        nxt = [i + 1 if i + 1 < n else -1 for i in range(n)]
+        alive = [True] * n
+        claimed = [False] * n
+        pair_right: dict[int, tuple[int, int]] = {}
+
+        # Heap entries: (rank, d_hint, i, j, va, vb, is_disc, tok_or_new_id)
+        heap: list[tuple[int, int, int, int, int, int, bool, int]] = []
+
+        def _push_from(i: int) -> None:
+            if not alive[i] or claimed[i]:
+                return
+            va = vals[i]
+            va_wall = va in walls
+            cur = nxt[i]
+            if cur == -1:
+                return
+            # d = 0 (directly adjacent node)
+            if not claimed[cur]:
+                vb = vals[cur]
+                rc = contig_lu.get((va, vb))
+                if rc is not None:
+                    heapq.heappush(heap, (rc[0], 0, i, cur, va, vb, False, rc[1]))
+                if allow_d0 and not va_wall and (vb not in walls):
+                    re_ = gap_lu.get((va, vb))
+                    if re_ is not None:
+                        heapq.heappush(heap, (re_.rank, 0, i, cur, va, vb, True, re_.tok_id))
+            if va_wall or not gap_lu or W <= 0:
+                return
+            if vals[cur] in walls:
+                return
+            cur = nxt[cur]
+            d = 1
+            while cur != -1 and d <= W:
+                vb = vals[cur]
+                if vb in walls:
+                    break
+                if not claimed[cur]:
+                    re_ = gap_lu.get((va, vb))
+                    if re_ is not None:
+                        heapq.heappush(heap, (re_.rank, d, i, cur, va, vb, True, re_.tok_id))
+                cur = nxt[cur]
+                d += 1
+
+        # Initial linear scan (builds heap directly then heapifies in O(N))
+        for i in range(n - 1):
+            va = vals[i]
+            va_wall = va in walls
+            cur = i + 1
+            vb = vals[cur]
+            rc = contig_lu.get((va, vb))
+            if rc is not None:
+                heap.append((rc[0], 0, i, cur, va, vb, False, rc[1]))
+            if allow_d0 and not va_wall and (vb not in walls):
+                re_ = gap_lu.get((va, vb))
+                if re_ is not None:
+                    heap.append((re_.rank, 0, i, cur, va, vb, True, re_.tok_id))
+            if va_wall or not gap_lu or W <= 0 or (vb in walls):
+                continue
+            lim = min(n, i + W + 2)
+            for j in range(i + 2, lim):
+                vbj = vals[j]
+                if vbj in walls:
+                    break
+                re_ = gap_lu.get((va, vbj))
+                if re_ is not None:
+                    heap.append((re_.rank, j - i - 1, i, j, va, vbj, True, re_.tok_id))
+
+        if heap:
+            heapq.heapify(heap)
+
+        while heap:
+            rank, _dh, i, j, va, vb, is_disc, tid = heapq.heappop(heap)
+            if not alive[i] or not alive[j] or claimed[i] or claimed[j]:
+                continue
+            if vals[i] != va or vals[j] != vb:
+                continue
+            if not is_disc:
+                if nxt[i] != j:
+                    continue
+                vals[i] = tid
+                alive[j] = False
+                nj = nxt[j]
+                nxt[i] = nj
+                if nj != -1:
+                    prev[nj] = i
+                # Re-scan i and up to W alive nodes to its left
+                _push_from(i)
+                u = prev[i]
+                steps_l = 0
+                while u != -1 and steps_l <= W:
+                    _push_from(u)
+                    u = prev[u]
+                    steps_l += 1
+            else:
+                # Re-verify reachability within <= W alive hops & no intermediate scope wall
+                cur = nxt[i]
+                d_now = 0
+                ok = False
+                crossed_wall = (va in walls) or (vb in walls)
+                while cur != -1 and d_now <= W:
+                    if cur == j:
+                        if (d_now == 0 and allow_d0 and not crossed_wall) or (d_now >= 1 and not crossed_wall):
+                            ok = True
+                        break
+                    if vals[cur] in walls:
+                        crossed_wall = True
+                        break
+                    cur = nxt[cur]
+                    d_now += 1
+                if not ok:
+                    continue
+                if derivation_dropout > 0.0 and (
+                    (rng.random() if rng is not None else random.random()) < derivation_dropout
+                ):
+                    continue
+                claimed[i] = True
+                claimed[j] = True
+                pair_right[i] = (j, tid)
+
+        # Compact alive nodes into contiguous sequence for clean left-to-right open-slot emission
+        alive_nodes: list[int] = []
+        node_to_pos: dict[int, int] = {}
+        cur = 0
+        while cur != -1:
+            if alive[cur]:
+                node_to_pos[cur] = len(alive_nodes)
+                alive_nodes.append(cur)
+            cur = nxt[cur]
+
+        L = len(alive_nodes)
+        matched_pairs: list[tuple[int, int, int]] = []
+        pos_pair_right: dict[int, tuple[int, int]] = {}
+        for ni, (nj, tid) in pair_right.items():
+            pi = node_to_pos[ni]
+            pj = node_to_pos[nj]
+            pos_pair_right[pi] = (pj, tid)
+            matched_pairs.append((pi, pj, tid))
+
+        n_crossing = 0
+        if matched_pairs:
+            sorted_p = sorted(matched_pairs)
+            for idx_a, (i1, j1, _) in enumerate(sorted_p):
+                for idx_b in range(idx_a + 1, len(sorted_p)):
+                    i2, j2, _ = sorted_p[idx_b]
+                    if i2 >= j1:
+                        break
+                    if j2 > j1:
+                        n_crossing += 1
+
+        emitted_claimed = [False] * L
+        out_tokens: list[int] = []
+        out_gaps: list[int] | None = [] if is_nl2b else None
+        gap_ids = self.gap_token_ids
+
+        for pi in range(L):
+            if emitted_claimed[pi]:
+                continue
+            pr = pos_pair_right.get(pi)
+            if pr is not None:
+                pj, tok_id = pr
+                k = 0
+                for pm in range(pi + 1, pj):
+                    if not emitted_claimed[pm]:
+                        k += 1
+                emitted_claimed[pi] = True
+                emitted_claimed[pj] = True
+                if self.mode == "NL2a":
+                    assert gap_ids is not None
+                    out_tokens.append(tok_id)
+                    out_tokens.append(gap_ids[k])
+                else:
+                    assert out_gaps is not None
+                    out_tokens.append(tok_id)
+                    out_gaps.append(k)
+            else:
+                emitted_claimed[pi] = True
+                out_tokens.append(vals[alive_nodes[pi]])
+                if out_gaps is not None:
+                    out_gaps.append(-1)
+
+        return EncodedStream(
+            tokens=out_tokens,
+            gaps=out_gaps,
+            n_base_tokens=n,
+            n_contig_tokens=L,
+            n_disc_matches=len(matched_pairs),
+            n_fixed_matches=0,
+            n_slot_matches=0,
+            n_crossing_pairs=n_crossing,
+            spans=matched_pairs if return_spans else None,
+        )
+
     def decode_to_contig_ids(
         self,
         tokens: Sequence[int],
@@ -882,6 +1131,9 @@ class NLTokenizer:
             "gap_token_ids": self.gap_token_ids,
             "scope_wall_ids": sorted(self.scope_wall_ids),
             "contig_merges": self.contig_merges,
+            "contig_ranks": self.contig_ranks,
+            "unified_heap": self.unified_heap,
+            "allow_d0": self.allow_d0,
             "disc_rules": [asdict(r) for r in self.disc_rules],
             "meta": self.meta,
             "base_tok_json": self.base_tok.to_str(),
@@ -890,7 +1142,10 @@ class NLTokenizer:
 
     @classmethod
     def load(cls, path: str | Path) -> "NLTokenizer":
-        data = json.loads(Path(path).read_text())
+        p = Path(path)
+        if p.is_dir() and (p / "nltok.json").exists():
+            p = p / "nltok.json"
+        data = json.loads(p.read_text())
         base_tok = Tokenizer.from_str(data["base_tok_json"])
         rules = [DiscontinuousRule(**r) for r in data["disc_rules"]]
         contig = [tuple(x) for x in data["contig_merges"]]
@@ -905,6 +1160,9 @@ class NLTokenizer:
             gap_token_ids=data["gap_token_ids"],
             scope_wall_ids=data.get("scope_wall_ids", []),
             meta=data.get("meta", {}),
+            unified_heap=bool(data.get("unified_heap", False)),
+            allow_d0=bool(data.get("allow_d0", False)),
+            contig_ranks=data.get("contig_ranks"),
         )
 
 
@@ -1437,6 +1695,293 @@ def _apply_batch_crossing_flat(
     return out, doc_ids, total_matches
 
 
+def _apply_batch_crossing_flat_elastic(
+    arr: np.ndarray,
+    doc_ids: np.ndarray,
+    clause_ids: np.ndarray,
+    gap_batch: dict[tuple[int, int], int],
+    W: int,
+    allow_d0: bool = True,
+) -> tuple[np.ndarray, int]:
+    """Mark endpoints of newly matched elastic (d in 0..W or 1..W) pairs as -2.
+    Uses doc_ids at d=0 and clause_ids (respecting scope walls) at d>=1."""
+    if not gap_batch or len(arr) < 2:
+        return arr, 0
+    gap_keys = np.sort(
+        np.fromiter(
+            ((int(a) << 32) | int(b) for (a, b) in gap_batch.keys()),
+            dtype=np.int64,
+            count=len(gap_batch),
+        )
+    )
+    out = arr.copy()
+    n = len(out)
+    total_matches = 0
+    d_start = 0 if allow_d0 else 1
+    for d in range(d_start, W + 1):
+        shift = d + 1
+        if n <= shift:
+            break
+        a = out[:-shift]
+        b = out[shift:]
+        if d == 0:
+            valid = (a >= 0) & (b >= 0) & (doc_ids[:-1] == doc_ids[1:])
+        else:
+            c_a = clause_ids[:-shift]
+            valid = (a >= 0) & (b >= 0) & (c_a >= 0) & (c_a == clause_ids[shift:])
+        v_idx = np.flatnonzero(valid)
+        if len(v_idx) == 0:
+            continue
+        keys = (a[v_idx].astype(np.int64) << 32) | b[v_idx].astype(np.int64)
+        pos = np.searchsorted(gap_keys, keys)
+        pos_c = np.minimum(pos, len(gap_keys) - 1)
+        hit = (pos < len(gap_keys)) & (gap_keys[pos_c] == keys)
+        if not np.any(hit):
+            continue
+        for i in v_idx[hit].tolist():
+            j = i + shift
+            if out[i] >= 0 and out[j] >= 0:
+                out[i] = -2
+                out[j] = -2
+                total_matches += 1
+    return out, total_matches
+
+
+def _train_joint_elastic_stage2(
+    arr: np.ndarray,
+    doc_ids: np.ndarray,
+    base_tok: Tokenizer,
+    start_id: int,
+    budget: int,
+    window_W: int = 4,
+    allow_d0: bool = True,
+    min_split_frac: float = 0.05,
+    n_rounds: int = 32,
+    min_count: int = 5,
+    min_pmi: float = 0.0,
+    max_gap_entropy: float | None = None,
+    ban_punct_pairs: bool = True,
+    scope_mode: str = "punct_clause",
+    clause_wall_chars: str = ".!?;\n\r",
+    elastic_cap_frac: float | None = None,
+) -> tuple[list[tuple[int, int, int]], list[int], list[DiscontinuousRule], set[int]]:
+    """True joint round-by-round MDL competition between contiguous (d=0, arity-0) and
+    elastic gapped (d in {0..W} or {1..W}, arity-1) rules with NO preset quota by default.
+
+    Every candidate is scored in exact bits saved:
+      - Contiguous (a, b):   DeltaL(c_0)                                (0 gap bits)
+      - Elastic (a, □, b):   DeltaL(c_0 + c_1..W) - H_bits(d | a, b)    (exact conditional gap cost)
+    """
+    tok_strs: dict[int, str] = _build_contig_token_strings(base_tok, ())
+    eff_wall_chars = clause_wall_chars + ",:" if scope_mode == "phrase_punct" else clause_wall_chars
+    wall_ids: set[int] = (
+        _identify_hard_clause_wall_ids(tok_strs, wall_chars=eff_wall_chars)
+        if scope_mode in ("punct_clause", "phrase_punct", "entropy_clause")
+        else set()
+    )
+    punct_ids: set[int] = _identify_punct_only_ids(tok_strs) if ban_punct_pairs else set()
+
+    def _pair_allowed_elastic(a: int, b: int) -> bool:
+        if a in wall_ids or b in wall_ids:
+            return False
+        if not ban_punct_pairs:
+            return True
+        if (a in punct_ids) and (b in punct_ids):
+            return _is_balanced_delim_pair(tok_strs.get(a, ""), tok_strs.get(b, ""))
+        return True
+
+    def _make_clause_ids(a_arr: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        if not wall_ids:
+            is_break = a_arr == -1
+            c_ids = np.cumsum(is_break, dtype=np.int32)
+            c_ids[is_break] = -1
+            return a_arr, c_ids
+        max_id = max(int(a_arr.max()) if len(a_arr) else 0, max(wall_ids)) + 1
+        lut = np.zeros(max_id, dtype=bool)
+        for wid in wall_ids:
+            if 0 <= wid < max_id:
+                lut[wid] = True
+        pos = a_arr >= 0
+        is_wall = np.zeros(len(a_arr), dtype=bool)
+        is_wall[pos] = lut[a_arr[pos]]
+        # Keep -2 claimed endpoints inside the same clause so crossing/nested pairs still see each other
+        is_break = (a_arr == -1) | is_wall
+        c_ids = np.cumsum(is_break, dtype=np.int32)
+        c_ids[is_break] = -1
+        a_nw = np.where(is_wall, np.int32(-1), a_arr)
+        return a_nw, c_ids
+
+    contig_merges: list[tuple[int, int, int]] = []
+    contig_ranks: list[int] = []
+    disc_rules: list[DiscontinuousRule] = []
+    seen_pairs: set[tuple[int, int]] = set()
+    next_id = start_id
+    next_rank = 0
+    remaining = budget
+    elastic_cap = int(round(elastic_cap_frac * budget)) if elastic_cap_frac is not None else budget
+    batch_target = max(16, math.ceil(budget / max(1, n_rounds)))
+
+    for _round in range(n_rounds * 3):
+        if remaining <= 0:
+            break
+        valid_toks = arr[arr >= 0]
+        N = float(len(valid_toks))
+        if N < 100:
+            break
+        max_tok = int(valid_toks.max()) + 1
+        unigram = np.bincount(valid_toks, minlength=max_tok).astype(np.float64)
+
+        arr_nw, clause_ids = _make_clause_ids(arr)
+
+        # 1. Contiguous d=0 candidates (entire document adjacency)
+        a0, b0, c0 = _count_pairs_at_gap(arr, doc_ids, d=0, min_count=min_count)
+        k0 = (a0.astype(np.int64) << 32) | b0.astype(np.int64) if len(c0) > 0 else np.empty(0, dtype=np.int64)
+
+        cands: list[tuple[float, int, bool, int, int]] = []
+        if len(c0) > 0:
+            g0 = _mdl_gain_contig_or_fixed(c0, unigram[a0], unigram[b0], N, a0 == b0)
+            keep0 = g0 > 1e-6
+            if np.any(keep0):
+                ak, bk, ck, gk = a0[keep0], b0[keep0], c0[keep0], g0[keep0]
+                top_n = min(len(gk), max(2048, batch_target * 16))
+                if len(gk) > top_n:
+                    part = np.argpartition(-gk, top_n - 1)[:top_n]
+                    ak, bk, ck, gk = ak[part], bk[part], ck[part], gk[part]
+                for a_v, b_v, c_v, g_v in zip(ak, bk, ck, gk):
+                    ai, bi = int(a_v), int(b_v)
+                    if (ai, bi) in seen_pairs:
+                        continue
+                    cands.append((float(g_v), int(c_v), False, ai, bi))
+
+        # 2. Elastic d in {0..W} (or {1..W}) candidates (strictly clause-scoped for d>=1)
+        if len(disc_rules) < elastic_cap and window_W >= 1:
+            all_k: list[np.ndarray] = []
+            all_c: list[np.ndarray] = []
+            for d in range(1, window_W + 1):
+                ad, bd, cd = _count_pairs_at_gap(arr_nw, clause_ids, d=d, min_count=min_count)
+                if len(cd) == 0:
+                    continue
+                all_k.append((ad.astype(np.int64) << 32) | bd.astype(np.int64))
+                all_c.append(cd)
+            if all_k:
+                cat_k = np.concatenate(all_k)
+                cat_c = np.concatenate(all_c)
+                ord_k = np.argsort(cat_k, kind="mergesort")
+                sk = cat_k[ord_k]
+                sc = cat_c[ord_k]
+                change = np.empty(len(sk), dtype=bool)
+                change[0] = True
+                change[1:] = sk[1:] != sk[:-1]
+                starts = np.flatnonzero(change)
+                uniq_k = sk[starts]
+                split_c = np.add.reduceat(sc, starts).astype(np.float64)
+                split_xlogx = np.add.reduceat(_xlog2x(sc.astype(np.float64)), starts)
+
+                if allow_d0 and len(k0) > 0:
+                    pos0 = np.searchsorted(k0, uniq_k)
+                    pos0_c = np.minimum(pos0, len(k0) - 1)
+                    hit0 = (pos0 < len(k0)) & (k0[pos0_c] == uniq_k)
+                    c0_match = np.where(hit0, c0[pos0_c], 0).astype(np.float64)
+                else:
+                    c0_match = np.zeros(len(uniq_k), dtype=np.float64)
+
+                tot_c = split_c + c0_match
+                # Exact conditional gap entropy bits: sum_{d=0..W} c_d * log2(tot_c / c_d)
+                cond_gap_bits = np.maximum(0.0, _xlog2x(tot_c) - (split_xlogx + _xlog2x(c0_match)))
+
+                ua = (uniq_k >> 32).astype(np.int32)
+                ub = (uniq_k & 0xFFFFFFFF).astype(np.int32)
+                ca = unigram[ua]
+                cb = unigram[ub]
+                base_g = _mdl_gain_contig_or_fixed(tot_c, ca, cb, N, ua == ub)
+                g_el = base_g - cond_gap_bits
+
+                keep_e = g_el > 1e-6
+                if allow_d0 and min_split_frac > 0.0:
+                    keep_e = keep_e & (split_c >= min_split_frac * tot_c)
+                if min_pmi > 0.0:
+                    n_slots = float(window_W + (1 if allow_d0 else 0))
+                    pmi = np.log2((tot_c * N) / np.maximum(ca * cb * n_slots, 1.0))
+                    keep_e = keep_e & (pmi >= min_pmi)
+                if max_gap_entropy is not None:
+                    h_gap = cond_gap_bits / np.maximum(tot_c, 1.0)
+                    keep_e = keep_e & (h_gap <= max_gap_entropy)
+
+                if np.any(keep_e):
+                    ua_k, ub_k, tc_k, gn_k = ua[keep_e], ub[keep_e], tot_c[keep_e], g_el[keep_e]
+                    top_n = min(len(gn_k), max(2048, batch_target * 16))
+                    if len(gn_k) > top_n:
+                        part = np.argpartition(-gn_k, top_n - 1)[:top_n]
+                        ua_k, ub_k, tc_k, gn_k = ua_k[part], ub_k[part], tc_k[part], gn_k[part]
+                    for a_v, b_v, c_v, g_v in zip(ua_k, ub_k, tc_k, gn_k):
+                        ai, bi = int(a_v), int(b_v)
+                        if (ai, bi) in seen_pairs or not _pair_allowed_elastic(ai, bi):
+                            continue
+                        cands.append((float(g_v), int(c_v), True, ai, bi))
+
+        if not cands:
+            break
+
+        cands.sort(key=lambda x: -x[0])
+        want = min(remaining, batch_target)
+        used_tokens: set[int] = set()
+        contig_batch: dict[tuple[int, int], int] = {}
+        elastic_batch: dict[tuple[int, int], int] = {}
+        admitted = 0
+
+        for gain, cnt, is_disc, a, b in cands:
+            if (a, b) in seen_pairs or a in used_tokens or b in used_tokens:
+                continue
+            if is_disc and len(disc_rules) >= elastic_cap:
+                continue
+            used_tokens.add(a)
+            used_tokens.add(b)
+            seen_pairs.add((a, b))
+            if is_disc:
+                rule = DiscontinuousRule(
+                    tok_id=next_id,
+                    a=a,
+                    b=b,
+                    kind="gap_factored",
+                    fixed_c=None,
+                    rank=next_rank,
+                    mdl_gain=gain,
+                    train_count=cnt,
+                )
+                disc_rules.append(rule)
+                elastic_batch[(a, b)] = next_id
+            else:
+                contig_merges.append((a, b, next_id))
+                contig_ranks.append(next_rank)
+                contig_batch[(a, b)] = next_id
+                s_new = tok_strs.get(a, "") + tok_strs.get(b, "")
+                tok_strs[next_id] = s_new
+                if scope_mode in ("punct_clause", "phrase_punct", "entropy_clause") and any(
+                    ch in eff_wall_chars for ch in s_new
+                ):
+                    wall_ids.add(next_id)
+                if ban_punct_pairs and (a in punct_ids) and (b in punct_ids):
+                    punct_ids.add(next_id)
+            next_id += 1
+            next_rank += 1
+            remaining -= 1
+            admitted += 1
+            if admitted >= want:
+                break
+
+        if admitted == 0:
+            break
+        if contig_batch:
+            arr, doc_ids = _apply_batch_contig_flat(arr, doc_ids, contig_batch)
+        if elastic_batch:
+            _, clause_ids_post = _make_clause_ids(arr)
+            arr, _ = _apply_batch_crossing_flat_elastic(
+                arr, doc_ids, clause_ids_post, elastic_batch, window_W, allow_d0=allow_d0
+            )
+
+    return contig_merges, contig_ranks, disc_rules, wall_ids
+
+
 def _train_contiguous_stage2(
     arr: np.ndarray,
     doc_ids: np.ndarray,
@@ -1763,8 +2308,8 @@ def train_nl_tokenizer(
     mode: str,
     v_total: int = 32768,
     window_W: int = 6,
-    onset: str = "late",  # "late" (0.80*V), "early" (0.15*V), "cap64k", "cap32k"
-    disc_policy: str = "unified",  # "unified" (contig+disc compete) or "quota"
+    onset: str = "late",  # "late" (0.80*V), "early" (0.15*V), "cap64k", "cap32k", "cap16k", "cap8k"
+    disc_policy: str = "unified",  # "unified" | "quota" | "joint_elastic" (unconstrained joint MDL + d=0)
     disc_quota: float = 0.10,  # fraction of V_total reserved for discontinuous if quota/fallback
     fixed_gaps: tuple[int, ...] = (1, 2),
     min_count: int = 5,
@@ -1778,6 +2323,10 @@ def train_nl_tokenizer(
     base_tok_cache: dict[tuple[int, str], Tokenizer] | None = None,
     base_enc_cache: dict[tuple[int, str], tuple[np.ndarray, np.ndarray]] | None = None,
     cache_key: str = "",
+    v_base_override: int | None = None,
+    allow_d0: bool = True,
+    min_split_frac: float = 0.05,
+    elastic_cap_frac: float | None = None,
 ) -> NLTokenizer:
     """Train any tokenizer in the Track 3C ablation ladder at strict equal V_total.
 
@@ -1814,7 +2363,9 @@ def train_nl_tokenizer(
 
     # Determine Stage-1 base vocab size V_base (supports small unit-test V_total >= 280 cleanly)
     usable = v_total - n_aux
-    if onset == "late":
+    if v_base_override is not None:
+        v_base = max(256, min(usable - 16, int(v_base_override)))
+    elif onset == "late":
         v_base = max(256, min(usable - 16, int(round(0.80 * usable))))
     elif onset == "early":
         v_base = max(256, min(4096, usable - 16, int(round(0.15 * usable))))
@@ -1822,6 +2373,10 @@ def train_nl_tokenizer(
         v_base = max(256, min(65536, usable - 16, int(round(0.80 * usable))))
     elif onset == "cap32k":
         v_base = max(256, min(32768, usable - 16, int(round(0.80 * usable))))
+    elif onset == "cap16k":
+        v_base = max(256, min(16384, usable - 16, int(round(0.80 * usable))))
+    elif onset == "cap8k":
+        v_base = max(256, min(8192, usable - 16, int(round(0.80 * usable))))
     else:
         raise ValueError(f"Unknown onset: {onset}")
 
@@ -1909,6 +2464,61 @@ def train_nl_tokenizer(
         return s_arr, s_doc, walls, p_ids, tok_strs
 
     scope_wall_ids: set[int] = set()
+
+    if disc_policy == "joint_elastic":
+        if mode != "NL2b":
+            raise ValueError(f"disc_policy='joint_elastic' requires mode='NL2b', got {mode!r}")
+        n_j_rounds = stage2_rounds if stage2_rounds is not None else 32
+        contig_merges, contig_ranks, disc_rules, scope_wall_ids = _train_joint_elastic_stage2(
+            arr,
+            doc_ids,
+            base_tok=base_tok,
+            start_id=next_id,
+            budget=stage2_budget,
+            window_W=window_W,
+            allow_d0=allow_d0,
+            min_split_frac=min_split_frac,
+            n_rounds=n_j_rounds,
+            min_count=min_count,
+            min_pmi=min_pmi,
+            max_gap_entropy=max_gap_entropy,
+            ban_punct_pairs=ban_punct_pairs,
+            scope_mode=scope_mode,
+            clause_wall_chars=clause_wall_chars,
+            elastic_cap_frac=elastic_cap_frac,
+        )
+        return NLTokenizer(
+            mode=mode,
+            base_tok=base_tok,
+            v_total=v_total,
+            window_W=window_W,
+            contig_merges=contig_merges,
+            contig_ranks=contig_ranks,
+            disc_rules=disc_rules,
+            slot_close_id=slot_close_id,
+            gap_token_ids=gap_token_ids,
+            scope_wall_ids=scope_wall_ids,
+            unified_heap=True,
+            allow_d0=allow_d0,
+            meta={
+                "onset": onset,
+                "disc_policy": disc_policy,
+                "allow_d0": allow_d0,
+                "min_split_frac": min_split_frac,
+                "elastic_cap_frac": elastic_cap_frac,
+                "scope_mode": scope_mode,
+                "min_pmi": min_pmi,
+                "max_gap_entropy": max_gap_entropy,
+                "ban_punct_pairs": ban_punct_pairs,
+                "n_scope_walls": len(scope_wall_ids),
+                "v_base": v_base,
+                "n_aux": n_aux,
+                "n_contig": len(contig_merges),
+                "n_disc": len(disc_rules),
+                "n_fixed": 0,
+                "n_slot": 0,
+            },
+        )
 
     if disc_policy == "quota":
         n_disc_budget = min(stage2_budget, max(32, int(round(disc_quota * v_total))))

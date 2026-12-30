@@ -266,7 +266,7 @@ def compute_pbp_audit(
 
     for d, cuts in by_doc.items():
         full_enc = tok.encode(d, return_spans=True)
-        _, full_c_ids = tok.encode_base_and_contig(d)
+        full_c_ids, _ = tok.decode_to_contig_ids(full_enc.tokens, full_enc.gaps)
         # Map each contiguous token index -> end char offset in d
         c_end_chars: list[int] = []
         acc_str = ""
@@ -309,7 +309,7 @@ def compute_pbp_audit(
         if not matches:
             continue
         full_enc = tok.encode(d, return_spans=True)
-        _, full_c_ids = tok.encode_base_and_contig(d)
+        full_c_ids, _ = tok.decode_to_contig_ids(full_enc.tokens, full_enc.gaps)
         c_end_chars: list[int] = []
         acc_str = ""
         for cid in full_c_ids:
@@ -419,9 +419,9 @@ def evaluate_ud_discontinuous_alignment(
         char_spans = _locate_word_char_spans(text, forms)
         id_to_idx = {w["id"]: idx for idx, w in enumerate(words)}
 
-        # Encode sentence & map contiguous token index -> char span in `text`
+        # Encode sentence & map decoded contiguous token index -> char span in `text`
         enc = tok.encode(text, return_spans=True)
-        _, c_ids = tok.encode_base_and_contig(text)
+        c_ids, _ = tok.decode_to_contig_ids(enc.tokens, enc.gaps)
         total_words += len(words)
         total_lm_steps += enc.lm_steps
 
@@ -546,7 +546,7 @@ def evaluate_code_delimiter_alignment(
     for doc in test_docs[:max_docs]:
         snippet = doc[:4000]
         enc = tok.encode(snippet, return_spans=True)
-        _, c_ids = tok.encode_base_and_contig(snippet)
+        c_ids, _ = tok.decode_to_contig_ids(enc.tokens, enc.gaps)
 
         c_char_spans: list[tuple[int, int]] = []
         pos = 0

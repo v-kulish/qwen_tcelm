@@ -25,7 +25,7 @@ from torch.utils.checkpoint import checkpoint
 
 from tcelm.config import ModelConfig
 from tcelm.model import kernels as K
-from tcelm.model.loss import IGNORE, chunked_linear_ce, chunked_linear_kl, token_logprobs
+from tcelm.model.loss import IGNORE, chunked_linear_ce, token_logprobs
 
 
 # ===================================================================================== GEMMs
@@ -547,10 +547,23 @@ class TCELM(nn.Module):
                 self.two_clock.init(torch.Generator().manual_seed(init_seed + 5_000_003), cfg.init_std, cfg.n_layers)
         self.tc_loop = None
         if tc.enabled and int(tc.loop_max_steps) > 1:
-            from tcelm.model.twoclock import TwoClockLoopMod, TwoClockLoopModV3
+            from tcelm.model.twoclock import TwoClockLoopMod, TwoClockLoopModV3, TwoClockLoopModV4
 
             assert tc.mode in ("h3_dual", "h3_dynamic"), f"loop_max_steps > 1 requires h3_dual or h3_dynamic, got {tc.mode}"
-            if getattr(tc, "loop_version", "v2") == "v3":
+            lver = getattr(tc, "loop_version", "v2")
+            if lver == "v4":
+                self.tc_loop = TwoClockLoopModV4(
+                    cfg.d_model,
+                    n_r_layers=(tc.b_hi - tc.b_lo + 1),
+                    loop_max_steps=int(tc.loop_max_steps),
+                    cond_dim=int(tc.loop_cond_dim),
+                    norm_eps=cfg.norm_eps,
+                    zero_init_exit=bool(tc.loop_zero_init_exit),
+                    rms_cap_ratio=float(getattr(tc, "loop_rms_cap_ratio", 1.5)),
+                )
+                if init_seed is not None:
+                    self.tc_loop.init(torch.Generator().manual_seed(init_seed + 8_000_003), cfg.init_std)
+            elif lver == "v3":
                 self.tc_loop = TwoClockLoopModV3(
                     cfg.d_model,
                     n_r_layers=(tc.b_hi - tc.b_lo + 1),
@@ -570,20 +583,21 @@ class TCELM(nn.Module):
         if tc.enabled and tc.mode == "h3_dynamic":
             from tcelm.model.twoclock import DynamicBoundaryGate
 
+            # v3 removes v2's -0.5 bias offset so free-choice boundaries fire from step 1 instead of 100% clipping
+            dyn_bias_off = 0.0 if getattr(tc, "dyn_version", "v2") == "v3" else -0.5
             self.tc_dyn_gate = DynamicBoundaryGate(
                 cfg.d_model,
                 cfg.norm_eps,
                 target_stride=tc.dyn_target_stride,
                 gate_temp=tc.dyn_gate_temp,
                 gate_hidden=tc.dyn_gate_hidden,
+                init_bias_offset=dyn_bias_off,
             )
             if init_seed is not None:
                 self.tc_dyn_gate.init(torch.Generator().manual_seed(init_seed + 9_000_003), cfg.init_std)
         self._tc_loop_override: int | None = None
         self._tc_loop_call_idx: int = 0
         self._tc_last_kv_override: bool | None = None
-        self._tc_dd_weight: float = 0.0
-        self._tc_dd_student_steps: int | None = None
         # optional modules are built after the base init with their own RNG streams, so enabling them
         # never perturbs base-model initialization (T10)
         self.mtp = None
@@ -808,32 +822,35 @@ class TCELM(nn.Module):
         self._tc_loop_override = None if steps is None else max(1, int(steps))
 
     def set_tc_last_kv(self, enabled: bool | None) -> None:
-        """Override Lesson 5a Last-Loop KV Caching mode (None = config default)."""
+        """Override eval/inference-time Last-Loop KV Caching mode (None = config default).
+        Note: training-time Last-Loop KV pass is parked/disabled during pretraining."""
         self._tc_last_kv_override = None if enabled is None else bool(enabled)
-
-    def set_tc_distill(self, weight: float = 0.0, student_steps: int | None = None) -> None:
-        """Configure Lesson 4 online pretraining Self-Depth Distillation for the next forward call."""
-        self._tc_dd_weight = float(weight)
-        self._tc_dd_student_steps = None if student_steps is None else max(1, int(student_steps))
 
     def _run_chunk_think_passes(self, x, pending, tc_plan, tc_ctx, t_steps: int, use_last_kv: bool,
                                 out_stats: dict | None = None, dyn_p_b: torch.Tensor | None = None,
                                 smooth_chunk: bool = False):
-        """Run T_think - 1 chunk-rate thinking passes for h3_dual / h3_dynamic (v2, v3, and Lesson 5a Last-Loop KV)."""
-        from tcelm.model.twoclock import TwoClockLoopModV3
+        """Run T_think - 1 chunk-rate thinking passes for h3_dual / h3_dynamic (v2, v3 legacy, v4 bounded).
+        Inference/eval-time Last-Loop KV runs only when not training (pretraining LLKV pass is parked)."""
+        from tcelm.model.twoclock import TwoClockLoopModV3, TwoClockLoopModV4
 
         tc = self.cfg.two_clock
+        is_v4 = isinstance(self.tc_loop, TwoClockLoopModV4)
         is_v3 = isinstance(self.tc_loop, TwoClockLoopModV3)
+        lver = "v4" if is_v4 else ("v3" if is_v3 else "v2")
+        # Last-Loop KV Pass 1 is eval/inference-only (removed from pretraining after Wave 4 forensics)
+        eff_last_kv = bool(use_last_kv and not (self.training and torch.is_grad_enabled()))
         if t_steps <= 1 or tc_plan.n_chunks == 0:
             z_touch = None
             if self.training and torch.is_grad_enabled() and self.tc_loop is not None:
-                z_touch = self.tc_loop.zero_touch() if is_v3 else (
+                z_touch = self.tc_loop.zero_touch() if (is_v3 or is_v4) else (
                     self.tc_loop.step_proj.weight.sum() + self.tc_loop.loop_logit.sum()
                 ) * 0.0
-            return None, z_touch, is_v3
+            return None, z_touch, lver
+
+        use_mlp_v4 = bool(getattr(tc, "loop_think_mlp", False))
 
         kv_last_list = None
-        if use_last_kv:
+        if eff_last_kv:
             kv_last_list = []
             with torch.no_grad():
                 x_p = x.detach()
@@ -846,7 +863,21 @@ class TCELM(nn.Module):
                 else:
                     c_p0, c_pd0 = self.layers[tc.b_lo].init_chunk_state(x_p, tc_plan, p_p, return_delta=True)
                 c_p = c_p0
-                if is_v3:
+                c_cond_f = None
+                bc_f = None
+                sb_f = None
+                if is_v4:
+                    damps_p = self.tc_loop.layer_damps(c_p.dtype)
+                    for t_it in range(t_steps - 1):
+                        c_p, _ = self.tc_loop.reinject_anchor(c_p, c_p0, t_it + 1)
+                        sbs = self.tc_loop.step_biases(t_it + 1, t_steps, c_p.dtype)
+                        for off, li in enumerate(range(tc.b_lo, tc.b_hi + 1)):
+                            c_p = self.layers[li].chunk_think_step(
+                                c_p, tc_ctx, damps_p[off], step_bias=sbs[off : off + 1], use_mlp=use_mlp_v4
+                            )
+                        c_p = self.tc_loop.bound_chunk_rms(c_p, c_p0)
+                    sb_f = self.tc_loop.step_biases(t_steps, t_steps, x_p.dtype)
+                elif is_v3:
                     for t_it in range(t_steps - 1):
                         c_cond = self.tc_loop.cond_vec(t_it + 1, t_steps, c_p.dtype)
                         c_prev = c_p
@@ -865,20 +896,22 @@ class TCELM(nn.Module):
                         c_p = c_p + self.tc_loop.step_bias(t_it, c_p.dtype)[None, :]
                         for li in range(tc.b_lo, tc.b_hi + 1):
                             c_p = self.layers[li].chunk_think_step(c_p, tc_ctx, damp_p)
-                    c_cond_f = None
-                    bc_f = None
                 for off, li in enumerate(range(tc.b_lo, tc.b_hi + 1)):
                     cap: list = []
                     film_f = self.tc_loop.layer_film(off, c_cond_f, x_p.dtype) if is_v3 else None
+                    sb_l = sb_f[off : off + 1] if sb_f is not None else None
+                    sk_p = bool(is_v4 and off == 0)
                     if pb_p is not None:
                         x_p, p_p, c_p = self.layers[li].forward_dynamic(
                             x_p, c_p, tc_plan, tc_ctx, pb_p, None, p_p,
-                            smooth_chunk=smooth_chunk, loop_film=film_f, final_bc_scale=bc_f, capture_kv=cap,
+                            smooth_chunk=smooth_chunk, loop_film=film_f, final_bc_scale=bc_f,
+                            capture_kv=cap, step_bias=sb_l, skip_pool=sk_p,
                         )
                     else:
                         x_p, p_p, c_p = self.layers[li](
                             x_p, c_p, tc_plan, tc_ctx, None, p_p,
                             loop_film=film_f, final_bc_scale=bc_f, capture_kv=cap,
+                            step_bias=sb_l, skip_pool=sk_p,
                         )
                     kv_last_list.append(cap[0])
 
@@ -890,7 +923,34 @@ class TCELM(nn.Module):
             c_0, c_d0 = self.layers[tc.b_lo].init_chunk_state(x, tc_plan, pending, return_delta=True)
         c_stream = c_0
         use_ckpt = bool(self.activation_checkpointing and self.training and torch.is_grad_enabled())
-        if is_v3:
+        if is_v4:
+            damps = self.tc_loop.layer_damps(c_stream.dtype)
+            anc_vals = []
+            for t_it in range(t_steps - 1):
+                c_stream, anc_m = self.tc_loop.reinject_anchor(c_stream, c_0, t_it + 1)
+                if t_it + 1 >= 2:
+                    anc_vals.append(anc_m)
+                sbs = self.tc_loop.step_biases(t_it + 1, t_steps, c_stream.dtype)
+                for off, li in enumerate(range(tc.b_lo, tc.b_hi + 1)):
+                    kvl = kv_last_list[off] if kv_last_list is not None else None
+                    sb_l = sbs[off : off + 1]
+                    d_l = damps[off]
+                    if use_ckpt:
+                        def _step_v4(c_in, d_in, sb_in, _li=li, _kvl=kvl, _umlp=use_mlp_v4):
+                            return self.layers[_li].chunk_think_step(
+                                c_in, tc_ctx, d_in, kv_last=_kvl, step_bias=sb_in, use_mlp=_umlp
+                            )
+                        c_stream = checkpoint(_step_v4, c_stream, d_l, sb_l, use_reentrant=False)
+                    else:
+                        c_stream = self.layers[li].chunk_think_step(
+                            c_stream, tc_ctx, d_l, kv_last=kvl, step_bias=sb_l, use_mlp=use_mlp_v4
+                        )
+                c_stream = self.tc_loop.bound_chunk_rms(c_stream, c_0)
+            if out_stats is not None:
+                out_stats["loop_damp_mean"] = float(damps.detach().float().mean().item())
+                if anc_vals:
+                    out_stats["loop_anc_mean"] = float(sum(anc_vals) / len(anc_vals))
+        elif is_v3:
             beta_vals = []
             anc_vals = []
             for t_it in range(t_steps - 1):
@@ -913,8 +973,6 @@ class TCELM(nn.Module):
                         r_out = self.layers[li].chunk_think_step(r_out, tc_ctx, None, loop_film=film, kv_last=kvl)
                 c_stream, beta_m = self.tc_loop.adaptive_delta_update(c_prev, c_tilde, r_out, c_cond)
                 beta_vals.append(beta_m)
-            # Subtract c_d0 so layers[b_lo].forward (which adds c_delta once) receives c_0 + Delta_loop
-            # without double-counting c_delta — guaranteeing exact T=1 == T=4 identity when Delta_loop == 0!
             c_stream = c_stream - c_d0
             if out_stats is not None:
                 out_stats["loop_beta_mean"] = float(sum(beta_vals) / max(1, len(beta_vals)))
@@ -932,83 +990,7 @@ class TCELM(nn.Module):
                         c_stream = checkpoint(_step_v2, c_stream, damp, use_reentrant=False)
                     else:
                         c_stream = self.layers[li].chunk_think_step(c_stream, tc_ctx, damp, kv_last=kvl)
-        return c_stream, None, is_v3
-
-    def _run_post_encoder_student(self, x_in, pending_in, ctx, tc_plan, tc_ctx, t_steps_s: int, use_last_kv: bool,
-                                  dyn_p_b: torch.Tensor | None = None, smooth_chunk: bool = False):
-        """Run shallow student branch from cached Encoder E output through R + D for Lesson 4 Depth Distillation."""
-        tc = self.cfg.two_clock
-        x = x_in
-        pending = pending_in
-        c_stream, z_touch, is_v3 = self._run_chunk_think_passes(
-            x, pending, tc_plan, tc_ctx, t_steps_s, use_last_kv=use_last_kv, out_stats=None,
-            dyn_p_b=dyn_p_b, smooth_chunk=smooth_chunk,
-        )
-        c_cond_f = self.tc_loop.cond_vec(t_steps_s, t_steps_s, x.dtype) if is_v3 else None
-        bc_f = self.tc_loop.final_broadcast_scale(c_cond_f, x.dtype) if is_v3 else None
-        use_ckpt = bool(self.activation_checkpointing and self.training and torch.is_grad_enabled())
-        for i in range(tc.b_lo, len(self.layers)):
-            layer = self.layers[i]
-            if i <= tc.b_hi:
-                film_f = self.tc_loop.layer_film(i - tc.b_lo, c_cond_f, x.dtype) if is_v3 else None
-                if dyn_p_b is not None:
-                    if use_ckpt:
-                        if is_v3:
-                            def _fwd_dyn_s_v3(xin, cin, pb, pin, sa, ba, ga, sm, bm, gm, bc,
-                                              _layer=layer, _sm=smooth_chunk):
-                                return _layer.forward_dynamic(
-                                    xin, cin, tc_plan, tc_ctx, pb, None, pin,
-                                    smooth_chunk=_sm, loop_film=(sa, ba, ga, sm, bm, gm), final_bc_scale=bc,
-                                )
-                            x, pending, c_stream = checkpoint(
-                                _fwd_dyn_s_v3, x, c_stream, dyn_p_b, pending, *film_f, bc_f, use_reentrant=False
-                            )
-                        else:
-                            def _fwd_dyn_s(xin, cin, pb, pin, _layer=layer, _sm=smooth_chunk):
-                                return _layer.forward_dynamic(
-                                    xin, cin, tc_plan, tc_ctx, pb, None, pin, smooth_chunk=_sm
-                                )
-                            x, pending, c_stream = checkpoint(
-                                _fwd_dyn_s, x, c_stream, dyn_p_b, pending, use_reentrant=False
-                            )
-                    else:
-                        x, pending, c_stream = layer.forward_dynamic(
-                            x, c_stream, tc_plan, tc_ctx, dyn_p_b, None, pending,
-                            smooth_chunk=smooth_chunk, loop_film=film_f, final_bc_scale=bc_f,
-                        )
-                elif use_ckpt:
-                    if is_v3:
-                        if pending is not None:
-                            def _fwd_v3p(xin, cin, pin, sa, ba, ga, sm, bm, gm, bc, _layer=layer):
-                                return _layer(xin, cin, tc_plan, tc_ctx, None, pin,
-                                              loop_film=(sa, ba, ga, sm, bm, gm), final_bc_scale=bc)
-                            x, pending, c_stream = checkpoint(
-                                _fwd_v3p, x, c_stream, pending, *film_f, bc_f, use_reentrant=False
-                            )
-                        else:
-                            def _fwd_v3n(xin, cin, sa, ba, ga, sm, bm, gm, bc, _layer=layer):
-                                return _layer(xin, cin, tc_plan, tc_ctx, None, None,
-                                              loop_film=(sa, ba, ga, sm, bm, gm), final_bc_scale=bc)
-                            x, pending, c_stream = checkpoint(
-                                _fwd_v3n, x, c_stream, *film_f, bc_f, use_reentrant=False
-                            )
-                    else:
-                        x, pending, c_stream = checkpoint(
-                            layer, x, c_stream, tc_plan, tc_ctx, None, pending, use_reentrant=False
-                        )
-                else:
-                    x, pending, c_stream = layer(
-                        x, c_stream, tc_plan, tc_ctx, None, pending, loop_film=film_f, final_bc_scale=bc_f
-                    )
-            else:
-                if use_ckpt:
-                    x, pending = checkpoint(layer, x, ctx, None, pending, use_reentrant=False)
-                else:
-                    x, pending = layer(x, ctx, None, pending)
-        _, h_s = add_rmsnorm_f(x, pending, self.norm.weight, self.cfg.norm_eps)
-        if self.extra_mlp is not None:
-            h_s = self.extra_mlp(h_s)
-        return h_s, z_touch
+        return c_stream, None, lver
 
     # ---------------------------------------------------------------------------------- forward
     def forward(self, input_ids, cu_seqlens, labels=None, position_ids=None, max_seqlen=None,
@@ -1076,10 +1058,9 @@ class TCELM(nn.Module):
         dyn_p_b = dyn_plan = dyn_ctx = None
         c_stream = c_pending = x_skip_tc = None
         tc_v3_cond_final = tc_v3_bc_final = None
-        tc_dd_x_in = tc_dd_p_in = None
-        tc_dd_active = False
+        tc_v4_sb_final = None
+        tc_v4_skip_first = False
         tc_use_llkv = False
-        tc_loop_t_steps = 1
         if tc_on:
             from tcelm.model.twoclock import (
                 build_chunk_plan,
@@ -1130,27 +1111,23 @@ class TCELM(nn.Module):
                             self._tc_loop_call_idx += 1
                         else:
                             t_steps = int(tc.loop_eval_steps)
-                        tc_loop_t_steps = t_steps
                         if self._tc_last_kv_override is not None:
-                            tc_use_llkv = bool(self._tc_last_kv_override)
+                            tc_use_llkv = bool(self._tc_last_kv_override and not (self.training and torch.is_grad_enabled()))
                         elif not self.training:
                             tc_use_llkv = bool(getattr(tc, "loop_last_kv_eval", False))
                         else:
                             tc_use_llkv = False
                         out.tc_stats["loop_steps"] = float(t_steps)
                         out.tc_stats["loop_last_kv"] = 1.0 if (tc_use_llkv and t_steps > 1) else 0.0
-                        if (self.training and torch.is_grad_enabled() and labels is not None
-                                and self._tc_dd_weight > 0.0 and self._tc_dd_student_steps is not None
-                                and t_steps > int(self._tc_dd_student_steps)):
-                            tc_dd_x_in = x.detach()
-                            tc_dd_p_in = pending.detach() if pending is not None else None
-                            tc_dd_active = True
-                        c_stream, z_touch, is_v3 = self._run_chunk_think_passes(
+                        c_stream, z_touch, lver = self._run_chunk_think_passes(
                             x, pending, tc_plan, tc_ctx, t_steps, use_last_kv=tc_use_llkv, out_stats=out.tc_stats
                         )
                         if z_touch is not None:
                             out.tc_aux_loss = z_touch if out.tc_aux_loss is None else (out.tc_aux_loss + z_touch)
-                        if is_v3:
+                        if lver == "v4":
+                            tc_v4_sb_final = self.tc_loop.step_biases(t_steps, t_steps, x.dtype)
+                            tc_v4_skip_first = c_stream is not None
+                        elif lver == "v3":
                             tc_v3_cond_final = self.tc_loop.cond_vec(t_steps, t_steps, x.dtype)
                             tc_v3_bc_final = self.tc_loop.final_broadcast_scale(tc_v3_cond_final, x.dtype)
                     film_f = (
@@ -1158,11 +1135,14 @@ class TCELM(nn.Module):
                         if tc_v3_cond_final is not None
                         else None
                     )
+                    sb_f = tc_v4_sb_final[i - tc.b_lo : i - tc.b_lo + 1] if tc_v4_sb_final is not None else None
+                    sk_pool = bool(tc_v4_skip_first and i == tc.b_lo)
                     if i < freeze_n:
                         with torch.no_grad():
                             x, pending, c_stream = layer(
                                 x, c_stream, tc_plan, tc_ctx, d, pending,
                                 loop_film=film_f, final_bc_scale=tc_v3_bc_final,
+                                step_bias=sb_f, skip_pool=sk_pool,
                             )
                     elif self.activation_checkpointing and self.training and torch.is_grad_enabled():
                         if film_f is not None:
@@ -1180,6 +1160,12 @@ class TCELM(nn.Module):
                                 x, pending, c_stream = checkpoint(
                                     _fwd_v3n, x, c_stream, *film_f, tc_v3_bc_final, use_reentrant=False
                                 )
+                        elif sb_f is not None:
+                            def _fwd_v4(xin, cin, pin, sb, _layer=layer, _d=d, _sk=sk_pool):
+                                return _layer(xin, cin, tc_plan, tc_ctx, _d, pin, step_bias=sb, skip_pool=_sk)
+                            x, pending, c_stream = checkpoint(
+                                _fwd_v4, x, c_stream, pending, sb_f, use_reentrant=False
+                            )
                         else:
                             x, pending, c_stream = checkpoint(
                                 layer, x, c_stream, tc_plan, tc_ctx, d, pending, use_reentrant=False
@@ -1188,6 +1174,7 @@ class TCELM(nn.Module):
                         x, pending, c_stream = layer(
                             x, c_stream, tc_plan, tc_ctx, d, pending,
                             loop_film=film_f, final_bc_scale=tc_v3_bc_final,
+                            step_bias=sb_f, skip_pool=sk_pool,
                         )
                     if i == tc.b_lo and tc.latent_tap == "entry" and c_stream is not None:
                         out.chunk_latents, out.chunk_cu_seqlens = c_stream, tc_plan.cu_chunks
@@ -1258,28 +1245,24 @@ class TCELM(nn.Module):
                                 self._tc_loop_call_idx += 1
                             else:
                                 t_steps = int(tc.loop_eval_steps)
-                            tc_loop_t_steps = t_steps
                             if self._tc_last_kv_override is not None:
-                                tc_use_llkv = bool(self._tc_last_kv_override)
+                                tc_use_llkv = bool(self._tc_last_kv_override and not (self.training and torch.is_grad_enabled()))
                             elif not self.training:
                                 tc_use_llkv = bool(getattr(tc, "loop_last_kv_eval", False))
                             else:
                                 tc_use_llkv = False
                             out.tc_stats["loop_steps"] = float(t_steps)
                             out.tc_stats["loop_last_kv"] = 1.0 if (tc_use_llkv and t_steps > 1) else 0.0
-                            if (self.training and torch.is_grad_enabled() and labels is not None
-                                    and self._tc_dd_weight > 0.0 and self._tc_dd_student_steps is not None
-                                    and t_steps > int(self._tc_dd_student_steps)):
-                                tc_dd_x_in = x.detach()
-                                tc_dd_p_in = None
-                                tc_dd_active = True
-                            c_stream, z_touch, is_v3 = self._run_chunk_think_passes(
+                            c_stream, z_touch, lver = self._run_chunk_think_passes(
                                 x, pending, dyn_plan, dyn_ctx, t_steps, use_last_kv=tc_use_llkv,
                                 out_stats=out.tc_stats, dyn_p_b=dyn_p_b, smooth_chunk=dyn_smooth,
                             )
                             if z_touch is not None:
                                 out.tc_aux_loss = z_touch if out.tc_aux_loss is None else (out.tc_aux_loss + z_touch)
-                            if is_v3:
+                            if lver == "v4":
+                                tc_v4_sb_final = self.tc_loop.step_biases(t_steps, t_steps, x.dtype)
+                                tc_v4_skip_first = c_stream is not None
+                            elif lver == "v3":
                                 tc_v3_cond_final = self.tc_loop.cond_vec(t_steps, t_steps, x.dtype)
                                 tc_v3_bc_final = self.tc_loop.final_broadcast_scale(tc_v3_cond_final, x.dtype)
                     film_f = (
@@ -1287,11 +1270,14 @@ class TCELM(nn.Module):
                         if tc_v3_cond_final is not None
                         else None
                     )
+                    sb_f = tc_v4_sb_final[i - tc.b_lo : i - tc.b_lo + 1] if tc_v4_sb_final is not None else None
+                    sk_pool = bool(tc_v4_skip_first and i == tc.b_lo)
                     if i < freeze_n:
                         with torch.no_grad():
                             x, pending, c_stream = layer.forward_dynamic(
                                 x, c_stream, dyn_plan, dyn_ctx, dyn_p_b, d, pending,
                                 smooth_chunk=dyn_smooth, loop_film=film_f, final_bc_scale=tc_v3_bc_final,
+                                step_bias=sb_f, skip_pool=sk_pool,
                             )
                     elif self.activation_checkpointing and self.training and torch.is_grad_enabled():
                         if film_f is not None:
@@ -1305,6 +1291,15 @@ class TCELM(nn.Module):
                                 _fwd_dyn_v3, x, c_stream, dyn_p_b, pending, *film_f, tc_v3_bc_final,
                                 use_reentrant=False,
                             )
+                        elif sb_f is not None:
+                            def _fwd_dyn_v4(xin, cin, pb, pin, sb, _layer=layer, _d=d, _sm=dyn_smooth, _sk=sk_pool):
+                                return _layer.forward_dynamic(
+                                    xin, cin, dyn_plan, dyn_ctx, pb, _d, pin,
+                                    smooth_chunk=_sm, step_bias=sb, skip_pool=_sk,
+                                )
+                            x, pending, c_stream = checkpoint(
+                                _fwd_dyn_v4, x, c_stream, dyn_p_b, pending, sb_f, use_reentrant=False
+                            )
                         else:
                             def _fwd_dyn(xin, cin, pb, pin, _layer=layer, _d=d, _sm=dyn_smooth):
                                 return _layer.forward_dynamic(
@@ -1317,6 +1312,7 @@ class TCELM(nn.Module):
                         x, pending, c_stream = layer.forward_dynamic(
                             x, c_stream, dyn_plan, dyn_ctx, dyn_p_b, d, pending,
                             smooth_chunk=dyn_smooth, loop_film=film_f, final_bc_scale=tc_v3_bc_final,
+                            step_bias=sb_f, skip_pool=sk_pool,
                         )
                     if i == tc.b_lo and tc.latent_tap == "entry" and c_stream is not None:
                         out.chunk_latents, out.chunk_cu_seqlens = c_stream, dyn_plan.cu_chunks
@@ -1387,42 +1383,6 @@ class TCELM(nn.Module):
                     ce = ce + gap_ce
                     loss = loss + gap_ce
                 out.loss, out.ce, out.z = loss, ce, z
-                if tc_dd_active:
-                    t_s = int(self._tc_dd_student_steps)
-                    dd_plan = dyn_plan if tc.mode == "h3_dynamic" else tc_plan
-                    dd_ctx = dyn_ctx if tc.mode == "h3_dynamic" else tc_ctx
-                    dd_pb = dyn_p_b.detach() if dyn_p_b is not None else None
-                    dd_sm = bool(getattr(tc, "dyn_smooth_chunk", False)) if tc.mode == "h3_dynamic" else False
-                    h_s, z_t_s = self._run_post_encoder_student(
-                        tc_dd_x_in, tc_dd_p_in, ctx, dd_plan, dd_ctx,
-                        t_steps_s=t_s, use_last_kv=(tc_use_llkv and t_s > 1),
-                        dyn_p_b=dd_pb, smooth_chunk=dd_sm,
-                    )
-                    dd_kl = chunked_linear_kl(
-                        h_s, h, self.output_weight, labels,
-                        temp=float(tc.loop_distill_temp), chunk=ce_chunk,
-                        bias=self.logit_bias(), w_lp=self._out_w_lp,
-                    )
-                    if self.gap_head is not None and target_gaps is not None:
-                        tg = target_gaps.reshape(-1)
-                        gm = (labels != IGNORE) & (tg >= 0)
-                        if gm.any():
-                            n_valid = (labels != IGNORE).sum().clamp(min=1)
-                            inv_t = 1.0 / max(1e-4, float(tc.loop_distill_temp))
-                            with torch.no_grad():
-                                gl_t = self.predict_gap_logits(h.detach()[gm], labels[gm]).float() * inv_t
-                                lpt_g = F.log_softmax(gl_t, dim=-1)
-                                pt_g = lpt_g.exp()
-                            gl_s = self.predict_gap_logits(h_s[gm], labels[gm]).float() * inv_t
-                            lps_g = F.log_softmax(gl_s, dim=-1)
-                            dd_gap_kl = (float(tc.loop_distill_temp) ** 2) * (pt_g * (lpt_g - lps_g)).sum(dim=-1).sum() / n_valid
-                            dd_kl = dd_kl + dd_gap_kl
-                    dd_term = float(self._tc_dd_weight) * dd_kl
-                    if z_t_s is not None:
-                        dd_term = dd_term + z_t_s
-                    out.tc_aux_loss = dd_term if out.tc_aux_loss is None else (out.tc_aux_loss + dd_term)
-                    out.tc_stats["dd_kl"] = float(dd_kl.detach().item())
-                    out.tc_stats["dd_coef"] = float(self._tc_dd_weight)
                 if out.tc_aux_loss is not None:
                     out.loss = out.loss + out.tc_aux_loss
                 if self.mtp is not None and mtp_labels is not None:
