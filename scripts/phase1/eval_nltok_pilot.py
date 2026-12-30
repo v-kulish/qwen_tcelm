@@ -734,13 +734,18 @@ def eval_tc_loop_audit(
             fm_audit = {"error": str(exc)}
 
     # 2. Test-time loop scaling sweep (T_think in loop_steps) on SV+EN subset & all 512 minimal pairs
+    #    plus Lesson 5a (Per-Loop KV vs Last-Loop KV at T=4) and Lesson 5b (T=1 -> T=4 self-speculative acceptance).
     sweep: dict = {}
+    self_spec: dict = {}
     if getattr(model, "tc_loop", None) is not None:
         sv_sub = val_sv[:400]
         en_sub = val_en[:300]
+        has_llkv = hasattr(model, "set_tc_last_kv")
         try:
             for T in loop_steps:
                 model.set_tc_loop_steps(int(T))
+                if has_llkv:
+                    model.set_tc_last_kv(False)
                 sv_tn, sv_gn, _, sv_nb = score_texts_exact_nll(model, tok, sv_sub, eos_id, device, seq_len=seq_len)
                 en_tn, en_gn, _, en_nb = score_texts_exact_nll(model, tok, en_sub, eos_id, device, seq_len=seq_len)
                 sv_bpb = sum(sv_tn) / (LN2 * max(1, sum(sv_nb)))
@@ -754,6 +759,7 @@ def eval_tc_loop_audit(
                     by_L_acc[L_k] = sum(accs) / len(accs)
                 sweep[f"T{T}"] = {
                     "T_think": int(T),
+                    "use_last_kv": False,
                     "val_sv_sub_bpb": sv_bpb,
                     "val_en_sub_bpb": en_bpb,
                     "combined_sub_bpb": comb_bpb,
@@ -765,12 +771,67 @@ def eval_tc_loop_audit(
                     },
                     "mp_by_L_acc": by_L_acc,
                 }
+            # Lesson 5a: Last-Loop KV (1x KV memory) check at T=4
+            if has_llkv and 4 in loop_steps:
+                model.set_tc_loop_steps(4)
+                model.set_tc_last_kv(True)
+                sv_tn, sv_gn, _, sv_nb = score_texts_exact_nll(model, tok, sv_sub, eos_id, device, seq_len=seq_len)
+                en_tn, en_gn, _, en_nb = score_texts_exact_nll(model, tok, en_sub, eos_id, device, seq_len=seq_len)
+                sv_bpb = sum(sv_tn) / (LN2 * max(1, sum(sv_nb)))
+                en_bpb = sum(en_tn) / (LN2 * max(1, sum(en_nb)))
+                comb_bpb = (sum(sv_tn) + sum(en_tn)) / (LN2 * max(1, sum(sv_nb) + sum(en_nb)))
+                gap_bpb = (sum(sv_gn) + sum(en_gn)) / (LN2 * max(1, sum(sv_nb) + sum(en_nb)))
+                mp = eval_minimal_pairs(model, tok, eos_id, device)
+                sweep["T4_last_kv"] = {
+                    "T_think": 4,
+                    "use_last_kv": True,
+                    "val_sv_sub_bpb": sv_bpb,
+                    "val_en_sub_bpb": en_bpb,
+                    "combined_sub_bpb": comb_bpb,
+                    "gap_sub_bpb": gap_bpb,
+                    "delta_vs_per_loop_bpb": comb_bpb - sweep["T4"]["combined_sub_bpb"],
+                    "mp_overall_acc": mp["overall"]["acc"],
+                    "mp_overall_margin_bits": mp["overall"]["mean_margin_bits"],
+                }
+            # Lesson 5b: Held-out T=1 -> T=4 self-speculative acceptance rate on 40 SV+EN docs
+            from tcelm.model.twoclock_infer import eval_self_spec_agreement
+
+            spec_docs = val_sv[:20] + val_en[:20]
+            spec_streams = tok.encode_batch(spec_docs, derivation_dropout=0.0)
+            spec_batches = []
+            for st in spec_streams:
+                toks = [eos_id] + list(st.tokens[: seq_len - 1])
+                if len(toks) < 8:
+                    continue
+                ids_t = torch.tensor(toks[:-1], dtype=torch.long, device=device)
+                lab_t = torch.tensor(toks[1:], dtype=torch.long, device=device)
+                cu_t = torch.tensor([0, len(toks) - 1], dtype=torch.int32, device=device)
+                ig_t = tg_t = None
+                if is_nl2b and st.gaps is not None:
+                    gaps = [-1] + list(st.gaps[: seq_len - 1])
+                    ig_t = torch.tensor(gaps[:-1], dtype=torch.long, device=device)
+                    tg_t = torch.tensor(gaps[1:], dtype=torch.long, device=device)
+                spec_batches.append({
+                    "input_ids": ids_t, "cu_seqlens": cu_t, "labels": lab_t,
+                    "max_seqlen": len(toks) - 1, "input_gaps": ig_t, "target_gaps": tg_t,
+                })
+            if spec_batches:
+                self_spec["T1_to_T4_per_loop"] = eval_self_spec_agreement(
+                    model, spec_batches, T_verify=4, draft_len=4, use_last_kv_verify=False
+                )
+                if has_llkv:
+                    self_spec["T1_to_T4_last_kv"] = eval_self_spec_agreement(
+                        model, spec_batches, T_verify=4, draft_len=4, use_last_kv_verify=True
+                    )
         finally:
             model.set_tc_loop_steps(None)
+            if has_llkv:
+                model.set_tc_last_kv(None)
 
     return {
         "manifold": manifold,
         "loop_sweep": sweep,
+        **({"self_speculative": self_spec} if self_spec else {}),
         **({"dyn_stats": dyn_stats} if dyn_stats else {}),
         **({"fm_world_model": fm_audit} if fm_audit else {}),
     }

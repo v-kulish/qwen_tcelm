@@ -138,6 +138,113 @@ def chunked_linear_ce(h, weight, labels, z_coef=0.0, chunk=8192, bias=None, comp
                                  w_lp.detach() if w_lp is not None else None)
 
 
+class ChunkedLinearKL(torch.autograd.Function):
+    """Memory-flat chunked forward KL divergence for online Self-Depth Distillation (Dory 2.0 Lesson 4):
+      loss = temp^2 * mean_{valid} KL( stop_grad(p_teacher_temp) || p_student_temp )
+      d loss / d z_student = temp * (p_student_temp - p_teacher_temp) / n_valid
+    Never retains [N, V] logits across chunks (same O(chunk * V) peak memory as ChunkedLinearCE).
+    """
+
+    @staticmethod
+    def forward(ctx, h_s, h_t, weight, bias, labels, temp: float, chunk: int, compute_dtype, w_lp=None):
+        n, _ = h_s.shape
+        valid_all = labels != IGNORE
+        n_valid = int(valid_all.sum().item())
+        denom = max(n_valid, 1)
+        inv_t = 1.0 / max(1e-4, float(temp))
+        w = w_lp if (w_lp is not None and w_lp.dtype == compute_dtype) else weight.to(compute_dtype)
+        need_hs = ctx.needs_input_grad[0]
+        need_w = ctx.needs_input_grad[2]
+        need_b = ctx.needs_input_grad[3] and bias is not None
+        need_any = need_hs or need_w or need_b
+        grad_hs = torch.empty_like(h_s) if need_hs else None
+        grad_w = torch.zeros(weight.shape, dtype=torch.float32, device=h_s.device) if need_w else None
+        grad_b = torch.zeros(weight.shape[0], dtype=torch.float32, device=h_s.device) if need_b else None
+        kl_sum = torch.zeros((), dtype=torch.float32, device=h_s.device)
+        kl_chunk = min(int(chunk), 2048)  # 2x logits (student + teacher) in flight per chunk
+        with torch.no_grad():
+            for s in range(0, n, kl_chunk):
+                e = min(s + kl_chunk, n)
+                vf = valid_all[s:e].float()
+                hcs = h_s[s:e].to(compute_dtype)
+                hct = h_t[s:e].to(compute_dtype)
+                ls = _mm_f32(hcs, w.t())
+                lt = _mm_f32(hct, w.t())
+                if bias is not None:
+                    bf = bias.float()
+                    ls += bf
+                    lt += bf
+                if inv_t != 1.0:
+                    ls *= inv_t
+                    lt *= inv_t
+                log_ps = torch.log_softmax(ls, dim=-1)
+                log_pt = torch.log_softmax(lt, dim=-1)
+                del ls, lt
+                pt = log_pt.exp()
+                kl_tok = (pt * (log_pt - log_ps)).sum(dim=-1)
+                kl_sum += (kl_tok * vf).sum()
+                if need_any:
+                    ps = log_ps.exp()
+                    dl_f = (ps - pt) * ((float(temp) / denom) * vf)[:, None]
+                    del ps, pt, log_ps, log_pt
+                    dl = dl_f.to(compute_dtype)
+                    del dl_f
+                    if need_b:
+                        grad_b += dl.float().sum(0)
+                    if need_hs:
+                        grad_hs[s:e] = (dl @ w).to(h_s.dtype)
+                    if need_w:
+                        grad_w += _mm_f32(dl.t(), hcs)
+                    del dl
+                else:
+                    del pt, log_ps, log_pt
+        loss = (float(temp) ** 2) * (kl_sum / denom)
+        if need_any:
+            ctx.save_for_backward(
+                grad_hs if need_hs else torch.empty(0, device=h_s.device),
+                grad_w.to(weight.dtype) if need_w else torch.empty(0, device=h_s.device),
+                grad_b if need_b else torch.empty(0, device=h_s.device),
+            )
+        ctx.flags = (need_hs, need_w, need_b)
+        return loss
+
+    @staticmethod
+    def backward(ctx, g_loss):
+        need_hs, need_w, need_b = ctx.flags
+        if not (need_hs or need_w or need_b):
+            return None, None, None, None, None, None, None, None, None
+        grad_hs, grad_w, grad_b = ctx.saved_tensors
+        gh = (grad_hs * g_loss.to(grad_hs.dtype)) if need_hs else None
+        gw = (grad_w * g_loss.to(grad_w.dtype)) if need_w else None
+        gb = (grad_b * g_loss.to(grad_b.dtype)) if need_b else None
+        return gh, None, gw, gb, None, None, None, None, None
+
+
+def chunked_linear_kl(
+    h_student,
+    h_teacher,
+    weight,
+    labels,
+    temp: float = 1.0,
+    chunk: int = 4096,
+    bias=None,
+    compute_dtype=torch.bfloat16,
+    w_lp=None,
+):
+    """Chunked teacher-forced forward KL: temp^2 * KL(stop_grad(p_teacher) || p_student)."""
+    return ChunkedLinearKL.apply(
+        h_student,
+        h_teacher.detach(),
+        weight,
+        bias,
+        labels,
+        float(temp),
+        int(chunk),
+        compute_dtype,
+        w_lp.detach() if w_lp is not None else None,
+    )
+
+
 @torch.no_grad()
 def token_logprobs(h, weight, labels, chunk=8192, bias=None, compute_dtype=torch.bfloat16, want_conf=False):
     """Per-token NLL (fp32) and optionally top-1 prob + correctness for calibration (eval only)."""

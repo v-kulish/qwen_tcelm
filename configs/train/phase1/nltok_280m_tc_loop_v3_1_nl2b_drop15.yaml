@@ -1,0 +1,48 @@
+# Track 3C + Track 2 Composition (280M SV+EN, V=128k): NL2b (p=0.15) + TC-C1-Loop v3-1 (K=4).
+# Incorporates Dory 2.0 / ELR Lessons 1 & 2 + D-062 WSD-cooldown fix:
+#   - Lesson 1: progress+budget (tau=i/k, kappa=k/K) zero-init FiLM conditioning, convex c_0 anchor
+#               re-injection, per-chunk/channel adaptive-delta exit gate, R->D broadcast modulation.
+#   - Lesson 2: guaranteed k=1 microbatch inside every optimizer step ([1,2,3,4,1,2,3,4] across 8 microbatches
+#               on 4xH200 — zero one-loop tax, exact 2.50 mean loops, zero DDP straggler bubble).
+#   - D-062 fix: steady-state target=0.02 + WSD cooldown_decay=true.
+include: [nltok_280m_nl2b_drop15.yaml]
+run: {name: nltok_280m_tc_loop_v3_1_nl2b_drop15, out_dir: runs}
+model:
+  two_clock:
+    enabled: true
+    mode: h3_dual
+    b_lo: 7
+    b_hi: 10
+    stride: 4
+    sink_tokens: 4
+    latent_tap: exit
+    loop_version: v3
+    loop_max_steps: 4
+    loop_train_steps: [1, 2, 3, 4]
+    loop_eval_steps: 4
+    loop_cond_dim: 64
+    loop_delta_gate_rank: 64
+    loop_zero_init_exit: false
+    loop_one_loop_microbatch: true
+    loop_distill_weight: 0.0
+    loop_last_kv_train_prob: 0.0
+    loop_last_kv_eval: false
+train:
+  e2_monitor_every: 50
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.10
+    warmup_steps: 250
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.05
+      var_weight: 0.5
+      iso_weight: 0.15
+      channel_norm_curv: true
+      controller:
+        lambda_ref: 0.40
+        target: 0.02
+        cooldown_decay: true
+        cooldown_floor: 0.0

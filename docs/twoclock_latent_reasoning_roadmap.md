@@ -111,3 +111,21 @@ Rather than pretraining a `9B–12B` model from scratch, both `TC-C1-Loop v2 (K=
   - **Recommended first dry-run (`2B–4B`, `15–20B` tok):** `~200–400 GPU-h` (validates graft recruitment + `T=4 > T=1` vs matched unmodified-base CPT control before committing `9B` compute).
   - **`9B` CPT (`5–10B` feasibility / `25–50B` full adaptation):** `250–500 GPU-h` / `1,250–2,500 GPU-h`.
   - **`12B` CPT (`5–10B` feasibility / `25–50B` full adaptation):** `350–700 GPU-h` / `1,700–3,400 GPU-h`.
+
+---
+
+## 7. Dory 2.0-Inspired `TC-C1-Loop v3` (`v3-1`, `v3-2`, and Parked Lesson 3)
+
+*Logged 2026-12-30 after reviewing NVIDIA Dory 2.0 (`arXiv:2610.12582`).*
+
+Two clean incremental ablations extend `TC-C1-Loop v2` (both include the `D-062` WSD-cooldown fix `target=0.02, cooldown_decay=true` and preserve 100% backwards compatibility with all `v2`/`FM`/`Dyn` configs):
+
+- **`Loop v3-1` (`configs/train/phase1/nltok_280m_tc_loop_v3_1_nl2b_drop15.yaml` — Lessons 1 & 2):**
+  1. **Normalized Progress Conditioning + Bounded Anchor + Adaptive-Delta Exit Gate (`TwoClockLoopModV3`):** Sinusoidal encoding of $(\tau_i = i/k, \kappa = k/K)$ driving per-layer 6-way zero-init FiLM modulations inside `R`, convex anchor re-injection $(1-w_{\text{anc}}) c_{i-1} + w_{\text{anc}} c_0$ on loops $i \ge 2$, bottleneck per-chunk/channel adaptive-delta exit gate $c_i = c_{i-1} + \beta_i \odot (r_i - c_{i-1})$ (initialized at $\beta_i \approx 0.5$), and zero-init `R -> D` broadcast modulation.
+  2. **Guaranteed 1-Loop Microbatch Anchoring (`loop_one_loop_microbatch=true`):** Guarantees $T_{\text{think}} = 1$ inside every optimizer step while preserving the exact uniform `[1, 2, 3, 4]` marginal (`[1, 2, 3, 4, 1, 2, 3, 4]` at `accum=8` on `4× H200` — zero DDP straggler bubble), eliminating `T=1` quality degradation and gradient variance.
+- **`Loop v3-2` (`configs/train/phase1/nltok_280m_tc_loop_v3_2_nl2b_drop15.yaml` — Lessons 1, 2, 4 & 5):**
+  4. **Delayed Online Self-Depth Distillation (`loop_distill_mode="ladder"`, `weight=0.05`, `start=25%`, `ramp=10%`, `cooldown_decay=false`):** Teacher-forced forward-KL ladder ($k \to k-1$) on 25% of microbatches (scaled so step-level weight equals `0.05` regardless of `NGPU`/`accum`), reusing the detached Encoder `E` output and distilling both token (`ChunkedLinearKL`, memory-flat over `128k` vocab) and `NL2b` `gap_head` distributions. Post-training on-policy OPD (rollout distillation from `T=4/8 -> T=1`) remains a complementary post-training stage once reasoning traces exist.
+  5. **Training-Aligned Last-Loop KV Caching (`loop_last_kv_train_prob=0.50`, `loop_last_kv_eval=true`) + Self-Speculative Decoding (`T=1 -> T=k`):** Eliminates Dory 2.0's zero-shot train/inference KV mismatch (`-1.4` pt drop) by running a `no_grad` pass over `R` to capture final-loop past `(K, V)` and training strictly causally with past final-loop KV + current-chunk live KV (custom `_PastAttnWithLSE` autograd over Flash `varlen_attn`), preserving `1×` KV cache size at any loop depth. Paired with lossless `self_speculative_decode` and `--tc-loop-audit` acceptance rate ($\alpha_{1 \to 4}$) & `T4_last_kv` BPB diagnostics.
+- **Parked — Lesson 3 (Delayed Mixed-Depth Switch at ~50% Pretraining):**
+  - `loop_zero_init_exit=true` (sets `exit_proj.bias = -8.0` so $\beta_i \approx 3.35 \times 10^{-4}$ and step-0 `T=4` matches `T=1` to `cosine > 0.9999`) is already wired and unit-tested in `TwoClockLoopModV3`.
+  - **Revisit trigger:** Bring back up when planning **Phase 2 `0.5B–1B+` multi-billion-token runs** or **`9B–12B` retrofitting** (where branching looped variants off a shared 50% $k=1$ trunk saves tens-to-hundreds of GPU-h). At `280M × 3.25B` (`~6.5 GPU-h`/run), training end-to-end mixed-depth keeps `v3-1` / `v3-2` directly comparable to `Loop v2`.

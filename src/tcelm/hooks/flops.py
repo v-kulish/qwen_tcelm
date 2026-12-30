@@ -74,7 +74,14 @@ def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None
                 if n.startswith("two_clock."):
                     w = w / tc.stride
                 elif n.startswith("tc_loop."):
-                    w = w * max(0.0, mean_loops - 1.0) / max(1.0, float(tc.stride))
+                    # v3 cond_in/cond_out/layer_films/final_bc_proj run once per loop (tiny),
+                    # delta_in/delta_out run per chunk per thinking pass (mean_loops - 1) / stride.
+                    if ".delta_" in n or "delta_in" in n or "delta_out" in n:
+                        w = w * max(0.0, mean_loops - 1.0) / max(1.0, float(tc.stride))
+                    elif "step_proj" in n:
+                        w = w * max(0.0, mean_loops - 1.0) / max(1.0, float(tc.stride))
+                    else:
+                        w = w * mean_loops / max(1.0, float(seq_len))
                 elif n.startswith("layers."):
                     parts = n.split(".")
                     li = int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else -1

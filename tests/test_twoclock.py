@@ -662,3 +662,236 @@ def test_h3_dynamic_and_fm_ddp_grad_completeness():
         missing_fm = [n for n, p in fm.named_parameters() if p.requires_grad and p.grad is None]
         assert not missing_fm, f"Unused LatentWorldFMLoss params: {missing_fm}"
 
+
+def test_loop_v3_causality_zero_init_and_export_reload(tmp_path):
+    """Loop v3-1/v3-2: bit-exact FP32 causality across T in {1,2,4} (both per-loop KV and Last-Loop KV),
+    doc isolation, zero_init_exit step-0 identity (ready for Lesson 3), and M14 HF export/reload."""
+    from tcelm.config import load_config
+
+    mc = _tiny_p1b_cfg("loop")
+    mc.two_clock.loop_version = "v3"
+    mc.two_clock.loop_cond_dim = 32
+    mc.two_clock.loop_delta_gate_rank = 16
+    mc.two_clock.loop_train_steps = [1, 2, 3, 4]
+    mc.two_clock.loop_eval_steps = 4
+    mc.two_clock.loop_one_loop_microbatch = True
+    m = TCELM(mc, init_seed=71).eval()
+
+    ids = torch.randint(1, 240, (36,), generator=torch.Generator().manual_seed(37), dtype=torch.long)
+    cu = torch.tensor([0, 18, 36], dtype=torch.int32)
+    ids_fut = ids.clone()
+    ids_fut[11:18] = (ids_fut[11:18] + 9) % 240 + 1
+    ids_doc0 = ids.clone()
+    ids_doc0[0] = (ids_doc0[0] + 5) % 240 + 1
+
+    with torch.no_grad():
+        for T in (1, 2, 4):
+            for llkv in (False, True):
+                if T == 1 and llkv:
+                    continue
+                m.set_tc_loop_steps(T)
+                m.set_tc_last_kv(llkv)
+                h1 = m(ids, cu).hidden
+                h2 = m(ids_fut, cu).hidden
+                h3 = m(ids_doc0, cu).hidden
+                assert (h1[:11] - h2[:11]).abs().max().item() == 0.0, f"Future leak at T={T}, llkv={llkv}"
+                assert (h1[18:] - h3[18:]).abs().max().item() == 0.0, f"Doc leak at T={T}, llkv={llkv}"
+                assert (h1[4:18] - h3[4:18]).abs().max().item() > 1e-4, f"Zero sensitivity at T={T}, llkv={llkv}"
+
+    # Ready for parked Lesson 3: loop_zero_init_exit=True makes T=4 start near-identical to T=1 at step 0
+    mc_z = _tiny_p1b_cfg("loop")
+    mc_z.two_clock.loop_version = "v3"
+    mc_z.two_clock.loop_cond_dim = 32
+    mc_z.two_clock.loop_delta_gate_rank = 16
+    mc_z.two_clock.loop_zero_init_exit = True
+    mz = TCELM(mc_z, init_seed=72).eval()
+    with torch.no_grad():
+        mz.set_tc_loop_steps(1)
+        hz1 = mz(ids, cu).hidden
+        mz.set_tc_loop_steps(4)
+        hz4 = mz(ids, cu).hidden
+        # sigmoid(-6) ~= 0.00247 -> very close to T=1 identity at step 0
+        assert F.cosine_similarity(hz1.reshape(-1), hz4.reshape(-1), dim=0).item() > 0.999
+
+    # M14 export/reload parity for Loop v3 (both per-loop and Last-Loop KV)
+    run_dir = tmp_path / "run_loop_v3"
+    run_dir.mkdir(parents=True)
+    cfg_path = run_dir / "config.resolved.yaml"
+    save_config(Config(model=mc), cfg_path)
+    exp_dir = run_dir / "exports" / "final_bf16"
+    export_state_dict(mc, m.state_dict(), exp_dir, dtype=torch.bfloat16)
+    reloaded, _ = load_model(exp_dir, device="cpu", config=cfg_path)
+    reloaded = reloaded.float().eval()
+    with torch.no_grad():
+        for llkv in (False, True):
+            m.set_tc_loop_steps(4)
+            m.set_tc_last_kv(llkv)
+            reloaded.set_tc_loop_steps(4)
+            reloaded.set_tc_last_kv(llkv)
+            l_live = (m(ids, cu).hidden @ m.output_weight.T).reshape(-1)
+            l_load = (reloaded(ids, cu).hidden @ reloaded.output_weight.T).reshape(-1)
+            assert F.cosine_similarity(l_live, l_load, dim=0).item() >= 0.99998
+
+    # Both 280M Loop v3 configs resolve cleanly
+    c1 = load_config("configs/train/phase1/nltok_280m_tc_loop_v3_1_nl2b_drop15.yaml")
+    c2 = load_config("configs/train/phase1/nltok_280m_tc_loop_v3_2_nl2b_drop15.yaml")
+    assert c1.model.two_clock.loop_version == "v3" and c1.model.two_clock.loop_one_loop_microbatch is True
+    assert c1.model.two_clock.loop_distill_weight == 0.0 and c1.model.two_clock.loop_last_kv_train_prob == 0.0
+    assert c2.model.two_clock.loop_version == "v3" and c2.model.two_clock.loop_one_loop_microbatch is True
+    assert c2.model.two_clock.loop_distill_weight == 0.05 and c2.model.two_clock.loop_last_kv_train_prob == 0.5
+    assert c2.model.two_clock.loop_last_kv_eval is True
+
+
+def test_loop_v3_last_kv_and_self_speculative_exactness():
+    """Verify Lesson 5a Last-Loop KV attention exactness (CPU fp32 + CUDA bf16 varlen) and
+    Lesson 5b Self-Speculative Decoding lossless equivalence to direct T=4 greedy decoding."""
+    from tcelm.model.twoclock_infer import attn_last_loop_kv, eval_self_spec_agreement, self_speculative_decode
+
+    # 1. Exactness of attn_last_loop_kv vs brute-force per-chunk past+self softmax (packed 2 segments + len-1 seg)
+    torch.manual_seed(17)
+    cu_list = [0, 5, 6, 11]
+    M, H, KV, D = cu_list[-1], 4, 2, 16
+    scale = D ** -0.5
+    q = torch.randn(M, H, D, requires_grad=True)
+    kc = torch.randn(M, KV, D, requires_grad=True)
+    vc = torch.randn(M, KV, D, requires_grad=True)
+    kl = torch.randn(M, KV, D)
+    vl = torch.randn(M, KV, D)
+    w_o = torch.randn(M, H, D)
+
+    out_ll = attn_last_loop_kv(q, kc, vc, kl, vl, cu_list, scale, backend="sdpa")
+    (out_ll * w_o).sum().backward()
+
+    q_ref = q.detach().clone().requires_grad_(True)
+    kc_ref = kc.detach().clone().requires_grad_(True)
+    vc_ref = vc.detach().clone().requires_grad_(True)
+    rep = H // KV
+    out_ref = torch.zeros_like(q_ref)
+    for s, e in zip(cu_list[:-1], cu_list[1:]):
+        for m in range(s, e):
+            ks = torch.cat([kl[s:m], kc_ref[m : m + 1]], dim=0).repeat_interleave(rep, dim=1)
+            vs = torch.cat([vl[s:m], vc_ref[m : m + 1]], dim=0).repeat_interleave(rep, dim=1)
+            sc = torch.einsum("hd,khd->hk", q_ref[m], ks) * scale
+            pr = sc.softmax(dim=-1)
+            out_ref[m] = torch.einsum("hk,khd->hd", pr, vs)
+    (out_ref * w_o).sum().backward()
+    assert (out_ll.detach() - out_ref.detach()).abs().max().item() < 1e-5
+    assert (q.grad - q_ref.grad).abs().max().item() < 1e-5
+    assert (kc.grad - kc_ref.grad).abs().max().item() < 1e-5
+    assert (vc.grad - vc_ref.grad).abs().max().item() < 1e-5
+
+    # 2. Lesson 5b: Lossless greedy Self-Speculative Decoding (T=1 draft -> T=4 verify) == direct T=4 greedy!
+    mc = _tiny_p1b_cfg("loop")
+    mc.two_clock.loop_version = "v3"
+    mc.two_clock.loop_cond_dim = 32
+    mc.two_clock.loop_delta_gate_rank = 16
+    m = TCELM(mc, init_seed=73).eval()
+    prompt = torch.randint(1, 200, (12,), generator=torch.Generator().manual_seed(41), dtype=torch.long)
+
+    # Direct T=4 greedy reference (with Last-Loop KV)
+    ref_seq = prompt.clone()
+    m.set_tc_loop_steps(4)
+    m.set_tc_last_kv(True)
+    with torch.no_grad():
+        for _ in range(10):
+            cu_p = torch.tensor([0, ref_seq.numel()], dtype=torch.int32)
+            h = m(ref_seq, cu_p).hidden[-1].float()
+            tok = int((h @ m.output_weight.float().T).argmax().item())
+            ref_seq = torch.cat([ref_seq, torch.tensor([tok], dtype=torch.long)], dim=0)
+    m.set_tc_loop_steps(None)
+    m.set_tc_last_kv(None)
+
+    res = self_speculative_decode(
+        m, prompt, max_new_tokens=10, draft_len=4, T_draft=1, T_verify=4, temperature=0.0, use_last_kv=True
+    )
+    assert torch.equal(res["tokens"], ref_seq), "Self-speculative greedy tokens diverged from direct T=4!"
+    assert 0.0 <= res["accept_rate"] <= 1.0 and res["tokens_per_verify"] >= 1.0
+
+    # Held-out agreement metric audit
+    ids = torch.randint(1, 200, (24,), dtype=torch.long)
+    ag = eval_self_spec_agreement(
+        m,
+        [{"input_ids": ids[:-1], "cu_seqlens": torch.tensor([0, 23], dtype=torch.int32),
+          "labels": ids[1:], "max_seqlen": 23}],
+        T_verify=4, draft_len=4, use_last_kv_verify=True,
+    )
+    assert 0.0 <= ag["accept_prob"] <= 1.0 and 0.0 <= ag["greedy_match"] <= 1.0
+    assert ag["kl_T_to_1"] >= -1e-6 and 1.0 <= ag["expected_tok_per_verify_g4"] <= 5.0
+
+
+def test_loop_v3_distill_kl_and_ddp_grad_completeness():
+    """Verify Lesson 4 chunked_linear_kl exactness vs F.kl_div AND complete gradients across all
+    v3-1/v3-2 params (including T=1, T=2, T=4, Last-Loop KV, distillation, and empty chunks)."""
+    from tcelm.model.loss import chunked_linear_kl
+
+    # 1. chunked_linear_kl exact match vs naive F.kl_div in forward + backward (fp32)
+    torch.manual_seed(23)
+    N, D, V = 19, 32, 67
+    h_s = torch.randn(N, D, requires_grad=True)
+    h_t = torch.randn(N, D)
+    w = torch.randn(V, D, requires_grad=True)
+    b = torch.randn(V, requires_grad=True)
+    labels = torch.randint(0, V, (N,))
+    labels[0] = -100
+    labels[7] = -100
+    temp = 1.5
+
+    kl_c = chunked_linear_kl(h_s, h_t, w, labels, temp=temp, chunk=7, bias=b, compute_dtype=torch.float32)
+    kl_c.backward()
+
+    h_s2 = h_s.detach().clone().requires_grad_(True)
+    w2 = w.detach().clone().requires_grad_(True)
+    b2 = b.detach().clone().requires_grad_(True)
+    valid = labels != -100
+    ls = (F.linear(h_s2[valid], w2, b2) / temp)
+    lt = (F.linear(h_t[valid], w2.detach(), b2.detach()) / temp)
+    lps = F.log_softmax(ls, dim=-1)
+    lpt = F.log_softmax(lt, dim=-1)
+    kl_ref = (temp ** 2) * (lpt.exp() * (lpt - lps)).sum(dim=-1).mean()
+    kl_ref.backward()
+
+    assert abs(kl_c.item() - kl_ref.item()) < 1e-5
+    assert (h_s.grad - h_s2.grad).abs().max().item() < 1e-5
+    assert (w.grad - w2.grad).abs().max().item() < 1e-5
+    assert (b.grad - b2.grad).abs().max().item() < 1e-5
+
+    # 2. Full DDP gradient completeness across all Loop v3-1 & v3-2 execution paths + NL2b gap head
+    mc = _tiny_p1b_cfg("loop")
+    mc.two_clock.loop_version = "v3"
+    mc.two_clock.loop_cond_dim = 32
+    mc.two_clock.loop_delta_gate_rank = 16
+    mc.two_clock.loop_distill_weight = 0.05
+    mc.nltok_gap.enabled = True
+    mc.nltok_gap.max_gap = 4
+    mc.nltok_gap.hidden_dim = 32
+    m = TCELM(mc, init_seed=74).train()
+
+    cases = [
+        # (T, llkv, dd_w, dd_stud, ids, cu, ig, tg)
+        (1, False, 0.0, None, torch.randint(1, 200, (24,)), torch.tensor([0, 12, 24], dtype=torch.int32),
+         torch.randint(-1, 5, (24,)), torch.randint(-1, 5, (24,))),
+        (2, True, 0.05, 1, torch.randint(1, 200, (24,)), torch.tensor([0, 12, 24], dtype=torch.int32),
+         torch.randint(-1, 5, (24,)), torch.randint(-1, 5, (24,))),
+        (4, True, 0.05, 3, torch.randint(1, 200, (24,)), torch.tensor([0, 12, 24], dtype=torch.int32),
+         torch.randint(-1, 5, (24,)), torch.randint(-1, 5, (24,))),
+        # Empty-chunk short docs (< stride=4)
+        (4, True, 0.05, 3, torch.randint(1, 200, (6,)), torch.tensor([0, 2, 4, 6], dtype=torch.int32),
+         torch.full((6,), -1, dtype=torch.long), torch.full((6,), -1, dtype=torch.long)),
+    ]
+    for T, llkv, ddw, dds, ids, cu, ig, tg in cases:
+        m.zero_grad(set_to_none=True)
+        m.set_tc_loop_steps(T)
+        m.set_tc_last_kv(llkv)
+        m.set_tc_distill(ddw, dds)
+        out = m(ids, cu, labels=ids.clone(), input_gaps=ig, target_gaps=tg)
+        out.loss.backward()
+        missing = [n for n, p in m.named_parameters() if p.requires_grad and p.grad is None]
+        assert not missing, f"Unused params for T={T}, llkv={llkv}, ddw={ddw}: {missing}"
+        for n, p in m.named_parameters():
+            if p.grad is not None:
+                assert torch.isfinite(p.grad).all(), f"Non-finite grad in {n} for T={T}, llkv={llkv}"
+    m.set_tc_loop_steps(None)
+    m.set_tc_last_kv(None)
+    m.set_tc_distill(0.0, None)
+
+

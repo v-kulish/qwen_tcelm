@@ -196,6 +196,156 @@ class TwoClockLoopMod(nn.Module):
         return torch.sigmoid(self.loop_logit).to(dtype)
 
 
+class TwoClockLoopModV3(nn.Module):
+    """Dory 2.0 / ELR Lesson 1 loop module for `TC-C1-Loop v3-1` and `v3-2`:
+      1. Progress + budget conditioner MLP:
+           tau_i = i / k,  kappa = k / K_max,  c_i = MLP([sin/cos(tau_i), sin/cos(kappa)])
+         Cached by (i, k) in eval mode (zero inference overhead).
+      2. Zero-initialized per-layer FiLM scale/shift + residual output gates inside R
+         (exact identity at step 0; smooth gradient flow from step 1).
+      3. Input chunk anchor re-injection on loops i >= 2:
+           c_tilde = (1 - w_anc(c_i)) * c_prev + w_anc(c_i) * c_0
+         preserves residual magnitude while grounding deep loops in c_0.
+      4. Per-chunk, per-channel adaptive-delta exit update:
+           beta_i = sigmoid(DeltaGate(RMSNorm(c_tilde)) + exit_proj(c_i))
+           c_i    = c_prev + beta_i * (r_i - c_prev)
+      5. Zero-init final-pass R->D broadcast modulation `1 + final_bc_proj(c_k)`.
+    """
+
+    def __init__(
+        self,
+        d_model: int,
+        n_r_layers: int,
+        loop_max_steps: int = 4,
+        cond_dim: int = 64,
+        delta_gate_rank: int = 64,
+        enc_dim: int = 32,
+        norm_eps: float = 1e-6,
+        zero_init_exit: bool = False,
+    ):
+        super().__init__()
+        self.d_model = int(d_model)
+        self.n_r_layers = int(n_r_layers)
+        self.loop_max_steps = max(1, int(loop_max_steps))
+        self.cond_dim = int(cond_dim)
+        self.delta_gate_rank = max(8, int(delta_gate_rank))
+        self.enc_dim = int(enc_dim)
+        self.eps = float(norm_eps)
+        self.zero_init_exit = bool(zero_init_exit)
+
+        half = self.enc_dim // 2
+        freqs = torch.exp(math.log(100.0) * torch.arange(half, dtype=torch.float32) / max(1, half - 1))
+        self.register_buffer("cond_freqs", freqs, persistent=False)
+
+        self.cond_in = nn.Linear(2 * self.enc_dim, self.cond_dim, bias=True)
+        self.cond_out = nn.Linear(self.cond_dim, self.cond_dim, bias=True)
+        # Per-layer FiLM: [scale_attn, shift_attn, gate_attn, scale_mlp, shift_mlp, gate_mlp]
+        self.layer_films = nn.ModuleList([nn.Linear(self.cond_dim, 6 * self.d_model, bias=True) for _ in range(self.n_r_layers)])
+        # Entry anchor re-injection gate (convex blend with c_0 on loops i >= 2)
+        self.anchor_proj = nn.Linear(self.cond_dim, self.d_model, bias=True)
+        # Per-chunk, per-channel adaptive-delta gate + loop-dependent exit bias
+        self.delta_in = nn.Linear(self.d_model, self.delta_gate_rank, bias=True)
+        self.delta_out = nn.Linear(self.delta_gate_rank, self.d_model, bias=False)
+        self.exit_proj = nn.Linear(self.cond_dim, self.d_model, bias=True)
+        # Final-pass broadcast modulation at R -> D
+        self.final_bc_proj = nn.Linear(self.cond_dim, self.d_model, bias=True)
+        self._cond_cache: dict[tuple[int, int, str, torch.dtype], torch.Tensor] = {}
+
+    def train(self, mode: bool = True):
+        if mode:
+            self._cond_cache.clear()
+        return super().train(mode)
+
+    @torch.no_grad()
+    def init(self, gen: torch.Generator | None = None, std: float = 0.02):
+        for lin in (self.cond_in, self.cond_out, self.delta_in):
+            if gen is not None:
+                lin.weight.copy_(torch.randn(lin.weight.shape, generator=gen) * std)
+            else:
+                nn.init.normal_(lin.weight, std=std)
+            if lin.bias is not None:
+                lin.bias.zero_()
+        for f in self.layer_films:
+            f.weight.zero_()
+            f.bias.zero_()
+        self.anchor_proj.weight.zero_()
+        self.anchor_proj.bias.fill_(-1.5)  # sigmoid(-1.5) ~= 0.182 initial c_0 grounding
+        self.delta_out.weight.zero_()
+        self.exit_proj.weight.zero_()
+        self.exit_proj.bias.fill_(-8.0 if self.zero_init_exit else 0.0)
+        self.final_bc_proj.weight.zero_()
+        self.final_bc_proj.bias.zero_()
+        self._cond_cache.clear()
+
+    def _encode_scalar(self, val: float) -> torch.Tensor:
+        ang = float(val) * math.pi * self.cond_freqs
+        return torch.cat([torch.sin(ang), torch.cos(ang)], dim=0)
+
+    def cond_vec(self, loop_i: int, total_k: int, dtype: torch.dtype) -> torch.Tensor:
+        """Compute conditioning vector c_i [cond_dim] for 1-based loop_i in [1..total_k]."""
+        if not self.training:
+            key = (int(loop_i), int(total_k), str(self.cond_freqs.device), dtype)
+            cached = self._cond_cache.get(key)
+            if cached is not None:
+                return cached
+        tau = float(loop_i) / float(max(1, total_k))
+        kappa = float(total_k) / float(self.loop_max_steps)
+        feat = torch.cat([self._encode_scalar(tau), self._encode_scalar(kappa)], dim=0)
+        w_dt = self.cond_in.weight.dtype
+        h = F.silu(F.linear(feat.to(w_dt), self.cond_in.weight, self.cond_in.bias))
+        c = F.linear(h, self.cond_out.weight, self.cond_out.bias).to(dtype)
+        if not self.training:
+            self._cond_cache[(int(loop_i), int(total_k), str(self.cond_freqs.device), dtype)] = c
+        return c
+
+    def layer_film(self, layer_offset: int, c_cond: torch.Tensor, dtype: torch.dtype) -> tuple[torch.Tensor, ...]:
+        """Return 6-tuple (s_attn, b_attn, g_attn, s_mlp, b_mlp, g_mlp), each shape [1, d_model]."""
+        proj = self.layer_films[layer_offset]
+        raw = F.linear(c_cond.to(proj.weight.dtype), proj.weight, proj.bias).to(dtype)
+        return tuple(t[None, :] for t in raw.chunk(6, dim=-1))
+
+    def reinject_anchor(
+        self, c_prev: torch.Tensor, c_0: torch.Tensor, c_cond: torch.Tensor, loop_i: int
+    ) -> tuple[torch.Tensor, float]:
+        """Convex anchor re-injection of c_0 (identity on loop_i == 1, active on loop_i >= 2)."""
+        w_anc = torch.sigmoid(
+            F.linear(c_cond.to(self.anchor_proj.weight.dtype), self.anchor_proj.weight, self.anchor_proj.bias).float()
+        ).to(c_prev.dtype)[None, :]
+        if loop_i <= 1:
+            # Touch anchor_proj with 0.0 so DDP always sees grads even when total_k == 2 (only loop_i=1 in think loop)
+            c_tilde = c_prev + (w_anc * 0.0)
+            return c_tilde, 0.0
+        c_tilde = (1.0 - w_anc) * c_prev + w_anc * c_0
+        return c_tilde, float(w_anc.detach().float().mean().item())
+
+    def adaptive_delta_update(
+        self, c_prev: torch.Tensor, c_tilde: torch.Tensor, r_out: torch.Tensor, c_cond: torch.Tensor
+    ) -> tuple[torch.Tensor, float]:
+        """Per-chunk, per-channel adaptive-delta state update:
+          beta_i = sigmoid(DeltaGate(RMSNorm(c_tilde)) + exit_proj(c_i))
+          c_i    = c_prev + beta_i * (r_out - c_prev)
+        """
+        d = c_tilde.shape[-1]
+        cn = F.rms_norm(c_tilde.float(), (d,), eps=self.eps).to(self.delta_in.weight.dtype)
+        h_g = F.silu(F.linear(cn, self.delta_in.weight, self.delta_in.bias))
+        tok_logit = F.linear(h_g, self.delta_out.weight).float()
+        exit_logit = F.linear(
+            c_cond.to(self.exit_proj.weight.dtype), self.exit_proj.weight, self.exit_proj.bias
+        ).float()[None, :]
+        beta = torch.sigmoid(tok_logit + exit_logit).to(c_prev.dtype)
+        c_next = c_prev + beta * (r_out - c_prev)
+        return c_next, float(beta.detach().float().mean().item())
+
+    def final_broadcast_scale(self, c_cond: torch.Tensor, dtype: torch.dtype) -> torch.Tensor:
+        """Zero-init broadcast scale (1 + g_bc) [1, d_model] at final R->D transfer."""
+        g = F.linear(c_cond.to(self.final_bc_proj.weight.dtype), self.final_bc_proj.weight, self.final_bc_proj.bias)
+        return (1.0 + g.float()).to(dtype)[None, :]
+
+    def zero_touch(self) -> torch.Tensor:
+        """Zero scalar keeping every v3 parameter in the autograd graph for DDP safety on T=1 / empty chunks."""
+        return sum(p.sum() for p in self.parameters()) * 0.0
+
+
 # ==============================================================================
 # Dynamic / Entropy-Gated Causal Clock Boundaries (h3_dynamic)
 # ==============================================================================
@@ -463,12 +613,14 @@ class TwoClockDualLayer(nn.Module):
     def mixer(self):
         return self.self_attn
 
-    def init_chunk_state(self, x: torch.Tensor, plan: ChunkPlan, pending=None) -> torch.Tensor | None:
-        """Build initial chunk state c^(0) from x at entry to R (used by Item 2 looped slow clock)."""
+    def init_chunk_state(
+        self, x: torch.Tensor, plan: ChunkPlan, pending=None, return_delta: bool = False
+    ):
+        """Build initial chunk state c^(0) from x at entry to R (used by looped slow clock)."""
         from tcelm.model.model import add_rmsnorm_f, rmsnorm_f
 
         if plan.n_chunks == 0:
-            return None
+            return (None, None) if return_delta else None
         if pending is None:
             n_x = rmsnorm_f(x, self.input_layernorm.weight, self.eps)
             x_cur = x
@@ -477,20 +629,50 @@ class TwoClockDualLayer(nn.Module):
         w_in = ((1.0 / self.stride) + self.offset_in[: self.stride]).to(n_x.dtype)[None, :, :]
         p_n = (n_x[plan.chunk_tok_idx] * w_in).sum(dim=1)
         c_base = (x_cur[plan.chunk_tok_idx] * w_in).sum(dim=1)
-        return c_base + self.c_in_proj(p_n)
+        c_delta = self.c_in_proj(p_n)
+        c_0 = c_base + c_delta
+        return (c_0, c_delta) if return_delta else c_0
 
-    def chunk_think_step(self, c: torch.Tensor, chunk_ctx, damp: torch.Tensor) -> torch.Tensor:
-        """One pure chunk-rate thinking pass (ChunkAttn + ChunkMLP at L/K) for Item 2 looped R."""
+    def chunk_think_step(
+        self,
+        c: torch.Tensor,
+        chunk_ctx,
+        damp: torch.Tensor | None,
+        loop_film: tuple[torch.Tensor, ...] | None = None,
+        kv_last: tuple[torch.Tensor, torch.Tensor] | None = None,
+        capture_kv: list | None = None,
+    ) -> torch.Tensor:
+        """One pure chunk-rate thinking pass (ChunkAttn + ChunkMLP at L/K) for looped R (v2 & v3)."""
         from tcelm.model.model import rmsnorm_f
 
         c_n = rmsnorm_f(c, self.chunk_norm.weight, self.eps)
-        a_c = self.self_attn(c_n, chunk_ctx, None)
+        if loop_film is not None:
+            s_a, b_a, g_a, s_m, b_m, g_m = loop_film
+            c_n = c_n * (1.0 + s_a) + b_a
+            a_c = self.self_attn(c_n, chunk_ctx, None, kv_last=kv_last, capture_kv=capture_kv)
+            c = c + (1.0 + g_a) * a_c
+            c_m = rmsnorm_f(c, self.post_attention_layernorm.weight, self.eps)
+            c_m = c_m * (1.0 + s_m) + b_m
+            c = c + (1.0 + g_m) * self.mlp(c_m)
+            return c
+        a_c = self.self_attn(c_n, chunk_ctx, None, kv_last=kv_last, capture_kv=capture_kv)
         c = c + damp * a_c
         c_m = rmsnorm_f(c, self.post_attention_layernorm.weight, self.eps)
         c = c + damp * self.mlp(c_m)
         return c
 
-    def forward(self, x, chunk_state, plan: ChunkPlan, chunk_ctx, diag=None, pending=None):
+    def forward(
+        self,
+        x,
+        chunk_state,
+        plan: ChunkPlan,
+        chunk_ctx,
+        diag=None,
+        pending=None,
+        loop_film: tuple[torch.Tensor, ...] | None = None,
+        final_bc_scale: torch.Tensor | None = None,
+        capture_kv: list | None = None,
+    ):
         from tcelm.model.model import add_rmsnorm_f, rmsnorm_f
 
         if pending is None:
@@ -508,11 +690,21 @@ class TwoClockDualLayer(nn.Module):
             else:
                 c = chunk_state + c_delta
             c_n = rmsnorm_f(c, self.chunk_norm.weight, self.eps)
-            a_c = self.self_attn(c_n, chunk_ctx, diag)
+            if loop_film is not None:
+                s_a, b_a, g_a, s_m, b_m, g_m = loop_film
+                c_n = c_n * (1.0 + s_a) + b_a
+                a_c = self.self_attn(c_n, chunk_ctx, diag, capture_kv=capture_kv)
+                a_c = (1.0 + g_a) * a_c
+                # Keep mlp FiLM params in graph on T=1 passes
+                a_c = a_c + (s_m.sum() + b_m.sum() + g_m.sum()) * 0.0
+            else:
+                a_c = self.self_attn(c_n, chunk_ctx, diag, capture_kv=capture_kv)
             c = c + a_c
             # Strictly causal broadcast: token t reads a_c[m(t)] for m(t) = (p // K) - 1; 0 for p < K
             scale_r = (1.0 + self.offset_out[plan.tok_offset]).to(a_c.dtype)
             delta_c = a_c[plan.tok_read_chunk] * scale_r
+            if final_bc_scale is not None:
+                delta_c = delta_c * final_bc_scale.to(delta_c.dtype)
             delta_c = delta_c * plan.tok_read_valid[:, None].to(delta_c.dtype)
         else:
             c = chunk_state
@@ -525,6 +717,10 @@ class TwoClockDualLayer(nn.Module):
                 + self.offset_out.sum()
                 + sum(p.sum() for p in self.self_attn.parameters())
             ) * 0.0
+            if loop_film is not None:
+                z_touch = z_touch + sum(t.sum() for t in loop_film) * 0.0
+            if final_bc_scale is not None:
+                z_touch = z_touch + final_bc_scale.sum() * 0.0
             delta_c = torch.zeros_like(x) + z_touch.to(x.dtype)
 
         x, n2 = add_rmsnorm_f(x, delta_c, self.post_attention_layernorm.weight, self.eps)
