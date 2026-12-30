@@ -150,12 +150,18 @@ class TwoClockConfig:
     loop_last_kv_train_prob: float = 0.0 # prob of Last-Loop KV alignment pass on T>1 microbatches
     loop_last_kv_eval: bool = False      # default Last-Loop KV mode during eval/inference
     # Phase 1B extension 3: Dynamic / entropy-gated causal boundaries
+    dyn_version: str = "v2"              # "v2" (existing) | "v3" (STE rate+sharp+clip, H-Net smooth, span_emb, Triton scan)
     dyn_target_stride: float = 4.0
     dyn_min_span: int = 1
     dyn_max_span: int = 12
     dyn_rate_loss_weight: float = 0.05
+    dyn_sharpness_weight: float = 0.0    # v3 bimodality E[p*(1-p)] on eligible tokens (recommended 0.02)
+    dyn_clip_penalty_weight: float = 0.0 # v3 push-up penalty on forced max_span clips (recommended 0.10)
+    dyn_smooth_chunk: bool = False       # v3 causal 1-step same-doc H-Net chunk smoothing + STE broadcast gate
+    dyn_span_emb: bool = False           # v3 learned zero-init chunk-length embedding [max_span, d_model]
+    dyn_use_triton_scan: bool = False    # v3 on-GPU Triton boundary prefix scan (removes GPU->CPU bool sync)
     dyn_gate_temp: float = 1.0
-    dyn_gate_hidden: int = 0    # 0 = linear gate (v1); >0 = 2-layer causal [x_t, x_t - x_{t-1}] MLP (v2)
+    dyn_gate_hidden: int = 0    # 0 = linear gate (v1); >0 = 2-layer causal [x_t, x_t - x_{t-1}] MLP (v2/v3)
 
 
 @dataclass

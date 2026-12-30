@@ -76,10 +76,11 @@ def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None
                 elif n.startswith("tc_loop."):
                     # v3 cond_in/cond_out/layer_films/final_bc_proj run once per loop (tiny),
                     # delta_in/delta_out run per chunk per thinking pass (mean_loops - 1) / stride.
+                    s_loop = max(1.0, _tc_layer_stride(tc, tc.b_lo))
                     if ".delta_" in n or "delta_in" in n or "delta_out" in n:
-                        w = w * max(0.0, mean_loops - 1.0) / max(1.0, float(tc.stride))
+                        w = w * max(0.0, mean_loops - 1.0) / s_loop
                     elif "step_proj" in n:
-                        w = w * max(0.0, mean_loops - 1.0) / max(1.0, float(tc.stride))
+                        w = w * max(0.0, mean_loops - 1.0) / s_loop
                     else:
                         w = w * mean_loops / max(1.0, float(seq_len))
                 elif n.startswith("layers."):

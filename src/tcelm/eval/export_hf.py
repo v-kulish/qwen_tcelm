@@ -43,7 +43,7 @@ def hf_config(mc: ModelConfig, eos_id: int = 0):
 # tcelm.eval.run.load_model reads it). FORWARD_EXTRAS change the next-token forward pass, so an export holding them is
 # not complete as an HF model (tcelm_export.json "hf_complete": false; benchmarks then go through our model code).
 EXTRA_PREFIXES = ("mtp.", "ctx_register.", "output_bias", "stage_adapter.", "two_clock.", "tc_loop.", "tc_dyn_gate.", "lz_pre.", "gap_emb.", "gap_head.")
-EXTRA_SUFFIXES = (".chunk_norm.weight", ".c_in_proj.weight", ".offset_in", ".offset_out")
+EXTRA_SUFFIXES = (".chunk_norm.weight", ".c_in_proj.weight", ".offset_in", ".offset_out", ".span_emb")
 FORWARD_EXTRAS = ("ctx_register.", "output_bias", "stage_adapter.", "two_clock.", "tc_loop.", "tc_dyn_gate.", "lz_pre.", "gap_emb.", "gap_head.")  # changes next-token forward (hf_complete=false)
 
 

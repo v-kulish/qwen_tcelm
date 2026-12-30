@@ -817,6 +817,17 @@ def test_loop_v3_last_kv_and_self_speculative_exactness():
     )
     assert 0.0 <= ag["accept_prob"] <= 1.0 and 0.0 <= ag["greedy_match"] <= 1.0
     assert ag["kl_T_to_1"] >= -1e-6 and 1.0 <= ag["expected_tok_per_verify_g4"] <= 5.0
+    if torch.cuda.is_available():
+        m_cu = m.cuda().eval()
+        ids_cu = ids.cuda()
+        ag_cu = eval_self_spec_agreement(
+            m_cu,
+            [{"input_ids": ids_cu[:-1], "cu_seqlens": torch.tensor([0, 23], dtype=torch.int32, device="cuda"),
+              "labels": ids_cu[1:], "max_seqlen": 23}],
+            T_verify=4, draft_len=4, use_last_kv_verify=True,
+        )
+        assert 0.0 <= ag_cu["accept_prob"] <= 1.0 and 0.0 <= ag_cu["greedy_match"] <= 1.0
+        m.cpu()
 
 
 def test_loop_v3_distill_kl_and_ddp_grad_completeness():
@@ -893,5 +904,242 @@ def test_loop_v3_distill_kl_and_ddp_grad_completeness():
     m.set_tc_loop_steps(None)
     m.set_tc_last_kv(None)
     m.set_tc_distill(0.0, None)
+
+
+# ======================================================================================
+# TC-Dyn v3: Triton Scan Parity, Non-Negative STE Rate Loss, H-Net Smooth, Span Emb,
+# and TC-Dyn v3 + Loop v3 Composition
+# ======================================================================================
+def _tiny_dyn_v3_cfg(with_loop_v3: bool = False, use_triton: bool = False) -> ModelConfig:
+    mc = _tiny_p1b_cfg("dynamic")
+    tc = mc.two_clock
+    tc.dyn_version = "v3"
+    tc.dyn_min_span = 2
+    tc.dyn_max_span = 8
+    tc.dyn_target_stride = 4.0
+    tc.dyn_rate_loss_weight = 0.05
+    tc.dyn_sharpness_weight = 0.02
+    tc.dyn_clip_penalty_weight = 0.10
+    tc.dyn_smooth_chunk = True
+    tc.dyn_span_emb = True
+    tc.dyn_use_triton_scan = use_triton
+    tc.dyn_gate_hidden = 32
+    if with_loop_v3:
+        tc.loop_version = "v3"
+        tc.loop_max_steps = 4
+        tc.loop_train_steps = [1, 2, 4]
+        tc.loop_eval_steps = 4
+        tc.loop_cond_dim = 32
+        tc.loop_delta_gate_rank = 16
+        tc.loop_zero_init_exit = True
+        tc.loop_distill_weight = 0.05
+        tc.loop_last_kv_eval = True
+    return mc
+
+
+def test_dyn_v3_triton_vs_cpu_scan_parity():
+    """Verify on-GPU Triton boundary scan matches CPU bytearray scan bit-for-bit across edge cases."""
+    from tcelm.model.twoclock import _HAS_TRITON, build_dynamic_chunk_plan
+
+    cu_l = [0, 0, 1, 2, 3, 10, 45, 200, 512]
+    n = cu_l[-1]
+    gen = torch.Generator().manual_seed(2026)
+    pb_cases = [
+        torch.rand(n, generator=gen),
+        torch.full((n,), 0.45),  # all max_span clips
+        torch.full((n,), 0.90),  # all min_span fires
+        torch.zeros(n),
+    ]
+    for min_s, max_s in [(1, 12), (2, 8), (3, 6), (4, 4)]:
+        for p_cpu in pb_cases:
+            cu_cpu = torch.tensor(cu_l, dtype=torch.int32)
+            plan_cpu = build_dynamic_chunk_plan(p_cpu, cu_cpu, min_s, max_s, cu_seqlens_list=cu_l, use_triton=False)
+            assert plan_cpu.chunk_spans is not None and plan_cpu.chunk_is_doc_start is not None
+            if plan_cpu.n_chunks > 0:
+                assert int(plan_cpu.chunk_spans.sum().item()) == int((plan_cpu.tok_to_chunk >= 0).sum().item())
+                assert int(plan_cpu.chunk_spans.min().item()) >= 1
+                assert int(plan_cpu.chunk_spans.max().item()) <= max_s
+            if torch.cuda.is_available() and _HAS_TRITON:
+                p_gpu = p_cpu.cuda()
+                cu_gpu = cu_cpu.cuda()
+                plan_gpu = build_dynamic_chunk_plan(p_gpu, cu_gpu, min_s, max_s, cu_seqlens_list=cu_l, use_triton=True)
+                assert plan_gpu.n_chunks == plan_cpu.n_chunks
+                assert plan_gpu.cu_chunks_list == plan_cpu.cu_chunks_list
+                assert plan_gpu.max_chunks == plan_cpu.max_chunks
+                assert abs(plan_gpu.mean_span - plan_cpu.mean_span) < 1e-6
+                assert abs(plan_gpu.clipped_frac - plan_cpu.clipped_frac) < 1e-6
+                for field in (
+                    "cu_chunks", "chunk_pos_ids", "chunk_tok_end", "tok_to_chunk",
+                    "tok_read_chunk", "tok_read_valid", "tok_offset",
+                    "fire_mask", "eligible_mask", "clipped_mask", "chunk_spans", "chunk_is_doc_start",
+                ):
+                    tg = getattr(plan_gpu, field).cpu()
+                    tc_ = getattr(plan_cpu, field).cpu()
+                    assert torch.equal(tg, tc_), f"Triton vs CPU mismatch on {field} ({min_s},{max_s})"
+
+
+def test_dyn_v3_rate_loss_no_reward_hack_and_ce_grad():
+    """Verify compute_dyn_rate_loss_v3 is strictly >= 0, strongly penalizes the v2 p=0.45 hack,
+    and H-Net chunk smoothing + STE broadcast give direct CE gradients into tc_dyn_gate."""
+    from tcelm.model.twoclock import build_dynamic_chunk_plan, compute_dyn_rate_loss_v3
+
+    cu = torch.tensor([0, 64, 128], dtype=torch.int32)
+    # 1. Adversarial v2 reward-hack state (p=0.45 everywhere -> all max_span=8 clips, f_real=0.125)
+    p_hack = torch.full((128,), 0.45, requires_grad=True)
+    plan_hack = build_dynamic_chunk_plan(p_hack, cu, min_span=2, max_span=8, use_triton=False)
+    loss_hack, st_hack = compute_dyn_rate_loss_v3(p_hack, plan_hack, target_stride=4.0)
+    assert loss_hack.item() > 0.1, f"v3 must strongly penalize p=0.45 hack, got {loss_hack.item()}"
+    loss_hack.backward()
+    # Clipped tokens must receive strictly negative grad (pushing p_b UP)
+    assert p_hack.grad[plan_hack.clipped_mask].mean().item() < 0.0
+
+    # 2. Crisp bimodal gate firing cleanly every 4 tokens (f_real = 0.25, clipped = 0)
+    p_good_vals = torch.tensor([0.02, 0.02, 0.02, 0.98] * 32, dtype=torch.float32)
+    p_good = p_good_vals.clone().requires_grad_(True)
+    plan_good = build_dynamic_chunk_plan(p_good, cu, min_span=2, max_span=8, use_triton=False)
+    loss_good, _ = compute_dyn_rate_loss_v3(p_good, plan_good, target_stride=4.0)
+    assert loss_good.item() >= 0.0
+    assert loss_good.item() < 0.01 * loss_hack.item()
+
+    # 3. Over-firing gate (f_real = 0.5 > 0.25): grad on eligible tokens must be positive (push p_b DOWN)
+    p_hi = torch.full((128,), 0.80, requires_grad=True)
+    plan_hi = build_dynamic_chunk_plan(p_hi, cu, min_span=2, max_span=8, use_triton=False)
+    loss_hi, _ = compute_dyn_rate_loss_v3(p_hi, plan_hi, target_stride=4.0)
+    assert loss_hi.item() > 0.0
+    loss_hi.backward()
+    assert p_hi.grad[plan_hi.eligible_mask].mean().item() > 0.0
+
+    # 4. Pure CE gradient into tc_dyn_gate & span_emb with dyn_rate_loss_weight == 0.0
+    mc = _tiny_dyn_v3_cfg(with_loop_v3=False)
+    mc.two_clock.dyn_rate_loss_weight = 0.0
+    m = TCELM(mc, init_seed=81).train()
+    ids = torch.randint(1, 250, (40,), generator=torch.Generator().manual_seed(9), dtype=torch.long)
+    lab = ids.clone()
+    lab[:-1] = ids[1:]
+    lab[19] = -100
+    lab[39] = -100
+    cu_s = torch.tensor([0, 20, 40], dtype=torch.int32)
+    out = m(ids, cu_s, labels=lab)
+    out.loss.backward()
+    assert m.tc_dyn_gate.proj.weight.grad is not None and m.tc_dyn_gate.proj.weight.grad.abs().max() > 0.0
+    assert m.tc_dyn_gate.mlp_out.weight.grad is not None and m.tc_dyn_gate.mlp_out.weight.grad.abs().max() > 0.0
+    assert m.layers[mc.two_clock.b_lo].span_emb.grad is not None
+    assert m.layers[mc.two_clock.b_lo].span_emb.grad.abs().max() > 0.0
+
+
+def test_dyn_v3_causality_loop_composition_and_export(tmp_path):
+    """Verify bit-exact causality, T=1==T=4 zero-init identity, DDP grad completeness, optim no-WD,
+    and export/reload parity for TC-Dyn v3 (both standalone and composed with Loop v3)."""
+    from tcelm.train.optim import param_groups
+
+    cu = torch.tensor([0, 3, 23, 37], dtype=torch.int32)
+    ids = torch.randint(1, 250, (37,), generator=torch.Generator().manual_seed(101), dtype=torch.long)
+
+    # 1. Standalone TC-Dyn v3 + Composed TC-Dyn v3 + Loop v3 bit-exact causality & doc isolation
+    for with_loop in (False, True):
+        mc = _tiny_dyn_v3_cfg(with_loop_v3=with_loop)
+        m = TCELM(mc, init_seed=82).eval()
+        # Check span_emb routed to no_decay
+        pgs = param_groups(m, weight_decay=0.1)
+        decay_names = set(pgs[0]["param_names"])
+        no_decay_names = set(pgs[1]["param_names"])
+        for li in range(mc.two_clock.b_lo, mc.two_clock.b_hi + 1):
+            k = f"layers.{li}.span_emb"
+            assert k in no_decay_names and k not in decay_names
+
+        with torch.no_grad():
+            if with_loop:
+                # Zero-init T=1 ~= T=4 identity check on Dyn v3 + Loop v3 (sigmoid(-6) ~= 0.00247 -> cos > 0.999)
+                m.set_tc_loop_steps(1)
+                m.set_tc_last_kv(False)
+                h1 = m(ids, cu).hidden
+                m.set_tc_loop_steps(4)
+                h4 = m(ids, cu).hidden
+                assert F.cosine_similarity(h1.reshape(-1), h4.reshape(-1), dim=0).item() > 0.999
+                # Exact beta -> 0 verifies zero double-counting of c_delta / span_emb / H-Net smoothing
+                orig_bias = m.tc_loop.exit_proj.bias.clone()
+                m.tc_loop.exit_proj.bias.fill_(-100.0)
+                h4_exact = m(ids, cu).hidden
+                m.tc_loop.exit_proj.bias.copy_(orig_bias)
+                assert (h4_exact - h1).abs().max().item() < 1e-5, (
+                    f"Dyn+Loop v3 exact zero-beta T=1!=T=4 diff={(h4_exact - h1).abs().max().item()}"
+                )
+                m.set_tc_last_kv(True)
+            base_logits = m(ids, cu).hidden @ m.output_weight.T
+            for pos in [1, 3, 4, 7, 11, 15, 22, 23, 28, 33]:
+                mut = ids.clone()
+                mut[pos] = (mut[pos] + 17) % 250 + 1
+                mut_logits = m(mut, cu).hidden @ m.output_weight.T
+                diff = (mut_logits[:pos] - base_logits[:pos]).abs().max().item()
+                assert diff == 0.0, f"Dyn v3 (loop={with_loop}) causality leak at pos={pos}: {diff}"
+            # Doc isolation: mutate doc 1 start (idx 3)
+            mut = ids.clone()
+            mut[3] = (mut[3] + 23) % 250 + 1
+            mut_logits = m(mut, cu).hidden @ m.output_weight.T
+            assert (mut_logits[:3] - base_logits[:3]).abs().max().item() == 0.0
+            assert (mut_logits[23:] - base_logits[23:]).abs().max().item() == 0.0
+            assert (mut_logits[15] - base_logits[15]).abs().max().item() > 1e-4
+
+        # Export & reload parity (verifies .span_emb saved in tcelm_extra.safetensors)
+        run_dir = tmp_path / f"run_dyn_v3_loop_{int(with_loop)}"
+        run_dir.mkdir(parents=True)
+        cfg_path = run_dir / "config.resolved.yaml"
+        save_config(Config(model=mc), cfg_path)
+        exp_dir = run_dir / "exports" / "final_bf16"
+        export_state_dict(mc, m.state_dict(), exp_dir, dtype=torch.bfloat16)
+        reloaded, _ = load_model(exp_dir, device="cpu", config=cfg_path)
+        reloaded = reloaded.float().eval()
+        with torch.no_grad():
+            if with_loop:
+                m.set_tc_loop_steps(4)
+                m.set_tc_last_kv(False)
+                reloaded.set_tc_loop_steps(4)
+                reloaded.set_tc_last_kv(False)
+            l_live = (m(ids, cu).hidden @ m.output_weight.T).reshape(-1)
+            l_load = (reloaded(ids, cu).hidden @ reloaded.output_weight.T).reshape(-1)
+        cos = F.cosine_similarity(l_live, l_load, dim=0).item()
+        assert cos >= 0.99998, f"Dyn v3 (loop={with_loop}) reload cos {cos} < 0.99998"
+
+    # 2. Full DDP grad completeness for TC-Dyn v3 + Loop v3 + NL2b + activation_checkpointing
+    mc_full = _tiny_dyn_v3_cfg(with_loop_v3=True)
+    mc_full.nltok_gap.enabled = True
+    mc_full.nltok_gap.max_gap = 4
+    mc_full.nltok_gap.hidden_dim = 32
+    m_full = TCELM(mc_full, init_seed=83).train()
+    m_full.activation_checkpointing = True
+    cases = [
+        (1, False, 0.0, None, torch.randint(1, 200, (32,)), torch.tensor([0, 16, 32], dtype=torch.int32)),
+        (4, True, 0.05, 3, torch.randint(1, 200, (32,)), torch.tensor([0, 16, 32], dtype=torch.int32)),
+        # Empty-chunk batch (all docs shorter than min_span=2 -> 0 chunks!)
+        (4, True, 0.05, 3, torch.randint(1, 200, (3,)), torch.tensor([0, 1, 2, 3], dtype=torch.int32)),
+    ]
+    for T, llkv, ddw, dds, ids_c, cu_c in cases:
+        m_full.zero_grad(set_to_none=True)
+        m_full.set_tc_loop_steps(T)
+        m_full.set_tc_last_kv(llkv)
+        m_full.set_tc_distill(ddw, dds)
+        ig = torch.randint(-1, 5, ids_c.shape)
+        tg = torch.randint(-1, 5, ids_c.shape)
+        out = m_full(ids_c, cu_c, labels=ids_c.clone(), input_gaps=ig, target_gaps=tg)
+        out.loss.backward()
+        missing = [n for n, p in m_full.named_parameters() if p.requires_grad and p.grad is None]
+        assert not missing, f"Dyn+Loop v3 unused params (T={T}, llkv={llkv}, n={ids_c.numel()}): {missing}"
+        for n, p in m_full.named_parameters():
+            if p.grad is not None:
+                assert torch.isfinite(p.grad).all(), f"Non-finite grad in {n}"
+    m_full.set_tc_loop_steps(None)
+    m_full.set_tc_last_kv(None)
+    m_full.set_tc_distill(0.0, None)
+
+    # 3. 280M TC-Dyn v3 config resolves cleanly
+    from tcelm.config import load_config
+
+    c_dyn3 = load_config("configs/train/phase1/nltok_280m_tc_dyn_v3_nl2b_drop15.yaml")
+    tc3 = c_dyn3.model.two_clock
+    assert tc3.mode == "h3_dynamic" and tc3.dyn_version == "v3"
+    assert tc3.dyn_min_span == 2 and tc3.dyn_max_span == 8
+    assert tc3.dyn_smooth_chunk is True and tc3.dyn_span_emb is True and tc3.dyn_use_triton_scan is True
+    assert tc3.dyn_sharpness_weight == 0.02 and tc3.dyn_clip_penalty_weight == 0.10
+
 
 

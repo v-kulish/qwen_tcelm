@@ -396,8 +396,12 @@ def eval_self_spec_agreement(
                 vm = valid[a:e]
                 if not vm.any():
                     continue
-                l1 = F.linear(h1[a:e][vm], w, b).float()
-                lt = F.linear(ht[a:e][vm], w, b).float()
+                with torch.autocast("cuda", dtype=torch.bfloat16, enabled=ids.is_cuda):
+                    h1_c = h1[a:e][vm] if ids.is_cuda else h1[a:e][vm].to(w.dtype)
+                    ht_c = ht[a:e][vm] if ids.is_cuda else ht[a:e][vm].to(w.dtype)
+                    b_c = b if (b is None or ids.is_cuda) else b.to(w.dtype)
+                    l1 = F.linear(h1_c, w, b_c).float()
+                    lt = F.linear(ht_c, w, b_c).float()
                 lp1 = F.log_softmax(l1, dim=-1)
                 lpt = F.log_softmax(lt, dim=-1)
                 p1 = lp1.exp()
