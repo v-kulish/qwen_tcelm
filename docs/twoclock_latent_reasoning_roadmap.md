@@ -223,6 +223,31 @@ Two clean incremental ablations extend `TC-C1-Loop v2` (both include the `D-062`
      - **Tensor Core Batch Granularity:** Keep every token in a microbatch on the same active block mask by sampling single-genre/single-language microbatches (reusing existing `genre`/`era` metadata hooks in `model.py`) or bucketing docs by mean `FM` surprise / mean `Dyn` span.
      - **Forensic Gatekeeper Before Implementing:** On the `0.5B` checkpoint trajectory, measure `LAPE`-style activation entropy and pairwise gradient cosine conflict across `SV / EN / code / scientific / historical / web` per layer and block to lock the exact shared-vs-specialized split first.
 
+---
+
+## 13. Parked & Recommended Designs — Extending `Loop v4` with `Dyn v3` and `FM v3` (`MP` Comparison Track)
+
+*Logged 2026-12-30 per user request. Separate single-axis compositions (`Loop v4 + Dyn v3` and `Loop v4 + FM v3`) designed to avoid naive gradient/manifold interference and keep Minimal-Pair (`MP`) attribution clean.*
+
+### 13A. `Loop v4 + Dyn v3` Options
+- **D1 *(Recommended First)* — Coupled `Dyn → Loop` with `1/T` `p_b`-Grad Normalization:**
+  - Placement: `E → tc_dyn_gate (b_lo) → Loop v4 over variable chunks (R) → D`, with `SIGReg v2 + rms_cap` at `R` exit (`b_hi`) (already wired in `src/tcelm/model/model.py`; `reinject_anchor` automatically preserves `span_emb` inside `c_0`).
+  - Guardrails: Normalize `p_b`'s gradient entering `init_chunk_state_dynamic` by `1/T` when `T > 1` so `tc_dyn_gate` sees uniform gradient scale across `T ∈ {1..4}`, plus optional `15–25%` `T = 1` warmup lock (with `layer_damp_logits ≈ -3.0` on short runs) so `Dyn v3` locks semantic boundaries before looping begins. Directly addresses `NL2b-U` (`W = 4` frames straddling fixed `K = 4` chunks).
+  - Cost vs `B1`: `0.95–0.96×` train FLOPs (`~1.06×` VRAM); `0.98×` `B=1` inference decode (note: ragged decode scheduling at `B > 1`).
+- **D2 *(Parked — Inference / Late CPT Follow-Up on D1)* — Surprisal-Adaptive Per-Chunk Depth (`T_m`, `MoR`/`LoopFormer`-style):**
+  - Bind per-chunk loop count `T_m` to `Dyn`'s boundary confidence / span length: short high-surprisal chunks (`span = 2–3`) run `T_m = 4–8`, long predictable chunks (`span = 6–8`) run `T_m = 1–2`. Train with D1's uniform `T ∈ {1..4}` first, then activate `T_m` at inference (cuts mean `T̄` from `4 → ~2` while focusing loops on hard pivots) or late CPT.
+- **D3 *(Parked — `0.5B–1B+` Only)* — Split-Band `R` (`Dyn` Lower `R`, `Loop` Upper `R`):**
+  - Isolates boundary learning from loop gradients completely; only viable once `R` has `≥ 6–8` layers (`R` is `3–4` layers at `110M–280M`).
+
+### 13B. `Loop v4 + FM v3` Options
+- **Active Decision Candidates (User Choosing Between `F1a / A2` vs `F1b / A3`):**
+  - **`F1a` (`A2`, Original Proposal Revised to `current_maxT`) — `current_maxT`-Only Exit Tap (`z_exit → z_exit`):** `FM v3` sits at `R` exit (`b_hi`), identical to standalone `FM v3`, firing only on `T == current_maxT` microbatches (`100%` during any `T = 1` lock, `25%` once `T ∈ {1..4}` unlocks, step-level loss normalized cleanly; `detach_fm_backbone=true` on `l_fm`, `backbone_grad_scale=0.03–0.05` on `det_h1/h2`). Preserves `SIGReg v2`'s proven `PR ≈ 550–600` manifold, exact apples-to-apples comparability to standalone `FM v3`, and autonomous multi-step `H > 1` latent rollouts in `z_exit`-space; `4×` cheaper FM training (`+0.002×` FLOPs).
+  - **`F1b` (`A3`) — Asymmetric Exit → Entry Tap (`z_exit^{(T)}(≤m) → c_0(m+1).detach()`):** `FM v3` conditions on looped exit `z_exit^{(T)}(≤m)` (plus `kappa = T / K_max`) to predict the next chunk's `T`-invariant pooled entry state `c_0(m+1).detach()`. Fires cleanly on 100% of microbatches and *all* `T ∈ {1, 2, 4, 8}` (including `25%` `T = 1` lock and early-exit inference `T < T_max`), explicitly rewards deeper thinking (`T = 4` vs `T = 1`), and enables faster 1-step candidate reranking (candidates only run `E`, skipping `R`). Tradeoffs: `c_0` sits before `SIGReg v2` (check `PR(c_0)` first) and autonomous `H > 1` rollouts cannot feed `ĉ_0` back without passing through `R`.
+- **Explicitly Parked `Loop + FM` Alternatives:**
+  - **`A1` *(Parked)* — Pure Entry Tap Before Loop 1 (`c_0 → c_0`):** `100%` `T`-invariant and shapes `E + c_in_proj` before Loop 1 with zero tug-of-war in `R`, but `FM` never sees `R`'s global chunk attention and sends zero shaping gradient into `R`.
+  - **`F2` / Track B *(Parked — Phase 2 After `F1a`/`F1b`)* — Active Forward-Pass Predictive-Coding Prior Before Loop 1:** `FM`'s `det_h1(z_{≤m-1})` produces a strictly causal prior `ẑ_m` injected before Loop 1 via a zero-init residual gate (`c_0_in = c_0 + g * (ẑ_m.detach() - c_0)` or prediction error `e_m = c_0 - ẑ_m.detach()`), letting loops focus compute on surprise (*LoopWM / RecFM*-style). Parked for clean `110M` `MP` comparison because putting `det_h1` inside the forward pass adds `+4.9M` active forward params (`+4.2%` at `110M`, shrinking to `+0.6%` at `9B`) and adds circular `FM ↔ R` dynamics best tested once `F1a`/`F1b` is established.
+
+
 
 
 
