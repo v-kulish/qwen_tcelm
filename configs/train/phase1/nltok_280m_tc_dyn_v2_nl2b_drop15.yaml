@@ -1,0 +1,39 @@
+# Track 3C + Track 2 Composition (280M SV+EN, V=128k): NL2b (p=0.15) + TC-Dyn v2 (dynamic boundaries).
+# Uses D-062 WSD-cooldown coupling (steady-state target=0.02 + cooldown_decay=true) so SIGReg v2
+# prevents manifold collapse during the 80% stable plateau without taxing final 20% cooldown BPB.
+include: [nltok_280m_nl2b_drop15.yaml]
+run: {name: nltok_280m_tc_dyn_v2_nl2b_drop15, out_dir: runs}
+model:
+  two_clock:
+    enabled: true
+    mode: h3_dynamic
+    b_lo: 7
+    b_hi: 10
+    stride: 4
+    sink_tokens: 4
+    latent_tap: exit
+    dyn_target_stride: 4.0
+    dyn_min_span: 2
+    dyn_max_span: 12
+    dyn_rate_loss_weight: 0.05
+    dyn_gate_temp: 1.0
+    dyn_gate_hidden: 64
+train:
+  e2_monitor_every: 50
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.10
+    warmup_steps: 250
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.05
+      var_weight: 0.5
+      iso_weight: 0.15
+      channel_norm_curv: true
+      controller:
+        lambda_ref: 0.40
+        target: 0.02
+        cooldown_decay: true
+        cooldown_floor: 0.0

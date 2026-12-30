@@ -23,7 +23,7 @@ import torch.distributed as dist
 from tcelm.config import Config, load_config, save_config
 from tcelm.data.loader import BatchPlan, SequenceSource, TokenStream, TrainLoader, ValStream, manifest_hash, \
     val_micro_batches
-from tcelm.hooks.aux import AuxLossRegistry
+from tcelm.hooks.aux import AuxLossRegistry, wsd_cooldown_scale
 from tcelm.hooks.flops import accounting_report, peak_flops, staged_flops_factor
 from tcelm.model.model import TCELM, mtp_labels_from
 from tcelm.train import checkpoint as C
@@ -229,14 +229,54 @@ def batch_sha256(source: SequenceSource, plan: BatchPlan, step: int) -> str:
 
 
 class ControlledSchedule:
-    """Coefficient of an aux loss with a realized-dose controller: warmup factor x the module's current ctrl_lam."""
+    """Coefficient of an aux loss with a realized-dose controller:
+    warmup factor x optional WSD cooldown factor x the module's current ctrl_lam."""
 
-    def __init__(self, module, warmup_steps: int):
-        self.module, self.warmup_steps = module, int(warmup_steps)
+    def __init__(
+        self,
+        module,
+        warmup_steps: int,
+        cooldown_decay: bool = False,
+        cooldown_floor: float = 0.0,
+    ):
+        self.module = module
+        self.warmup_steps = int(warmup_steps)
+        ctrl = getattr(module, "controller", None) or {}
+        self.cooldown_decay = bool(ctrl.get("cooldown_decay", cooldown_decay))
+        self.cooldown_floor = float(ctrl.get("cooldown_floor", cooldown_floor))
+        self.decay_start = 0
+        self.total_steps = 0
+        self.peak_lr = 1.0
+        self.min_lr = 0.0
+        self.decay_shape = "1-sqrt"
+
+    def bind_wsd(
+        self,
+        decay_start: int,
+        total_steps: int,
+        peak_lr: float,
+        min_lr: float = 0.0,
+        decay_shape: str = "1-sqrt",
+    ) -> None:
+        self.decay_start = int(decay_start)
+        self.total_steps = int(total_steps)
+        self.peak_lr = float(peak_lr)
+        self.min_lr = float(min_lr)
+        self.decay_shape = str(decay_shape)
+
+    def in_cooldown(self, step: int) -> bool:
+        return self.cooldown_decay and self.total_steps > 0 and step > self.decay_start
+
+    def cooldown_scale(self, step: int) -> float:
+        if not self.cooldown_decay or self.total_steps <= 0:
+            return 1.0
+        return wsd_cooldown_scale(
+            step, self.decay_start, self.total_steps, self.peak_lr, self.min_lr, self.decay_shape, self.cooldown_floor
+        )
 
     def __call__(self, step: int) -> float:
-        f = 1.0 if self.warmup_steps <= 0 else min(1.0, step / self.warmup_steps)
-        return f * float(self.module.ctrl_lam)
+        f_warm = 1.0 if self.warmup_steps <= 0 else min(1.0, step / self.warmup_steps)
+        return f_warm * self.cooldown_scale(step) * float(self.module.ctrl_lam)
 
 
 def _group_sq_mb(params, ga, prev, groups) -> dict:
@@ -314,9 +354,24 @@ def train(cfg: Config) -> dict:
         model.init_output_bias(torch.from_numpy(counts))
     model.activation_checkpointing = cfg.train.activation_checkpointing
     aux = AuxLossRegistry(cfg.aux, cfg.model).to(device)
+    _decay_start_init = cfg.decay_start_step()
     for _name, _m in aux.losses.items():  # round-2 dose controller: the weight is the module's ctrl_lam (D-054)
+        _old_sched = aux.schedules[_name]
         if getattr(_m, "controller", None):
-            aux.schedules[_name] = ControlledSchedule(_m, aux.schedules[_name].warmup_steps)
+            aux.schedules[_name] = ControlledSchedule(
+                _m,
+                _old_sched.warmup_steps,
+                cooldown_decay=_old_sched.cooldown_decay,
+                cooldown_floor=_old_sched.cooldown_floor,
+            )
+        if hasattr(aux.schedules[_name], "bind_wsd"):
+            aux.schedules[_name].bind_wsd(
+                _decay_start_init,
+                cfg.train.total_steps,
+                cfg.train.peak_lr,
+                cfg.train.min_lr,
+                cfg.train.decay_shape,
+            )
     if cfg.train.init_from and resume_path is None:  # step-0 weights from an HF export (E2 smoke tests)
         from tcelm.eval.run import export_state_dict
 
@@ -392,6 +447,12 @@ def train(cfg: Config) -> dict:
             print(f"resumed from {resume_path} at step {start_step} (micro={micro}, accum={accum}, world={world})")
             print("resume check: " + json.dumps({k: resume_check[k] for k in ("lr_match", "data_position_match",
                                                                               "optim_match")}))
+    if world > 1 and len(aux):
+        # AuxLossRegistry is outside DDP; broadcast initial/resumed aux weights & controller buffers from rank 0
+        for _p in aux.parameters():
+            dist.broadcast(_p.data, src=0)
+        for _b in aux.buffers():
+            dist.broadcast(_b.data, src=0)
     from tcelm.model.model import set_compile
     set_compile(cfg.train.compile, dynamic=bool(cfg.model.two_clock.enabled or cfg.model.lz_pre.enabled))
     if cfg.train.compile and (len(aux) or cfg.model.mtp.enabled) and (cfg.train.diag_every > 0 or cfg.train.e2_monitor_every > 0):
@@ -566,6 +627,7 @@ def train(cfg: Config) -> dict:
         gap_acc = torch.zeros((), device=device)
         has_gap_ce = False
         aux_acc: dict = {}
+        aux_coef_used: dict = {}
         aux_items: dict = {}
         lz_acc: dict = {}
         tc_acc: dict = {}
@@ -578,10 +640,18 @@ def train(cfg: Config) -> dict:
         dose_step = (cfg.train.e2_monitor_every > 0 and (len(aux) > 0 or model.mtp is not None)
                      and update % cfg.train.e2_monitor_every == 0)
         dose_acc = [torch.zeros_like(p, dtype=torch.float32) for p in shared_params] if dose_step else None
+        ctrl_names = [n for n, m in aux.losses.items() if getattr(m, "controller", None)]
+        separate_ctrl_dose = bool(dose_step and ctrl_names and (len(aux) > 1 or model.mtp is not None))
+        ctrl_dose_acc = (
+            {cn: [torch.zeros_like(p, dtype=torch.float32) for p in shared_params] for cn in ctrl_names}
+            if separate_ctrl_dose
+            else {}
+        )
         dose_rec: dict = {}
         dose_mb: list = []  # per micro-batch {group: (ce_sq, aux_sq)} on dose steps
         for i, mb in enumerate(mbs):
             aux_total = None
+            parts = {}
             if aborted or (world == 1 and _STOP["flag"]):
                 aborted = True
                 break
@@ -604,6 +674,7 @@ def train(cfg: Config) -> dict:
                             loss = loss + aux_total
                         for k, (li, lam) in parts.items():
                             aux_acc[k] = aux_acc.get(k, 0.0) + li.detach() / len(mbs)
+                            aux_coef_used[k] = float(lam)
                         for _n, _m in aux.losses.items():
                             for _k, _v in getattr(_m, "log_items", {}).items():
                                 aux_items[f"{_n}/{_k}"] = aux_items.get(f"{_n}/{_k}", 0.0) + _v / len(mbs)
@@ -624,6 +695,19 @@ def train(cfg: Config) -> dict:
                             acc += gg.float()
                     # per-micro-batch ratio (the calibration's convention, D-053): .grad before this backward
                     prev = [p.grad.detach().clone() if p.grad is not None else None for p in shared_params]
+                if separate_ctrl_dose:
+                    # Isolate each controlled aux loss's own backbone grad so fixed aux losses (e.g. latent_fm)
+                    # cannot skew D-062's dose estimate when lowering steady-state target (e.g. target=0.02).
+                    for cn in ctrl_names:
+                        if cn in parts:
+                            li_c, lam_c = parts[cn]
+                            if lam_c != 0.0 and li_c.requires_grad:
+                                gc = torch.autograd.grad(
+                                    (lam_c * li_c) / len(mbs), shared_params, retain_graph=True, allow_unused=True
+                                )
+                                for acc, gg in zip(ctrl_dose_acc[cn], gc):
+                                    if gg is not None:
+                                        acc += gg.float()
                 (loss / len(mbs)).backward()
                 if ga is not None:
                     if world == 1 or not last:
@@ -670,10 +754,18 @@ def train(cfg: Config) -> dict:
         if world > 1:
             for t in (ce_acc, z_acc, mtp_acc, gap_acc):
                 dist.all_reduce(t, op=dist.ReduceOp.AVG)
+            if aux_trainable:
+                # AuxLossRegistry lives outside DDP; average trainable aux-head grads across ranks before clip/step
+                for _p in aux_trainable:
+                    if _p.grad is not None:
+                        dist.all_reduce(_p.grad, op=dist.ReduceOp.AVG)
         if dose_step:
             if world > 1:
                 for acc in dose_acc:
                     dist.all_reduce(acc, op=dist.ReduceOp.AVG)
+                for _cn in ctrl_dose_acc:
+                    for acc in ctrl_dose_acc[_cn]:
+                        dist.all_reduce(acc, op=dist.ReduceOp.AVG)
             # global-batch mean gradients: |grad aux|, |grad CE|, their ratio and cosine per group (planning-agent
             # decisions 2026-12-04 pm §2; logging only)
             sq = {g: [0.0, 0.0, 0.0] for g in ("embedding", "layers", "other", "backbone", "mtp_head")}
@@ -685,23 +777,51 @@ def train(cfg: Config) -> dict:
                     sq[k][0] += c2
                     sq[k][1] += a2
                     sq[k][2] += dt
+            ctrl_ratios: dict[str, float] = {}
+            if ctrl_dose_acc and sq["backbone"][0] > 0:
+                bb_ce_norm = sq["backbone"][0] ** 0.5
+                for _cn, _accs in ctrl_dose_acc.items():
+                    _a2 = sum(
+                        float(a.pow(2).sum()) for a, gname in zip(_accs, dose_group_of) if gname != "mtp_head"
+                    )
+                    ctrl_ratios[_cn] = (_a2 ** 0.5) / max(bb_ce_norm, 1e-30)
             dose_rec = {f"dose/ratio_{g}": (v[1] ** 0.5) / max(v[0] ** 0.5, 1e-30) for g, v in sq.items() if v[0] > 0}
             dose_rec.update({f"dose/aux_norm_{g}": v[1] ** 0.5 for g, v in sq.items() if v[0] > 0})
             dose_rec.update({f"dose/ce_norm_{g}": v[0] ** 0.5 for g, v in sq.items() if v[0] > 0})
             dose_rec.update({f"dose/cos_{g}": v[2] / max((v[0] * v[1]) ** 0.5, 1e-30) for g, v in sq.items()
                              if v[0] > 0 and v[1] > 0})
+            for _cn, _cr in ctrl_ratios.items():
+                dose_rec[f"dose/ratio_ctrl_{_cn}"] = _cr
             for g in ("embedding", "layers", "other", "backbone"):
                 r = [m[g][1] ** 0.5 / max(m[g][0] ** 0.5, 1e-30) for m in dose_mb if m.get(g, (0.0, 0.0))[0] > 0]
                 if r:
                     dose_rec[f"dose/mb_median_ratio_{g}"] = float(np.median(r))
-            dose_acc, dose_mb = None, []
+            dose_acc, ctrl_dose_acc, dose_mb = None, {}, []
             for _name, _m in aux.losses.items():  # D-054: the controller acts on the global-batch backbone dose
                 if getattr(_m, "controller", None) and "dose/ratio_backbone" in dose_rec \
                         and update >= aux.schedules[_name].warmup_steps:
-                    dose_rec.update(_m.dose_update(dose_rec["dose/ratio_backbone"]))
-                    if world > 1:
-                        dist.broadcast(_m.ctrl_lam, src=0)
-                        dist.broadcast(_m.ctrl_rbar, src=0)
+                    _sched = aux.schedules[_name]
+                    _d_hat = ctrl_ratios.get(_name, dose_rec["dose/ratio_backbone"])
+                    if getattr(_sched, "in_cooldown", lambda _s: False)(update):
+                        # Freeze ctrl_lam during WSD cooldown so ControlledSchedule scales effective_lambda -> 0
+                        # cleanly in lockstep with LR without D-062 fighting the decay.
+                        _cscale = _sched.cooldown_scale(update)
+                        dose_rec.update({
+                            "ctrl/lambda": float(_m.ctrl_lam),
+                            "ctrl/effective_lambda": float(_m.ctrl_lam) * _cscale,
+                            "ctrl/cooldown_scale": _cscale,
+                            "ctrl/d_hat": float(_d_hat),
+                            "ctrl/cooldown_frozen": 1.0,
+                        })
+                    else:
+                        _upd = _m.dose_update(_d_hat)
+                        _upd["ctrl/effective_lambda"] = float(_m.ctrl_lam)
+                        _upd["ctrl/cooldown_scale"] = 1.0
+                        _upd["ctrl/cooldown_frozen"] = 0.0
+                        dose_rec.update(_upd)
+                        if world > 1:
+                            dist.broadcast(_m.ctrl_lam, src=0)
+                            dist.broadcast(_m.ctrl_rbar, src=0)
         model.release_weights()
         grad_norm, gn_aux = clip_gradients(shared_params, aux_trainable, cfg.train.grad_clip, cfg.train.clip_aux)
         row_snap = snapshot_rows(masked_rows) if masked_rows else None
@@ -734,7 +854,7 @@ def train(cfg: Config) -> dict:
             rec["mtp_ce"] = mtp_acc.item()
         for k, v in aux_acc.items():
             rec[f"aux/{k}"] = float(v)
-            rec[f"aux/{k}_coef"] = aux.schedules[k](update)
+            rec[f"aux/{k}_coef"] = aux_coef_used.get(k, aux.schedules[k](update))
         for k, v in aux_items.items():
             rec[f"aux/{k}"] = float(v)
         for k, v in lz_acc.items():

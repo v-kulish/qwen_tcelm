@@ -32,15 +32,68 @@ class AuxLoss(nn.Module):
         return 6.0 * sum(p.numel() for p in self.parameters())
 
 
+def wsd_cooldown_scale(
+    step: int,
+    decay_start: int,
+    total_steps: int,
+    peak_lr: float,
+    min_lr: float = 0.0,
+    decay_shape: str = "1-sqrt",
+    cooldown_floor: float = 0.0,
+) -> float:
+    """Normalized [cooldown_floor, 1.0] multiplier following the WSD LR decay curve for step > decay_start.
+    Returns 1.0 during warmup and stable plateau (step <= decay_start), then decays smoothly in lockstep
+    with the WSD LR schedule down to `cooldown_floor` at `total_steps`."""
+    if total_steps <= 0 or step <= decay_start:
+        return 1.0
+    floor = min(1.0, max(0.0, float(cooldown_floor)))
+    if peak_lr <= 0.0:
+        return floor
+    from tcelm.train.optim import wsd_lr
+
+    lr = wsd_lr(step, peak_lr, 0, decay_start, total_steps, min_lr, decay_shape)
+    lr_frac = min(1.0, max(0.0, lr / peak_lr))
+    return floor + (1.0 - floor) * lr_frac
+
+
 @dataclass
 class CoefSchedule:
     weight: float
     warmup_steps: int = 0
     cap: float = 0.0
+    cooldown_decay: bool = False
+    cooldown_floor: float = 0.0
+    decay_start: int = 0
+    total_steps: int = 0
+    peak_lr: float = 1.0
+    min_lr: float = 0.0
+    decay_shape: str = "1-sqrt"
+
+    def bind_wsd(
+        self,
+        decay_start: int,
+        total_steps: int,
+        peak_lr: float,
+        min_lr: float = 0.0,
+        decay_shape: str = "1-sqrt",
+    ) -> None:
+        self.decay_start = int(decay_start)
+        self.total_steps = int(total_steps)
+        self.peak_lr = float(peak_lr)
+        self.min_lr = float(min_lr)
+        self.decay_shape = str(decay_shape)
+
+    def cooldown_scale(self, step: int) -> float:
+        if not self.cooldown_decay or self.total_steps <= 0:
+            return 1.0
+        return wsd_cooldown_scale(
+            step, self.decay_start, self.total_steps, self.peak_lr, self.min_lr, self.decay_shape, self.cooldown_floor
+        )
 
     def __call__(self, step: int) -> float:
         w = self.weight if self.warmup_steps <= 0 else self.weight * min(1.0, step / self.warmup_steps)
-        return min(w, self.cap) if self.cap > 0 else w
+        w = min(w, self.cap) if self.cap > 0 else w
+        return w * self.cooldown_scale(step)
 
 
 def _import(path: str):
@@ -59,7 +112,17 @@ class AuxLossRegistry(nn.Module):
             cls = _import(s.module)
             mod = cls(model_cfg=model_cfg, **(s.kwargs or {}))
             name = s.name or getattr(mod, "name", cls.__name__)
-            self.register(name, mod, CoefSchedule(s.weight, s.warmup_steps, s.cap))
+            self.register(
+                name,
+                mod,
+                CoefSchedule(
+                    s.weight,
+                    s.warmup_steps,
+                    s.cap,
+                    cooldown_decay=bool(getattr(s, "cooldown_decay", False)),
+                    cooldown_floor=float(getattr(s, "cooldown_floor", 0.0)),
+                ),
+            )
 
     def register(self, name: str, module: AuxLoss, schedule: CoefSchedule):
         self.losses[name] = module

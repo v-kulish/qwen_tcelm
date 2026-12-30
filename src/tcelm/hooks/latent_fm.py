@@ -191,7 +191,7 @@ class LatentWorldFMLoss(AuxLoss):
         cu_c = getattr(out, "chunk_cu_seqlens", None)
         if z_raw is None or cu_c is None or z_raw.shape[0] < 4:
             self.log_items = {"fm_mse": 0.0, "dyn_h1_mse": 0.0, "dyn_h1_cos": 0.0, "n_pairs": 0.0}
-            return out.hidden.sum() * 0.0
+            return out.hidden.sum() * 0.0 + sum(p.sum() for p in self.parameters()) * 0.0
 
         m, d = z_raw.shape
         with torch.amp.autocast(z_raw.device.type, enabled=False):
@@ -200,7 +200,7 @@ class LatentWorldFMLoss(AuxLoss):
             v1 = same_doc(cu_c, m, 2).nonzero().squeeze(1)  # index of m-1
             if v1.numel() < 2:
                 self.log_items = {"fm_mse": 0.0, "dyn_h1_mse": 0.0, "dyn_h1_cos": 0.0, "n_pairs": 0.0}
-                return out.hidden.sum() * 0.0
+                return out.hidden.sum() * 0.0 + sum(p.sum() for p in self.parameters()) * 0.0
 
             m_idx = v1 + 1
             z_prev = _scale_grad(z_live[v1], self.backbone_grad_scale)
@@ -236,7 +236,7 @@ class LatentWorldFMLoss(AuxLoss):
                 l_h2 = F.mse_loss(p2, z_t2)
                 cos_h2 = F.cosine_similarity(p2.detach(), z_t2, dim=-1).mean()
             else:
-                l_h2 = l_h1.new_zeros(())
+                l_h2 = sum(p.sum() for p in self.dyn_h2.parameters()) * 0.0
                 cos_h2 = cos_h1.new_zeros(())
 
             l_dyn = 0.5 * (l_h1 + l_h2)

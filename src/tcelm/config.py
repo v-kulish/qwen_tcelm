@@ -337,6 +337,8 @@ class AuxLossSpec:
     weight: float = 0.0
     warmup_steps: int = 0
     cap: float = 0.0                      # 0 = weight
+    cooldown_decay: bool = False          # optional: anneal weight with WSD LR during final cooldown
+    cooldown_floor: float = 0.0           # minimum multiplier at final step when cooldown_decay=True
     kwargs: dict = field(default_factory=dict)
 
 

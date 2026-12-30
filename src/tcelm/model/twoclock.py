@@ -450,6 +450,10 @@ class TwoClockDualLayer(nn.Module):
         self.chunk_norm = ZCRMSNorm(d, cfg.norm_eps)
         self.c_in_proj = Linear(d, d, bias=False)
         self.offset_in = nn.Parameter(torch.zeros((slots, d)))
+        if cfg.two_clock.mode == "h3_dynamic":
+            # forward_dynamic uses dynamic boundary weights rather than fixed offset_in;
+            # freezing keeps state_dict compatibility while preventing DDP unused-parameter errors.
+            self.offset_in.requires_grad_(False)
         self.self_attn = GatedAttention(cfg)
         self.offset_out = nn.Parameter(torch.zeros((slots, d)))
         self.post_attention_layernorm = ZCRMSNorm(d, cfg.norm_eps)
@@ -512,7 +516,16 @@ class TwoClockDualLayer(nn.Module):
             delta_c = delta_c * plan.tok_read_valid[:, None].to(delta_c.dtype)
         else:
             c = chunk_state
-            delta_c = torch.zeros_like(x)
+            # DDP safety: keep chunk-path parameters in autograd graph on empty-chunk microbatches
+            z_touch = (
+                n_x.sum()
+                + self.offset_in.sum()
+                + self.chunk_norm.weight.sum()
+                + self.c_in_proj.weight.sum()
+                + self.offset_out.sum()
+                + sum(p.sum() for p in self.self_attn.parameters())
+            ) * 0.0
+            delta_c = torch.zeros_like(x) + z_touch.to(x.dtype)
 
         x, n2 = add_rmsnorm_f(x, delta_c, self.post_attention_layernorm.weight, self.eps)
         return x, self.mlp(n2), c
@@ -570,7 +583,16 @@ class TwoClockDualLayer(nn.Module):
             delta_c = delta_c * plan.tok_read_valid[:, None].to(delta_c.dtype)
         else:
             c = chunk_state
-            delta_c = torch.zeros_like(x)
+            # DDP safety: keep chunk-path parameters in autograd graph on empty-chunk microbatches
+            z_touch = (
+                n_x.sum()
+                + p_b.sum()
+                + self.chunk_norm.weight.sum()
+                + self.c_in_proj.weight.sum()
+                + self.offset_out.sum()
+                + sum(p.sum() for p in self.self_attn.parameters())
+            ) * 0.0
+            delta_c = torch.zeros_like(x) + z_touch.to(x.dtype)
 
         x, n2 = add_rmsnorm_f(x, delta_c, self.post_attention_layernorm.weight, self.eps)
         return x, self.mlp(n2), c

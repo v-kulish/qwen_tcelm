@@ -570,3 +570,95 @@ def test_fast_dynamic_plan_matches_reference_and_v2_gate_causality(tmp_path, min
             l_live = (m(ids, cu_d).hidden @ m.output_weight.T).reshape(-1)
             l_load = (reloaded(ids, cu_d).hidden @ reloaded.output_weight.T).reshape(-1)
         assert F.cosine_similarity(l_live, l_load, dim=0).item() >= 0.99998
+
+
+def test_d062_wsd_cooldown_coupling():
+    """Verify D-062 WSD-cooldown coupling on ControlledSchedule and CoefSchedule (including legacy invariance)."""
+    from tcelm.config import load_config
+    from tcelm.hooks.aux import CoefSchedule, wsd_cooldown_scale
+    from tcelm.train.trainer import ControlledSchedule
+
+    # Legacy default (cooldown_decay=False): flat through cooldown
+    cfg = _tiny_cfg(mode="h3_dual", n_layers=6, b_lo=2, b_hi=4, stride=4)
+    aux_legacy = SIGRegCurvLoss(model_cfg=cfg, controller={"lambda_ref": 0.40, "target": 0.05})
+    s_leg = ControlledSchedule(aux_legacy, warmup_steps=10)
+    s_leg.bind_wsd(decay_start=80, total_steps=100, peak_lr=3e-3, min_lr=0.0, decay_shape="1-sqrt")
+    assert not s_leg.in_cooldown(90)
+    assert abs(s_leg(100) - 0.10) < 1e-12
+
+    # Cooldown-coupled D-062: warmup -> plateau -> smooth 1-sqrt decay to 0.0
+    aux_cool = SIGRegCurvLoss(
+        model_cfg=cfg,
+        controller={"lambda_ref": 0.40, "target": 0.02, "cooldown_decay": True, "cooldown_floor": 0.0},
+    )
+    s_cool = ControlledSchedule(aux_cool, warmup_steps=10)
+    s_cool.bind_wsd(decay_start=80, total_steps=100, peak_lr=3e-3, min_lr=0.0, decay_shape="1-sqrt")
+    assert abs(s_cool(5) - 0.05) < 1e-12
+    assert abs(s_cool(80) - 0.10) < 1e-12 and not s_cool.in_cooldown(80)
+    assert s_cool.in_cooldown(81) and 0.0 < s_cool(90) < 0.10
+    expected_90 = 0.10 * (1.0 - (10.0 / 20.0) ** 0.5)
+    assert abs(s_cool(90) - expected_90) < 1e-12
+    assert abs(s_cool(100) - 0.0) < 1e-12
+
+    # CoefSchedule with cooldown_decay + non-zero cooldown_floor
+    cs = CoefSchedule(weight=0.05, warmup_steps=10, cooldown_decay=True, cooldown_floor=0.2)
+    cs.bind_wsd(decay_start=80, total_steps=100, peak_lr=3e-3, min_lr=0.0, decay_shape="linear")
+    assert abs(cs(80) - 0.05) < 1e-12
+    assert abs(cs(90) - 0.05 * 0.6) < 1e-12
+    assert abs(cs(100) - 0.05 * 0.2) < 1e-12
+    assert abs(wsd_cooldown_scale(50, 80, 100, 3e-3) - 1.0) < 1e-12
+
+    # Both Wave 3 280M configs resolve cleanly with D-062 cooldown coupling enabled
+    for path in (
+        "configs/train/phase1/nltok_280m_tc_fm_v2_nl2b_drop15.yaml",
+        "configs/train/phase1/nltok_280m_tc_dyn_v2_nl2b_drop15.yaml",
+    ):
+        c = load_config(path)
+        assert c.model.two_clock.enabled and c.model.nltok_gap.enabled
+        assert c.aux[0].kwargs["controller"]["cooldown_decay"] is True
+        assert c.aux[0].kwargs["controller"]["target"] == 0.02
+
+
+def test_h3_dynamic_and_fm_ddp_grad_completeness():
+    """Verify DDP safety: no unused requires_grad params in h3_dynamic (even empty chunks) or LatentWorldFMLoss."""
+    from tcelm.hooks.latent_fm import LatentWorldFMLoss
+
+    mc = _tiny_p1b_cfg("dynamic")
+    mc.two_clock.dyn_min_span = 2
+    mc.two_clock.dyn_gate_hidden = 16
+    m = TCELM(mc, init_seed=61).train()
+
+    # offset_in must be frozen in h3_dynamic while still present in state_dict for checkpoint compatibility
+    for li in range(mc.two_clock.b_lo, mc.two_clock.b_hi + 1):
+        assert m.layers[li].offset_in.requires_grad is False
+        assert f"layers.{li}.offset_in" in m.state_dict()
+
+    # Normal microbatch + empty-chunk microbatch (1-token docs < dyn_min_span=2)
+    for ids, cu in (
+        (torch.randint(1, 200, (32,), dtype=torch.long), torch.tensor([0, 16, 32], dtype=torch.int32)),
+        (torch.randint(1, 200, (4,), dtype=torch.long), torch.tensor([0, 1, 2, 3, 4], dtype=torch.int32)),
+    ):
+        m.zero_grad(set_to_none=True)
+        lab = ids.clone()
+        out = m(ids, cu, labels=lab)
+        out.loss.backward()
+        missing = [n for n, p in m.named_parameters() if p.requires_grad and p.grad is None]
+        assert not missing, f"Unused requires_grad params in h3_dynamic: {missing}"
+
+    # LatentWorldFMLoss: all trainable params receive grads on both normal and short-doc microbatches
+    mc_fm = _tiny_cfg(mode="h3_dual", n_layers=6, b_lo=2, b_hi=4, stride=4)
+    m_fm = TCELM(mc_fm, init_seed=62).train()
+    fm = LatentWorldFMLoss(model_cfg=mc_fm, hidden_dim=32, time_dim=16)
+    for ids, cu in (
+        (torch.randint(1, 200, (32,), dtype=torch.long), torch.tensor([0, 32], dtype=torch.int32)),
+        (torch.randint(1, 200, (12,), dtype=torch.long), torch.tensor([0, 12], dtype=torch.int32)),
+        (torch.randint(1, 200, (4,), dtype=torch.long), torch.tensor([0, 4], dtype=torch.int32)),
+    ):
+        m_fm.zero_grad(set_to_none=True)
+        fm.zero_grad(set_to_none=True)
+        out = m_fm(ids, cu, labels=ids.clone())
+        loss_fm = fm(out, types.SimpleNamespace(cu_seqlens=cu), step=1)
+        (out.loss + 0.05 * loss_fm).backward()
+        missing_fm = [n for n, p in fm.named_parameters() if p.requires_grad and p.grad is None]
+        assert not missing_fm, f"Unused LatentWorldFMLoss params: {missing_fm}"
+

@@ -609,8 +609,10 @@ def eval_tc_loop_audit(
     device: torch.device,
     seq_len: int = 2048,
     loop_steps: tuple[int, ...] = (1, 2, 4, 8),
+    fm_extra_path: str | None = None,
 ) -> dict:
-    """Two-Clock manifold geometry (PR, d90, d99, top1_var) + test-time loop sweep T in {1,2,4,8}."""
+    """Two-Clock manifold geometry (PR, d90, d99, top1_var), optional dynamic boundary stats,
+    optional FM world-model rollout audit, and test-time loop sweep T in {1,2,4,8}."""
     if not getattr(getattr(model, "cfg", None), "two_clock", None) or not model.cfg.two_clock.enabled:
         return {}
 
@@ -618,11 +620,13 @@ def eval_tc_loop_audit(
     use_amp = device.type == "cuda"
 
     # 1. Chunk latent manifold health on held-out SV+EN subset (up to 12,000 chunks)
-    sample_docs = val_sv[:64] + val_en[:64]
-    streams = tok.encode_batch(sample_docs, derivation_dropout=0.0)
+    sample_docs = [(("sv" if idx < 64 else "en"), doc) for idx, doc in enumerate(val_sv[:64] + val_en[:64])]
+    streams = tok.encode_batch([d for _, d in sample_docs], derivation_dropout=0.0)
     z_parts = []
+    cu_parts = [0]
     n_collected = 0
-    for st in streams:
+    dyn_acc: dict[str, dict[str, list[float]]] = {"all": {}, "sv": {}, "en": {}}
+    for (lang, _), st in zip(sample_docs, streams):
         toks = [eos_id] + list(st.tokens[: seq_len - 1])
         if len(toks) < 8:
             continue
@@ -633,15 +637,22 @@ def eval_tc_loop_audit(
             ig_t = torch.tensor([-1] + list(st.gaps[: seq_len - 1]), dtype=torch.long, device=device)
         with torch.no_grad(), torch.amp.autocast(device.type, dtype=torch.bfloat16, enabled=use_amp):
             out = model(ids_t, cu, input_gaps=ig_t)
+        if getattr(out, "tc_stats", None):
+            for k, v in out.tc_stats.items():
+                dyn_acc["all"].setdefault(k, []).append(float(v))
+                dyn_acc[lang].setdefault(k, []).append(float(v))
         if getattr(out, "chunk_latents", None) is not None and out.chunk_latents.shape[0] > 0:
-            z_parts.append(out.chunk_latents.detach().float().cpu())
-            n_collected += int(out.chunk_latents.shape[0])
+            zc_doc = out.chunk_latents.detach().float().cpu()
+            z_parts.append(zc_doc)
+            n_collected += int(zc_doc.shape[0])
+            cu_parts.append(n_collected)
             if n_collected >= 12000:
                 break
 
     manifold: dict = {"n_chunks": 0}
     if z_parts:
-        Z = torch.cat(z_parts, dim=0)[:12000]  # [M, d]
+        Z_all = torch.cat(z_parts, dim=0)
+        Z = Z_all[:12000]  # [M, d]
         m, d = Z.shape
         raw_rms = float(Z.pow(2).mean().sqrt().item())
         Zn = F.rms_norm(Z, (d,))
@@ -668,6 +679,59 @@ def eval_tc_loop_audit(
             "top1_var_share": top1,
             "mean_abs_pairwise_cos": mean_abs_cos,
         }
+
+    dyn_stats: dict = {}
+    if dyn_acc["all"]:
+        dyn_stats = {
+            split: {k: sum(vs) / len(vs) for k, vs in kv.items()}
+            for split, kv in dyn_acc.items()
+            if kv
+        }
+
+    fm_audit: dict = {}
+    if fm_extra_path and Path(fm_extra_path).exists() and z_parts:
+        try:
+            extra_sd = torch.load(fm_extra_path, map_location="cpu", weights_only=False)
+            aux_sd = extra_sd.get("aux", {})
+            fm_sub = {k[len("losses.latent_fm."):]: v for k, v in aux_sd.items() if k.startswith("losses.latent_fm.")}
+            if fm_sub:
+                from tcelm.hooks.latent_fm import LatentWorldFMLoss
+                from tcelm.model.kernels import same_doc
+
+                h_dim = int(fm_sub["ctx_enc.0.weight"].shape[0])
+                t_dim = int(fm_sub["fm_in.weight"].shape[1]) - 2 * int(model.cfg.d_model)
+                fm_mod = LatentWorldFMLoss(model_cfg=model.cfg, hidden_dim=h_dim, time_dim=t_dim).to(device).eval()
+                fm_mod.load_state_dict(fm_sub, strict=False)
+                Z_dev = F.rms_norm(Z_all.to(device), (int(model.cfg.d_model),))
+                cu_dev = torch.tensor(cu_parts, dtype=torch.int32, device=device)
+                m_tot = int(Z_dev.shape[0])
+                v2 = same_doc(cu_dev, m_tot, 3).nonzero().squeeze(1)
+                if v2.numel() >= 8:
+                    sel = v2[: min(2048, int(v2.numel()))]
+                    z_prev = Z_dev[sel]
+                    z_cur = Z_dev[sel + 1]
+                    z_t1 = Z_dev[sel + 2]
+                    z_t2 = Z_dev[sel + 3]
+                    with torch.no_grad():
+                        p1, p2 = fm_mod.predict_det(z_cur, z_prev)
+                        p1n = F.rms_norm(p1, (int(model.cfg.d_model),))
+                        p2n = F.rms_norm(p2, (int(model.cfg.d_model),))
+                        fm1 = fm_mod.sample_next_chunk_fm(z_cur, z_prev, n_steps=5, n_samples=1, seed=0)[:, 0, :]
+                    fm_audit = {
+                        "n_pairs": int(sel.numel()),
+                        "hidden_dim": h_dim,
+                        "time_dim": t_dim,
+                        "persistence_h1_cos": float(F.cosine_similarity(z_cur, z_t1, dim=-1).mean().item()),
+                        "persistence_h1_mse": float(F.mse_loss(z_cur, z_t1).item()),
+                        "det_h1_cos": float(F.cosine_similarity(p1n, z_t1, dim=-1).mean().item()),
+                        "det_h1_mse": float(F.mse_loss(p1n, z_t1).item()),
+                        "det_h2_cos": float(F.cosine_similarity(p2n, z_t2, dim=-1).mean().item()),
+                        "det_h2_mse": float(F.mse_loss(p2n, z_t2).item()),
+                        "fm_ode5_h1_cos": float(F.cosine_similarity(fm1, z_t1, dim=-1).mean().item()),
+                        "fm_ode5_h1_mse": float(F.mse_loss(fm1, z_t1).item()),
+                    }
+        except Exception as exc:
+            fm_audit = {"error": str(exc)}
 
     # 2. Test-time loop scaling sweep (T_think in loop_steps) on SV+EN subset & all 512 minimal pairs
     sweep: dict = {}
@@ -704,7 +768,12 @@ def eval_tc_loop_audit(
         finally:
             model.set_tc_loop_steps(None)
 
-    return {"manifold": manifold, "loop_sweep": sweep}
+    return {
+        "manifold": manifold,
+        "loop_sweep": sweep,
+        **({"dyn_stats": dyn_stats} if dyn_stats else {}),
+        **({"fm_world_model": fm_audit} if fm_audit else {}),
+    }
 
 
 def main():
@@ -716,7 +785,8 @@ def main():
     ap.add_argument("--eos-id", type=int, default=127999)
     ap.add_argument("--gen-samples", type=int, default=128)
     ap.add_argument("--gen-steps", type=int, default=128)
-    ap.add_argument("--tc-loop-audit", action="store_true", help="Also run chunk manifold PR/d99 + T_think sweep")
+    ap.add_argument("--tc-loop-audit", action="store_true", help="Also run chunk manifold PR/d99 + T_think/Dyn/FM audit")
+    ap.add_argument("--fm-extra", default="", help="Optional final extra.pt path for LatentWorldFMLoss rollout audit")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -792,12 +862,31 @@ def main():
 
     tc_audit = None
     if args.tc_loop_audit:
-        tc_audit = eval_tc_loop_audit(model, tok, val_sv, val_en, args.eos_id, device, seq_len=cfg.data.seq_len)
+        tc_audit = eval_tc_loop_audit(
+            model, tok, val_sv, val_en, args.eos_id, device,
+            seq_len=cfg.data.seq_len, fm_extra_path=args.fm_extra or None,
+        )
         mf = tc_audit.get("manifold", {})
         if mf.get("n_chunks", 0) > 0:
             print(
                 f"  tc_manifold: PR={mf['pr']:.1f}, d90={mf['d90']}, d99={mf['d99']}/{mf['d_model']}, "
                 f"top1={mf['top1_var_share']:.4f}, |cos|={mf['mean_abs_pairwise_cos']:.4f}",
+                flush=True,
+            )
+        ds = tc_audit.get("dyn_stats", {}).get("all", {})
+        if ds:
+            print(
+                f"  tc_dyn: mean_span={ds.get('dyn_mean_span', 0):.3f}, "
+                f"clipped={100*ds.get('dyn_clipped_frac', 0):.2f}%, "
+                f"prob={ds.get('dyn_prob_mean', 0):.3f}",
+                flush=True,
+            )
+        fm = tc_audit.get("fm_world_model", {})
+        if fm and "det_h1_cos" in fm:
+            print(
+                f"  tc_fm: persist_h1_cos={fm['persistence_h1_cos']:.4f}, "
+                f"det_h1_cos={fm['det_h1_cos']:.4f}, det_h2_cos={fm['det_h2_cos']:.4f}, "
+                f"fm_ode5_h1_cos={fm['fm_ode5_h1_cos']:.4f}",
                 flush=True,
             )
         for tk, tv in tc_audit.get("loop_sweep", {}).items():
