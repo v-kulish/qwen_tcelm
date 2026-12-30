@@ -1,0 +1,5778 @@
+{
+  "meta": {
+    "tok_mb": 80.0,
+    "ngram_fit_docs": 6000,
+    "seed": 42,
+    "elapsed_s": 359.5
+  },
+  "arms": [
+    {
+      "name": "v49k_nl2b_u_v24k",
+      "group": "49k",
+      "label": "NL2b-U (v24k, d0, PMI=0)",
+      "mode": "NL2b",
+      "v_model": 49152,
+      "v_tok": 49151,
+      "actual_vocab_size": 49151,
+      "v_base": 24576,
+      "v_init_frac": 0.5,
+      "min_pmi": 0.0,
+      "n_contig": 20896,
+      "n_disc": 3679,
+      "pct_elastic_stage2": 14.970498474059003,
+      "train_s": 138.83,
+      "enc_mb_per_s": 1.849,
+      "est_26gb_48c_min": 5.95,
+      "pbp": {
+        "pbp_cuts": 600,
+        "pbp_mismatch_rate": 0.8233333333333334,
+        "pbp_open_frame_rate": 0.14833333333333334,
+        "pbp_clause_open_frame_rate": 0.0,
+        "pbp_mean_rewrite_tokens": 1.345
+      },
+      "ud_sv": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1485066547793414,
+        "ud_gold_disc_pairs": 191,
+        "ud_disc_capture_rate": 0.09424083769633508,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 758,
+        "ud_intra_word_lemma_disc_share_rate": 0.009234828496042216,
+        "ud_sv_double_def_n": 152,
+        "ud_sv_double_def_disc_rate": 0.1118421052631579,
+        "ud_correlative_n": 19,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 20,
+        "ud_split_particle_verb_disc_rate": 0.05
+      },
+      "ud_en": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.185393685812096,
+        "ud_gold_disc_pairs": 33,
+        "ud_disc_capture_rate": 0.030303030303030304,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 0,
+        "ud_intra_word_lemma_disc_share_rate": 0.0,
+        "ud_correlative_n": 21,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 12,
+        "ud_split_particle_verb_disc_rate": 0.08333333333333333
+      },
+      "val_sv": {
+        "n_docs": 2428,
+        "n_bytes": 8015298,
+        "lm_steps": 1536321,
+        "bytes_per_tok": 5.2172026549139146,
+        "bytes_per_base_tok": 4.3203028357704545,
+        "roundtrip_exact": "2428/2428",
+        "roundtrip_ok": true,
+        "disc_matches": 89059,
+        "elastic_rate_pct": 5.7969005175350725,
+        "k0_rate_pct": 3.070321892364942,
+        "kpos_rate_pct": 2.7265786251701303,
+        "k0_share_of_elastic_pct": 52.96488844473888,
+        "gap_hist": {
+          "0": 47170,
+          "1": 21851,
+          "2": 9306,
+          "3": 6350,
+          "4": 4382
+        },
+        "mean_gap_all": 0.8650557495592809,
+        "mean_gap_pos": 1.8391701878774858,
+        "n_crossing_pairs": 1751,
+        "crossing_pct_of_elastic": 1.966112352485431,
+        "vocab_util_total": 0.7069845984822283,
+        "vocab_util_disc": 0.6200054362598533,
+        "active_disc_rules": 2281,
+        "active_both_k0_kpos": 1104,
+        "active_both_pct": 48.39982463831653,
+        "active_only_k0": 401,
+        "active_only_kpos": 776,
+        "renyi_eff_2p5": 0.5188522095789189,
+        "h1_tok_bpb": 2.5364211994604915,
+        "h2_tok_bpb": 2.1946025150997204,
+        "h2_wb_tok_bpb": 2.2091074558381134,
+        "h2_kn_tok_bpb": 2.1744848518359263,
+        "gap_cond_bpb": 0.014712964803635318,
+        "h1_total_bpb": 2.551134164264127,
+        "h2_total_bpb": 2.209315479903356,
+        "h2_wb_total_bpb": 2.223820420641749,
+        "h2_kn_total_bpb": 2.1891978166395614,
+        "mean_gap_bits_per_disc": 1.324164849870856,
+        "test_steps": 1536321,
+        "bigram_hit_rate": 0.5441890073754118,
+        "top_disc_rules": [
+          {
+            "id": 24579,
+            "repr": "[' för' □ ' att']",
+            "total": 6178,
+            "k0": 5369,
+            "kpos": 809,
+            "k0_pct": 86.9
+          },
+          {
+            "id": 25459,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2021,
+            "k0": 1211,
+            "kpos": 810,
+            "k0_pct": 59.9
+          },
+          {
+            "id": 32482,
+            "repr": "[' är' □ ' att']",
+            "total": 1488,
+            "k0": 623,
+            "kpos": 865,
+            "k0_pct": 41.9
+          },
+          {
+            "id": 24580,
+            "repr": "[' (' □ ')']",
+            "total": 1261,
+            "k0": 1,
+            "kpos": 1260,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 24589,
+            "repr": "[' Det' □ ' är']",
+            "total": 1162,
+            "k0": 993,
+            "kpos": 169,
+            "k0_pct": 85.5
+          },
+          {
+            "id": 27245,
+            "repr": "[' de' □ ' som']",
+            "total": 1104,
+            "k0": 229,
+            "kpos": 875,
+            "k0_pct": 20.7
+          },
+          {
+            "id": 42143,
+            "repr": "[' en' □ ' av']",
+            "total": 1006,
+            "k0": 226,
+            "kpos": 780,
+            "k0_pct": 22.5
+          },
+          {
+            "id": 38628,
+            "repr": "[' det' □ ' att']",
+            "total": 897,
+            "k0": 232,
+            "kpos": 665,
+            "k0_pct": 25.9
+          },
+          {
+            "id": 40387,
+            "repr": "[' en' □ ' som']",
+            "total": 882,
+            "k0": 24,
+            "kpos": 858,
+            "k0_pct": 2.7
+          },
+          {
+            "id": 33363,
+            "repr": "[' har' □ ' en']",
+            "total": 871,
+            "k0": 509,
+            "kpos": 362,
+            "k0_pct": 58.4
+          },
+          {
+            "id": 28975,
+            "repr": "[' är' □ ' ett']",
+            "total": 756,
+            "k0": 489,
+            "kpos": 267,
+            "k0_pct": 64.7
+          },
+          {
+            "id": 26350,
+            "repr": "[' om' □ ' du']",
+            "total": 722,
+            "k0": 580,
+            "kpos": 142,
+            "k0_pct": 80.3
+          },
+          {
+            "id": 24602,
+            "repr": "[' kan' □ ' vara']",
+            "total": 715,
+            "k0": 459,
+            "kpos": 256,
+            "k0_pct": 64.2
+          },
+          {
+            "id": 25482,
+            "repr": "[' kan' □ ' du']",
+            "total": 696,
+            "k0": 593,
+            "kpos": 103,
+            "k0_pct": 85.2
+          },
+          {
+            "id": 31604,
+            "repr": "[' så' □ ' att']",
+            "total": 680,
+            "k0": 388,
+            "kpos": 292,
+            "k0_pct": 57.1
+          },
+          {
+            "id": 24614,
+            "repr": "[' mellan' □ ' och']",
+            "total": 672,
+            "k0": 2,
+            "kpos": 670,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 29857,
+            "repr": "[' är' □ ' inte']",
+            "total": 671,
+            "k0": 383,
+            "kpos": 288,
+            "k0_pct": 57.1
+          },
+          {
+            "id": 24599,
+            "repr": "[' på' □ ' sätt']",
+            "total": 646,
+            "k0": 67,
+            "kpos": 579,
+            "k0_pct": 10.4
+          },
+          {
+            "id": 34255,
+            "repr": "[' är' □ ' för']",
+            "total": 645,
+            "k0": 68,
+            "kpos": 577,
+            "k0_pct": 10.5
+          },
+          {
+            "id": 26380,
+            "repr": "[' och' □ ' andra']",
+            "total": 622,
+            "k0": 331,
+            "kpos": 291,
+            "k0_pct": 53.2
+          }
+        ]
+      },
+      "val_en": {
+        "n_docs": 1749,
+        "n_bytes": 8000788,
+        "lm_steps": 1553481,
+        "bytes_per_tok": 5.150232284784944,
+        "bytes_per_base_tok": 4.200675927194755,
+        "roundtrip_exact": "1749/1749",
+        "roundtrip_ok": true,
+        "disc_matches": 115450,
+        "elastic_rate_pct": 7.431696943831305,
+        "k0_rate_pct": 3.1618024295115292,
+        "kpos_rate_pct": 4.269894514319776,
+        "k0_share_of_elastic_pct": 42.54482459939368,
+        "gap_hist": {
+          "0": 49118,
+          "1": 35830,
+          "2": 14881,
+          "3": 9476,
+          "4": 6145
+        },
+        "mean_gap_all": 1.0272845387613685,
+        "mean_gap_pos": 1.7879756377012603,
+        "n_crossing_pairs": 2664,
+        "crossing_pct_of_elastic": 2.3074924209614553,
+        "vocab_util_total": 0.5792557628532482,
+        "vocab_util_disc": 0.563468333786355,
+        "active_disc_rules": 2073,
+        "active_both_k0_kpos": 1198,
+        "active_both_pct": 57.79064158224795,
+        "active_only_k0": 222,
+        "active_only_kpos": 653,
+        "renyi_eff_2p5": 0.5105520535773828,
+        "h1_tok_bpb": 2.423379403945355,
+        "h2_tok_bpb": 2.077173494100563,
+        "h2_wb_tok_bpb": 2.0928334814462617,
+        "h2_kn_tok_bpb": 2.066131752289225,
+        "gap_cond_bpb": 0.02004032097593984,
+        "h1_total_bpb": 2.443419724921295,
+        "h2_total_bpb": 2.0972138150765023,
+        "h2_wb_total_bpb": 2.1128738024222016,
+        "h2_kn_total_bpb": 2.086172073265165,
+        "mean_gap_bits_per_disc": 1.3888121228276116,
+        "test_steps": 1553481,
+        "bigram_hit_rate": 0.6154378457155253,
+        "top_disc_rules": [
+          {
+            "id": 24577,
+            "repr": "[' the' □ ' of']",
+            "total": 16652,
+            "k0": 433,
+            "kpos": 16219,
+            "k0_pct": 2.6
+          },
+          {
+            "id": 27211,
+            "repr": "[' to' □ ' the']",
+            "total": 6519,
+            "k0": 2755,
+            "kpos": 3764,
+            "k0_pct": 42.3
+          },
+          {
+            "id": 26335,
+            "repr": "[' a' □ ' of']",
+            "total": 3487,
+            "k0": 58,
+            "kpos": 3429,
+            "k0_pct": 1.7
+          },
+          {
+            "id": 24591,
+            "repr": "[' is' □ ' a']",
+            "total": 2789,
+            "k0": 1596,
+            "kpos": 1193,
+            "k0_pct": 57.2
+          },
+          {
+            "id": 24580,
+            "repr": "[' (' □ ')']",
+            "total": 2505,
+            "k0": 18,
+            "kpos": 2487,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 28972,
+            "repr": "[',' □ ', and']",
+            "total": 2426,
+            "k0": 16,
+            "kpos": 2410,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 28977,
+            "repr": "[' to' □ ' a']",
+            "total": 1905,
+            "k0": 595,
+            "kpos": 1310,
+            "k0_pct": 31.2
+          },
+          {
+            "id": 35114,
+            "repr": "[' that' □ ' the']",
+            "total": 1459,
+            "k0": 666,
+            "kpos": 793,
+            "k0_pct": 45.6
+          },
+          {
+            "id": 24583,
+            "repr": "[' can' □ ' be']",
+            "total": 1296,
+            "k0": 1115,
+            "kpos": 181,
+            "k0_pct": 86.0
+          },
+          {
+            "id": 24584,
+            "repr": "[' such' □ ' as']",
+            "total": 1038,
+            "k0": 961,
+            "kpos": 77,
+            "k0_pct": 92.6
+          },
+          {
+            "id": 28110,
+            "repr": "[' that' □ ' is']",
+            "total": 867,
+            "k0": 385,
+            "kpos": 482,
+            "k0_pct": 44.4
+          },
+          {
+            "id": 24582,
+            "repr": "[' \"' □ '\"']",
+            "total": 857,
+            "k0": 1,
+            "kpos": 856,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 24588,
+            "repr": "[' more' □ ' than']",
+            "total": 813,
+            "k0": 511,
+            "kpos": 302,
+            "k0_pct": 62.9
+          },
+          {
+            "id": 24585,
+            "repr": "[' has' □ ' been']",
+            "total": 808,
+            "k0": 660,
+            "kpos": 148,
+            "k0_pct": 81.7
+          },
+          {
+            "id": 25461,
+            "repr": "[' have' □ ' been']",
+            "total": 790,
+            "k0": 699,
+            "kpos": 91,
+            "k0_pct": 88.5
+          },
+          {
+            "id": 26338,
+            "repr": "[' will' □ ' be']",
+            "total": 787,
+            "k0": 671,
+            "kpos": 116,
+            "k0_pct": 85.3
+          },
+          {
+            "id": 43898,
+            "repr": "[' is' □ ' to']",
+            "total": 759,
+            "k0": 161,
+            "kpos": 598,
+            "k0_pct": 21.2
+          },
+          {
+            "id": 27213,
+            "repr": "[' may' □ ' be']",
+            "total": 679,
+            "k0": 576,
+            "kpos": 103,
+            "k0_pct": 84.8
+          },
+          {
+            "id": 25464,
+            "repr": "[' (' □ '),']",
+            "total": 658,
+            "k0": 2,
+            "kpos": 656,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 27236,
+            "repr": "[' that' □ ' are']",
+            "total": 650,
+            "k0": 333,
+            "kpos": 317,
+            "k0_pct": 51.2
+          }
+        ]
+      },
+      "val_all": {
+        "n_docs": 4177,
+        "n_bytes": 16016086,
+        "lm_steps": 3089802,
+        "bytes_per_tok": 5.183531501371285,
+        "bytes_per_base_tok": 4.259703833021358,
+        "roundtrip_exact": "4177/4177",
+        "roundtrip_ok": true,
+        "disc_matches": 204509,
+        "elastic_rate_pct": 6.618838359221724,
+        "k0_rate_pct": 3.1163161911345774,
+        "kpos_rate_pct": 3.502522168087146,
+        "k0_share_of_elastic_pct": 47.08252448547497,
+        "gap_hist": {
+          "0": 96288,
+          "1": 57681,
+          "2": 24187,
+          "3": 15826,
+          "4": 10527
+        },
+        "mean_gap_all": 0.9566376051909696,
+        "mean_gap_pos": 1.8077914637639645,
+        "n_crossing_pairs": 4415,
+        "crossing_pct_of_elastic": 2.1588291957811148,
+        "vocab_util_total": 0.95908526784806,
+        "vocab_util_disc": 0.9415602065778744,
+        "active_disc_rules": 3464,
+        "active_both_k0_kpos": 2144,
+        "active_both_pct": 61.89376443418014,
+        "active_only_k0": 277,
+        "active_only_kpos": 1043,
+        "renyi_eff_2p5": 0.5119340551730046,
+        "h1_tok_bpb": 2.479951507610937,
+        "h2_tok_bpb": 2.1359411978426945,
+        "h2_wb_tok_bpb": 2.151023138669322,
+        "h2_kn_tok_bpb": 2.1203573840753234,
+        "gap_cond_bpb": 0.017374229692897872,
+        "h1_total_bpb": 2.497325737303835,
+        "h2_total_bpb": 2.1533154275355924,
+        "h2_wb_total_bpb": 2.16839736836222,
+        "h2_kn_total_bpb": 2.137731613768221,
+        "mean_gap_bits_per_disc": 1.3606597115295949,
+        "test_steps": 3089802,
+        "bigram_hit_rate": 0.5800112758034334,
+        "top_disc_rules": [
+          {
+            "id": 24577,
+            "repr": "[' the' □ ' of']",
+            "total": 16804,
+            "k0": 435,
+            "kpos": 16369,
+            "k0_pct": 2.6
+          },
+          {
+            "id": 27211,
+            "repr": "[' to' □ ' the']",
+            "total": 6570,
+            "k0": 2776,
+            "kpos": 3794,
+            "k0_pct": 42.3
+          },
+          {
+            "id": 24579,
+            "repr": "[' för' □ ' att']",
+            "total": 6178,
+            "k0": 5369,
+            "kpos": 809,
+            "k0_pct": 86.9
+          },
+          {
+            "id": 24580,
+            "repr": "[' (' □ ')']",
+            "total": 3766,
+            "k0": 19,
+            "kpos": 3747,
+            "k0_pct": 0.5
+          },
+          {
+            "id": 26335,
+            "repr": "[' a' □ ' of']",
+            "total": 3508,
+            "k0": 58,
+            "kpos": 3450,
+            "k0_pct": 1.7
+          },
+          {
+            "id": 24591,
+            "repr": "[' is' □ ' a']",
+            "total": 2811,
+            "k0": 1608,
+            "kpos": 1203,
+            "k0_pct": 57.2
+          },
+          {
+            "id": 28972,
+            "repr": "[',' □ ', and']",
+            "total": 2446,
+            "k0": 16,
+            "kpos": 2430,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 25459,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2021,
+            "k0": 1211,
+            "kpos": 810,
+            "k0_pct": 59.9
+          },
+          {
+            "id": 28977,
+            "repr": "[' to' □ ' a']",
+            "total": 1926,
+            "k0": 600,
+            "kpos": 1326,
+            "k0_pct": 31.2
+          },
+          {
+            "id": 32482,
+            "repr": "[' är' □ ' att']",
+            "total": 1488,
+            "k0": 623,
+            "kpos": 865,
+            "k0_pct": 41.9
+          },
+          {
+            "id": 35114,
+            "repr": "[' that' □ ' the']",
+            "total": 1473,
+            "k0": 669,
+            "kpos": 804,
+            "k0_pct": 45.4
+          },
+          {
+            "id": 24582,
+            "repr": "[' \"' □ '\"']",
+            "total": 1411,
+            "k0": 1,
+            "kpos": 1410,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 24583,
+            "repr": "[' can' □ ' be']",
+            "total": 1300,
+            "k0": 1118,
+            "kpos": 182,
+            "k0_pct": 86.0
+          },
+          {
+            "id": 24589,
+            "repr": "[' Det' □ ' är']",
+            "total": 1162,
+            "k0": 993,
+            "kpos": 169,
+            "k0_pct": 85.5
+          },
+          {
+            "id": 27245,
+            "repr": "[' de' □ ' som']",
+            "total": 1104,
+            "k0": 229,
+            "kpos": 875,
+            "k0_pct": 20.7
+          },
+          {
+            "id": 24584,
+            "repr": "[' such' □ ' as']",
+            "total": 1045,
+            "k0": 966,
+            "kpos": 79,
+            "k0_pct": 92.4
+          },
+          {
+            "id": 42143,
+            "repr": "[' en' □ ' av']",
+            "total": 1006,
+            "k0": 226,
+            "kpos": 780,
+            "k0_pct": 22.5
+          },
+          {
+            "id": 25464,
+            "repr": "[' (' □ '),']",
+            "total": 912,
+            "k0": 3,
+            "kpos": 909,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 38628,
+            "repr": "[' det' □ ' att']",
+            "total": 897,
+            "k0": 232,
+            "kpos": 665,
+            "k0_pct": 25.9
+          },
+          {
+            "id": 40387,
+            "repr": "[' en' □ ' som']",
+            "total": 882,
+            "k0": 24,
+            "kpos": 858,
+            "k0_pct": 2.7
+          }
+        ]
+      },
+      "dropout_diag": {
+        "p0.00": {
+          "p": 0.0,
+          "train_bytes_per_tok": 5.255,
+          "train_elastic_rate_pct": 7.008,
+          "n_active_constits": 3600,
+          "constits_ge90pct_swallowed": 90,
+          "constits_ge90pct_swallowed_pct": 2.5,
+          "constits_zero_standalone": 40,
+          "constits_zero_standalone_pct": 1.11,
+          "mean_constit_swallow_pct": 26.99,
+          "canon_kn_total_bpb": 2.13773,
+          "canon_h1_total_bpb": 2.49733,
+          "canon_gap_bpb": 0.01737,
+          "pert_kn_total_bpb": 2.14566
+        },
+        "p0.05": {
+          "p": 0.05,
+          "train_bytes_per_tok": 5.2471,
+          "train_elastic_rate_pct": 6.8,
+          "n_active_constits": 3597,
+          "constits_ge90pct_swallowed": 66,
+          "constits_ge90pct_swallowed_pct": 1.83,
+          "constits_zero_standalone": 25,
+          "constits_zero_standalone_pct": 0.7,
+          "mean_constit_swallow_pct": 26.18,
+          "canon_kn_total_bpb": 2.13776,
+          "canon_h1_total_bpb": 2.49732,
+          "canon_gap_bpb": 0.01737,
+          "pert_kn_total_bpb": 2.14349
+        },
+        "p0.15": {
+          "p": 0.15,
+          "train_bytes_per_tok": 5.2306,
+          "train_elastic_rate_pct": 6.356,
+          "n_active_constits": 3589,
+          "constits_ge90pct_swallowed": 32,
+          "constits_ge90pct_swallowed_pct": 0.89,
+          "constits_zero_standalone": 15,
+          "constits_zero_standalone_pct": 0.42,
+          "mean_constit_swallow_pct": 24.48,
+          "canon_kn_total_bpb": 2.1385,
+          "canon_h1_total_bpb": 2.49751,
+          "canon_gap_bpb": 0.01741,
+          "pert_kn_total_bpb": 2.14223
+        }
+      }
+    },
+    {
+      "name": "v49k_nl2b_u_v24k_pmi2",
+      "group": "49k",
+      "label": "NL2b-U (v24k, d0, PMI>=2)",
+      "mode": "NL2b",
+      "v_model": 49152,
+      "v_tok": 49151,
+      "actual_vocab_size": 49151,
+      "v_base": 24576,
+      "v_init_frac": 0.5,
+      "min_pmi": 2.0,
+      "n_contig": 20887,
+      "n_disc": 3688,
+      "pct_elastic_stage2": 15.007121057985758,
+      "train_s": 93.92,
+      "enc_mb_per_s": 1.816,
+      "est_26gb_48c_min": 6.06,
+      "pbp": {
+        "pbp_cuts": 600,
+        "pbp_mismatch_rate": 0.8233333333333334,
+        "pbp_open_frame_rate": 0.115,
+        "pbp_clause_open_frame_rate": 0.0,
+        "pbp_mean_rewrite_tokens": 1.2933333333333332
+      },
+      "ud_sv": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1491434757689614,
+        "ud_gold_disc_pairs": 191,
+        "ud_disc_capture_rate": 0.08900523560209424,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 758,
+        "ud_intra_word_lemma_disc_share_rate": 0.009234828496042216,
+        "ud_sv_double_def_n": 152,
+        "ud_sv_double_def_disc_rate": 0.10526315789473684,
+        "ud_correlative_n": 19,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 20,
+        "ud_split_particle_verb_disc_rate": 0.05
+      },
+      "ud_en": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.187295549638646,
+        "ud_gold_disc_pairs": 33,
+        "ud_disc_capture_rate": 0.030303030303030304,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 0,
+        "ud_intra_word_lemma_disc_share_rate": 0.0,
+        "ud_correlative_n": 21,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 12,
+        "ud_split_particle_verb_disc_rate": 0.08333333333333333
+      },
+      "val_sv": {
+        "n_docs": 2428,
+        "n_bytes": 8015298,
+        "lm_steps": 1538871,
+        "bytes_per_tok": 5.208557442436695,
+        "bytes_per_base_tok": 4.3203028357704545,
+        "roundtrip_exact": "2428/2428",
+        "roundtrip_ok": true,
+        "disc_matches": 84379,
+        "elastic_rate_pct": 5.483175652800007,
+        "k0_rate_pct": 3.040280829257293,
+        "kpos_rate_pct": 2.442894823542714,
+        "k0_share_of_elastic_pct": 55.44744545443771,
+        "gap_hist": {
+          "0": 46786,
+          "1": 20049,
+          "2": 8292,
+          "3": 5523,
+          "4": 3729
+        },
+        "mean_gap_all": 0.8072861730999419,
+        "mean_gap_pos": 1.8119862740403798,
+        "n_crossing_pairs": 1569,
+        "crossing_pct_of_elastic": 1.8594674030268195,
+        "vocab_util_total": 0.7071677076763443,
+        "vocab_util_disc": 0.6174078091106291,
+        "active_disc_rules": 2277,
+        "active_both_k0_kpos": 1090,
+        "active_both_pct": 47.87000439174352,
+        "active_only_k0": 412,
+        "active_only_kpos": 775,
+        "renyi_eff_2p5": 0.5177121782313605,
+        "h1_tok_bpb": 2.537331446376214,
+        "h2_tok_bpb": 2.1928359359292795,
+        "h2_wb_tok_bpb": 2.2069095399078513,
+        "h2_kn_tok_bpb": 2.17255440646235,
+        "gap_cond_bpb": 0.013456002767777586,
+        "h1_total_bpb": 2.550787449143992,
+        "h2_total_bpb": 2.2062919386970568,
+        "h2_wb_total_bpb": 2.220365542675629,
+        "h2_kn_total_bpb": 2.1860104092301276,
+        "mean_gap_bits_per_disc": 1.2782075169480813,
+        "test_steps": 1538871,
+        "bigram_hit_rate": 0.5479036254500864,
+        "top_disc_rules": [
+          {
+            "id": 24579,
+            "repr": "[' för' □ ' att']",
+            "total": 6179,
+            "k0": 5369,
+            "kpos": 810,
+            "k0_pct": 86.9
+          },
+          {
+            "id": 25459,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2021,
+            "k0": 1212,
+            "kpos": 809,
+            "k0_pct": 60.0
+          },
+          {
+            "id": 32482,
+            "repr": "[' är' □ ' att']",
+            "total": 1480,
+            "k0": 620,
+            "kpos": 860,
+            "k0_pct": 41.9
+          },
+          {
+            "id": 24580,
+            "repr": "[' (' □ ')']",
+            "total": 1261,
+            "k0": 1,
+            "kpos": 1260,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 24589,
+            "repr": "[' Det' □ ' är']",
+            "total": 1162,
+            "k0": 993,
+            "kpos": 169,
+            "k0_pct": 85.5
+          },
+          {
+            "id": 32484,
+            "repr": "[' har' □ ' en']",
+            "total": 886,
+            "k0": 515,
+            "kpos": 371,
+            "k0_pct": 58.1
+          },
+          {
+            "id": 30739,
+            "repr": "[' de' □ ' som']",
+            "total": 866,
+            "k0": 172,
+            "kpos": 694,
+            "k0_pct": 19.9
+          },
+          {
+            "id": 42139,
+            "repr": "[' det' □ ' att']",
+            "total": 773,
+            "k0": 211,
+            "kpos": 562,
+            "k0_pct": 27.3
+          },
+          {
+            "id": 28975,
+            "repr": "[' är' □ ' ett']",
+            "total": 756,
+            "k0": 489,
+            "kpos": 267,
+            "k0_pct": 64.7
+          },
+          {
+            "id": 26349,
+            "repr": "[' om' □ ' du']",
+            "total": 722,
+            "k0": 580,
+            "kpos": 142,
+            "k0_pct": 80.3
+          },
+          {
+            "id": 24602,
+            "repr": "[' kan' □ ' vara']",
+            "total": 715,
+            "k0": 459,
+            "kpos": 256,
+            "k0_pct": 64.2
+          },
+          {
+            "id": 25483,
+            "repr": "[' kan' □ ' du']",
+            "total": 696,
+            "k0": 593,
+            "kpos": 103,
+            "k0_pct": 85.2
+          },
+          {
+            "id": 29853,
+            "repr": "[' är' □ ' inte']",
+            "total": 675,
+            "k0": 392,
+            "kpos": 283,
+            "k0_pct": 58.1
+          },
+          {
+            "id": 31604,
+            "repr": "[' så' □ ' att']",
+            "total": 675,
+            "k0": 384,
+            "kpos": 291,
+            "k0_pct": 56.9
+          },
+          {
+            "id": 24614,
+            "repr": "[' mellan' □ ' och']",
+            "total": 672,
+            "k0": 2,
+            "kpos": 670,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 24599,
+            "repr": "[' på' □ ' sätt']",
+            "total": 646,
+            "k0": 69,
+            "kpos": 577,
+            "k0_pct": 10.7
+          },
+          {
+            "id": 26380,
+            "repr": "[' och' □ ' andra']",
+            "total": 622,
+            "k0": 331,
+            "kpos": 291,
+            "k0_pct": 53.2
+          },
+          {
+            "id": 24617,
+            "repr": "[' det' □ ' finns']",
+            "total": 576,
+            "k0": 440,
+            "kpos": 136,
+            "k0_pct": 76.4
+          },
+          {
+            "id": 25484,
+            "repr": "[' har' □ 'at']",
+            "total": 571,
+            "k0": 1,
+            "kpos": 570,
+            "k0_pct": 0.2
+          },
+          {
+            "id": 24582,
+            "repr": "[' \"' □ '\"']",
+            "total": 554,
+            "k0": 0,
+            "kpos": 554,
+            "k0_pct": 0.0
+          }
+        ]
+      },
+      "val_en": {
+        "n_docs": 1749,
+        "n_bytes": 8000788,
+        "lm_steps": 1556072,
+        "bytes_per_tok": 5.141656684266538,
+        "bytes_per_base_tok": 4.200675927194755,
+        "roundtrip_exact": "1749/1749",
+        "roundtrip_ok": true,
+        "disc_matches": 100148,
+        "elastic_rate_pct": 6.435948979224611,
+        "k0_rate_pct": 2.964194458868227,
+        "kpos_rate_pct": 3.4717545203563844,
+        "k0_share_of_elastic_pct": 46.05683588289332,
+        "gap_hist": {
+          "0": 46125,
+          "1": 29890,
+          "2": 11973,
+          "3": 7430,
+          "4": 4730
+        },
+        "mean_gap_all": 0.9490553980109439,
+        "mean_gap_pos": 1.7593617533272865,
+        "n_crossing_pairs": 1902,
+        "crossing_pct_of_elastic": 1.8991891999840236,
+        "vocab_util_total": 0.5794795629793901,
+        "vocab_util_disc": 0.5669739696312365,
+        "active_disc_rules": 2091,
+        "active_both_k0_kpos": 1186,
+        "active_both_pct": 56.71927307508369,
+        "active_only_k0": 221,
+        "active_only_kpos": 684,
+        "renyi_eff_2p5": 0.5066712423669557,
+        "h1_tok_bpb": 2.424397863854574,
+        "h2_tok_bpb": 2.073980368788601,
+        "h2_wb_tok_bpb": 2.0893128817060926,
+        "h2_kn_tok_bpb": 2.062892531873102,
+        "gap_cond_bpb": 0.015990386484201043,
+        "h1_total_bpb": 2.440388250338775,
+        "h2_total_bpb": 2.089970755272802,
+        "h2_wb_total_bpb": 2.105303268190294,
+        "h2_kn_total_bpb": 2.078882918357303,
+        "mean_gap_bits_per_disc": 1.2774662728976902,
+        "test_steps": 1556072,
+        "bigram_hit_rate": 0.6202251566765549,
+        "top_disc_rules": [
+          {
+            "id": 25454,
+            "repr": "[' the' □ ' of']",
+            "total": 11239,
+            "k0": 311,
+            "kpos": 10928,
+            "k0_pct": 2.8
+          },
+          {
+            "id": 27210,
+            "repr": "[' the' □ ' of the']",
+            "total": 3696,
+            "k0": 107,
+            "kpos": 3589,
+            "k0_pct": 2.9
+          },
+          {
+            "id": 26336,
+            "repr": "[' a' □ ' of']",
+            "total": 3422,
+            "k0": 53,
+            "kpos": 3369,
+            "k0_pct": 1.5
+          },
+          {
+            "id": 24591,
+            "repr": "[' is' □ ' a']",
+            "total": 2796,
+            "k0": 1596,
+            "kpos": 1200,
+            "k0_pct": 57.1
+          },
+          {
+            "id": 24580,
+            "repr": "[' (' □ ')']",
+            "total": 2506,
+            "k0": 18,
+            "kpos": 2488,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 24583,
+            "repr": "[' can' □ ' be']",
+            "total": 1297,
+            "k0": 1115,
+            "kpos": 182,
+            "k0_pct": 86.0
+          },
+          {
+            "id": 24584,
+            "repr": "[' such' □ ' as']",
+            "total": 1039,
+            "k0": 961,
+            "kpos": 78,
+            "k0_pct": 92.5
+          },
+          {
+            "id": 28109,
+            "repr": "[' that' □ ' is']",
+            "total": 872,
+            "k0": 385,
+            "kpos": 487,
+            "k0_pct": 44.2
+          },
+          {
+            "id": 24582,
+            "repr": "[' \"' □ '\"']",
+            "total": 857,
+            "k0": 1,
+            "kpos": 856,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 24588,
+            "repr": "[' more' □ ' than']",
+            "total": 813,
+            "k0": 514,
+            "kpos": 299,
+            "k0_pct": 63.2
+          },
+          {
+            "id": 24585,
+            "repr": "[' has' □ ' been']",
+            "total": 808,
+            "k0": 660,
+            "kpos": 148,
+            "k0_pct": 81.7
+          },
+          {
+            "id": 25461,
+            "repr": "[' have' □ ' been']",
+            "total": 790,
+            "k0": 699,
+            "kpos": 91,
+            "k0_pct": 88.5
+          },
+          {
+            "id": 26338,
+            "repr": "[' will' □ ' be']",
+            "total": 787,
+            "k0": 671,
+            "kpos": 116,
+            "k0_pct": 85.3
+          },
+          {
+            "id": 27213,
+            "repr": "[' may' □ ' be']",
+            "total": 679,
+            "k0": 576,
+            "kpos": 103,
+            "k0_pct": 84.8
+          },
+          {
+            "id": 25464,
+            "repr": "[' (' □ '),']",
+            "total": 657,
+            "k0": 2,
+            "kpos": 655,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 27237,
+            "repr": "[' that' □ ' are']",
+            "total": 651,
+            "k0": 334,
+            "kpos": 317,
+            "k0_pct": 51.3
+          },
+          {
+            "id": 25478,
+            "repr": "[' between' □ ' and']",
+            "total": 621,
+            "k0": 2,
+            "kpos": 619,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 27226,
+            "repr": "[' and' □ ' other']",
+            "total": 581,
+            "k0": 402,
+            "kpos": 179,
+            "k0_pct": 69.2
+          },
+          {
+            "id": 24592,
+            "repr": "[' “' □ '”']",
+            "total": 565,
+            "k0": 0,
+            "kpos": 565,
+            "k0_pct": 0.0
+          },
+          {
+            "id": 35119,
+            "repr": "[' to' □ ' their']",
+            "total": 539,
+            "k0": 157,
+            "kpos": 382,
+            "k0_pct": 29.1
+          }
+        ]
+      },
+      "val_all": {
+        "n_docs": 4177,
+        "n_bytes": 16016086,
+        "lm_steps": 3094943,
+        "bytes_per_tok": 5.174921153636755,
+        "bytes_per_base_tok": 4.259703833021358,
+        "roundtrip_exact": "4177/4177",
+        "roundtrip_ok": true,
+        "disc_matches": 184527,
+        "elastic_rate_pct": 5.962209966387103,
+        "k0_rate_pct": 3.0020262085602223,
+        "kpos_rate_pct": 2.960183757826881,
+        "k0_share_of_elastic_pct": 50.350897158681384,
+        "gap_hist": {
+          "0": 92911,
+          "1": 49939,
+          "2": 20265,
+          "3": 12953,
+          "4": 8459
+        },
+        "mean_gap_all": 0.8842283243102635,
+        "mean_gap_pos": 1.7809552916521132,
+        "n_crossing_pairs": 3471,
+        "crossing_pct_of_elastic": 1.881025540977743,
+        "vocab_util_total": 0.9592683770421762,
+        "vocab_util_disc": 0.9422451193058569,
+        "active_disc_rules": 3475,
+        "active_both_k0_kpos": 2123,
+        "active_both_pct": 61.093525179856115,
+        "active_only_k0": 279,
+        "active_only_kpos": 1073,
+        "renyi_eff_2p5": 0.5098795463156893,
+        "h1_tok_bpb": 2.480915812004861,
+        "h2_tok_bpb": 2.1334619918013367,
+        "h2_wb_tok_bpb": 2.148164479986174,
+        "h2_kn_tok_bpb": 2.1177731440321184,
+        "gap_cond_bpb": 0.014722046595577038,
+        "h1_total_bpb": 2.495637858600438,
+        "h2_total_bpb": 2.1481840383969133,
+        "h2_wb_total_bpb": 2.162886526581751,
+        "h2_kn_total_bpb": 2.132495190627695,
+        "mean_gap_bits_per_disc": 1.2778052229254748,
+        "test_steps": 3094943,
+        "bigram_hit_rate": 0.5842653644994431,
+        "top_disc_rules": [
+          {
+            "id": 25454,
+            "repr": "[' the' □ ' of']",
+            "total": 11340,
+            "k0": 313,
+            "kpos": 11027,
+            "k0_pct": 2.8
+          },
+          {
+            "id": 24579,
+            "repr": "[' för' □ ' att']",
+            "total": 6179,
+            "k0": 5369,
+            "kpos": 810,
+            "k0_pct": 86.9
+          },
+          {
+            "id": 24580,
+            "repr": "[' (' □ ')']",
+            "total": 3767,
+            "k0": 19,
+            "kpos": 3748,
+            "k0_pct": 0.5
+          },
+          {
+            "id": 27210,
+            "repr": "[' the' □ ' of the']",
+            "total": 3731,
+            "k0": 107,
+            "kpos": 3624,
+            "k0_pct": 2.9
+          },
+          {
+            "id": 26336,
+            "repr": "[' a' □ ' of']",
+            "total": 3443,
+            "k0": 53,
+            "kpos": 3390,
+            "k0_pct": 1.5
+          },
+          {
+            "id": 24591,
+            "repr": "[' is' □ ' a']",
+            "total": 2818,
+            "k0": 1608,
+            "kpos": 1210,
+            "k0_pct": 57.1
+          },
+          {
+            "id": 25459,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2021,
+            "k0": 1212,
+            "kpos": 809,
+            "k0_pct": 60.0
+          },
+          {
+            "id": 32482,
+            "repr": "[' är' □ ' att']",
+            "total": 1480,
+            "k0": 620,
+            "kpos": 860,
+            "k0_pct": 41.9
+          },
+          {
+            "id": 24582,
+            "repr": "[' \"' □ '\"']",
+            "total": 1411,
+            "k0": 1,
+            "kpos": 1410,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 24583,
+            "repr": "[' can' □ ' be']",
+            "total": 1301,
+            "k0": 1118,
+            "kpos": 183,
+            "k0_pct": 85.9
+          },
+          {
+            "id": 24589,
+            "repr": "[' Det' □ ' är']",
+            "total": 1162,
+            "k0": 993,
+            "kpos": 169,
+            "k0_pct": 85.5
+          },
+          {
+            "id": 24584,
+            "repr": "[' such' □ ' as']",
+            "total": 1046,
+            "k0": 966,
+            "kpos": 80,
+            "k0_pct": 92.4
+          },
+          {
+            "id": 25464,
+            "repr": "[' (' □ '),']",
+            "total": 911,
+            "k0": 3,
+            "kpos": 908,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 32484,
+            "repr": "[' har' □ ' en']",
+            "total": 886,
+            "k0": 515,
+            "kpos": 371,
+            "k0_pct": 58.1
+          },
+          {
+            "id": 28109,
+            "repr": "[' that' □ ' is']",
+            "total": 876,
+            "k0": 389,
+            "kpos": 487,
+            "k0_pct": 44.4
+          },
+          {
+            "id": 30739,
+            "repr": "[' de' □ ' som']",
+            "total": 866,
+            "k0": 172,
+            "kpos": 694,
+            "k0_pct": 19.9
+          },
+          {
+            "id": 24588,
+            "repr": "[' more' □ ' than']",
+            "total": 818,
+            "k0": 517,
+            "kpos": 301,
+            "k0_pct": 63.2
+          },
+          {
+            "id": 24585,
+            "repr": "[' has' □ ' been']",
+            "total": 815,
+            "k0": 666,
+            "kpos": 149,
+            "k0_pct": 81.7
+          },
+          {
+            "id": 25461,
+            "repr": "[' have' □ ' been']",
+            "total": 797,
+            "k0": 706,
+            "kpos": 91,
+            "k0_pct": 88.6
+          },
+          {
+            "id": 26338,
+            "repr": "[' will' □ ' be']",
+            "total": 793,
+            "k0": 677,
+            "kpos": 116,
+            "k0_pct": 85.4
+          }
+        ]
+      },
+      "dropout_diag": {
+        "p0.00": {
+          "p": 0.0,
+          "train_bytes_per_tok": 5.2458,
+          "train_elastic_rate_pct": 6.242,
+          "n_active_constits": 3613,
+          "constits_ge90pct_swallowed": 90,
+          "constits_ge90pct_swallowed_pct": 2.49,
+          "constits_zero_standalone": 40,
+          "constits_zero_standalone_pct": 1.11,
+          "mean_constit_swallow_pct": 26.97,
+          "canon_kn_total_bpb": 2.1325,
+          "canon_h1_total_bpb": 2.49564,
+          "canon_gap_bpb": 0.01472,
+          "pert_kn_total_bpb": 2.14023
+        },
+        "p0.05": {
+          "p": 0.05,
+          "train_bytes_per_tok": 5.2387,
+          "train_elastic_rate_pct": 6.057,
+          "n_active_constits": 3613,
+          "constits_ge90pct_swallowed": 64,
+          "constits_ge90pct_swallowed_pct": 1.77,
+          "constits_zero_standalone": 21,
+          "constits_zero_standalone_pct": 0.58,
+          "mean_constit_swallow_pct": 26.14,
+          "canon_kn_total_bpb": 2.13256,
+          "canon_h1_total_bpb": 2.49564,
+          "canon_gap_bpb": 0.01473,
+          "pert_kn_total_bpb": 2.1381
+        },
+        "p0.15": {
+          "p": 0.15,
+          "train_bytes_per_tok": 5.2234,
+          "train_elastic_rate_pct": 5.666,
+          "n_active_constits": 3609,
+          "constits_ge90pct_swallowed": 32,
+          "constits_ge90pct_swallowed_pct": 0.89,
+          "constits_zero_standalone": 12,
+          "constits_zero_standalone_pct": 0.33,
+          "mean_constit_swallow_pct": 24.39,
+          "canon_kn_total_bpb": 2.13319,
+          "canon_h1_total_bpb": 2.49579,
+          "canon_gap_bpb": 0.01477,
+          "pert_kn_total_bpb": 2.13696
+        }
+      }
+    },
+    {
+      "name": "v49k_nl2b_u_v29k",
+      "group": "49k",
+      "label": "NL2b-U (v29k, d0, PMI=0)",
+      "mode": "NL2b",
+      "v_model": 49152,
+      "v_tok": 49151,
+      "actual_vocab_size": 49151,
+      "v_base": 29491,
+      "v_init_frac": 0.6,
+      "min_pmi": 0.0,
+      "n_contig": 16636,
+      "n_disc": 3024,
+      "pct_elastic_stage2": 15.381485249237029,
+      "train_s": 137.39,
+      "enc_mb_per_s": 1.882,
+      "est_26gb_48c_min": 5.84,
+      "pbp": {
+        "pbp_cuts": 600,
+        "pbp_mismatch_rate": 0.8183333333333334,
+        "pbp_open_frame_rate": 0.15833333333333333,
+        "pbp_clause_open_frame_rate": 0.0,
+        "pbp_mean_rewrite_tokens": 1.3533333333333333
+      },
+      "ud_sv": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1445583646436988,
+        "ud_gold_disc_pairs": 191,
+        "ud_disc_capture_rate": 0.08900523560209424,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 758,
+        "ud_intra_word_lemma_disc_share_rate": 0.002638522427440633,
+        "ud_sv_double_def_n": 152,
+        "ud_sv_double_def_disc_rate": 0.10526315789473684,
+        "ud_correlative_n": 19,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 20,
+        "ud_split_particle_verb_disc_rate": 0.05
+      },
+      "ud_en": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1786230505895778,
+        "ud_gold_disc_pairs": 33,
+        "ud_disc_capture_rate": 0.030303030303030304,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 0,
+        "ud_intra_word_lemma_disc_share_rate": 0.0,
+        "ud_correlative_n": 21,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 12,
+        "ud_split_particle_verb_disc_rate": 0.08333333333333333
+      },
+      "val_sv": {
+        "n_docs": 2428,
+        "n_bytes": 8015298,
+        "lm_steps": 1527760,
+        "bytes_per_tok": 5.246437922186731,
+        "bytes_per_base_tok": 4.429547937642684,
+        "roundtrip_exact": "2428/2428",
+        "roundtrip_ok": true,
+        "disc_matches": 85691,
+        "elastic_rate_pct": 5.608930722102948,
+        "k0_rate_pct": 3.022333350788082,
+        "kpos_rate_pct": 2.5865973713148662,
+        "k0_share_of_elastic_pct": 53.88430523625585,
+        "gap_hist": {
+          "0": 46174,
+          "1": 20003,
+          "2": 9079,
+          "3": 6176,
+          "4": 4259
+        },
+        "mean_gap_all": 0.8603587307885309,
+        "mean_gap_pos": 1.8656527570412733,
+        "n_crossing_pairs": 1540,
+        "crossing_pct_of_elastic": 1.7971548937461344,
+        "vocab_util_total": 0.7159366035279038,
+        "vocab_util_disc": 0.6183862433862434,
+        "active_disc_rules": 1870,
+        "active_both_k0_kpos": 965,
+        "active_both_pct": 51.60427807486631,
+        "active_only_k0": 306,
+        "active_only_kpos": 599,
+        "renyi_eff_2p5": 0.5174635979384271,
+        "h1_tok_bpb": 2.532633745914591,
+        "h2_tok_bpb": 2.1913570384038357,
+        "h2_wb_tok_bpb": 2.206130186620581,
+        "h2_kn_tok_bpb": 2.171439955722371,
+        "gap_cond_bpb": 0.014270914984774891,
+        "h1_total_bpb": 2.5469046608993664,
+        "h2_total_bpb": 2.2056279533886105,
+        "h2_wb_total_bpb": 2.220401101605356,
+        "h2_kn_total_bpb": 2.185710870707146,
+        "mean_gap_bits_per_disc": 1.3348617280185342,
+        "test_steps": 1527760,
+        "bigram_hit_rate": 0.5382082264229984,
+        "top_disc_rules": [
+          {
+            "id": 29494,
+            "repr": "[' för' □ ' att']",
+            "total": 6167,
+            "k0": 5368,
+            "kpos": 799,
+            "k0_pct": 87.0
+          },
+          {
+            "id": 30199,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2022,
+            "k0": 1218,
+            "kpos": 804,
+            "k0_pct": 60.2
+          },
+          {
+            "id": 33715,
+            "repr": "[' är' □ ' att']",
+            "total": 1790,
+            "k0": 730,
+            "kpos": 1060,
+            "k0_pct": 40.8
+          },
+          {
+            "id": 29495,
+            "repr": "[' (' □ ')']",
+            "total": 1277,
+            "k0": 1,
+            "kpos": 1276,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 29504,
+            "repr": "[' Det' □ ' är']",
+            "total": 1167,
+            "k0": 993,
+            "kpos": 174,
+            "k0_pct": 85.1
+          },
+          {
+            "id": 31633,
+            "repr": "[' de' □ ' som']",
+            "total": 1115,
+            "k0": 229,
+            "kpos": 886,
+            "k0_pct": 20.5
+          },
+          {
+            "id": 42152,
+            "repr": "[' en' □ ' av']",
+            "total": 1033,
+            "k0": 225,
+            "kpos": 808,
+            "k0_pct": 21.8
+          },
+          {
+            "id": 41449,
+            "repr": "[' en' □ ' som']",
+            "total": 903,
+            "k0": 24,
+            "kpos": 879,
+            "k0_pct": 2.7
+          },
+          {
+            "id": 36528,
+            "repr": "[' har' □ ' en']",
+            "total": 879,
+            "k0": 511,
+            "kpos": 368,
+            "k0_pct": 58.1
+          },
+          {
+            "id": 32309,
+            "repr": "[' så' □ ' att']",
+            "total": 862,
+            "k0": 485,
+            "kpos": 377,
+            "k0_pct": 56.3
+          },
+          {
+            "id": 33015,
+            "repr": "[' är' □ ' ett']",
+            "total": 758,
+            "k0": 489,
+            "kpos": 269,
+            "k0_pct": 64.5
+          },
+          {
+            "id": 30915,
+            "repr": "[' om' □ ' du']",
+            "total": 718,
+            "k0": 577,
+            "kpos": 141,
+            "k0_pct": 80.4
+          },
+          {
+            "id": 29517,
+            "repr": "[' kan' □ ' vara']",
+            "total": 717,
+            "k0": 460,
+            "kpos": 257,
+            "k0_pct": 64.2
+          },
+          {
+            "id": 30222,
+            "repr": "[' kan' □ ' du']",
+            "total": 694,
+            "k0": 591,
+            "kpos": 103,
+            "k0_pct": 85.2
+          },
+          {
+            "id": 35841,
+            "repr": "[' är' □ ' för']",
+            "total": 669,
+            "k0": 68,
+            "kpos": 601,
+            "k0_pct": 10.2
+          },
+          {
+            "id": 29526,
+            "repr": "[' mellan' □ ' och']",
+            "total": 665,
+            "k0": 2,
+            "kpos": 663,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 29514,
+            "repr": "[' på' □ ' sätt']",
+            "total": 646,
+            "k0": 67,
+            "kpos": 579,
+            "k0_pct": 10.4
+          },
+          {
+            "id": 30946,
+            "repr": "[' och' □ ' andra']",
+            "total": 624,
+            "k0": 330,
+            "kpos": 294,
+            "k0_pct": 52.9
+          },
+          {
+            "id": 29532,
+            "repr": "[' det' □ ' finns']",
+            "total": 577,
+            "k0": 436,
+            "kpos": 141,
+            "k0_pct": 75.6
+          },
+          {
+            "id": 29497,
+            "repr": "[' \"' □ '\"']",
+            "total": 556,
+            "k0": 0,
+            "kpos": 556,
+            "k0_pct": 0.0
+          }
+        ]
+      },
+      "val_en": {
+        "n_docs": 1749,
+        "n_bytes": 8000788,
+        "lm_steps": 1548351,
+        "bytes_per_tok": 5.167296045922404,
+        "bytes_per_base_tok": 4.286741930869164,
+        "roundtrip_exact": "1749/1749",
+        "roundtrip_ok": true,
+        "disc_matches": 110799,
+        "elastic_rate_pct": 7.15593557274804,
+        "k0_rate_pct": 3.017855770429315,
+        "kpos_rate_pct": 4.138079802318725,
+        "k0_share_of_elastic_pct": 42.172763292087474,
+        "gap_hist": {
+          "0": 46727,
+          "1": 34057,
+          "2": 14615,
+          "3": 9326,
+          "4": 6074
+        },
+        "mean_gap_all": 1.0429787272448308,
+        "mean_gap_pos": 1.8036115619927582,
+        "n_crossing_pairs": 2414,
+        "crossing_pct_of_elastic": 2.178720024548958,
+        "vocab_util_total": 0.5832027832597506,
+        "vocab_util_disc": 0.5515873015873016,
+        "active_disc_rules": 1668,
+        "active_both_k0_kpos": 1026,
+        "active_both_pct": 61.510791366906474,
+        "active_only_k0": 161,
+        "active_only_kpos": 481,
+        "renyi_eff_2p5": 0.5097742543045988,
+        "h1_tok_bpb": 2.421698950837361,
+        "h2_tok_bpb": 2.074728680234274,
+        "h2_wb_tok_bpb": 2.090430999359808,
+        "h2_kn_tok_bpb": 2.0642230149046203,
+        "gap_cond_bpb": 0.0195309124130851,
+        "h1_total_bpb": 2.441229863250446,
+        "h2_total_bpb": 2.094259592647359,
+        "h2_wb_total_bpb": 2.109961911772893,
+        "h2_kn_total_bpb": 2.083753927317705,
+        "mean_gap_bits_per_disc": 1.4103258121793725,
+        "test_steps": 1548351,
+        "bigram_hit_rate": 0.6120537268358401,
+        "top_disc_rules": [
+          {
+            "id": 29492,
+            "repr": "[' the' □ ' of']",
+            "total": 16730,
+            "k0": 424,
+            "kpos": 16306,
+            "k0_pct": 2.5
+          },
+          {
+            "id": 31601,
+            "repr": "[' to' □ ' the']",
+            "total": 6524,
+            "k0": 2749,
+            "kpos": 3775,
+            "k0_pct": 42.1
+          },
+          {
+            "id": 30900,
+            "repr": "[' a' □ ' of']",
+            "total": 3491,
+            "k0": 57,
+            "kpos": 3434,
+            "k0_pct": 1.6
+          },
+          {
+            "id": 29506,
+            "repr": "[' is' □ ' a']",
+            "total": 2791,
+            "k0": 1596,
+            "kpos": 1195,
+            "k0_pct": 57.2
+          },
+          {
+            "id": 29495,
+            "repr": "[' (' □ ')']",
+            "total": 2534,
+            "k0": 19,
+            "kpos": 2515,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 32310,
+            "repr": "[',' □ ', and']",
+            "total": 2444,
+            "k0": 17,
+            "kpos": 2427,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 33017,
+            "repr": "[' to' □ ' a']",
+            "total": 1907,
+            "k0": 592,
+            "kpos": 1315,
+            "k0_pct": 31.0
+          },
+          {
+            "id": 37929,
+            "repr": "[' that' □ ' the']",
+            "total": 1452,
+            "k0": 661,
+            "kpos": 791,
+            "k0_pct": 45.5
+          },
+          {
+            "id": 29498,
+            "repr": "[' can' □ ' be']",
+            "total": 1296,
+            "k0": 1115,
+            "kpos": 181,
+            "k0_pct": 86.0
+          },
+          {
+            "id": 29499,
+            "repr": "[' such' □ ' as']",
+            "total": 1039,
+            "k0": 961,
+            "kpos": 78,
+            "k0_pct": 92.5
+          },
+          {
+            "id": 32326,
+            "repr": "[' that' □ ' is']",
+            "total": 869,
+            "k0": 384,
+            "kpos": 485,
+            "k0_pct": 44.2
+          },
+          {
+            "id": 29497,
+            "repr": "[' \"' □ '\"']",
+            "total": 852,
+            "k0": 1,
+            "kpos": 851,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 29503,
+            "repr": "[' more' □ ' than']",
+            "total": 813,
+            "k0": 514,
+            "kpos": 299,
+            "k0_pct": 63.2
+          },
+          {
+            "id": 29500,
+            "repr": "[' has' □ ' been']",
+            "total": 803,
+            "k0": 660,
+            "kpos": 143,
+            "k0_pct": 82.2
+          },
+          {
+            "id": 30201,
+            "repr": "[' have' □ ' been']",
+            "total": 790,
+            "k0": 699,
+            "kpos": 91,
+            "k0_pct": 88.5
+          },
+          {
+            "id": 30903,
+            "repr": "[' will' □ ' be']",
+            "total": 787,
+            "k0": 671,
+            "kpos": 116,
+            "k0_pct": 85.3
+          },
+          {
+            "id": 44260,
+            "repr": "[' is' □ ' to']",
+            "total": 770,
+            "k0": 165,
+            "kpos": 605,
+            "k0_pct": 21.4
+          },
+          {
+            "id": 31603,
+            "repr": "[' may' □ ' be']",
+            "total": 678,
+            "k0": 575,
+            "kpos": 103,
+            "k0_pct": 84.8
+          },
+          {
+            "id": 30203,
+            "repr": "[' (' □ '),']",
+            "total": 656,
+            "k0": 1,
+            "kpos": 655,
+            "k0_pct": 0.2
+          },
+          {
+            "id": 31626,
+            "repr": "[' that' □ ' are']",
+            "total": 651,
+            "k0": 333,
+            "kpos": 318,
+            "k0_pct": 51.2
+          }
+        ]
+      },
+      "val_all": {
+        "n_docs": 4177,
+        "n_bytes": 16016086,
+        "lm_steps": 3076111,
+        "bytes_per_tok": 5.206602102459891,
+        "bytes_per_base_tok": 4.357039753421602,
+        "roundtrip_exact": "4177/4177",
+        "roundtrip_ok": true,
+        "disc_matches": 196490,
+        "elastic_rate_pct": 6.387610850193638,
+        "k0_rate_pct": 3.0200795745017004,
+        "kpos_rate_pct": 3.367531275691937,
+        "k0_share_of_elastic_pct": 47.28026871596519,
+        "gap_hist": {
+          "0": 92901,
+          "1": 54060,
+          "2": 23694,
+          "3": 15502,
+          "4": 10333
+        },
+        "mean_gap_all": 0.9633365565677643,
+        "mean_gap_pos": 1.8272789581905415,
+        "n_crossing_pairs": 3954,
+        "crossing_pct_of_elastic": 2.012316148404499,
+        "vocab_util_total": 0.9626253789343044,
+        "vocab_util_disc": 0.9454365079365079,
+        "active_disc_rules": 2859,
+        "active_both_k0_kpos": 1878,
+        "active_both_pct": 65.68730325288563,
+        "active_only_k0": 203,
+        "active_only_kpos": 778,
+        "renyi_eff_2p5": 0.5113020877029706,
+        "h1_tok_bpb": 2.477216599850543,
+        "h2_tok_bpb": 2.133095689875691,
+        "h2_wb_tok_bpb": 2.148333002649057,
+        "h2_kn_tok_bpb": 2.117880052666695,
+        "gap_cond_bpb": 0.016898531014337782,
+        "h1_total_bpb": 2.494115130864881,
+        "h2_total_bpb": 2.1499942208900293,
+        "h2_wb_total_bpb": 2.165231533663395,
+        "h2_kn_total_bpb": 2.134778583681033,
+        "mean_gap_bits_per_disc": 1.377415267949011,
+        "test_steps": 3076111,
+        "bigram_hit_rate": 0.5753781316734019,
+        "top_disc_rules": [
+          {
+            "id": 29492,
+            "repr": "[' the' □ ' of']",
+            "total": 16883,
+            "k0": 426,
+            "kpos": 16457,
+            "k0_pct": 2.5
+          },
+          {
+            "id": 31601,
+            "repr": "[' to' □ ' the']",
+            "total": 6575,
+            "k0": 2770,
+            "kpos": 3805,
+            "k0_pct": 42.1
+          },
+          {
+            "id": 29494,
+            "repr": "[' för' □ ' att']",
+            "total": 6167,
+            "k0": 5368,
+            "kpos": 799,
+            "k0_pct": 87.0
+          },
+          {
+            "id": 29495,
+            "repr": "[' (' □ ')']",
+            "total": 3811,
+            "k0": 20,
+            "kpos": 3791,
+            "k0_pct": 0.5
+          },
+          {
+            "id": 30900,
+            "repr": "[' a' □ ' of']",
+            "total": 3512,
+            "k0": 57,
+            "kpos": 3455,
+            "k0_pct": 1.6
+          },
+          {
+            "id": 29506,
+            "repr": "[' is' □ ' a']",
+            "total": 2813,
+            "k0": 1608,
+            "kpos": 1205,
+            "k0_pct": 57.2
+          },
+          {
+            "id": 32310,
+            "repr": "[',' □ ', and']",
+            "total": 2464,
+            "k0": 17,
+            "kpos": 2447,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 30199,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2022,
+            "k0": 1218,
+            "kpos": 804,
+            "k0_pct": 60.2
+          },
+          {
+            "id": 33017,
+            "repr": "[' to' □ ' a']",
+            "total": 1927,
+            "k0": 597,
+            "kpos": 1330,
+            "k0_pct": 31.0
+          },
+          {
+            "id": 33715,
+            "repr": "[' är' □ ' att']",
+            "total": 1790,
+            "k0": 730,
+            "kpos": 1060,
+            "k0_pct": 40.8
+          },
+          {
+            "id": 37929,
+            "repr": "[' that' □ ' the']",
+            "total": 1466,
+            "k0": 664,
+            "kpos": 802,
+            "k0_pct": 45.3
+          },
+          {
+            "id": 29497,
+            "repr": "[' \"' □ '\"']",
+            "total": 1408,
+            "k0": 1,
+            "kpos": 1407,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 29498,
+            "repr": "[' can' □ ' be']",
+            "total": 1300,
+            "k0": 1118,
+            "kpos": 182,
+            "k0_pct": 86.0
+          },
+          {
+            "id": 29504,
+            "repr": "[' Det' □ ' är']",
+            "total": 1167,
+            "k0": 993,
+            "kpos": 174,
+            "k0_pct": 85.1
+          },
+          {
+            "id": 31633,
+            "repr": "[' de' □ ' som']",
+            "total": 1115,
+            "k0": 229,
+            "kpos": 886,
+            "k0_pct": 20.5
+          },
+          {
+            "id": 29499,
+            "repr": "[' such' □ ' as']",
+            "total": 1046,
+            "k0": 966,
+            "kpos": 80,
+            "k0_pct": 92.4
+          },
+          {
+            "id": 42152,
+            "repr": "[' en' □ ' av']",
+            "total": 1033,
+            "k0": 225,
+            "kpos": 808,
+            "k0_pct": 21.8
+          },
+          {
+            "id": 30203,
+            "repr": "[' (' □ '),']",
+            "total": 910,
+            "k0": 2,
+            "kpos": 908,
+            "k0_pct": 0.2
+          },
+          {
+            "id": 41449,
+            "repr": "[' en' □ ' som']",
+            "total": 903,
+            "k0": 24,
+            "kpos": 879,
+            "k0_pct": 2.7
+          },
+          {
+            "id": 36528,
+            "repr": "[' har' □ ' en']",
+            "total": 879,
+            "k0": 511,
+            "kpos": 368,
+            "k0_pct": 58.1
+          }
+        ]
+      },
+      "dropout_diag": {
+        "p0.00": {
+          "p": 0.0,
+          "train_bytes_per_tok": 5.2761,
+          "train_elastic_rate_pct": 6.729,
+          "n_active_constits": 2962,
+          "constits_ge90pct_swallowed": 73,
+          "constits_ge90pct_swallowed_pct": 2.46,
+          "constits_zero_standalone": 26,
+          "constits_zero_standalone_pct": 0.88,
+          "mean_constit_swallow_pct": 27.43,
+          "canon_kn_total_bpb": 2.13478,
+          "canon_h1_total_bpb": 2.49412,
+          "canon_gap_bpb": 0.0169,
+          "pert_kn_total_bpb": 2.14257
+        },
+        "p0.05": {
+          "p": 0.05,
+          "train_bytes_per_tok": 5.2683,
+          "train_elastic_rate_pct": 6.523,
+          "n_active_constits": 2960,
+          "constits_ge90pct_swallowed": 53,
+          "constits_ge90pct_swallowed_pct": 1.79,
+          "constits_zero_standalone": 16,
+          "constits_zero_standalone_pct": 0.54,
+          "mean_constit_swallow_pct": 26.59,
+          "canon_kn_total_bpb": 2.1349,
+          "canon_h1_total_bpb": 2.49413,
+          "canon_gap_bpb": 0.01691,
+          "pert_kn_total_bpb": 2.14034
+        },
+        "p0.15": {
+          "p": 0.15,
+          "train_bytes_per_tok": 5.2519,
+          "train_elastic_rate_pct": 6.083,
+          "n_active_constits": 2959,
+          "constits_ge90pct_swallowed": 22,
+          "constits_ge90pct_swallowed_pct": 0.74,
+          "constits_zero_standalone": 9,
+          "constits_zero_standalone_pct": 0.3,
+          "mean_constit_swallow_pct": 24.85,
+          "canon_kn_total_bpb": 2.13558,
+          "canon_h1_total_bpb": 2.49433,
+          "canon_gap_bpb": 0.01694,
+          "pert_kn_total_bpb": 2.13911
+        }
+      }
+    },
+    {
+      "name": "v49k_nl2b_u_v29k_pmi2",
+      "group": "49k",
+      "label": "NL2b-U (v29k, d0, PMI>=2)",
+      "mode": "NL2b",
+      "v_model": 49152,
+      "v_tok": 49151,
+      "actual_vocab_size": 49151,
+      "v_base": 29491,
+      "v_init_frac": 0.6,
+      "min_pmi": 2.0,
+      "n_contig": 16636,
+      "n_disc": 3024,
+      "pct_elastic_stage2": 15.381485249237029,
+      "train_s": 93.05,
+      "enc_mb_per_s": 1.796,
+      "est_26gb_48c_min": 6.13,
+      "pbp": {
+        "pbp_cuts": 600,
+        "pbp_mismatch_rate": 0.8166666666666667,
+        "pbp_open_frame_rate": 0.125,
+        "pbp_clause_open_frame_rate": 0.0,
+        "pbp_mean_rewrite_tokens": 1.295
+      },
+      "ud_sv": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1458320066229384,
+        "ud_gold_disc_pairs": 191,
+        "ud_disc_capture_rate": 0.08900523560209424,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 758,
+        "ud_intra_word_lemma_disc_share_rate": 0.002638522427440633,
+        "ud_sv_double_def_n": 152,
+        "ud_sv_double_def_disc_rate": 0.10526315789473684,
+        "ud_correlative_n": 19,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 20,
+        "ud_split_particle_verb_disc_rate": 0.05
+      },
+      "ud_en": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1795359452263219,
+        "ud_gold_disc_pairs": 33,
+        "ud_disc_capture_rate": 0.030303030303030304,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 0,
+        "ud_intra_word_lemma_disc_share_rate": 0.0,
+        "ud_correlative_n": 21,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 12,
+        "ud_split_particle_verb_disc_rate": 0.08333333333333333
+      },
+      "val_sv": {
+        "n_docs": 2428,
+        "n_bytes": 8015298,
+        "lm_steps": 1530014,
+        "bytes_per_tok": 5.238708926846421,
+        "bytes_per_base_tok": 4.429547937642684,
+        "roundtrip_exact": "2428/2428",
+        "roundtrip_ok": true,
+        "disc_matches": 82212,
+        "elastic_rate_pct": 5.373284166027239,
+        "k0_rate_pct": 3.008992074582324,
+        "kpos_rate_pct": 2.364292091444915,
+        "k0_share_of_elastic_pct": 55.999124215443004,
+        "gap_hist": {
+          "0": 46038,
+          "1": 18606,
+          "2": 8331,
+          "3": 5537,
+          "4": 3700
+        },
+        "mean_gap_all": 0.8110616455018732,
+        "mean_gap_pos": 1.8432852324874218,
+        "n_crossing_pairs": 1543,
+        "crossing_pct_of_elastic": 1.8768549603464215,
+        "vocab_util_total": 0.7156314215377103,
+        "vocab_util_disc": 0.6154100529100529,
+        "active_disc_rules": 1861,
+        "active_both_k0_kpos": 947,
+        "active_both_pct": 50.88662009672219,
+        "active_only_k0": 318,
+        "active_only_kpos": 596,
+        "renyi_eff_2p5": 0.5166911266327313,
+        "h1_tok_bpb": 2.5335288076579894,
+        "h2_tok_bpb": 2.189938088923156,
+        "h2_wb_tok_bpb": 2.2043448997674253,
+        "h2_kn_tok_bpb": 2.1699736373367315,
+        "gap_cond_bpb": 0.013304335247585826,
+        "h1_total_bpb": 2.5468331429055753,
+        "h2_total_bpb": 2.203242424170742,
+        "h2_wb_total_bpb": 2.2176492350150108,
+        "h2_kn_total_bpb": 2.183277972584317,
+        "mean_gap_bits_per_disc": 1.297112486027638,
+        "test_steps": 1530014,
+        "bigram_hit_rate": 0.5413970068247742,
+        "top_disc_rules": [
+          {
+            "id": 29494,
+            "repr": "[' för' □ ' att']",
+            "total": 6167,
+            "k0": 5370,
+            "kpos": 797,
+            "k0_pct": 87.1
+          },
+          {
+            "id": 30199,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2022,
+            "k0": 1220,
+            "kpos": 802,
+            "k0_pct": 60.3
+          },
+          {
+            "id": 33714,
+            "repr": "[' är' □ ' att']",
+            "total": 1787,
+            "k0": 730,
+            "kpos": 1057,
+            "k0_pct": 40.9
+          },
+          {
+            "id": 29495,
+            "repr": "[' (' □ ')']",
+            "total": 1276,
+            "k0": 1,
+            "kpos": 1275,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 29504,
+            "repr": "[' Det' □ ' är']",
+            "total": 1167,
+            "k0": 993,
+            "kpos": 174,
+            "k0_pct": 85.1
+          },
+          {
+            "id": 33027,
+            "repr": "[' de' □ ' som']",
+            "total": 1034,
+            "k0": 212,
+            "kpos": 822,
+            "k0_pct": 20.5
+          },
+          {
+            "id": 35824,
+            "repr": "[' har' □ ' en']",
+            "total": 887,
+            "k0": 511,
+            "kpos": 376,
+            "k0_pct": 57.6
+          },
+          {
+            "id": 32309,
+            "repr": "[' så' □ ' att']",
+            "total": 862,
+            "k0": 485,
+            "kpos": 377,
+            "k0_pct": 56.3
+          },
+          {
+            "id": 33016,
+            "repr": "[' är' □ ' ett']",
+            "total": 757,
+            "k0": 489,
+            "kpos": 268,
+            "k0_pct": 64.6
+          },
+          {
+            "id": 30913,
+            "repr": "[' om' □ ' du']",
+            "total": 718,
+            "k0": 579,
+            "kpos": 139,
+            "k0_pct": 80.6
+          },
+          {
+            "id": 29517,
+            "repr": "[' kan' □ ' vara']",
+            "total": 717,
+            "k0": 460,
+            "kpos": 257,
+            "k0_pct": 64.2
+          },
+          {
+            "id": 30224,
+            "repr": "[' kan' □ ' du']",
+            "total": 694,
+            "k0": 591,
+            "kpos": 103,
+            "k0_pct": 85.2
+          },
+          {
+            "id": 29526,
+            "repr": "[' mellan' □ ' och']",
+            "total": 665,
+            "k0": 2,
+            "kpos": 663,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 29514,
+            "repr": "[' på' □ ' sätt']",
+            "total": 646,
+            "k0": 67,
+            "kpos": 579,
+            "k0_pct": 10.4
+          },
+          {
+            "id": 47775,
+            "repr": "[' det' □ ' att']",
+            "total": 644,
+            "k0": 197,
+            "kpos": 447,
+            "k0_pct": 30.6
+          },
+          {
+            "id": 30947,
+            "repr": "[' och' □ ' andra']",
+            "total": 623,
+            "k0": 330,
+            "kpos": 293,
+            "k0_pct": 53.0
+          },
+          {
+            "id": 29532,
+            "repr": "[' det' □ ' finns']",
+            "total": 576,
+            "k0": 436,
+            "kpos": 140,
+            "k0_pct": 75.7
+          },
+          {
+            "id": 29497,
+            "repr": "[' \"' □ '\"']",
+            "total": 556,
+            "k0": 0,
+            "kpos": 556,
+            "k0_pct": 0.0
+          },
+          {
+            "id": 34426,
+            "repr": "[' är' □ ' inte']",
+            "total": 539,
+            "k0": 316,
+            "kpos": 223,
+            "k0_pct": 58.6
+          },
+          {
+            "id": 30205,
+            "repr": "[' ”' □ '”']",
+            "total": 516,
+            "k0": 0,
+            "kpos": 516,
+            "k0_pct": 0.0
+          }
+        ]
+      },
+      "val_en": {
+        "n_docs": 1749,
+        "n_bytes": 8000788,
+        "lm_steps": 1549836,
+        "bytes_per_tok": 5.162344919075308,
+        "bytes_per_base_tok": 4.286741930869164,
+        "roundtrip_exact": "1749/1749",
+        "roundtrip_ok": true,
+        "disc_matches": 93654,
+        "elastic_rate_pct": 6.0428329190959555,
+        "k0_rate_pct": 2.759324212368276,
+        "kpos_rate_pct": 3.2835087067276794,
+        "k0_share_of_elastic_pct": 45.66275866487283,
+        "gap_hist": {
+          "0": 42765,
+          "1": 27624,
+          "2": 11525,
+          "3": 7125,
+          "4": 4615
+        },
+        "mean_gap_all": 0.9664189463343797,
+        "mean_gap_pos": 1.7785572520584016,
+        "n_crossing_pairs": 1672,
+        "crossing_pct_of_elastic": 1.7852948085506226,
+        "vocab_util_total": 0.5836910744440601,
+        "vocab_util_disc": 0.5542328042328042,
+        "active_disc_rules": 1676,
+        "active_both_k0_kpos": 1012,
+        "active_both_pct": 60.381861575178995,
+        "active_only_k0": 157,
+        "active_only_kpos": 507,
+        "renyi_eff_2p5": 0.5059031515639301,
+        "h1_tok_bpb": 2.422309359780277,
+        "h2_tok_bpb": 2.0715155136536696,
+        "h2_wb_tok_bpb": 2.086862452299152,
+        "h2_kn_tok_bpb": 2.0609674862135265,
+        "gap_cond_bpb": 0.015196021005521403,
+        "h1_total_bpb": 2.4375053807857983,
+        "h2_total_bpb": 2.086711534659191,
+        "h2_wb_total_bpb": 2.102058473304673,
+        "h2_kn_total_bpb": 2.076163507219048,
+        "mean_gap_bits_per_disc": 1.298184194041083,
+        "test_steps": 1549836,
+        "bigram_hit_rate": 0.616234233815707,
+        "top_disc_rules": [
+          {
+            "id": 31600,
+            "repr": "[' the' □ ' of']",
+            "total": 9808,
+            "k0": 313,
+            "kpos": 9495,
+            "k0_pct": 3.2
+          },
+          {
+            "id": 30899,
+            "repr": "[' the' □ ' of the']",
+            "total": 3928,
+            "k0": 109,
+            "kpos": 3819,
+            "k0_pct": 2.8
+          },
+          {
+            "id": 32304,
+            "repr": "[' a' □ ' of']",
+            "total": 2955,
+            "k0": 22,
+            "kpos": 2933,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 29506,
+            "repr": "[' is' □ ' a']",
+            "total": 2808,
+            "k0": 1596,
+            "kpos": 1212,
+            "k0_pct": 56.8
+          },
+          {
+            "id": 29495,
+            "repr": "[' (' □ ')']",
+            "total": 2535,
+            "k0": 19,
+            "kpos": 2516,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 29498,
+            "repr": "[' can' □ ' be']",
+            "total": 1296,
+            "k0": 1115,
+            "kpos": 181,
+            "k0_pct": 86.0
+          },
+          {
+            "id": 29499,
+            "repr": "[' such' □ ' as']",
+            "total": 1040,
+            "k0": 961,
+            "kpos": 79,
+            "k0_pct": 92.4
+          },
+          {
+            "id": 33011,
+            "repr": "[' in the' □ ' of']",
+            "total": 1037,
+            "k0": 2,
+            "kpos": 1035,
+            "k0_pct": 0.2
+          },
+          {
+            "id": 32326,
+            "repr": "[' that' □ ' is']",
+            "total": 875,
+            "k0": 384,
+            "kpos": 491,
+            "k0_pct": 43.9
+          },
+          {
+            "id": 29497,
+            "repr": "[' \"' □ '\"']",
+            "total": 853,
+            "k0": 1,
+            "kpos": 852,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 29503,
+            "repr": "[' more' □ ' than']",
+            "total": 813,
+            "k0": 514,
+            "kpos": 299,
+            "k0_pct": 63.2
+          },
+          {
+            "id": 29500,
+            "repr": "[' has' □ ' been']",
+            "total": 803,
+            "k0": 660,
+            "kpos": 143,
+            "k0_pct": 82.2
+          },
+          {
+            "id": 30201,
+            "repr": "[' have' □ ' been']",
+            "total": 790,
+            "k0": 699,
+            "kpos": 91,
+            "k0_pct": 88.5
+          },
+          {
+            "id": 30902,
+            "repr": "[' will' □ ' be']",
+            "total": 787,
+            "k0": 671,
+            "kpos": 116,
+            "k0_pct": 85.3
+          },
+          {
+            "id": 31603,
+            "repr": "[' may' □ ' be']",
+            "total": 678,
+            "k0": 575,
+            "kpos": 103,
+            "k0_pct": 84.8
+          },
+          {
+            "id": 30203,
+            "repr": "[' (' □ '),']",
+            "total": 654,
+            "k0": 1,
+            "kpos": 653,
+            "k0_pct": 0.2
+          },
+          {
+            "id": 31626,
+            "repr": "[' that' □ ' are']",
+            "total": 651,
+            "k0": 333,
+            "kpos": 318,
+            "k0_pct": 51.2
+          },
+          {
+            "id": 30217,
+            "repr": "[' between' □ ' and']",
+            "total": 625,
+            "k0": 2,
+            "kpos": 623,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 31617,
+            "repr": "[' and' □ ' other']",
+            "total": 582,
+            "k0": 402,
+            "kpos": 180,
+            "k0_pct": 69.1
+          },
+          {
+            "id": 29507,
+            "repr": "[' “' □ '”']",
+            "total": 565,
+            "k0": 0,
+            "kpos": 565,
+            "k0_pct": 0.0
+          }
+        ]
+      },
+      "val_all": {
+        "n_docs": 4177,
+        "n_bytes": 16016086,
+        "lm_steps": 3079850,
+        "bytes_per_tok": 5.200281182525123,
+        "bytes_per_base_tok": 4.357039753421602,
+        "roundtrip_exact": "4177/4177",
+        "roundtrip_ok": true,
+        "disc_matches": 175866,
+        "elastic_rate_pct": 5.710213159731805,
+        "k0_rate_pct": 2.8833547088332225,
+        "kpos_rate_pct": 2.8268584508985826,
+        "k0_share_of_elastic_pct": 50.49469482446863,
+        "gap_hist": {
+          "0": 88803,
+          "1": 46230,
+          "2": 19856,
+          "3": 12662,
+          "4": 8315
+        },
+        "mean_gap_all": 0.8937941387192522,
+        "mean_gap_pos": 1.805451224975018,
+        "n_crossing_pairs": 3215,
+        "crossing_pct_of_elastic": 1.828096391570855,
+        "vocab_util_total": 0.962706760798356,
+        "vocab_util_disc": 0.9447751322751323,
+        "active_disc_rules": 2857,
+        "active_both_k0_kpos": 1852,
+        "active_both_pct": 64.8232411620581,
+        "active_only_k0": 201,
+        "active_only_kpos": 804,
+        "renyi_eff_2p5": 0.5092905516933252,
+        "h1_tok_bpb": 2.477969464136318,
+        "h2_tok_bpb": 2.1307804445932494,
+        "h2_wb_tok_bpb": 2.1456568934770752,
+        "h2_kn_tok_bpb": 2.1155199396085393,
+        "gap_cond_bpb": 0.014249321226797477,
+        "h1_total_bpb": 2.4922187853631153,
+        "h2_total_bpb": 2.1450297658200466,
+        "h2_wb_total_bpb": 2.1599062147038723,
+        "h2_kn_total_bpb": 2.129769260835337,
+        "mean_gap_bits_per_disc": 1.2976832031774983,
+        "test_steps": 3079850,
+        "bigram_hit_rate": 0.579056447554264,
+        "top_disc_rules": [
+          {
+            "id": 31600,
+            "repr": "[' the' □ ' of']",
+            "total": 9895,
+            "k0": 315,
+            "kpos": 9580,
+            "k0_pct": 3.2
+          },
+          {
+            "id": 29494,
+            "repr": "[' för' □ ' att']",
+            "total": 6167,
+            "k0": 5370,
+            "kpos": 797,
+            "k0_pct": 87.1
+          },
+          {
+            "id": 30899,
+            "repr": "[' the' □ ' of the']",
+            "total": 3966,
+            "k0": 109,
+            "kpos": 3857,
+            "k0_pct": 2.7
+          },
+          {
+            "id": 29495,
+            "repr": "[' (' □ ')']",
+            "total": 3811,
+            "k0": 20,
+            "kpos": 3791,
+            "k0_pct": 0.5
+          },
+          {
+            "id": 32304,
+            "repr": "[' a' □ ' of']",
+            "total": 2975,
+            "k0": 22,
+            "kpos": 2953,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 29506,
+            "repr": "[' is' □ ' a']",
+            "total": 2830,
+            "k0": 1608,
+            "kpos": 1222,
+            "k0_pct": 56.8
+          },
+          {
+            "id": 30199,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2022,
+            "k0": 1220,
+            "kpos": 802,
+            "k0_pct": 60.3
+          },
+          {
+            "id": 33714,
+            "repr": "[' är' □ ' att']",
+            "total": 1787,
+            "k0": 730,
+            "kpos": 1057,
+            "k0_pct": 40.9
+          },
+          {
+            "id": 29497,
+            "repr": "[' \"' □ '\"']",
+            "total": 1409,
+            "k0": 1,
+            "kpos": 1408,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 29498,
+            "repr": "[' can' □ ' be']",
+            "total": 1300,
+            "k0": 1118,
+            "kpos": 182,
+            "k0_pct": 86.0
+          },
+          {
+            "id": 29504,
+            "repr": "[' Det' □ ' är']",
+            "total": 1167,
+            "k0": 993,
+            "kpos": 174,
+            "k0_pct": 85.1
+          },
+          {
+            "id": 33011,
+            "repr": "[' in the' □ ' of']",
+            "total": 1047,
+            "k0": 2,
+            "kpos": 1045,
+            "k0_pct": 0.2
+          },
+          {
+            "id": 29499,
+            "repr": "[' such' □ ' as']",
+            "total": 1047,
+            "k0": 966,
+            "kpos": 81,
+            "k0_pct": 92.3
+          },
+          {
+            "id": 33027,
+            "repr": "[' de' □ ' som']",
+            "total": 1034,
+            "k0": 212,
+            "kpos": 822,
+            "k0_pct": 20.5
+          },
+          {
+            "id": 30203,
+            "repr": "[' (' □ '),']",
+            "total": 908,
+            "k0": 2,
+            "kpos": 906,
+            "k0_pct": 0.2
+          },
+          {
+            "id": 35824,
+            "repr": "[' har' □ ' en']",
+            "total": 887,
+            "k0": 511,
+            "kpos": 376,
+            "k0_pct": 57.6
+          },
+          {
+            "id": 32326,
+            "repr": "[' that' □ ' is']",
+            "total": 879,
+            "k0": 388,
+            "kpos": 491,
+            "k0_pct": 44.1
+          },
+          {
+            "id": 32309,
+            "repr": "[' så' □ ' att']",
+            "total": 862,
+            "k0": 485,
+            "kpos": 377,
+            "k0_pct": 56.3
+          },
+          {
+            "id": 29503,
+            "repr": "[' more' □ ' than']",
+            "total": 818,
+            "k0": 517,
+            "kpos": 301,
+            "k0_pct": 63.2
+          },
+          {
+            "id": 29500,
+            "repr": "[' has' □ ' been']",
+            "total": 810,
+            "k0": 666,
+            "kpos": 144,
+            "k0_pct": 82.2
+          }
+        ]
+      },
+      "dropout_diag": {
+        "p0.00": {
+          "p": 0.0,
+          "train_bytes_per_tok": 5.2697,
+          "train_elastic_rate_pct": 5.921,
+          "n_active_constits": 2969,
+          "constits_ge90pct_swallowed": 75,
+          "constits_ge90pct_swallowed_pct": 2.53,
+          "constits_zero_standalone": 27,
+          "constits_zero_standalone_pct": 0.91,
+          "mean_constit_swallow_pct": 27.48,
+          "canon_kn_total_bpb": 2.12977,
+          "canon_h1_total_bpb": 2.49222,
+          "canon_gap_bpb": 0.01425,
+          "pert_kn_total_bpb": 2.13726
+        },
+        "p0.05": {
+          "p": 0.05,
+          "train_bytes_per_tok": 5.2626,
+          "train_elastic_rate_pct": 5.741,
+          "n_active_constits": 2969,
+          "constits_ge90pct_swallowed": 52,
+          "constits_ge90pct_swallowed_pct": 1.75,
+          "constits_zero_standalone": 18,
+          "constits_zero_standalone_pct": 0.61,
+          "mean_constit_swallow_pct": 26.65,
+          "canon_kn_total_bpb": 2.12991,
+          "canon_h1_total_bpb": 2.49224,
+          "canon_gap_bpb": 0.01426,
+          "pert_kn_total_bpb": 2.13526
+        },
+        "p0.15": {
+          "p": 0.15,
+          "train_bytes_per_tok": 5.2473,
+          "train_elastic_rate_pct": 5.351,
+          "n_active_constits": 2963,
+          "constits_ge90pct_swallowed": 22,
+          "constits_ge90pct_swallowed_pct": 0.74,
+          "constits_zero_standalone": 5,
+          "constits_zero_standalone_pct": 0.17,
+          "mean_constit_swallow_pct": 24.8,
+          "canon_kn_total_bpb": 2.13066,
+          "canon_h1_total_bpb": 2.49243,
+          "canon_gap_bpb": 0.01428,
+          "pert_kn_total_bpb": 2.13415
+        }
+      }
+    },
+    {
+      "name": "v64k_nl2b_u_v32k",
+      "group": "64k",
+      "label": "NL2b-U (v32k, d0, PMI=0)",
+      "mode": "NL2b",
+      "v_model": 65536,
+      "v_tok": 65535,
+      "actual_vocab_size": 65535,
+      "v_base": 32768,
+      "v_init_frac": 0.5,
+      "min_pmi": 0.0,
+      "n_contig": 27873,
+      "n_disc": 4894,
+      "pct_elastic_stage2": 14.935758537553026,
+      "train_s": 137.43,
+      "enc_mb_per_s": 1.783,
+      "est_26gb_48c_min": 6.17,
+      "pbp": {
+        "pbp_cuts": 600,
+        "pbp_mismatch_rate": 0.8216666666666667,
+        "pbp_open_frame_rate": 0.16,
+        "pbp_clause_open_frame_rate": 0.0,
+        "pbp_mean_rewrite_tokens": 1.3716666666666666
+      },
+      "ud_sv": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.111443673183468,
+        "ud_gold_disc_pairs": 191,
+        "ud_disc_capture_rate": 0.06806282722513089,
+        "ud_contig_capture_rate": 0.005235602094240838,
+        "ud_multi_form_lemmas": 758,
+        "ud_intra_word_lemma_disc_share_rate": 0.002638522427440633,
+        "ud_sv_double_def_n": 152,
+        "ud_sv_double_def_disc_rate": 0.07236842105263158,
+        "ud_correlative_n": 19,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 20,
+        "ud_split_particle_verb_disc_rate": 0.1
+      },
+      "ud_en": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1523773297831876,
+        "ud_gold_disc_pairs": 33,
+        "ud_disc_capture_rate": 0.030303030303030304,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 0,
+        "ud_intra_word_lemma_disc_share_rate": 0.0,
+        "ud_correlative_n": 21,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 12,
+        "ud_split_particle_verb_disc_rate": 0.08333333333333333
+      },
+      "val_sv": {
+        "n_docs": 2428,
+        "n_bytes": 8015298,
+        "lm_steps": 1479103,
+        "bytes_per_tok": 5.419026261186679,
+        "bytes_per_base_tok": 4.491905623611919,
+        "roundtrip_exact": "2428/2428",
+        "roundtrip_ok": true,
+        "disc_matches": 90040,
+        "elastic_rate_pct": 6.08747328617412,
+        "k0_rate_pct": 3.2519033495300866,
+        "kpos_rate_pct": 2.8355699366440335,
+        "k0_share_of_elastic_pct": 53.419591292758774,
+        "gap_hist": {
+          "0": 48099,
+          "1": 22093,
+          "2": 9417,
+          "3": 6208,
+          "4": 4223
+        },
+        "mean_gap_all": 0.848989338071968,
+        "mean_gap_pos": 1.822631792279631,
+        "n_crossing_pairs": 1906,
+        "crossing_pct_of_elastic": 2.116836961350511,
+        "vocab_util_total": 0.6622873273823148,
+        "vocab_util_disc": 0.5508786268900695,
+        "active_disc_rules": 2696,
+        "active_both_k0_kpos": 1271,
+        "active_both_pct": 47.14391691394659,
+        "active_only_k0": 410,
+        "active_only_kpos": 1015,
+        "renyi_eff_2p5": 0.5020334353768748,
+        "h1_tok_bpb": 2.4838100016563365,
+        "h2_tok_bpb": 2.1888304585494636,
+        "h2_wb_tok_bpb": 2.2064442292608426,
+        "h2_kn_tok_bpb": 2.169168803033671,
+        "gap_cond_bpb": 0.015043793712934737,
+        "h1_total_bpb": 2.498853795369271,
+        "h2_total_bpb": 2.2038742522623984,
+        "h2_wb_total_bpb": 2.221488022973777,
+        "h2_kn_total_bpb": 2.184212596746606,
+        "mean_gap_bits_per_disc": 1.3391880237638647,
+        "test_steps": 1479103,
+        "bigram_hit_rate": 0.5052203937115941,
+        "top_disc_rules": [
+          {
+            "id": 32771,
+            "repr": "[' för' □ ' att']",
+            "total": 6179,
+            "k0": 5370,
+            "kpos": 809,
+            "k0_pct": 86.9
+          },
+          {
+            "id": 33944,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2024,
+            "k0": 1222,
+            "kpos": 802,
+            "k0_pct": 60.4
+          },
+          {
+            "id": 39800,
+            "repr": "[' är' □ ' att']",
+            "total": 1794,
+            "k0": 730,
+            "kpos": 1064,
+            "k0_pct": 40.7
+          },
+          {
+            "id": 32772,
+            "repr": "[' (' □ ')']",
+            "total": 1304,
+            "k0": 3,
+            "kpos": 1301,
+            "k0_pct": 0.2
+          },
+          {
+            "id": 32781,
+            "repr": "[' Det' □ ' är']",
+            "total": 1168,
+            "k0": 993,
+            "kpos": 175,
+            "k0_pct": 85.0
+          },
+          {
+            "id": 36313,
+            "repr": "[' de' □ ' som']",
+            "total": 1126,
+            "k0": 229,
+            "kpos": 897,
+            "k0_pct": 20.3
+          },
+          {
+            "id": 53853,
+            "repr": "[' en' □ ' av']",
+            "total": 1057,
+            "k0": 222,
+            "kpos": 835,
+            "k0_pct": 21.0
+          },
+          {
+            "id": 51511,
+            "repr": "[' en' □ ' som']",
+            "total": 940,
+            "k0": 26,
+            "kpos": 914,
+            "k0_pct": 2.8
+          },
+          {
+            "id": 44485,
+            "repr": "[' har' □ ' en']",
+            "total": 877,
+            "k0": 509,
+            "kpos": 368,
+            "k0_pct": 58.0
+          },
+          {
+            "id": 37459,
+            "repr": "[' så' □ ' att']",
+            "total": 865,
+            "k0": 485,
+            "kpos": 380,
+            "k0_pct": 56.1
+          },
+          {
+            "id": 38632,
+            "repr": "[' är' □ ' ett']",
+            "total": 764,
+            "k0": 490,
+            "kpos": 274,
+            "k0_pct": 64.1
+          },
+          {
+            "id": 35128,
+            "repr": "[' om' □ ' du']",
+            "total": 720,
+            "k0": 579,
+            "kpos": 141,
+            "k0_pct": 80.4
+          },
+          {
+            "id": 32794,
+            "repr": "[' kan' □ ' vara']",
+            "total": 718,
+            "k0": 464,
+            "kpos": 254,
+            "k0_pct": 64.6
+          },
+          {
+            "id": 33967,
+            "repr": "[' kan' □ ' du']",
+            "total": 693,
+            "k0": 591,
+            "kpos": 102,
+            "k0_pct": 85.3
+          },
+          {
+            "id": 43328,
+            "repr": "[' är' □ ' för']",
+            "total": 681,
+            "k0": 68,
+            "kpos": 613,
+            "k0_pct": 10.0
+          },
+          {
+            "id": 32802,
+            "repr": "[' mellan' □ ' och']",
+            "total": 680,
+            "k0": 2,
+            "kpos": 678,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 32791,
+            "repr": "[' på' □ ' sätt']",
+            "total": 649,
+            "k0": 73,
+            "kpos": 576,
+            "k0_pct": 11.2
+          },
+          {
+            "id": 63217,
+            "repr": "[' det' □ ' att']",
+            "total": 649,
+            "k0": 196,
+            "kpos": 453,
+            "k0_pct": 30.2
+          },
+          {
+            "id": 35160,
+            "repr": "[' och' □ ' andra']",
+            "total": 629,
+            "k0": 330,
+            "kpos": 299,
+            "k0_pct": 52.5
+          },
+          {
+            "id": 32809,
+            "repr": "[' det' □ ' finns']",
+            "total": 577,
+            "k0": 435,
+            "kpos": 142,
+            "k0_pct": 75.4
+          }
+        ]
+      },
+      "val_en": {
+        "n_docs": 1749,
+        "n_bytes": 8000788,
+        "lm_steps": 1507016,
+        "bytes_per_tok": 5.309026579677986,
+        "bytes_per_base_tok": 4.329578335192163,
+        "roundtrip_exact": "1749/1749",
+        "roundtrip_ok": true,
+        "disc_matches": 115323,
+        "elastic_rate_pct": 7.652407140999166,
+        "k0_rate_pct": 3.1401790027444965,
+        "kpos_rate_pct": 4.51222813825467,
+        "k0_share_of_elastic_pct": 41.0351794524943,
+        "gap_hist": {
+          "0": 47323,
+          "1": 37192,
+          "2": 15163,
+          "3": 9511,
+          "4": 6134
+        },
+        "mean_gap_all": 1.045645708141481,
+        "mean_gap_pos": 1.7733382352941176,
+        "n_crossing_pairs": 3053,
+        "crossing_pct_of_elastic": 2.6473470166402193,
+        "vocab_util_total": 0.5435873960479133,
+        "vocab_util_disc": 0.5263588067020842,
+        "active_disc_rules": 2576,
+        "active_both_k0_kpos": 1361,
+        "active_both_pct": 52.83385093167702,
+        "active_only_k0": 231,
+        "active_only_kpos": 984,
+        "renyi_eff_2p5": 0.4938083917397896,
+        "h1_tok_bpb": 2.3781812360632544,
+        "h2_tok_bpb": 2.071728260255714,
+        "h2_wb_tok_bpb": 2.0891193934603427,
+        "h2_kn_tok_bpb": 2.0623156487643213,
+        "gap_cond_bpb": 0.02013168958756658,
+        "h1_total_bpb": 2.398312925650821,
+        "h2_total_bpb": 2.091859949843281,
+        "h2_wb_total_bpb": 2.109251083047909,
+        "h2_kn_total_bpb": 2.0824473383518876,
+        "mean_gap_bits_per_disc": 1.396680458121343,
+        "test_steps": 1507016,
+        "bigram_hit_rate": 0.5857316710638772,
+        "top_disc_rules": [
+          {
+            "id": 32769,
+            "repr": "[' the' □ ' of']",
+            "total": 16812,
+            "k0": 480,
+            "kpos": 16332,
+            "k0_pct": 2.9
+          },
+          {
+            "id": 36282,
+            "repr": "[' to' □ ' the']",
+            "total": 6550,
+            "k0": 2742,
+            "kpos": 3808,
+            "k0_pct": 41.9
+          },
+          {
+            "id": 35113,
+            "repr": "[' a' □ ' of']",
+            "total": 3512,
+            "k0": 64,
+            "kpos": 3448,
+            "k0_pct": 1.8
+          },
+          {
+            "id": 32783,
+            "repr": "[' is' □ ' a']",
+            "total": 2807,
+            "k0": 1601,
+            "kpos": 1206,
+            "k0_pct": 57.0
+          },
+          {
+            "id": 32772,
+            "repr": "[' (' □ ')']",
+            "total": 2571,
+            "k0": 27,
+            "kpos": 2544,
+            "k0_pct": 1.1
+          },
+          {
+            "id": 37458,
+            "repr": "[',' □ ', and']",
+            "total": 2481,
+            "k0": 22,
+            "kpos": 2459,
+            "k0_pct": 0.9
+          },
+          {
+            "id": 39802,
+            "repr": "[' to' □ ' a']",
+            "total": 1865,
+            "k0": 580,
+            "kpos": 1285,
+            "k0_pct": 31.1
+          },
+          {
+            "id": 32775,
+            "repr": "[' can' □ ' be']",
+            "total": 1295,
+            "k0": 1115,
+            "kpos": 180,
+            "k0_pct": 86.1
+          },
+          {
+            "id": 32776,
+            "repr": "[' such' □ ' as']",
+            "total": 1040,
+            "k0": 961,
+            "kpos": 79,
+            "k0_pct": 92.4
+          },
+          {
+            "id": 37477,
+            "repr": "[' that' □ ' is']",
+            "total": 877,
+            "k0": 385,
+            "kpos": 492,
+            "k0_pct": 43.9
+          },
+          {
+            "id": 32774,
+            "repr": "[' \"' □ '\"']",
+            "total": 874,
+            "k0": 1,
+            "kpos": 873,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 32780,
+            "repr": "[' more' □ ' than']",
+            "total": 815,
+            "k0": 515,
+            "kpos": 300,
+            "k0_pct": 63.2
+          },
+          {
+            "id": 32777,
+            "repr": "[' has' □ ' been']",
+            "total": 803,
+            "k0": 660,
+            "kpos": 143,
+            "k0_pct": 82.2
+          },
+          {
+            "id": 33946,
+            "repr": "[' have' □ ' been']",
+            "total": 790,
+            "k0": 700,
+            "kpos": 90,
+            "k0_pct": 88.6
+          },
+          {
+            "id": 35116,
+            "repr": "[' will' □ ' be']",
+            "total": 788,
+            "k0": 672,
+            "kpos": 116,
+            "k0_pct": 85.3
+          },
+          {
+            "id": 57365,
+            "repr": "[' is' □ ' to']",
+            "total": 785,
+            "k0": 173,
+            "kpos": 612,
+            "k0_pct": 22.0
+          },
+          {
+            "id": 36284,
+            "repr": "[' may' □ ' be']",
+            "total": 678,
+            "k0": 575,
+            "kpos": 103,
+            "k0_pct": 84.8
+          },
+          {
+            "id": 33948,
+            "repr": "[' (' □ '),']",
+            "total": 669,
+            "k0": 6,
+            "kpos": 663,
+            "k0_pct": 0.9
+          },
+          {
+            "id": 36308,
+            "repr": "[' that' □ ' are']",
+            "total": 656,
+            "k0": 333,
+            "kpos": 323,
+            "k0_pct": 50.8
+          },
+          {
+            "id": 33961,
+            "repr": "[' between' □ ' and']",
+            "total": 627,
+            "k0": 2,
+            "kpos": 625,
+            "k0_pct": 0.3
+          }
+        ]
+      },
+      "val_all": {
+        "n_docs": 4177,
+        "n_bytes": 16016086,
+        "lm_steps": 2986119,
+        "bytes_per_tok": 5.363512304767492,
+        "bytes_per_base_tok": 4.409321965771776,
+        "roundtrip_exact": "4177/4177",
+        "roundtrip_ok": true,
+        "disc_matches": 205363,
+        "elastic_rate_pct": 6.877254389393055,
+        "k0_rate_pct": 3.195518999745154,
+        "kpos_rate_pct": 3.681735389647901,
+        "k0_share_of_elastic_pct": 46.465039953643064,
+        "gap_hist": {
+          "0": 95422,
+          "1": 59285,
+          "2": 24580,
+          "3": 15719,
+          "4": 10357
+        },
+        "mean_gap_all": 0.9594230703680799,
+        "mean_gap_pos": 1.7921430585495857,
+        "n_crossing_pairs": 4959,
+        "crossing_pct_of_elastic": 2.414748518477038,
+        "vocab_util_total": 0.9298695353627833,
+        "vocab_util_disc": 0.8970167552104618,
+        "active_disc_rules": 4390,
+        "active_both_k0_kpos": 2505,
+        "active_both_pct": 57.06150341685649,
+        "active_only_k0": 308,
+        "active_only_kpos": 1577,
+        "renyi_eff_2p5": 0.49435610480710096,
+        "h1_tok_bpb": 2.431043466798073,
+        "h2_tok_bpb": 2.130332404600312,
+        "h2_wb_tok_bpb": 2.147834957409117,
+        "h2_kn_tok_bpb": 2.1157906284634067,
+        "gap_cond_bpb": 0.017585436924564834,
+        "h1_total_bpb": 2.4486289037226374,
+        "h2_total_bpb": 2.147917841524877,
+        "h2_wb_total_bpb": 2.165420394333682,
+        "h2_kn_total_bpb": 2.1333760653879716,
+        "mean_gap_bits_per_disc": 1.3714732942711485,
+        "test_steps": 2986119,
+        "bigram_hit_rate": 0.5458523253761822,
+        "top_disc_rules": [
+          {
+            "id": 32769,
+            "repr": "[' the' □ ' of']",
+            "total": 16965,
+            "k0": 482,
+            "kpos": 16483,
+            "k0_pct": 2.8
+          },
+          {
+            "id": 36282,
+            "repr": "[' to' □ ' the']",
+            "total": 6601,
+            "k0": 2763,
+            "kpos": 3838,
+            "k0_pct": 41.9
+          },
+          {
+            "id": 32771,
+            "repr": "[' för' □ ' att']",
+            "total": 6179,
+            "k0": 5370,
+            "kpos": 809,
+            "k0_pct": 86.9
+          },
+          {
+            "id": 32772,
+            "repr": "[' (' □ ')']",
+            "total": 3875,
+            "k0": 30,
+            "kpos": 3845,
+            "k0_pct": 0.8
+          },
+          {
+            "id": 35113,
+            "repr": "[' a' □ ' of']",
+            "total": 3533,
+            "k0": 64,
+            "kpos": 3469,
+            "k0_pct": 1.8
+          },
+          {
+            "id": 32783,
+            "repr": "[' is' □ ' a']",
+            "total": 2829,
+            "k0": 1613,
+            "kpos": 1216,
+            "k0_pct": 57.0
+          },
+          {
+            "id": 37458,
+            "repr": "[',' □ ', and']",
+            "total": 2501,
+            "k0": 22,
+            "kpos": 2479,
+            "k0_pct": 0.9
+          },
+          {
+            "id": 33944,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2024,
+            "k0": 1222,
+            "kpos": 802,
+            "k0_pct": 60.4
+          },
+          {
+            "id": 39802,
+            "repr": "[' to' □ ' a']",
+            "total": 1885,
+            "k0": 585,
+            "kpos": 1300,
+            "k0_pct": 31.0
+          },
+          {
+            "id": 39800,
+            "repr": "[' är' □ ' att']",
+            "total": 1794,
+            "k0": 730,
+            "kpos": 1064,
+            "k0_pct": 40.7
+          },
+          {
+            "id": 32774,
+            "repr": "[' \"' □ '\"']",
+            "total": 1443,
+            "k0": 1,
+            "kpos": 1442,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 32775,
+            "repr": "[' can' □ ' be']",
+            "total": 1299,
+            "k0": 1118,
+            "kpos": 181,
+            "k0_pct": 86.1
+          },
+          {
+            "id": 32781,
+            "repr": "[' Det' □ ' är']",
+            "total": 1168,
+            "k0": 993,
+            "kpos": 175,
+            "k0_pct": 85.0
+          },
+          {
+            "id": 36313,
+            "repr": "[' de' □ ' som']",
+            "total": 1126,
+            "k0": 229,
+            "kpos": 897,
+            "k0_pct": 20.3
+          },
+          {
+            "id": 53853,
+            "repr": "[' en' □ ' av']",
+            "total": 1057,
+            "k0": 222,
+            "kpos": 835,
+            "k0_pct": 21.0
+          },
+          {
+            "id": 32776,
+            "repr": "[' such' □ ' as']",
+            "total": 1047,
+            "k0": 966,
+            "kpos": 81,
+            "k0_pct": 92.3
+          },
+          {
+            "id": 51511,
+            "repr": "[' en' □ ' som']",
+            "total": 940,
+            "k0": 26,
+            "kpos": 914,
+            "k0_pct": 2.8
+          },
+          {
+            "id": 33948,
+            "repr": "[' (' □ '),']",
+            "total": 927,
+            "k0": 7,
+            "kpos": 920,
+            "k0_pct": 0.8
+          },
+          {
+            "id": 37477,
+            "repr": "[' that' □ ' is']",
+            "total": 881,
+            "k0": 389,
+            "kpos": 492,
+            "k0_pct": 44.2
+          },
+          {
+            "id": 44485,
+            "repr": "[' har' □ ' en']",
+            "total": 877,
+            "k0": 509,
+            "kpos": 368,
+            "k0_pct": 58.0
+          }
+        ]
+      },
+      "dropout_diag": {
+        "p0.00": {
+          "p": 0.0,
+          "train_bytes_per_tok": 5.45,
+          "train_elastic_rate_pct": 7.292,
+          "n_active_constits": 4593,
+          "constits_ge90pct_swallowed": 129,
+          "constits_ge90pct_swallowed_pct": 2.81,
+          "constits_zero_standalone": 74,
+          "constits_zero_standalone_pct": 1.61,
+          "mean_constit_swallow_pct": 26.35,
+          "canon_kn_total_bpb": 2.13338,
+          "canon_h1_total_bpb": 2.44863,
+          "canon_gap_bpb": 0.01759,
+          "pert_kn_total_bpb": 2.14137
+        },
+        "p0.05": {
+          "p": 0.05,
+          "train_bytes_per_tok": 5.4419,
+          "train_elastic_rate_pct": 7.075,
+          "n_active_constits": 4588,
+          "constits_ge90pct_swallowed": 98,
+          "constits_ge90pct_swallowed_pct": 2.14,
+          "constits_zero_standalone": 50,
+          "constits_zero_standalone_pct": 1.09,
+          "mean_constit_swallow_pct": 25.57,
+          "canon_kn_total_bpb": 2.13352,
+          "canon_h1_total_bpb": 2.44865,
+          "canon_gap_bpb": 0.0176,
+          "pert_kn_total_bpb": 2.13937
+        },
+        "p0.15": {
+          "p": 0.15,
+          "train_bytes_per_tok": 5.4241,
+          "train_elastic_rate_pct": 6.611,
+          "n_active_constits": 4573,
+          "constits_ge90pct_swallowed": 63,
+          "constits_ge90pct_swallowed_pct": 1.38,
+          "constits_zero_standalone": 35,
+          "constits_zero_standalone_pct": 0.77,
+          "mean_constit_swallow_pct": 23.92,
+          "canon_kn_total_bpb": 2.13418,
+          "canon_h1_total_bpb": 2.44883,
+          "canon_gap_bpb": 0.01764,
+          "pert_kn_total_bpb": 2.13808
+        }
+      }
+    },
+    {
+      "name": "v64k_nl2b_u_v32k_pmi2",
+      "group": "64k",
+      "label": "NL2b-U (v32k, d0, PMI>=2)",
+      "mode": "NL2b",
+      "v_model": 65536,
+      "v_tok": 65535,
+      "actual_vocab_size": 65535,
+      "v_base": 32768,
+      "v_init_frac": 0.5,
+      "min_pmi": 2.0,
+      "n_contig": 27872,
+      "n_disc": 4895,
+      "pct_elastic_stage2": 14.938810388500626,
+      "train_s": 92.16,
+      "enc_mb_per_s": 1.774,
+      "est_26gb_48c_min": 6.2,
+      "pbp": {
+        "pbp_cuts": 600,
+        "pbp_mismatch_rate": 0.8216666666666667,
+        "pbp_open_frame_rate": 0.13,
+        "pbp_clause_open_frame_rate": 0.0,
+        "pbp_mean_rewrite_tokens": 1.315
+      },
+      "ud_sv": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1131630898554417,
+        "ud_gold_disc_pairs": 191,
+        "ud_disc_capture_rate": 0.06806282722513089,
+        "ud_contig_capture_rate": 0.005235602094240838,
+        "ud_multi_form_lemmas": 758,
+        "ud_intra_word_lemma_disc_share_rate": 0.002638522427440633,
+        "ud_sv_double_def_n": 152,
+        "ud_sv_double_def_disc_rate": 0.07236842105263158,
+        "ud_correlative_n": 19,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 20,
+        "ud_split_particle_verb_disc_rate": 0.1
+      },
+      "ud_en": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1535184480791176,
+        "ud_gold_disc_pairs": 33,
+        "ud_disc_capture_rate": 0.030303030303030304,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 0,
+        "ud_intra_word_lemma_disc_share_rate": 0.0,
+        "ud_correlative_n": 21,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 12,
+        "ud_split_particle_verb_disc_rate": 0.08333333333333333
+      },
+      "val_sv": {
+        "n_docs": 2428,
+        "n_bytes": 8015298,
+        "lm_steps": 1481971,
+        "bytes_per_tok": 5.408539033489859,
+        "bytes_per_base_tok": 4.491905623611919,
+        "roundtrip_exact": "2428/2428",
+        "roundtrip_ok": true,
+        "disc_matches": 85991,
+        "elastic_rate_pct": 5.802475217126381,
+        "k0_rate_pct": 3.22131809596814,
+        "kpos_rate_pct": 2.5811571211582414,
+        "k0_share_of_elastic_pct": 55.51627495900734,
+        "gap_hist": {
+          "0": 47739,
+          "1": 20539,
+          "2": 8519,
+          "3": 5521,
+          "4": 3673
+        },
+        "mean_gap_all": 0.8004558616599412,
+        "mean_gap_pos": 1.7994353236432081,
+        "n_crossing_pairs": 1747,
+        "crossing_pct_of_elastic": 2.0316079589724505,
+        "vocab_util_total": 0.6621347371633478,
+        "vocab_util_disc": 0.5470888661899898,
+        "active_disc_rules": 2678,
+        "active_both_k0_kpos": 1252,
+        "active_both_pct": 46.7513069454817,
+        "active_only_k0": 414,
+        "active_only_kpos": 1012,
+        "renyi_eff_2p5": 0.500951289539338,
+        "h1_tok_bpb": 2.484704924473674,
+        "h2_tok_bpb": 2.187018920473421,
+        "h2_wb_tok_bpb": 2.2042730119233633,
+        "h2_kn_tok_bpb": 2.1674920150930745,
+        "gap_cond_bpb": 0.013948961447466244,
+        "h1_total_bpb": 2.4986538859211405,
+        "h2_total_bpb": 2.2009678819208873,
+        "h2_wb_total_bpb": 2.21822197337083,
+        "h2_kn_total_bpb": 2.1814409765405407,
+        "mean_gap_bits_per_disc": 1.3001951691683233,
+        "test_steps": 1481971,
+        "bigram_hit_rate": 0.509127371588243,
+        "top_disc_rules": [
+          {
+            "id": 32771,
+            "repr": "[' för' □ ' att']",
+            "total": 6178,
+            "k0": 5370,
+            "kpos": 808,
+            "k0_pct": 86.9
+          },
+          {
+            "id": 33944,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2024,
+            "k0": 1222,
+            "kpos": 802,
+            "k0_pct": 60.4
+          },
+          {
+            "id": 39799,
+            "repr": "[' är' □ ' att']",
+            "total": 1790,
+            "k0": 730,
+            "kpos": 1060,
+            "k0_pct": 40.8
+          },
+          {
+            "id": 32772,
+            "repr": "[' (' □ ')']",
+            "total": 1304,
+            "k0": 3,
+            "kpos": 1301,
+            "k0_pct": 0.2
+          },
+          {
+            "id": 32781,
+            "repr": "[' Det' □ ' är']",
+            "total": 1168,
+            "k0": 993,
+            "kpos": 175,
+            "k0_pct": 85.0
+          },
+          {
+            "id": 38642,
+            "repr": "[' de' □ ' som']",
+            "total": 1046,
+            "k0": 212,
+            "kpos": 834,
+            "k0_pct": 20.3
+          },
+          {
+            "id": 43313,
+            "repr": "[' har' □ ' en']",
+            "total": 890,
+            "k0": 509,
+            "kpos": 381,
+            "k0_pct": 57.2
+          },
+          {
+            "id": 37458,
+            "repr": "[' så' □ ' att']",
+            "total": 865,
+            "k0": 485,
+            "kpos": 380,
+            "k0_pct": 56.1
+          },
+          {
+            "id": 38633,
+            "repr": "[' är' □ ' ett']",
+            "total": 764,
+            "k0": 490,
+            "kpos": 274,
+            "k0_pct": 64.1
+          },
+          {
+            "id": 35126,
+            "repr": "[' om' □ ' du']",
+            "total": 720,
+            "k0": 579,
+            "kpos": 141,
+            "k0_pct": 80.4
+          },
+          {
+            "id": 32794,
+            "repr": "[' kan' □ ' vara']",
+            "total": 718,
+            "k0": 464,
+            "kpos": 254,
+            "k0_pct": 64.6
+          },
+          {
+            "id": 33969,
+            "repr": "[' kan' □ ' du']",
+            "total": 693,
+            "k0": 591,
+            "kpos": 102,
+            "k0_pct": 85.3
+          },
+          {
+            "id": 32802,
+            "repr": "[' mellan' □ ' och']",
+            "total": 680,
+            "k0": 2,
+            "kpos": 678,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 32791,
+            "repr": "[' på' □ ' sätt']",
+            "total": 649,
+            "k0": 73,
+            "kpos": 576,
+            "k0_pct": 11.2
+          },
+          {
+            "id": 63218,
+            "repr": "[' det' □ ' att']",
+            "total": 647,
+            "k0": 196,
+            "kpos": 451,
+            "k0_pct": 30.3
+          },
+          {
+            "id": 35161,
+            "repr": "[' och' □ ' andra']",
+            "total": 629,
+            "k0": 330,
+            "kpos": 299,
+            "k0_pct": 52.5
+          },
+          {
+            "id": 32809,
+            "repr": "[' det' □ ' finns']",
+            "total": 577,
+            "k0": 435,
+            "kpos": 142,
+            "k0_pct": 75.4
+          },
+          {
+            "id": 32774,
+            "repr": "[' \"' □ '\"']",
+            "total": 569,
+            "k0": 0,
+            "kpos": 569,
+            "k0_pct": 0.0
+          },
+          {
+            "id": 40979,
+            "repr": "[' är' □ ' inte']",
+            "total": 542,
+            "k0": 314,
+            "kpos": 228,
+            "k0_pct": 57.9
+          },
+          {
+            "id": 33950,
+            "repr": "[' ”' □ '”']",
+            "total": 526,
+            "k0": 0,
+            "kpos": 526,
+            "k0_pct": 0.0
+          }
+        ]
+      },
+      "val_en": {
+        "n_docs": 1749,
+        "n_bytes": 8000788,
+        "lm_steps": 1507827,
+        "bytes_per_tok": 5.306171066044048,
+        "bytes_per_base_tok": 4.329578335192163,
+        "roundtrip_exact": "1749/1749",
+        "roundtrip_ok": true,
+        "disc_matches": 99658,
+        "elastic_rate_pct": 6.609378927423371,
+        "k0_rate_pct": 2.9593580695928643,
+        "kpos_rate_pct": 3.650020857830507,
+        "k0_share_of_elastic_pct": 44.77513094784162,
+        "gap_hist": {
+          "0": 44622,
+          "1": 30691,
+          "2": 12182,
+          "3": 7414,
+          "4": 4749
+        },
+        "mean_gap_all": 0.9662345220654639,
+        "mean_gap_pos": 1.7496366014972018,
+        "n_crossing_pairs": 2160,
+        "crossing_pct_of_elastic": 2.1674125509241606,
+        "vocab_util_total": 0.5441367208361944,
+        "vocab_util_disc": 0.5299284984678243,
+        "active_disc_rules": 2594,
+        "active_both_k0_kpos": 1352,
+        "active_both_pct": 52.120277563608326,
+        "active_only_k0": 220,
+        "active_only_kpos": 1022,
+        "renyi_eff_2p5": 0.49081380601299834,
+        "h1_tok_bpb": 2.3786311959479436,
+        "h2_tok_bpb": 2.0685267783064845,
+        "h2_wb_tok_bpb": 2.0855556039503678,
+        "h2_kn_tok_bpb": 2.058978828515348,
+        "gap_cond_bpb": 0.016142001015138133,
+        "h1_total_bpb": 2.3947731969630817,
+        "h2_total_bpb": 2.0846687793216225,
+        "h2_wb_total_bpb": 2.1016976049655063,
+        "h2_kn_total_bpb": 2.075120829530486,
+        "mean_gap_bits_per_disc": 1.2959193242680465,
+        "test_steps": 1507827,
+        "bigram_hit_rate": 0.5894389740998138,
+        "top_disc_rules": [
+          {
+            "id": 36281,
+            "repr": "[' the' □ ' of']",
+            "total": 9866,
+            "k0": 354,
+            "kpos": 9512,
+            "k0_pct": 3.6
+          },
+          {
+            "id": 35112,
+            "repr": "[' the' □ ' of the']",
+            "total": 3951,
+            "k0": 127,
+            "kpos": 3824,
+            "k0_pct": 3.2
+          },
+          {
+            "id": 37453,
+            "repr": "[' a' □ ' of']",
+            "total": 2977,
+            "k0": 29,
+            "kpos": 2948,
+            "k0_pct": 1.0
+          },
+          {
+            "id": 32783,
+            "repr": "[' is' □ ' a']",
+            "total": 2818,
+            "k0": 1601,
+            "kpos": 1217,
+            "k0_pct": 56.8
+          },
+          {
+            "id": 32772,
+            "repr": "[' (' □ ')']",
+            "total": 2572,
+            "k0": 27,
+            "kpos": 2545,
+            "k0_pct": 1.0
+          },
+          {
+            "id": 32775,
+            "repr": "[' can' □ ' be']",
+            "total": 1295,
+            "k0": 1115,
+            "kpos": 180,
+            "k0_pct": 86.1
+          },
+          {
+            "id": 32776,
+            "repr": "[' such' □ ' as']",
+            "total": 1041,
+            "k0": 961,
+            "kpos": 80,
+            "k0_pct": 92.3
+          },
+          {
+            "id": 38628,
+            "repr": "[' in the' □ ' of']",
+            "total": 1036,
+            "k0": 3,
+            "kpos": 1033,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 37475,
+            "repr": "[' that' □ ' is']",
+            "total": 880,
+            "k0": 385,
+            "kpos": 495,
+            "k0_pct": 43.8
+          },
+          {
+            "id": 32774,
+            "repr": "[' \"' □ '\"']",
+            "total": 875,
+            "k0": 1,
+            "kpos": 874,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 32780,
+            "repr": "[' more' □ ' than']",
+            "total": 815,
+            "k0": 515,
+            "kpos": 300,
+            "k0_pct": 63.2
+          },
+          {
+            "id": 32777,
+            "repr": "[' has' □ ' been']",
+            "total": 803,
+            "k0": 660,
+            "kpos": 143,
+            "k0_pct": 82.2
+          },
+          {
+            "id": 33946,
+            "repr": "[' have' □ ' been']",
+            "total": 790,
+            "k0": 700,
+            "kpos": 90,
+            "k0_pct": 88.6
+          },
+          {
+            "id": 35115,
+            "repr": "[' will' □ ' be']",
+            "total": 788,
+            "k0": 672,
+            "kpos": 116,
+            "k0_pct": 85.3
+          },
+          {
+            "id": 36284,
+            "repr": "[' may' □ ' be']",
+            "total": 678,
+            "k0": 575,
+            "kpos": 103,
+            "k0_pct": 84.8
+          },
+          {
+            "id": 33948,
+            "repr": "[' (' □ '),']",
+            "total": 668,
+            "k0": 6,
+            "kpos": 662,
+            "k0_pct": 0.9
+          },
+          {
+            "id": 36308,
+            "repr": "[' that' □ ' are']",
+            "total": 656,
+            "k0": 333,
+            "kpos": 323,
+            "k0_pct": 50.8
+          },
+          {
+            "id": 33962,
+            "repr": "[' between' □ ' and']",
+            "total": 630,
+            "k0": 2,
+            "kpos": 628,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 36298,
+            "repr": "[' and' □ ' other']",
+            "total": 584,
+            "k0": 402,
+            "kpos": 182,
+            "k0_pct": 68.8
+          },
+          {
+            "id": 32784,
+            "repr": "[' “' □ '”']",
+            "total": 569,
+            "k0": 0,
+            "kpos": 569,
+            "k0_pct": 0.0
+          }
+        ]
+      },
+      "val_all": {
+        "n_docs": 4177,
+        "n_bytes": 16016086,
+        "lm_steps": 2989798,
+        "bytes_per_tok": 5.356912406791362,
+        "bytes_per_base_tok": 4.409321965771776,
+        "roundtrip_exact": "4177/4177",
+        "roundtrip_ok": true,
+        "disc_matches": 185649,
+        "elastic_rate_pct": 6.209416154536193,
+        "k0_rate_pct": 3.0892053576863723,
+        "kpos_rate_pct": 3.1202107968498205,
+        "k0_share_of_elastic_pct": 49.750335310182116,
+        "gap_hist": {
+          "0": 92361,
+          "1": 51230,
+          "2": 20701,
+          "3": 12935,
+          "4": 8422
+        },
+        "mean_gap_all": 0.8894472903166729,
+        "mean_gap_pos": 1.7700561701397821,
+        "n_crossing_pairs": 3907,
+        "crossing_pct_of_elastic": 2.104509046641781,
+        "vocab_util_total": 0.9299610894941635,
+        "vocab_util_disc": 0.8968335035750766,
+        "active_disc_rules": 4390,
+        "active_both_k0_kpos": 2481,
+        "active_both_pct": 56.51480637813212,
+        "active_only_k0": 295,
+        "active_only_kpos": 1614,
+        "renyi_eff_2p5": 0.4926593889457561,
+        "h1_tok_bpb": 2.4317161097093223,
+        "h2_tok_bpb": 2.1278265242073466,
+        "h2_wb_tok_bpb": 2.144968084795634,
+        "h2_kn_tok_bpb": 2.113284576333515,
+        "gap_cond_bpb": 0.015044487823666759,
+        "h1_total_bpb": 2.446760597532989,
+        "h2_total_bpb": 2.1428710120310135,
+        "h2_wb_total_bpb": 2.160012572619301,
+        "h2_kn_total_bpb": 2.1283290641571817,
+        "mean_gap_bits_per_disc": 1.2978998583876005,
+        "test_steps": 2989798,
+        "bigram_hit_rate": 0.5496304432607153,
+        "top_disc_rules": [
+          {
+            "id": 36281,
+            "repr": "[' the' □ ' of']",
+            "total": 9953,
+            "k0": 356,
+            "kpos": 9597,
+            "k0_pct": 3.6
+          },
+          {
+            "id": 32771,
+            "repr": "[' för' □ ' att']",
+            "total": 6178,
+            "k0": 5370,
+            "kpos": 808,
+            "k0_pct": 86.9
+          },
+          {
+            "id": 35112,
+            "repr": "[' the' □ ' of the']",
+            "total": 3989,
+            "k0": 127,
+            "kpos": 3862,
+            "k0_pct": 3.2
+          },
+          {
+            "id": 32772,
+            "repr": "[' (' □ ')']",
+            "total": 3876,
+            "k0": 30,
+            "kpos": 3846,
+            "k0_pct": 0.8
+          },
+          {
+            "id": 37453,
+            "repr": "[' a' □ ' of']",
+            "total": 2997,
+            "k0": 29,
+            "kpos": 2968,
+            "k0_pct": 1.0
+          },
+          {
+            "id": 32783,
+            "repr": "[' is' □ ' a']",
+            "total": 2840,
+            "k0": 1613,
+            "kpos": 1227,
+            "k0_pct": 56.8
+          },
+          {
+            "id": 33944,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2024,
+            "k0": 1222,
+            "kpos": 802,
+            "k0_pct": 60.4
+          },
+          {
+            "id": 39799,
+            "repr": "[' är' □ ' att']",
+            "total": 1790,
+            "k0": 730,
+            "kpos": 1060,
+            "k0_pct": 40.8
+          },
+          {
+            "id": 32774,
+            "repr": "[' \"' □ '\"']",
+            "total": 1444,
+            "k0": 1,
+            "kpos": 1443,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 32775,
+            "repr": "[' can' □ ' be']",
+            "total": 1299,
+            "k0": 1118,
+            "kpos": 181,
+            "k0_pct": 86.1
+          },
+          {
+            "id": 32781,
+            "repr": "[' Det' □ ' är']",
+            "total": 1168,
+            "k0": 993,
+            "kpos": 175,
+            "k0_pct": 85.0
+          },
+          {
+            "id": 32776,
+            "repr": "[' such' □ ' as']",
+            "total": 1048,
+            "k0": 966,
+            "kpos": 82,
+            "k0_pct": 92.2
+          },
+          {
+            "id": 38642,
+            "repr": "[' de' □ ' som']",
+            "total": 1046,
+            "k0": 212,
+            "kpos": 834,
+            "k0_pct": 20.3
+          },
+          {
+            "id": 38628,
+            "repr": "[' in the' □ ' of']",
+            "total": 1046,
+            "k0": 3,
+            "kpos": 1043,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 33948,
+            "repr": "[' (' □ '),']",
+            "total": 926,
+            "k0": 7,
+            "kpos": 919,
+            "k0_pct": 0.8
+          },
+          {
+            "id": 43313,
+            "repr": "[' har' □ ' en']",
+            "total": 890,
+            "k0": 509,
+            "kpos": 381,
+            "k0_pct": 57.2
+          },
+          {
+            "id": 37475,
+            "repr": "[' that' □ ' is']",
+            "total": 884,
+            "k0": 389,
+            "kpos": 495,
+            "k0_pct": 44.0
+          },
+          {
+            "id": 37458,
+            "repr": "[' så' □ ' att']",
+            "total": 865,
+            "k0": 485,
+            "kpos": 380,
+            "k0_pct": 56.1
+          },
+          {
+            "id": 32780,
+            "repr": "[' more' □ ' than']",
+            "total": 820,
+            "k0": 518,
+            "kpos": 302,
+            "k0_pct": 63.2
+          },
+          {
+            "id": 32777,
+            "repr": "[' has' □ ' been']",
+            "total": 810,
+            "k0": 666,
+            "kpos": 144,
+            "k0_pct": 82.2
+          }
+        ]
+      },
+      "dropout_diag": {
+        "p0.00": {
+          "p": 0.0,
+          "train_bytes_per_tok": 5.4447,
+          "train_elastic_rate_pct": 6.513,
+          "n_active_constits": 4599,
+          "constits_ge90pct_swallowed": 130,
+          "constits_ge90pct_swallowed_pct": 2.83,
+          "constits_zero_standalone": 74,
+          "constits_zero_standalone_pct": 1.61,
+          "mean_constit_swallow_pct": 26.39,
+          "canon_kn_total_bpb": 2.12833,
+          "canon_h1_total_bpb": 2.44676,
+          "canon_gap_bpb": 0.01504,
+          "pert_kn_total_bpb": 2.13602
+        },
+        "p0.05": {
+          "p": 0.05,
+          "train_bytes_per_tok": 5.437,
+          "train_elastic_rate_pct": 6.323,
+          "n_active_constits": 4595,
+          "constits_ge90pct_swallowed": 100,
+          "constits_ge90pct_swallowed_pct": 2.18,
+          "constits_zero_standalone": 56,
+          "constits_zero_standalone_pct": 1.22,
+          "mean_constit_swallow_pct": 25.61,
+          "canon_kn_total_bpb": 2.12842,
+          "canon_h1_total_bpb": 2.44678,
+          "canon_gap_bpb": 0.01505,
+          "pert_kn_total_bpb": 2.13409
+        },
+        "p0.15": {
+          "p": 0.15,
+          "train_bytes_per_tok": 5.4204,
+          "train_elastic_rate_pct": 5.909,
+          "n_active_constits": 4578,
+          "constits_ge90pct_swallowed": 59,
+          "constits_ge90pct_swallowed_pct": 1.29,
+          "constits_zero_standalone": 35,
+          "constits_zero_standalone_pct": 0.76,
+          "mean_constit_swallow_pct": 24.06,
+          "canon_kn_total_bpb": 2.12918,
+          "canon_h1_total_bpb": 2.44699,
+          "canon_gap_bpb": 0.01509,
+          "pert_kn_total_bpb": 2.13303
+        }
+      }
+    },
+    {
+      "name": "v64k_nl2b_u_v39k",
+      "group": "64k",
+      "label": "NL2b-U (v39k, d0, PMI=0)",
+      "mode": "NL2b",
+      "v_model": 65536,
+      "v_tok": 65535,
+      "actual_vocab_size": 65535,
+      "v_base": 39321,
+      "v_init_frac": 0.6,
+      "min_pmi": 0.0,
+      "n_contig": 22079,
+      "n_disc": 4135,
+      "pct_elastic_stage2": 15.774013885709927,
+      "train_s": 113.76,
+      "enc_mb_per_s": 2.013,
+      "est_26gb_48c_min": 5.47,
+      "pbp": {
+        "pbp_cuts": 600,
+        "pbp_mismatch_rate": 0.8183333333333334,
+        "pbp_open_frame_rate": 0.15666666666666668,
+        "pbp_clause_open_frame_rate": 0.0,
+        "pbp_mean_rewrite_tokens": 1.3616666666666666
+      },
+      "ud_sv": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.108259568235369,
+        "ud_gold_disc_pairs": 191,
+        "ud_disc_capture_rate": 0.05759162303664921,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 758,
+        "ud_intra_word_lemma_disc_share_rate": 0.002638522427440633,
+        "ud_sv_double_def_n": 152,
+        "ud_sv_double_def_disc_rate": 0.06578947368421052,
+        "ud_correlative_n": 19,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 20,
+        "ud_split_particle_verb_disc_rate": 0.05
+      },
+      "ud_en": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1469760365157855,
+        "ud_gold_disc_pairs": 33,
+        "ud_disc_capture_rate": 0.030303030303030304,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 0,
+        "ud_intra_word_lemma_disc_share_rate": 0.0,
+        "ud_correlative_n": 21,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 12,
+        "ud_split_particle_verb_disc_rate": 0.08333333333333333
+      },
+      "val_sv": {
+        "n_docs": 2428,
+        "n_bytes": 8015298,
+        "lm_steps": 1472116,
+        "bytes_per_tok": 5.444746202065598,
+        "bytes_per_base_tok": 4.593646732757701,
+        "roundtrip_exact": "2428/2428",
+        "roundtrip_ok": true,
+        "disc_matches": 86723,
+        "elastic_rate_pct": 5.89104391230039,
+        "k0_rate_pct": 3.1653076252143175,
+        "kpos_rate_pct": 2.725736287086072,
+        "k0_share_of_elastic_pct": 53.730844182050895,
+        "gap_hist": {
+          "0": 46597,
+          "1": 20832,
+          "2": 9140,
+          "3": 6015,
+          "4": 4139
+        },
+        "mean_gap_all": 0.849982127002064,
+        "mean_gap_pos": 1.837038329262822,
+        "n_crossing_pairs": 1809,
+        "crossing_pct_of_elastic": 2.085951823622338,
+        "vocab_util_total": 0.6719920653086138,
+        "vocab_util_disc": 0.5562273276904474,
+        "active_disc_rules": 2300,
+        "active_both_k0_kpos": 1145,
+        "active_both_pct": 49.78260869565217,
+        "active_only_k0": 348,
+        "active_only_kpos": 807,
+        "renyi_eff_2p5": 0.5004014403610054,
+        "h1_tok_bpb": 2.481617324389966,
+        "h2_tok_bpb": 2.187381615414663,
+        "h2_wb_tok_bpb": 2.20529791538664,
+        "h2_kn_tok_bpb": 2.1678503171437917,
+        "gap_cond_bpb": 0.014478117506473497,
+        "h1_total_bpb": 2.4960954418964394,
+        "h2_total_bpb": 2.201859732921137,
+        "h2_wb_total_bpb": 2.219776032893114,
+        "h2_kn_total_bpb": 2.182328434650265,
+        "mean_gap_bits_per_disc": 1.3381274436239752,
+        "test_steps": 1472116,
+        "bigram_hit_rate": 0.49923579391841405,
+        "top_disc_rules": [
+          {
+            "id": 39324,
+            "repr": "[' för' □ ' att']",
+            "total": 6183,
+            "k0": 5370,
+            "kpos": 813,
+            "k0_pct": 86.9
+          },
+          {
+            "id": 40263,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2026,
+            "k0": 1218,
+            "kpos": 808,
+            "k0_pct": 60.1
+          },
+          {
+            "id": 44949,
+            "repr": "[' är' □ ' att']",
+            "total": 1787,
+            "k0": 728,
+            "kpos": 1059,
+            "k0_pct": 40.7
+          },
+          {
+            "id": 39325,
+            "repr": "[' (' □ ')']",
+            "total": 1318,
+            "k0": 3,
+            "kpos": 1315,
+            "k0_pct": 0.2
+          },
+          {
+            "id": 39334,
+            "repr": "[' Det' □ ' är']",
+            "total": 1170,
+            "k0": 993,
+            "kpos": 177,
+            "k0_pct": 84.9
+          },
+          {
+            "id": 42160,
+            "repr": "[' de' □ ' som']",
+            "total": 1139,
+            "k0": 228,
+            "kpos": 911,
+            "k0_pct": 20.0
+          },
+          {
+            "id": 55257,
+            "repr": "[' en' □ ' av']",
+            "total": 1081,
+            "k0": 223,
+            "kpos": 858,
+            "k0_pct": 20.6
+          },
+          {
+            "id": 54320,
+            "repr": "[' en' □ ' som']",
+            "total": 949,
+            "k0": 27,
+            "kpos": 922,
+            "k0_pct": 2.8
+          },
+          {
+            "id": 54317,
+            "repr": "[' det' □ ' att']",
+            "total": 921,
+            "k0": 230,
+            "kpos": 691,
+            "k0_pct": 25.0
+          },
+          {
+            "id": 48698,
+            "repr": "[' har' □ ' en']",
+            "total": 883,
+            "k0": 509,
+            "kpos": 374,
+            "k0_pct": 57.6
+          },
+          {
+            "id": 43076,
+            "repr": "[' så' □ ' att']",
+            "total": 866,
+            "k0": 485,
+            "kpos": 381,
+            "k0_pct": 56.0
+          },
+          {
+            "id": 44015,
+            "repr": "[' är' □ ' ett']",
+            "total": 767,
+            "k0": 490,
+            "kpos": 277,
+            "k0_pct": 63.9
+          },
+          {
+            "id": 39347,
+            "repr": "[' kan' □ ' vara']",
+            "total": 723,
+            "k0": 463,
+            "kpos": 260,
+            "k0_pct": 64.0
+          },
+          {
+            "id": 41213,
+            "repr": "[' om' □ ' du']",
+            "total": 719,
+            "k0": 579,
+            "kpos": 140,
+            "k0_pct": 80.5
+          },
+          {
+            "id": 40286,
+            "repr": "[' kan' □ ' du']",
+            "total": 695,
+            "k0": 590,
+            "kpos": 105,
+            "k0_pct": 84.9
+          },
+          {
+            "id": 39355,
+            "repr": "[' mellan' □ ' och']",
+            "total": 687,
+            "k0": 2,
+            "kpos": 685,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 47775,
+            "repr": "[' är' □ ' för']",
+            "total": 676,
+            "k0": 65,
+            "kpos": 611,
+            "k0_pct": 9.6
+          },
+          {
+            "id": 39344,
+            "repr": "[' på' □ ' sätt']",
+            "total": 652,
+            "k0": 72,
+            "kpos": 580,
+            "k0_pct": 11.0
+          },
+          {
+            "id": 41246,
+            "repr": "[' och' □ ' andra']",
+            "total": 627,
+            "k0": 329,
+            "kpos": 298,
+            "k0_pct": 52.5
+          },
+          {
+            "id": 39362,
+            "repr": "[' det' □ ' finns']",
+            "total": 578,
+            "k0": 435,
+            "kpos": 143,
+            "k0_pct": 75.3
+          }
+        ]
+      },
+      "val_en": {
+        "n_docs": 1749,
+        "n_bytes": 8000788,
+        "lm_steps": 1502718,
+        "bytes_per_tok": 5.324211195979552,
+        "bytes_per_base_tok": 4.403826327994404,
+        "roundtrip_exact": "1749/1749",
+        "roundtrip_ok": true,
+        "disc_matches": 112406,
+        "elastic_rate_pct": 7.480179248534988,
+        "k0_rate_pct": 3.0784218995180734,
+        "kpos_rate_pct": 4.401757349016915,
+        "k0_share_of_elastic_pct": 41.15438677650659,
+        "gap_hist": {
+          "0": 46260,
+          "1": 35964,
+          "2": 14883,
+          "3": 9294,
+          "4": 6005
+        },
+        "mean_gap_all": 1.0464921801327332,
+        "mean_gap_pos": 1.7783690623771657,
+        "n_crossing_pairs": 2880,
+        "crossing_pct_of_elastic": 2.5621408109887374,
+        "vocab_util_total": 0.5489890897993439,
+        "vocab_util_disc": 0.5308343409915357,
+        "active_disc_rules": 2195,
+        "active_both_k0_kpos": 1223,
+        "active_both_pct": 55.71753986332574,
+        "active_only_k0": 191,
+        "active_only_kpos": 781,
+        "renyi_eff_2p5": 0.4931405109462573,
+        "h1_tok_bpb": 2.3771284573943,
+        "h2_tok_bpb": 2.0700095542950447,
+        "h2_wb_tok_bpb": 2.087488550556265,
+        "h2_kn_tok_bpb": 2.0611073959540094,
+        "gap_cond_bpb": 0.019660219894274498,
+        "h1_total_bpb": 2.396788677288575,
+        "h2_total_bpb": 2.089669774189319,
+        "h2_wb_total_bpb": 2.10714877045054,
+        "h2_kn_total_bpb": 2.0807676158482837,
+        "mean_gap_bits_per_disc": 1.3993670391925046,
+        "test_steps": 1502718,
+        "bigram_hit_rate": 0.5823614277595663,
+        "top_disc_rules": [
+          {
+            "id": 39322,
+            "repr": "[' the' □ ' of']",
+            "total": 16868,
+            "k0": 467,
+            "kpos": 16401,
+            "k0_pct": 2.8
+          },
+          {
+            "id": 42133,
+            "repr": "[' to' □ ' the']",
+            "total": 6548,
+            "k0": 2734,
+            "kpos": 3814,
+            "k0_pct": 41.8
+          },
+          {
+            "id": 41198,
+            "repr": "[' a' □ ' of']",
+            "total": 3513,
+            "k0": 61,
+            "kpos": 3452,
+            "k0_pct": 1.7
+          },
+          {
+            "id": 39336,
+            "repr": "[' is' □ ' a']",
+            "total": 2812,
+            "k0": 1599,
+            "kpos": 1213,
+            "k0_pct": 56.9
+          },
+          {
+            "id": 39325,
+            "repr": "[' (' □ ')']",
+            "total": 2601,
+            "k0": 25,
+            "kpos": 2576,
+            "k0_pct": 1.0
+          },
+          {
+            "id": 43074,
+            "repr": "[',' □ ', and']",
+            "total": 2500,
+            "k0": 22,
+            "kpos": 2478,
+            "k0_pct": 0.9
+          },
+          {
+            "id": 44951,
+            "repr": "[' to' □ ' a']",
+            "total": 1860,
+            "k0": 581,
+            "kpos": 1279,
+            "k0_pct": 31.2
+          },
+          {
+            "id": 39328,
+            "repr": "[' can' □ ' be']",
+            "total": 1295,
+            "k0": 1115,
+            "kpos": 180,
+            "k0_pct": 86.1
+          },
+          {
+            "id": 39329,
+            "repr": "[' such' □ ' as']",
+            "total": 1040,
+            "k0": 961,
+            "kpos": 79,
+            "k0_pct": 92.4
+          },
+          {
+            "id": 43093,
+            "repr": "[' that' □ ' is']",
+            "total": 878,
+            "k0": 385,
+            "kpos": 493,
+            "k0_pct": 43.8
+          },
+          {
+            "id": 39326,
+            "repr": "[' \"' □ '\"']",
+            "total": 876,
+            "k0": 1,
+            "kpos": 875,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 39332,
+            "repr": "[' more' □ ' than']",
+            "total": 817,
+            "k0": 515,
+            "kpos": 302,
+            "k0_pct": 63.0
+          },
+          {
+            "id": 39330,
+            "repr": "[' has' □ ' been']",
+            "total": 803,
+            "k0": 660,
+            "kpos": 143,
+            "k0_pct": 82.2
+          },
+          {
+            "id": 40265,
+            "repr": "[' have' □ ' been']",
+            "total": 790,
+            "k0": 700,
+            "kpos": 90,
+            "k0_pct": 88.6
+          },
+          {
+            "id": 41201,
+            "repr": "[' will' □ ' be']",
+            "total": 788,
+            "k0": 672,
+            "kpos": 116,
+            "k0_pct": 85.3
+          },
+          {
+            "id": 59005,
+            "repr": "[' is' □ ' to']",
+            "total": 781,
+            "k0": 169,
+            "kpos": 612,
+            "k0_pct": 21.6
+          },
+          {
+            "id": 42135,
+            "repr": "[' may' □ ' be']",
+            "total": 677,
+            "k0": 575,
+            "kpos": 102,
+            "k0_pct": 84.9
+          },
+          {
+            "id": 40267,
+            "repr": "[' (' □ '),']",
+            "total": 675,
+            "k0": 6,
+            "kpos": 669,
+            "k0_pct": 0.9
+          },
+          {
+            "id": 42158,
+            "repr": "[' that' □ ' are']",
+            "total": 659,
+            "k0": 333,
+            "kpos": 326,
+            "k0_pct": 50.5
+          },
+          {
+            "id": 40280,
+            "repr": "[' between' □ ' and']",
+            "total": 628,
+            "k0": 2,
+            "kpos": 626,
+            "k0_pct": 0.3
+          }
+        ]
+      },
+      "val_all": {
+        "n_docs": 4177,
+        "n_bytes": 16016086,
+        "lm_steps": 2974834,
+        "bytes_per_tok": 5.383858729596341,
+        "bytes_per_base_tok": 4.496820150902097,
+        "roundtrip_exact": "4177/4177",
+        "roundtrip_ok": true,
+        "disc_matches": 199129,
+        "elastic_rate_pct": 6.693785266673704,
+        "k0_rate_pct": 3.1214178673499093,
+        "kpos_rate_pct": 3.5723673993237943,
+        "k0_share_of_elastic_pct": 46.631580533222184,
+        "gap_hist": {
+          "0": 92857,
+          "1": 56796,
+          "2": 24023,
+          "3": 15309,
+          "4": 10144
+        },
+        "mean_gap_all": 0.9609097620135691,
+        "mean_gap_pos": 1.8005213038241494,
+        "n_crossing_pairs": 4689,
+        "crossing_pct_of_elastic": 2.3547549578413993,
+        "vocab_util_total": 0.9361867704280156,
+        "vocab_util_disc": 0.9081015719467956,
+        "active_disc_rules": 3755,
+        "active_both_k0_kpos": 2279,
+        "active_both_pct": 60.69241011984021,
+        "active_only_k0": 258,
+        "active_only_kpos": 1218,
+        "renyi_eff_2p5": 0.4935374942373589,
+        "h1_tok_bpb": 2.4294202224767694,
+        "h2_tok_bpb": 2.1287487522956017,
+        "h2_wb_tok_bpb": 2.146446598502947,
+        "h2_kn_tok_bpb": 2.1145272091797014,
+        "gap_cond_bpb": 0.01706682130084209,
+        "h1_total_bpb": 2.4464870437776116,
+        "h2_total_bpb": 2.145815573596444,
+        "h2_wb_total_bpb": 2.163513419803789,
+        "h2_kn_total_bpb": 2.1315940304805436,
+        "mean_gap_bits_per_disc": 1.3726964816823206,
+        "test_steps": 2974834,
+        "bigram_hit_rate": 0.5412261658969879,
+        "top_disc_rules": [
+          {
+            "id": 39322,
+            "repr": "[' the' □ ' of']",
+            "total": 17023,
+            "k0": 469,
+            "kpos": 16554,
+            "k0_pct": 2.8
+          },
+          {
+            "id": 42133,
+            "repr": "[' to' □ ' the']",
+            "total": 6599,
+            "k0": 2755,
+            "kpos": 3844,
+            "k0_pct": 41.7
+          },
+          {
+            "id": 39324,
+            "repr": "[' för' □ ' att']",
+            "total": 6183,
+            "k0": 5370,
+            "kpos": 813,
+            "k0_pct": 86.9
+          },
+          {
+            "id": 39325,
+            "repr": "[' (' □ ')']",
+            "total": 3919,
+            "k0": 28,
+            "kpos": 3891,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 41198,
+            "repr": "[' a' □ ' of']",
+            "total": 3534,
+            "k0": 61,
+            "kpos": 3473,
+            "k0_pct": 1.7
+          },
+          {
+            "id": 39336,
+            "repr": "[' is' □ ' a']",
+            "total": 2834,
+            "k0": 1611,
+            "kpos": 1223,
+            "k0_pct": 56.8
+          },
+          {
+            "id": 43074,
+            "repr": "[',' □ ', and']",
+            "total": 2520,
+            "k0": 22,
+            "kpos": 2498,
+            "k0_pct": 0.9
+          },
+          {
+            "id": 40263,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2026,
+            "k0": 1218,
+            "kpos": 808,
+            "k0_pct": 60.1
+          },
+          {
+            "id": 44951,
+            "repr": "[' to' □ ' a']",
+            "total": 1880,
+            "k0": 586,
+            "kpos": 1294,
+            "k0_pct": 31.2
+          },
+          {
+            "id": 44949,
+            "repr": "[' är' □ ' att']",
+            "total": 1787,
+            "k0": 728,
+            "kpos": 1059,
+            "k0_pct": 40.7
+          },
+          {
+            "id": 39326,
+            "repr": "[' \"' □ '\"']",
+            "total": 1445,
+            "k0": 1,
+            "kpos": 1444,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 39328,
+            "repr": "[' can' □ ' be']",
+            "total": 1299,
+            "k0": 1118,
+            "kpos": 181,
+            "k0_pct": 86.1
+          },
+          {
+            "id": 39334,
+            "repr": "[' Det' □ ' är']",
+            "total": 1170,
+            "k0": 993,
+            "kpos": 177,
+            "k0_pct": 84.9
+          },
+          {
+            "id": 42160,
+            "repr": "[' de' □ ' som']",
+            "total": 1139,
+            "k0": 228,
+            "kpos": 911,
+            "k0_pct": 20.0
+          },
+          {
+            "id": 55257,
+            "repr": "[' en' □ ' av']",
+            "total": 1081,
+            "k0": 223,
+            "kpos": 858,
+            "k0_pct": 20.6
+          },
+          {
+            "id": 39329,
+            "repr": "[' such' □ ' as']",
+            "total": 1047,
+            "k0": 966,
+            "kpos": 81,
+            "k0_pct": 92.3
+          },
+          {
+            "id": 54320,
+            "repr": "[' en' □ ' som']",
+            "total": 949,
+            "k0": 27,
+            "kpos": 922,
+            "k0_pct": 2.8
+          },
+          {
+            "id": 40267,
+            "repr": "[' (' □ '),']",
+            "total": 935,
+            "k0": 7,
+            "kpos": 928,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 54317,
+            "repr": "[' det' □ ' att']",
+            "total": 921,
+            "k0": 230,
+            "kpos": 691,
+            "k0_pct": 25.0
+          },
+          {
+            "id": 48698,
+            "repr": "[' har' □ ' en']",
+            "total": 883,
+            "k0": 509,
+            "kpos": 374,
+            "k0_pct": 57.6
+          }
+        ]
+      },
+      "dropout_diag": {
+        "p0.00": {
+          "p": 0.0,
+          "train_bytes_per_tok": 5.4712,
+          "train_elastic_rate_pct": 7.1,
+          "n_active_constits": 3839,
+          "constits_ge90pct_swallowed": 109,
+          "constits_ge90pct_swallowed_pct": 2.84,
+          "constits_zero_standalone": 66,
+          "constits_zero_standalone_pct": 1.72,
+          "mean_constit_swallow_pct": 27.27,
+          "canon_kn_total_bpb": 2.13159,
+          "canon_h1_total_bpb": 2.44649,
+          "canon_gap_bpb": 0.01707,
+          "pert_kn_total_bpb": 2.13979
+        },
+        "p0.05": {
+          "p": 0.05,
+          "train_bytes_per_tok": 5.4631,
+          "train_elastic_rate_pct": 6.882,
+          "n_active_constits": 3831,
+          "constits_ge90pct_swallowed": 88,
+          "constits_ge90pct_swallowed_pct": 2.3,
+          "constits_zero_standalone": 47,
+          "constits_zero_standalone_pct": 1.23,
+          "mean_constit_swallow_pct": 26.5,
+          "canon_kn_total_bpb": 2.13164,
+          "canon_h1_total_bpb": 2.44647,
+          "canon_gap_bpb": 0.01708,
+          "pert_kn_total_bpb": 2.13757
+        },
+        "p0.15": {
+          "p": 0.15,
+          "train_bytes_per_tok": 5.4446,
+          "train_elastic_rate_pct": 6.407,
+          "n_active_constits": 3830,
+          "constits_ge90pct_swallowed": 55,
+          "constits_ge90pct_swallowed_pct": 1.44,
+          "constits_zero_standalone": 34,
+          "constits_zero_standalone_pct": 0.89,
+          "mean_constit_swallow_pct": 24.6,
+          "canon_kn_total_bpb": 2.13241,
+          "canon_h1_total_bpb": 2.44673,
+          "canon_gap_bpb": 0.01711,
+          "pert_kn_total_bpb": 2.13632
+        }
+      }
+    },
+    {
+      "name": "v64k_nl2b_u_v39k_pmi2",
+      "group": "64k",
+      "label": "NL2b-U (v39k, d0, PMI>=2)",
+      "mode": "NL2b",
+      "v_model": 65536,
+      "v_tok": 65535,
+      "actual_vocab_size": 65535,
+      "v_base": 39321,
+      "v_init_frac": 0.6,
+      "min_pmi": 2.0,
+      "n_contig": 22092,
+      "n_disc": 4122,
+      "pct_elastic_stage2": 15.724422064545662,
+      "train_s": 76.64,
+      "enc_mb_per_s": 2.064,
+      "est_26gb_48c_min": 5.33,
+      "pbp": {
+        "pbp_cuts": 600,
+        "pbp_mismatch_rate": 0.8183333333333334,
+        "pbp_open_frame_rate": 0.12333333333333334,
+        "pbp_clause_open_frame_rate": 0.0,
+        "pbp_mean_rewrite_tokens": 1.3016666666666667
+      },
+      "ud_sv": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1096605744125327,
+        "ud_gold_disc_pairs": 191,
+        "ud_disc_capture_rate": 0.05759162303664921,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 758,
+        "ud_intra_word_lemma_disc_share_rate": 0.002638522427440633,
+        "ud_sv_double_def_n": 152,
+        "ud_sv_double_def_disc_rate": 0.06578947368421052,
+        "ud_correlative_n": 19,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 20,
+        "ud_split_particle_verb_disc_rate": 0.05
+      },
+      "ud_en": {
+        "ud_sents": 1000,
+        "ud_steps_per_word": 1.1469760365157855,
+        "ud_gold_disc_pairs": 33,
+        "ud_disc_capture_rate": 0.030303030303030304,
+        "ud_contig_capture_rate": 0.0,
+        "ud_multi_form_lemmas": 0,
+        "ud_intra_word_lemma_disc_share_rate": 0.0,
+        "ud_correlative_n": 21,
+        "ud_correlative_disc_rate": 0.0,
+        "ud_split_particle_verb_n": 12,
+        "ud_split_particle_verb_disc_rate": 0.08333333333333333
+      },
+      "val_sv": {
+        "n_docs": 2428,
+        "n_bytes": 8015298,
+        "lm_steps": 1474669,
+        "bytes_per_tok": 5.435320061654513,
+        "bytes_per_base_tok": 4.593646732757701,
+        "roundtrip_exact": "2428/2428",
+        "roundtrip_ok": true,
+        "disc_matches": 83144,
+        "elastic_rate_pct": 5.638146594252676,
+        "k0_rate_pct": 3.169117951214815,
+        "kpos_rate_pct": 2.4690286430378614,
+        "k0_share_of_elastic_pct": 56.208505725007214,
+        "gap_hist": {
+          "0": 46734,
+          "1": 19193,
+          "2": 8251,
+          "3": 5352,
+          "4": 3614
+        },
+        "mean_gap_all": 0.7962931781006447,
+        "mean_gap_pos": 1.8183740730568525,
+        "n_crossing_pairs": 1671,
+        "crossing_pct_of_elastic": 2.0097661887809104,
+        "vocab_util_total": 0.6718699931334401,
+        "vocab_util_disc": 0.5538573508005823,
+        "active_disc_rules": 2283,
+        "active_both_k0_kpos": 1136,
+        "active_both_pct": 49.759088918090235,
+        "active_only_k0": 357,
+        "active_only_kpos": 790,
+        "renyi_eff_2p5": 0.4993985060912114,
+        "h1_tok_bpb": 2.4823046155021222,
+        "h2_tok_bpb": 2.185605544448538,
+        "h2_wb_tok_bpb": 2.2031926725893003,
+        "h2_kn_tok_bpb": 2.1661197651675934,
+        "gap_cond_bpb": 0.013473275132315998,
+        "h1_total_bpb": 2.495777890634438,
+        "h2_total_bpb": 2.199078819580854,
+        "h2_wb_total_bpb": 2.2166659477216166,
+        "h2_kn_total_bpb": 2.1795930402999097,
+        "mean_gap_bits_per_disc": 1.2988587898285162,
+        "test_steps": 1474669,
+        "bigram_hit_rate": 0.5028538607646869,
+        "top_disc_rules": [
+          {
+            "id": 39324,
+            "repr": "[' för' □ ' att']",
+            "total": 6184,
+            "k0": 5370,
+            "kpos": 814,
+            "k0_pct": 86.8
+          },
+          {
+            "id": 40263,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2026,
+            "k0": 1218,
+            "kpos": 808,
+            "k0_pct": 60.1
+          },
+          {
+            "id": 46821,
+            "repr": "[' är' □ ' att']",
+            "total": 1602,
+            "k0": 665,
+            "kpos": 937,
+            "k0_pct": 41.5
+          },
+          {
+            "id": 39325,
+            "repr": "[' (' □ ')']",
+            "total": 1318,
+            "k0": 3,
+            "kpos": 1315,
+            "k0_pct": 0.2
+          },
+          {
+            "id": 39334,
+            "repr": "[' Det' □ ' är']",
+            "total": 1170,
+            "k0": 993,
+            "kpos": 177,
+            "k0_pct": 84.9
+          },
+          {
+            "id": 44025,
+            "repr": "[' de' □ ' som']",
+            "total": 1001,
+            "k0": 198,
+            "kpos": 803,
+            "k0_pct": 19.8
+          },
+          {
+            "id": 54317,
+            "repr": "[' det' □ ' att']",
+            "total": 911,
+            "k0": 227,
+            "kpos": 684,
+            "k0_pct": 24.9
+          },
+          {
+            "id": 48698,
+            "repr": "[' har' □ ' en']",
+            "total": 882,
+            "k0": 509,
+            "kpos": 373,
+            "k0_pct": 57.7
+          },
+          {
+            "id": 44016,
+            "repr": "[' är' □ ' ett']",
+            "total": 767,
+            "k0": 490,
+            "kpos": 277,
+            "k0_pct": 63.9
+          },
+          {
+            "id": 44948,
+            "repr": "[' så' □ ' att']",
+            "total": 767,
+            "k0": 423,
+            "kpos": 344,
+            "k0_pct": 55.1
+          },
+          {
+            "id": 39347,
+            "repr": "[' kan' □ ' vara']",
+            "total": 723,
+            "k0": 463,
+            "kpos": 260,
+            "k0_pct": 64.0
+          },
+          {
+            "id": 41211,
+            "repr": "[' om' □ ' du']",
+            "total": 718,
+            "k0": 579,
+            "kpos": 139,
+            "k0_pct": 80.6
+          },
+          {
+            "id": 40288,
+            "repr": "[' kan' □ ' du']",
+            "total": 695,
+            "k0": 590,
+            "kpos": 105,
+            "k0_pct": 84.9
+          },
+          {
+            "id": 39355,
+            "repr": "[' mellan' □ ' och']",
+            "total": 687,
+            "k0": 2,
+            "kpos": 685,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 44956,
+            "repr": "[' är' □ ' inte']",
+            "total": 676,
+            "k0": 382,
+            "kpos": 294,
+            "k0_pct": 56.5
+          },
+          {
+            "id": 39344,
+            "repr": "[' på' □ ' sätt']",
+            "total": 652,
+            "k0": 73,
+            "kpos": 579,
+            "k0_pct": 11.2
+          },
+          {
+            "id": 41245,
+            "repr": "[' och' □ ' andra']",
+            "total": 627,
+            "k0": 329,
+            "kpos": 298,
+            "k0_pct": 52.5
+          },
+          {
+            "id": 39362,
+            "repr": "[' det' □ ' finns']",
+            "total": 578,
+            "k0": 438,
+            "kpos": 140,
+            "k0_pct": 75.8
+          },
+          {
+            "id": 39326,
+            "repr": "[' \"' □ '\"']",
+            "total": 569,
+            "k0": 0,
+            "kpos": 569,
+            "k0_pct": 0.0
+          },
+          {
+            "id": 40269,
+            "repr": "[' ”' □ '”']",
+            "total": 532,
+            "k0": 0,
+            "kpos": 532,
+            "k0_pct": 0.0
+          }
+        ]
+      },
+      "val_en": {
+        "n_docs": 1749,
+        "n_bytes": 8000788,
+        "lm_steps": 1503743,
+        "bytes_per_tok": 5.320582040947157,
+        "bytes_per_base_tok": 4.403826327994404,
+        "roundtrip_exact": "1749/1749",
+        "roundtrip_ok": true,
+        "disc_matches": 97045,
+        "elastic_rate_pct": 6.453562876103164,
+        "k0_rate_pct": 2.9002296270040824,
+        "kpos_rate_pct": 3.553333249099081,
+        "k0_share_of_elastic_pct": 44.9399762996548,
+        "gap_hist": {
+          "0": 43612,
+          "1": 29528,
+          "2": 11978,
+          "3": 7298,
+          "4": 4629
+        },
+        "mean_gap_all": 0.9675305270750683,
+        "mean_gap_pos": 1.7572286789062939,
+        "n_crossing_pairs": 2012,
+        "crossing_pct_of_elastic": 2.0732649801638416,
+        "vocab_util_total": 0.5493553063248646,
+        "vocab_util_disc": 0.5325084910237748,
+        "active_disc_rules": 2195,
+        "active_both_k0_kpos": 1206,
+        "active_both_pct": 54.94305239179955,
+        "active_only_k0": 184,
+        "active_only_kpos": 805,
+        "renyi_eff_2p5": 0.4899215462626668,
+        "h1_tok_bpb": 2.377582796539647,
+        "h2_tok_bpb": 2.066875482407364,
+        "h2_wb_tok_bpb": 2.0839850676428675,
+        "h2_kn_tok_bpb": 2.057860338111646,
+        "gap_cond_bpb": 0.015726953400120546,
+        "h1_total_bpb": 2.3933097499397675,
+        "h2_total_bpb": 2.0826024358074844,
+        "h2_wb_total_bpb": 2.099712021042988,
+        "h2_kn_total_bpb": 2.0735872915117666,
+        "mean_gap_bits_per_disc": 1.2965945699442905,
+        "test_steps": 1503743,
+        "bigram_hit_rate": 0.5862032275461964,
+        "top_disc_rules": [
+          {
+            "id": 42132,
+            "repr": "[' the' □ ' of']",
+            "total": 9880,
+            "k0": 336,
+            "kpos": 9544,
+            "k0_pct": 3.4
+          },
+          {
+            "id": 41197,
+            "repr": "[' the' □ ' of the']",
+            "total": 3957,
+            "k0": 120,
+            "kpos": 3837,
+            "k0_pct": 3.0
+          },
+          {
+            "id": 43070,
+            "repr": "[' a' □ ' of']",
+            "total": 2980,
+            "k0": 27,
+            "kpos": 2953,
+            "k0_pct": 0.9
+          },
+          {
+            "id": 39336,
+            "repr": "[' is' □ ' a']",
+            "total": 2823,
+            "k0": 1599,
+            "kpos": 1224,
+            "k0_pct": 56.6
+          },
+          {
+            "id": 39325,
+            "repr": "[' (' □ ')']",
+            "total": 2600,
+            "k0": 25,
+            "kpos": 2575,
+            "k0_pct": 1.0
+          },
+          {
+            "id": 39328,
+            "repr": "[' can' □ ' be']",
+            "total": 1295,
+            "k0": 1115,
+            "kpos": 180,
+            "k0_pct": 86.1
+          },
+          {
+            "id": 39329,
+            "repr": "[' such' □ ' as']",
+            "total": 1041,
+            "k0": 961,
+            "kpos": 80,
+            "k0_pct": 92.3
+          },
+          {
+            "id": 44011,
+            "repr": "[' in the' □ ' of']",
+            "total": 1036,
+            "k0": 3,
+            "kpos": 1033,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 43092,
+            "repr": "[' that' □ ' is']",
+            "total": 882,
+            "k0": 385,
+            "kpos": 497,
+            "k0_pct": 43.7
+          },
+          {
+            "id": 39326,
+            "repr": "[' \"' □ '\"']",
+            "total": 877,
+            "k0": 1,
+            "kpos": 876,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 39332,
+            "repr": "[' more' □ ' than']",
+            "total": 817,
+            "k0": 515,
+            "kpos": 302,
+            "k0_pct": 63.0
+          },
+          {
+            "id": 39330,
+            "repr": "[' has' □ ' been']",
+            "total": 803,
+            "k0": 660,
+            "kpos": 143,
+            "k0_pct": 82.2
+          },
+          {
+            "id": 40265,
+            "repr": "[' have' □ ' been']",
+            "total": 790,
+            "k0": 700,
+            "kpos": 90,
+            "k0_pct": 88.6
+          },
+          {
+            "id": 41200,
+            "repr": "[' will' □ ' be']",
+            "total": 788,
+            "k0": 672,
+            "kpos": 116,
+            "k0_pct": 85.3
+          },
+          {
+            "id": 42135,
+            "repr": "[' may' □ ' be']",
+            "total": 677,
+            "k0": 575,
+            "kpos": 102,
+            "k0_pct": 84.9
+          },
+          {
+            "id": 40267,
+            "repr": "[' (' □ '),']",
+            "total": 674,
+            "k0": 6,
+            "kpos": 668,
+            "k0_pct": 0.9
+          },
+          {
+            "id": 42158,
+            "repr": "[' that' □ ' are']",
+            "total": 659,
+            "k0": 333,
+            "kpos": 326,
+            "k0_pct": 50.5
+          },
+          {
+            "id": 40280,
+            "repr": "[' between' □ ' and']",
+            "total": 632,
+            "k0": 2,
+            "kpos": 630,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 42149,
+            "repr": "[' and' □ ' other']",
+            "total": 585,
+            "k0": 402,
+            "kpos": 183,
+            "k0_pct": 68.7
+          },
+          {
+            "id": 39337,
+            "repr": "[' “' □ '”']",
+            "total": 568,
+            "k0": 0,
+            "kpos": 568,
+            "k0_pct": 0.0
+          }
+        ]
+      },
+      "val_all": {
+        "n_docs": 4177,
+        "n_bytes": 16016086,
+        "lm_steps": 2978412,
+        "bytes_per_tok": 5.37739103925179,
+        "bytes_per_base_tok": 4.496820150902097,
+        "roundtrip_exact": "4177/4177",
+        "roundtrip_ok": true,
+        "disc_matches": 180189,
+        "elastic_rate_pct": 6.049834609852499,
+        "k0_rate_pct": 3.033361401981996,
+        "kpos_rate_pct": 3.016473207870503,
+        "k0_share_of_elastic_pct": 50.13957566777106,
+        "gap_hist": {
+          "0": 90346,
+          "1": 48721,
+          "2": 20229,
+          "3": 12650,
+          "4": 8243
+        },
+        "mean_gap_all": 0.8885170570900555,
+        "mean_gap_pos": 1.7820086150284384,
+        "n_crossing_pairs": 3683,
+        "crossing_pct_of_elastic": 2.0439649479157995,
+        "vocab_util_total": 0.9362935835812924,
+        "vocab_util_disc": 0.9078117418728773,
+        "active_disc_rules": 3742,
+        "active_both_k0_kpos": 2255,
+        "active_both_pct": 60.2618920363442,
+        "active_only_k0": 249,
+        "active_only_kpos": 1238,
+        "renyi_eff_2p5": 0.4916905271970482,
+        "h1_tok_bpb": 2.4299911431285883,
+        "h2_tok_bpb": 2.1262942960187856,
+        "h2_wb_tok_bpb": 2.1436428690252987,
+        "h2_kn_tok_bpb": 2.112039091220407,
+        "gap_cond_bpb": 0.01459909339033698,
+        "h1_total_bpb": 2.4445902365189247,
+        "h2_total_bpb": 2.1408933894091224,
+        "h2_wb_total_bpb": 2.1582419624156355,
+        "h2_kn_total_bpb": 2.126638184610744,
+        "mean_gap_bits_per_disc": 1.2976393412565064,
+        "test_steps": 2978412,
+        "bigram_hit_rate": 0.5449353548132361,
+        "top_disc_rules": [
+          {
+            "id": 42132,
+            "repr": "[' the' □ ' of']",
+            "total": 9967,
+            "k0": 338,
+            "kpos": 9629,
+            "k0_pct": 3.4
+          },
+          {
+            "id": 39324,
+            "repr": "[' för' □ ' att']",
+            "total": 6184,
+            "k0": 5370,
+            "kpos": 814,
+            "k0_pct": 86.8
+          },
+          {
+            "id": 41197,
+            "repr": "[' the' □ ' of the']",
+            "total": 3995,
+            "k0": 120,
+            "kpos": 3875,
+            "k0_pct": 3.0
+          },
+          {
+            "id": 39325,
+            "repr": "[' (' □ ')']",
+            "total": 3918,
+            "k0": 28,
+            "kpos": 3890,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 43070,
+            "repr": "[' a' □ ' of']",
+            "total": 3000,
+            "k0": 27,
+            "kpos": 2973,
+            "k0_pct": 0.9
+          },
+          {
+            "id": 39336,
+            "repr": "[' is' □ ' a']",
+            "total": 2845,
+            "k0": 1611,
+            "kpos": 1234,
+            "k0_pct": 56.6
+          },
+          {
+            "id": 40263,
+            "repr": "[' kommer' □ ' att']",
+            "total": 2026,
+            "k0": 1218,
+            "kpos": 808,
+            "k0_pct": 60.1
+          },
+          {
+            "id": 46821,
+            "repr": "[' är' □ ' att']",
+            "total": 1602,
+            "k0": 665,
+            "kpos": 937,
+            "k0_pct": 41.5
+          },
+          {
+            "id": 39326,
+            "repr": "[' \"' □ '\"']",
+            "total": 1446,
+            "k0": 1,
+            "kpos": 1445,
+            "k0_pct": 0.1
+          },
+          {
+            "id": 39328,
+            "repr": "[' can' □ ' be']",
+            "total": 1299,
+            "k0": 1118,
+            "kpos": 181,
+            "k0_pct": 86.1
+          },
+          {
+            "id": 39334,
+            "repr": "[' Det' □ ' är']",
+            "total": 1170,
+            "k0": 993,
+            "kpos": 177,
+            "k0_pct": 84.9
+          },
+          {
+            "id": 39329,
+            "repr": "[' such' □ ' as']",
+            "total": 1048,
+            "k0": 966,
+            "kpos": 82,
+            "k0_pct": 92.2
+          },
+          {
+            "id": 44011,
+            "repr": "[' in the' □ ' of']",
+            "total": 1046,
+            "k0": 3,
+            "kpos": 1043,
+            "k0_pct": 0.3
+          },
+          {
+            "id": 44025,
+            "repr": "[' de' □ ' som']",
+            "total": 1001,
+            "k0": 198,
+            "kpos": 803,
+            "k0_pct": 19.8
+          },
+          {
+            "id": 40267,
+            "repr": "[' (' □ '),']",
+            "total": 934,
+            "k0": 7,
+            "kpos": 927,
+            "k0_pct": 0.7
+          },
+          {
+            "id": 54317,
+            "repr": "[' det' □ ' att']",
+            "total": 911,
+            "k0": 227,
+            "kpos": 684,
+            "k0_pct": 24.9
+          },
+          {
+            "id": 43092,
+            "repr": "[' that' □ ' is']",
+            "total": 886,
+            "k0": 389,
+            "kpos": 497,
+            "k0_pct": 43.9
+          },
+          {
+            "id": 48698,
+            "repr": "[' har' □ ' en']",
+            "total": 882,
+            "k0": 509,
+            "kpos": 373,
+            "k0_pct": 57.7
+          },
+          {
+            "id": 39332,
+            "repr": "[' more' □ ' than']",
+            "total": 822,
+            "k0": 518,
+            "kpos": 304,
+            "k0_pct": 63.0
+          },
+          {
+            "id": 39330,
+            "repr": "[' has' □ ' been']",
+            "total": 810,
+            "k0": 666,
+            "kpos": 144,
+            "k0_pct": 82.2
+          }
+        ]
+      },
+      "dropout_diag": {
+        "p0.00": {
+          "p": 0.0,
+          "train_bytes_per_tok": 5.4656,
+          "train_elastic_rate_pct": 6.336,
+          "n_active_constits": 3840,
+          "constits_ge90pct_swallowed": 110,
+          "constits_ge90pct_swallowed_pct": 2.86,
+          "constits_zero_standalone": 66,
+          "constits_zero_standalone_pct": 1.72,
+          "mean_constit_swallow_pct": 27.35,
+          "canon_kn_total_bpb": 2.12664,
+          "canon_h1_total_bpb": 2.44459,
+          "canon_gap_bpb": 0.0146,
+          "pert_kn_total_bpb": 2.13448
+        },
+        "p0.05": {
+          "p": 0.05,
+          "train_bytes_per_tok": 5.4577,
+          "train_elastic_rate_pct": 6.143,
+          "n_active_constits": 3836,
+          "constits_ge90pct_swallowed": 85,
+          "constits_ge90pct_swallowed_pct": 2.22,
+          "constits_zero_standalone": 47,
+          "constits_zero_standalone_pct": 1.23,
+          "mean_constit_swallow_pct": 26.54,
+          "canon_kn_total_bpb": 2.12674,
+          "canon_h1_total_bpb": 2.44456,
+          "canon_gap_bpb": 0.01461,
+          "pert_kn_total_bpb": 2.13242
+        },
+        "p0.15": {
+          "p": 0.15,
+          "train_bytes_per_tok": 5.4409,
+          "train_elastic_rate_pct": 5.726,
+          "n_active_constits": 3830,
+          "constits_ge90pct_swallowed": 41,
+          "constits_ge90pct_swallowed_pct": 1.07,
+          "constits_zero_standalone": 27,
+          "constits_zero_standalone_pct": 0.7,
+          "mean_constit_swallow_pct": 24.69,
+          "canon_kn_total_bpb": 2.12752,
+          "canon_h1_total_bpb": 2.44481,
+          "canon_gap_bpb": 0.01465,
+          "pert_kn_total_bpb": 2.1313
+        }
+      }
+    }
+  ]
+}
