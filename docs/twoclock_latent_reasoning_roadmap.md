@@ -204,6 +204,22 @@ Two clean incremental ablations extend `TC-C1-Loop v2` (both include the `D-062`
    - **Mechanism:** Fold evicted (`FM`-Surprise) or aggressively merged (`Dyn`-DMC) aged outer FullAttn `(k, v)` pairs into `2–4` multi-timescale causal EMA summary KV slots (`< 16 KB/layer`: cumulative doc-opening/global mean + slow/medium topic EMAs), accumulating keys over our native **`75%` NoPE slice** (`partial_rotary_factor = 0.25`) with a learned-scaled `log(N_eff)` logit bias to preserve softmax mass (RazorAttention-style).
    - **Depth placement:** Apply most aggressively in **early `E` (`0–25%`)** and **top `D` (`82–100%`)** (`~5–10%` aged exact retention + `2–4` summary slots), moderately in **mid-`D` (`~62–82%`, Prelude 9B `depth 0.75` peak)** (`~15–20%` high-surprise exact + `4` summary slots) and **late `E`**, while leaving **`R` (`38–62%`)** 100% intact (already `1/K` compressed + `CLA-2`).
 
+---
+
+## 12. Parked Idea — Dynamic Column-Block Freezing & Dense Sub-Specialization (`Phase 2`, `0.5B+`)
+
+*Logged 2026-12-30 per user request (not scheduled yet; Phase 2 forensic-first track).*
+
+- **Step 1 — Dense Checkpoint Forensics (`0.5B` TC run):**
+  - Save `~20–25` lightweight BF16 weight-only checkpoints across a `0.5B` Two-Clock run and analyze weight velocity (`||Δw|| / ||w||`), update directional persistence (`cos(Δw_t, Δw_{t+1})`), and activation/gradient sensitivity **column-wise / block-wise across full depth** (not only layer-wise), correlated against endogenous TC diagnostics (`FM` world-model surprise, `Dyn` boundary density/span, `Loop` `T`-step delta, `SIGReg` spectrum).
+- **Step 2 — Hardware-Aligned Iso-FLOP Mechanics (`~30–35%` FLOP savings → `+40–50%` more tokens per GPU-h):**
+  - Partition each layer's MLP (`ffn_dim`) and/or Attention/GDN heads into **`G = 4–8` contiguous blocks**.
+  - To unlock true `~30–35%` Iso-FLOP and `~40–50%` gradient/activation VRAM savings (vs only `~16%` from skipping `dW` alone), **detach the frozen column block's forward output from `dX`** (*DropBP*-style exact forward, block-sparse backward) — running as 100% dense contiguous Tensor Core GEMMs with near-zero overhead by rotating/selecting active blocks every **`10–50` steps** (keeping AdamW momentum warm).
+- **Step 3 — Two Separate Directions to Investigate:**
+  1. **Lazy-Column Freezing / Revival (Cost-Saving Track):** Freeze fast-converged or redundant blocks to cut backward FLOPs/VRAM (or redirect plasticity into dormant blocks). Caveat to test explicitly: check whether anti-laziness merely causes overlapping/redundant representations across blocks rather than net Iso-FLOP quality gains.
+  2. **Dense Sub-Specialization (Distinct from MoE — Zero Inference Router):** Condition block updates on endogenous Two-Clock signals (`FM` surprise, `Dyn` span, `Loop` `T`) and/or domain/regime characteristics, then evaluate emergent sub-specialization via both **metrics and activation probes** across distinct **languages** (SV vs EN) and **document genres** (**programming/code, historical, scientific, web text** — which demand genuinely different attention patterns and grammatical structures), while keeping inference a single dense matrix GEMM.
+
+
 
 
 
