@@ -600,6 +600,113 @@ def eval_gap_stratified(
     return out
 
 
+def eval_tc_loop_audit(
+    model,
+    tok: NLTokenizer,
+    val_sv: list[str],
+    val_en: list[str],
+    eos_id: int,
+    device: torch.device,
+    seq_len: int = 2048,
+    loop_steps: tuple[int, ...] = (1, 2, 4, 8),
+) -> dict:
+    """Two-Clock manifold geometry (PR, d90, d99, top1_var) + test-time loop sweep T in {1,2,4,8}."""
+    if not getattr(getattr(model, "cfg", None), "two_clock", None) or not model.cfg.two_clock.enabled:
+        return {}
+
+    is_nl2b = tok.mode == "NL2b"
+    use_amp = device.type == "cuda"
+
+    # 1. Chunk latent manifold health on held-out SV+EN subset (up to 12,000 chunks)
+    sample_docs = val_sv[:64] + val_en[:64]
+    streams = tok.encode_batch(sample_docs, derivation_dropout=0.0)
+    z_parts = []
+    n_collected = 0
+    for st in streams:
+        toks = [eos_id] + list(st.tokens[: seq_len - 1])
+        if len(toks) < 8:
+            continue
+        ids_t = torch.tensor(toks, dtype=torch.long, device=device)
+        cu = torch.tensor([0, len(toks)], dtype=torch.int32, device=device)
+        ig_t = None
+        if is_nl2b and st.gaps is not None:
+            ig_t = torch.tensor([-1] + list(st.gaps[: seq_len - 1]), dtype=torch.long, device=device)
+        with torch.no_grad(), torch.amp.autocast(device.type, dtype=torch.bfloat16, enabled=use_amp):
+            out = model(ids_t, cu, input_gaps=ig_t)
+        if getattr(out, "chunk_latents", None) is not None and out.chunk_latents.shape[0] > 0:
+            z_parts.append(out.chunk_latents.detach().float().cpu())
+            n_collected += int(out.chunk_latents.shape[0])
+            if n_collected >= 12000:
+                break
+
+    manifold: dict = {"n_chunks": 0}
+    if z_parts:
+        Z = torch.cat(z_parts, dim=0)[:12000]  # [M, d]
+        m, d = Z.shape
+        raw_rms = float(Z.pow(2).mean().sqrt().item())
+        Zn = F.rms_norm(Z, (d,))
+        Zc = Zn - Zn.mean(dim=0, keepdim=True)
+        C = (Zc.t() @ Zc) / float(m)
+        evals = torch.linalg.eigvalsh(C).clamp(min=0.0).flip(0)
+        tot = float(evals.sum().item()) + 1e-12
+        pr = float((tot * tot) / (evals.pow(2).sum().item() + 1e-12))
+        csum = torch.cumsum(evals, dim=0) / tot
+        d90 = int((csum < 0.90).sum().item()) + 1
+        d99 = int((csum < 0.99).sum().item()) + 1
+        top1 = float((evals[0] / tot).item())
+        sub = F.normalize(Zn[: min(1024, m)], dim=-1)
+        G = sub @ sub.t()
+        off = G.abs().sum() - G.diagonal().abs().sum()
+        mean_abs_cos = float((off / max(1, sub.shape[0] * (sub.shape[0] - 1))).item())
+        manifold = {
+            "n_chunks": int(m),
+            "d_model": int(d),
+            "raw_rms": raw_rms,
+            "pr": pr,
+            "d90": d90,
+            "d99": d99,
+            "top1_var_share": top1,
+            "mean_abs_pairwise_cos": mean_abs_cos,
+        }
+
+    # 2. Test-time loop scaling sweep (T_think in loop_steps) on SV+EN subset & all 512 minimal pairs
+    sweep: dict = {}
+    if getattr(model, "tc_loop", None) is not None:
+        sv_sub = val_sv[:400]
+        en_sub = val_en[:300]
+        try:
+            for T in loop_steps:
+                model.set_tc_loop_steps(int(T))
+                sv_tn, sv_gn, _, sv_nb = score_texts_exact_nll(model, tok, sv_sub, eos_id, device, seq_len=seq_len)
+                en_tn, en_gn, _, en_nb = score_texts_exact_nll(model, tok, en_sub, eos_id, device, seq_len=seq_len)
+                sv_bpb = sum(sv_tn) / (LN2 * max(1, sum(sv_nb)))
+                en_bpb = sum(en_tn) / (LN2 * max(1, sum(en_nb)))
+                comb_bpb = (sum(sv_tn) + sum(en_tn)) / (LN2 * max(1, sum(sv_nb) + sum(en_nb)))
+                gap_bpb = (sum(sv_gn) + sum(en_gn)) / (LN2 * max(1, sum(sv_nb) + sum(en_nb)))
+                mp = eval_minimal_pairs(model, tok, eos_id, device)
+                by_L_acc = {}
+                for L_k in ("1", "3", "6", "10"):
+                    accs = [mp[s]["by_L"][L_k]["acc"] for s in ("sv_partikelverb", "sv_double_def", "en_phrasal_corr", "balanced_delim")]
+                    by_L_acc[L_k] = sum(accs) / len(accs)
+                sweep[f"T{T}"] = {
+                    "T_think": int(T),
+                    "val_sv_sub_bpb": sv_bpb,
+                    "val_en_sub_bpb": en_bpb,
+                    "combined_sub_bpb": comb_bpb,
+                    "gap_sub_bpb": gap_bpb,
+                    "mp_overall_acc": mp["overall"]["acc"],
+                    "mp_overall_margin_bits": mp["overall"]["mean_margin_bits"],
+                    "mp_by_suite_acc": {
+                        s: mp[s]["acc"] for s in ("sv_partikelverb", "sv_double_def", "en_phrasal_corr", "balanced_delim")
+                    },
+                    "mp_by_L_acc": by_L_acc,
+                }
+        finally:
+            model.set_tc_loop_steps(None)
+
+    return {"manifold": manifold, "loop_sweep": sweep}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", required=True, help="Checkpoint dir or HF export dir")
@@ -609,6 +716,7 @@ def main():
     ap.add_argument("--eos-id", type=int, default=127999)
     ap.add_argument("--gen-samples", type=int, default=128)
     ap.add_argument("--gen-steps", type=int, default=128)
+    ap.add_argument("--tc-loop-audit", action="store_true", help="Also run chunk manifold PR/d99 + T_think sweep")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -682,6 +790,24 @@ def main():
         flush=True,
     )
 
+    tc_audit = None
+    if args.tc_loop_audit:
+        tc_audit = eval_tc_loop_audit(model, tok, val_sv, val_en, args.eos_id, device, seq_len=cfg.data.seq_len)
+        mf = tc_audit.get("manifold", {})
+        if mf.get("n_chunks", 0) > 0:
+            print(
+                f"  tc_manifold: PR={mf['pr']:.1f}, d90={mf['d90']}, d99={mf['d99']}/{mf['d_model']}, "
+                f"top1={mf['top1_var_share']:.4f}, |cos|={mf['mean_abs_pairwise_cos']:.4f}",
+                flush=True,
+            )
+        for tk, tv in tc_audit.get("loop_sweep", {}).items():
+            print(
+                f"  loop {tk}: comb_sub={tv['combined_sub_bpb']:.5f}, "
+                f"mp_acc={100*tv['mp_overall_acc']:.2f}% (margin={tv['mp_overall_margin_bits']:+.3f}b, "
+                f"L10={100*tv['mp_by_L_acc']['10']:.1f}%)",
+                flush=True,
+            )
+
     payload = {
         "ckpt": str(args.ckpt),
         "tokenizer": str(args.tokenizer),
@@ -690,6 +816,7 @@ def main():
         "free_generation": gen_res,
         "gap_stratified": gap_res,
         "minimal_pairs": mp_res,
+        **({"tc_loop_audit": tc_audit} if tc_audit is not None else {}),
         "elapsed_s": round(time.time() - t0, 1),
     }
     atomic_write_json(args.out, payload)

@@ -575,7 +575,7 @@ def train(cfg: Config) -> dict:
         # E2 realized-dose logging (TASK_roadmap_2026-12-04 N1): on monitor steps the auxiliary gradient (lambda * aux,
         # or the weighted MTP term) is accumulated separately over the micro-batches, so the ratio is taken on the
         # global-batch mean gradients the optimizer uses; it is added back before clipping (same update up to fp order)
-        dose_step = (cfg.train.e2_monitor_every > 0 and world == 1 and (len(aux) > 0 or model.mtp is not None)
+        dose_step = (cfg.train.e2_monitor_every > 0 and (len(aux) > 0 or model.mtp is not None)
                      and update % cfg.train.e2_monitor_every == 0)
         dose_acc = [torch.zeros_like(p, dtype=torch.float32) for p in shared_params] if dose_step else None
         dose_rec: dict = {}
@@ -626,7 +626,8 @@ def train(cfg: Config) -> dict:
                     prev = [p.grad.detach().clone() if p.grad is not None else None for p in shared_params]
                 (loss / len(mbs)).backward()
                 if ga is not None:
-                    dose_mb.append(_group_sq_mb(shared_params, ga, prev, dose_group_of))
+                    if world == 1 or not last:
+                        dose_mb.append(_group_sq_mb(shared_params, ga, prev, dose_group_of))
                     del ga, prev
             ce_acc += out.ce.detach() / len(mbs)
             z_acc += out.z.detach() / len(mbs)
@@ -670,6 +671,9 @@ def train(cfg: Config) -> dict:
             for t in (ce_acc, z_acc, mtp_acc, gap_acc):
                 dist.all_reduce(t, op=dist.ReduceOp.AVG)
         if dose_step:
+            if world > 1:
+                for acc in dose_acc:
+                    dist.all_reduce(acc, op=dist.ReduceOp.AVG)
             # global-batch mean gradients: |grad aux|, |grad CE|, their ratio and cosine per group (planning-agent
             # decisions 2026-12-04 pm §2; logging only)
             sq = {g: [0.0, 0.0, 0.0] for g in ("embedding", "layers", "other", "backbone", "mtp_head")}
@@ -695,6 +699,9 @@ def train(cfg: Config) -> dict:
                 if getattr(_m, "controller", None) and "dose/ratio_backbone" in dose_rec \
                         and update >= aux.schedules[_name].warmup_steps:
                     dose_rec.update(_m.dose_update(dose_rec["dose/ratio_backbone"]))
+                    if world > 1:
+                        dist.broadcast(_m.ctrl_lam, src=0)
+                        dist.broadcast(_m.ctrl_rbar, src=0)
         model.release_weights()
         grad_norm, gn_aux = clip_gradients(shared_params, aux_trainable, cfg.train.grad_clip, cfg.train.clip_aux)
         row_snap = snapshot_rows(masked_rows) if masked_rows else None

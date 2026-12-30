@@ -906,6 +906,10 @@ class TCELM(nn.Module):
                                         )
                                     else:
                                         c_stream = self.layers[li].chunk_think_step(c_stream, tc_ctx, damp)
+                        elif self.training and torch.is_grad_enabled():
+                            # DDP safety: keep tc_loop params in autograd graph on T=1 (or empty-chunk) microbatches
+                            z_touch = (self.tc_loop.step_proj.weight.sum() + self.tc_loop.loop_logit.sum()) * 0.0
+                            out.tc_aux_loss = z_touch if out.tc_aux_loss is None else (out.tc_aux_loss + z_touch)
                     if i < freeze_n:
                         with torch.no_grad():
                             x, pending, c_stream = layer(x, c_stream, tc_plan, tc_ctx, d, pending)

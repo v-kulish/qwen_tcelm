@@ -167,7 +167,7 @@ def limit_gpu_memory(device: int | None = None) -> float | None:
 
     if not torch.cuda.is_available():
         return None
-    dev = int(os.environ.get("LOCAL_RANK", 0)) if device is None else device
+    dev = (0 if os.environ.get("TCELM_SHARE_DEVICE") == "1" else int(os.environ.get("LOCAL_RANK", 0))) if device is None else device
     env = os.environ.get("TCELM_GPU_MEM_FRACTION")
     if env is not None:
         frac = float(env)
