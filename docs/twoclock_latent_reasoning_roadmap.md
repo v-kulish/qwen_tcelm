@@ -200,6 +200,10 @@ Two clean incremental ablations extend `TC-C1-Loop v2` (both include the `D-062`
    - **Paired with Cross-Layer KV Sharing (`CLA-2` / `YOCO` / `MiniCache`)** inside `R` / upper `D`.
 3. **Standalone Clean Ablation on BOTH `Dyn` & `FM` — Multi-Head Latent Attention (`4`, `MLA` only):**
    - Test **MLA** (*DeepSeek-V2/V3*, optionally *MTLA*) on the FullAttn layers **in isolation (without `1`, `3`, or `5`)** to measure pure low-rank KV compression (`~3.5×` KV cut at `9B` with `d_c = 512 + 64` while keeping 100% full-resolution `128k` attention on every FullAttn layer) cleanly against `1 + 3` and `5 + 3`.
+4. **Running-Mean "Summary KV Slots" inside `1 + 3` (`Dyn`-DMC) and `5 + 3` (`FM`-Surprise):**
+   - **Mechanism:** Fold evicted (`FM`-Surprise) or aggressively merged (`Dyn`-DMC) aged outer FullAttn `(k, v)` pairs into `2–4` multi-timescale causal EMA summary KV slots (`< 16 KB/layer`: cumulative doc-opening/global mean + slow/medium topic EMAs), accumulating keys over our native **`75%` NoPE slice** (`partial_rotary_factor = 0.25`) with a learned-scaled `log(N_eff)` logit bias to preserve softmax mass (RazorAttention-style).
+   - **Depth placement:** Apply most aggressively in **early `E` (`0–25%`)** and **top `D` (`82–100%`)** (`~5–10%` aged exact retention + `2–4` summary slots), moderately in **mid-`D` (`~62–82%`, Prelude 9B `depth 0.75` peak)** (`~15–20%` high-surprise exact + `4` summary slots) and **late `E`**, while leaving **`R` (`38–62%`)** 100% intact (already `1/K` compressed + `CLA-2`).
+
 
 
 
