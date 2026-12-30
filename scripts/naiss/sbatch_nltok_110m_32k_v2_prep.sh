@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Berzelius Hopper SLURM tokenizer training, full diagnostic verification, and 10.60 GB stream tokenization
-# for clean NL2b-U (`nl2b_u_v20k_s50`, Fix N1: V_init=60%, min_pmi=2.5, min_split_frac=0.50, allow_d0=True).
+# for clean NL2b-U (`nl2b_u_v20k_s50`, Fix N1: V_init=60%, min_pmi=3.0, min_split_frac=0.50, allow_d0=True).
 #
 #SBATCH --job-name=t3c-110m32k-v2prep
 #SBATCH --account=berzelius-2026-377

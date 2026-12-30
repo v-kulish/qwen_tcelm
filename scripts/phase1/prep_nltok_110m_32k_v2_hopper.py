@@ -72,7 +72,7 @@ def main() -> None:
         v_base_override=19660,  # 60% of 32,767
         allow_d0=True,
         min_split_frac=0.50,
-        min_pmi=2.5,            # Fix N1: enforces both total pmi >= 2.5 and split_pmi >= 2.5
+        min_pmi=3.0,            # Fix N1: enforces both total pmi >= 3.0 and split_pmi >= 3.0 (kills 'the|of the' & 'det|att' on 80MB)
         max_gap_entropy=None,   # Preserves genuine variable-width delimiters & correlatives
         ban_punct_pairs=True,
         scope_mode="punct_clause",
@@ -85,7 +85,7 @@ def main() -> None:
         tok_docs, tok_bytes = read_zst_docs_by_bytes(over_zst, int(args.tok_train_mb * 1_000_000))
         print(f"[prep-32k-v2] Loaded {len(tok_docs):,} docs ({tok_bytes / 1e6:.2f} MB)", flush=True)
         t0 = time.time()
-        print(f"[prep-32k-v2] Training {tok_name} (V_init=19660, min_pmi=2.5, min_split_frac=0.50, allow_d0=True)...", flush=True)
+        print(f"[prep-32k-v2] Training {tok_name} (V_init=19660, min_pmi=3.0, min_split_frac=0.50, allow_d0=True)...", flush=True)
         tok = train_nl_tokenizer(tok_docs, **train_kw)
         tok.save(tok_dir)
         print(
@@ -135,11 +135,11 @@ def main() -> None:
         f"[prep-32k-v2] Tokenizer diag: El={diag['n_disc']}, B/tok={diag['b_per_tok_all']} "
         f"(g0={diag['g0_b_per_tok_sv']}/{diag['g0_b_per_tok_en']}), "
         f"H1+gap={diag['h1_total_bpb']}, KN+gap={diag['kn_total_bpb']}, gap_bpb={diag['gap_cond_bpb']}, "
-        f"d0%={diag['d0_firing_pct']}%, >=90%d0={diag['ge90_d0_rule_pct']}%, "
-        f"d0_bit_share={diag['ge50_d0_bit_share_pct']}%, Shr%={diag['shared_rule_pct']}%, "
+        f"d0%={diag['d0_firing_pct']}%, >=90%d0={diag['ge90_d0_rules_pct']}%, "
+        f"d0_bit_share={diag['ge50_d0_bit_share_pct']}%, Shr%={diag['shared_d0_dpos_pct']}%, "
         f"the_of={diag['has_the_of']}/{has_the_of_the}, "
         f"EN-PC G/B={diag['mp_audit']['en_phrasal_corr']['good_only']}/{diag['mp_audit']['en_phrasal_corr']['bad_only_hijack']}, "
-        f"RT/OOB/Wall={diag['rt_fail']}/{diag['oob_gaps']}/{diag['pbp_leak_pct']}",
+        f"RT/OOB/Wall={diag['rt_fail']}/{diag['oob_gaps']}/{diag['wall_leak_rate']}",
         flush=True,
     )
     print(f"  top_cost[:6]: {diag['top_cost'][:6]}", flush=True)
@@ -147,7 +147,7 @@ def main() -> None:
     # Hard health assertions: fail fast if any old or new tokenizer bug reappears!
     assert diag["rt_fail"] == 0, f"FAIL: roundtrip failures = {diag['rt_fail']}"
     assert diag["oob_gaps"] == 0, f"FAIL: OOB gaps = {diag['oob_gaps']}"
-    assert diag["pbp_leak_pct"] == 0.0, f"FAIL: clause-wall leaks = {diag['pbp_leak_pct']}"
+    assert diag["wall_leak_rate"] == 0.0, f"FAIL: clause-wall leaks = {diag['wall_leak_rate']}"
     assert not diag["has_the_of"] and not has_the_of_the, "FAIL: ' the' [_] ' of( the)' slipped through Fix N1!"
     assert diag["mp_audit"]["en_phrasal_corr"]["bad_only_hijack"] <= 2, (
         f"FAIL: EN-PC bad hijacks = {diag['mp_audit']['en_phrasal_corr']['bad_only_hijack']}"
@@ -156,7 +156,7 @@ def main() -> None:
         f"FAIL: EN-PC good hits too low = {diag['mp_audit']['en_phrasal_corr']['good_only']}"
     )
     assert diag["ge50_d0_bit_share_pct"] < 10.0, f"FAIL: d0 bit share too high = {diag['ge50_d0_bit_share_pct']}%"
-    assert diag["ge90_d0_rule_pct"] < 3.0, f"FAIL: >=90% d0 rules too high = {diag['ge90_d0_rule_pct']}%"
+    assert diag["ge90_d0_rules_pct"] < 3.0, f"FAIL: >=90% d0 rules too high = {diag['ge90_d0_rules_pct']}%"
     print("[prep-32k-v2] ALL TOKENIZER DIAGNOSTIC GATES PASSED!", flush=True)
 
     # 3. Tokenize exact locked val_sv/val_en (100% roundtrip verified) + 10.60 GB train stream
