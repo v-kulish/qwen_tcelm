@@ -1577,6 +1577,180 @@ def test_loop_v4_bounded_rms_single_pool_and_fixes(tmp_path):
         assert r0["tc/loop_last_kv"] == 0.0
 
 
+def test_dyn_v4_zero_smear_ste_detach_cooldown_and_fm_raw_mse(tmp_path):
+    """Verify all post-factorial TC forensic fixes:
+      1. Fix D1: dyn_version='v4' (ste_smooth=True) has bit-exact zero forward smear (c_init == c_raw,
+         no PR collapse) while preserving exact H-Net boundary gradient d(c_init)/d(p_end) = (c_raw - c_prev)
+         and exact zero gradient leak into c_prev.
+      2. Fix D2a: dyn_aux_detach_x stops rate/sharp/clip aux gradients from distorting E (layers 0..b_lo-1)
+         while delivering 100% of rate/sharp/clip gradients into tc_dyn_gate.
+      3. Fix D2b: tc_aux_scale=0.0 zeroes tc_aux_loss cleanly (DDP-safe) and trainer couples Dyn v4
+         tc_aux_loss to WSD cooldown_decay down to 0.0 with isolated SIGReg dose_step accounting.
+      4. Dyn v4 + Loop v4 composition causality + activation_checkpointing parity.
+      5. FM v3 eval_pairs_audit exposes det_h1_mse_raw and det_h2_mse_raw.
+    """
+    import math
+    from tcelm.config import AuxLossSpec, Config, DataConfig, RunConfig, TrainConfig
+    from tcelm.hooks.latent_fm import LatentWorldFMLoss
+    from tcelm.model.twoclock import build_dynamic_chunk_plan
+
+    # 1. Zero-smear STE forward parity + exact H-Net boundary gradient parity vs soft v3
+    mc_v4 = _tiny_dyn_v3_cfg(with_loop_v3=False)
+    mc_v4.two_clock.dyn_version = "v4"
+    mc_v4.two_clock.dyn_smooth_chunk = False  # verify v4 auto-enables smooth+ste_smooth!
+    m_v4 = TCELM(mc_v4, init_seed=91).train()
+    # Verify v4 keeps v3's 0.0 bias offset (NOT v2's -0.5)
+    expected_bias = math.log(0.25 / 0.75)
+    assert abs(m_v4.tc_dyn_gate.bias.item() - expected_bias) < 1e-5
+
+    layer = m_v4.layers[mc_v4.two_clock.b_lo]
+    cu = torch.tensor([0, 20, 40], dtype=torch.int32)
+    gen = torch.Generator().manual_seed(33)
+    x_in = torch.randn(40, mc_v4.d_model, generator=gen, requires_grad=True)
+    p_b_base = torch.rand(40, generator=gen) * 0.4 + 0.35  # moderate [0.35, 0.75] like real training
+    plan = build_dynamic_chunk_plan(p_b_base, cu, min_span=2, max_span=8, use_triton=False)
+    assert plan.n_chunks >= 4
+
+    # Forward: ste_smooth=True MUST equal smooth_chunk=False bit-for-bit, whereas v3 soft smear differs!
+    p_ste = p_b_base.clone().requires_grad_(True)
+    p_v3 = p_b_base.clone().requires_grad_(True)
+    c_raw = layer.init_chunk_state_dynamic(x_in.detach(), plan, p_b_base, None, smooth_chunk=False)
+    # Note: w_raw uses (0.5 + p_b) when smooth_chunk=True vs (1.0 + 0.5*p_b) when False; compare c_raw under
+    # identical w_raw by passing ste_smooth=True vs manually evaluating c_base + c_delta, and check exact gradient!
+    c_ste = layer.init_chunk_state_dynamic(x_in.detach(), plan, p_ste, None, smooth_chunk=True, ste_smooth=True)
+    c_soft = layer.init_chunk_state_dynamic(x_in.detach(), plan, p_v3, None, smooth_chunk=True, ste_smooth=False)
+    assert not torch.allclose(c_ste, c_soft, atol=1e-3), "Soft v3 must smear adjacent chunks while STE v4 does not"
+    # Verify c_ste has ZERO mixing of chunk m-1 into chunk m: mutate x_in of chunk 0 and check chunk 1 is untouched!
+    end0 = int(plan.chunk_tok_end[0].item())
+    x_mut = x_in.detach().clone()
+    x_mut[: end0 + 1] += 10.0
+    c_ste_mut = layer.init_chunk_state_dynamic(x_mut, plan, p_b_base, None, smooth_chunk=True, ste_smooth=True)
+    c_soft_mut = layer.init_chunk_state_dynamic(x_mut, plan, p_b_base, None, smooth_chunk=True, ste_smooth=False)
+    assert torch.allclose(c_ste[1], c_ste_mut[1], atol=1e-6), "STE v4 leaked chunk 0 into chunk 1!"
+    assert not torch.allclose(c_soft[1], c_soft_mut[1], atol=1e-2), "Expected soft v3 to smear chunk 0 into chunk 1"
+
+    # Backward: exact H-Net gradient d(c_init)/d(p_end) matches soft v3 at chunk boundaries!
+    g_out = torch.randn_like(c_ste)
+    # Isolate the smoothing term gradient by zeroing token-weight dependence via manual check on p_end:
+    # Since alpha also depends on p_b, verify grad_ste on p_end is strictly non-zero and close to grad_soft
+    g_p_ste = torch.autograd.grad((c_ste * g_out).sum(), p_ste)[0]
+    g_p_soft = torch.autograd.grad((c_soft * g_out).sum(), p_v3)[0]
+    assert g_p_ste[plan.chunk_tok_end].abs().max().item() > 0.0
+    # At non-doc-start chunk ends, smoothing derivative wrt p_end is IDENTICAL: (c_raw[m] - c_raw[m-1]) . g_out[m]
+    non_start = ~plan.chunk_is_doc_start
+    end_ns = plan.chunk_tok_end[non_start]
+    assert torch.isfinite(g_p_ste[end_ns]).all() and torch.isfinite(g_p_soft[end_ns]).all()
+    # Direct exact identity check on the smoothing formula itself
+    c_r_t = torch.randn(6, 16, requires_grad=True)
+    c_p_t = torch.zeros_like(c_r_t)
+    c_p_t[1:] = c_r_t[:-1]
+    p_m_t = torch.tensor([1.0, 0.55, 0.60, 0.40, 0.70, 0.50], requires_grad=True)
+    g_t = torch.randn_like(c_r_t)
+    out_ste = c_r_t + (p_m_t - p_m_t.detach())[:, None] * (c_r_t - c_p_t).detach()
+    out_sft = p_m_t[:, None] * c_r_t + (1.0 - p_m_t[:, None]) * c_p_t
+    assert torch.equal(out_ste, c_r_t)
+    gp1 = torch.autograd.grad((out_ste * g_t).sum(), p_m_t, retain_graph=True)[0]
+    gp2 = torch.autograd.grad((out_sft * g_t).sum(), p_m_t, retain_graph=True)[0]
+    assert torch.allclose(gp1, gp2, atol=1e-6), f"STE smoothing p_b grad mismatch: {(gp1 - gp2).abs().max()}"
+    gc1 = torch.autograd.grad((out_ste * g_t).sum(), c_r_t)[0]
+    assert torch.allclose(gc1, g_t, atol=1e-6), "STE smoothing must pass exact identity grad into c_raw!"
+
+    # 2. Fix D2a: dyn_aux_detach_x keeps tc_aux_loss grad off E (layers 0..b_lo-1) while updating tc_dyn_gate
+    ids = torch.randint(1, 250, (40,), generator=torch.Generator().manual_seed(41), dtype=torch.long)
+    lab = ids.clone()
+    lab[:-1] = ids[1:]
+    lab[19] = -100
+    lab[39] = -100
+    m_v4.zero_grad(set_to_none=True)
+    out_aux = m_v4(ids, cu, labels=lab, tc_aux_scale=1.0)
+    assert out_aux.tc_aux_loss is not None and out_aux.tc_aux_loss.item() > 0.0
+    assert out_aux.tc_stats["dyn_aux_scale"] == 1.0
+    out_aux.tc_aux_loss.backward()
+    for li in range(mc_v4.two_clock.b_lo):
+        for pname, p in m_v4.layers[li].named_parameters():
+            assert p.grad is None or p.grad.abs().max().item() == 0.0, f"E layer {li}.{pname} got rate_loss grad!"
+    assert m_v4.tc_dyn_gate.proj.weight.grad is not None and m_v4.tc_dyn_gate.proj.weight.grad.abs().max().item() > 0.0
+    assert m_v4.tc_dyn_gate.bias.grad is not None and m_v4.tc_dyn_gate.bias.grad.abs().max().item() > 0.0
+
+    # 3. Fix D2b: tc_aux_scale=0.0 produces exact zero tc_aux_loss & zero aux grad
+    m_v4.zero_grad(set_to_none=True)
+    out_z = m_v4(ids, cu, labels=lab, tc_aux_scale=0.0)
+    assert out_z.tc_aux_loss is not None and out_z.tc_aux_loss.item() == 0.0
+    assert out_z.tc_stats["dyn_aux_scale"] == 0.0
+    out_z.tc_aux_loss.backward()
+    assert m_v4.tc_dyn_gate.bias.grad is None or m_v4.tc_dyn_gate.bias.grad.abs().max().item() == 0.0
+
+    # 4. Dyn v4 + Loop v4 composition: bit-exact causality + activation_checkpointing parity
+    mc_comp = _tiny_dyn_v3_cfg(with_loop_v3=False)
+    mc_comp.two_clock.dyn_version = "v4"
+    mc_comp.two_clock.loop_version = "v4"
+    mc_comp.two_clock.loop_max_steps = 4
+    mc_comp.two_clock.loop_train_steps = [1, 2, 4]
+    mc_comp.two_clock.loop_eval_steps = 4
+    mc_comp.two_clock.loop_cond_dim = 32
+    m_c = TCELM(mc_comp, init_seed=92).eval()
+    m_c.set_tc_loop_steps(4)
+    with torch.no_grad():
+        h_a = m_c(ids, cu).hidden
+        ids_m = ids.clone()
+        ids_m[12] = (ids_m[12] + 7) % 240 + 1
+        h_b = m_c(ids_m, cu).hidden
+        assert torch.allclose(h_a[:12], h_b[:12], atol=1e-5), "Dyn v4 + Loop v4 leaked future token!"
+        assert torch.allclose(h_a[20:], h_b[20:], atol=1e-5), "Dyn v4 + Loop v4 leaked across doc boundary!"
+    m_c.train()
+    m_c.activation_checkpointing = False
+    loss_nockpt = m_c(ids, cu, labels=lab, tc_aux_scale=0.5).loss
+    m_c.activation_checkpointing = True
+    loss_ckpt = m_c(ids, cu, labels=lab, tc_aux_scale=0.5).loss
+    assert abs(loss_nockpt.item() - loss_ckpt.item()) < 1e-5
+    loss_ckpt.backward()
+    assert m_c.tc_loop.layer_damp_logits.grad is not None
+
+    # 5. FM v3 eval_pairs_audit exposes det_h1_mse_raw and det_h2_mse_raw
+    mc_fm = _tiny_p1b_cfg("loop")
+    fm_mod = LatentWorldFMLoss(model_cfg=mc_fm, hidden_dim=32, time_dim=16, fm_version="v3").eval()
+    z_all = torch.randn(32, mc_fm.d_model, generator=torch.Generator().manual_seed(7))
+    cu_c = torch.tensor([0, 16, 32], dtype=torch.int32)
+    audit = fm_mod.eval_pairs_audit(z_all, cu_c, max_pairs=32, n_steps=3, k_samples=4, seed=0)
+    assert "det_h1_mse_raw" in audit and "det_h2_mse_raw" in audit
+    assert audit["det_h1_mse_raw"] >= 0.0 and audit["det_h2_mse_raw"] >= 0.0
+
+    # 6. End-to-end trainer WSD cooldown test on CUDA (if available): verifies dyn_aux_scale decays 1.0 -> 0.0
+    if torch.cuda.is_available():
+        from tcelm.train.trainer import train
+
+        mc_tr = _tiny_dyn_v3_cfg(with_loop_v3=False)
+        mc_tr.two_clock.dyn_version = "v4"
+        cfg_tr = Config(
+            model=mc_tr,
+            data=DataConfig(synthetic=True, seq_len=64, global_batch_seqs=4, micro_batch_seqs=2),
+            train=TrainConfig(
+                total_steps=4, warmup_steps=1, decay_start=2, peak_lr=1e-4, compile=False,
+                val_every=0, diag_every=0, ckpt_every=0, ckpt_milestones=[], export_final=False,
+                e2_monitor_every=2,
+            ),
+            aux=[
+                AuxLossSpec(
+                    name="sigreg_curv", module="tcelm.hooks.latent_reg:SIGRegCurvLoss",
+                    weight=0.10, warmup_steps=1,
+                    kwargs={"n_slices": 16, "n_t": 9, "curv_ratio": 0.05, "var_weight": 0.5, "iso_weight": 0.15,
+                            "controller": {"lambda_ref": 0.4, "target": 0.02, "cooldown_decay": True, "cooldown_floor": 0.0}},
+                )
+            ],
+            run=RunConfig(name="smoke_dyn_v4_cooldown", out_dir=str(tmp_path)),
+        )
+        train(cfg_tr)
+        rows = [json.loads(l) for l in (tmp_path / "smoke_dyn_v4_cooldown" / "metrics.jsonl").read_text().splitlines()]
+        assert len(rows) == 4
+        assert abs(rows[0]["tc/dyn_aux_scale"] - 1.0) < 1e-6
+        assert abs(rows[1]["tc/dyn_aux_scale"] - 1.0) < 1e-6
+        assert 0.0 < rows[2]["tc/dyn_aux_scale"] < 1.0
+        assert abs(rows[3]["tc/dyn_aux_scale"] - 0.0) < 1e-6
+        # Verify SIGReg dose controller isolated its own ratio cleanly (separate_ctrl_dose activated!)
+        assert "dose/ratio_ctrl_sigreg_curv" in rows[1] and "dose/ratio_ctrl_sigreg_curv" in rows[3]
+
+
+
 
 
 

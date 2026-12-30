@@ -1,0 +1,2515 @@
+{
+  "elapsed_s": 422.8,
+  "arms": [
+    {
+      "name": "b1mw_32k_late",
+      "mode": "B1-MW",
+      "v_total": 32767,
+      "v_base": 26214,
+      "n_contig": 6553,
+      "n_disc": 0,
+      "params": {
+        "min_pmi": null,
+        "min_split_pmi": null,
+        "min_split_frac": null,
+        "max_gap_entropy": null,
+        "allow_d0": null
+      },
+      "b_per_tok_sv": 4.8563,
+      "b_per_tok_en": 4.8286,
+      "b_per_tok_all": 4.8424,
+      "g0_b_per_tok_sv": 4.9744,
+      "g0_b_per_tok_en": 4.4094,
+      "h1_total_bpb": 2.58023,
+      "kn_total_bpb": 2.09863,
+      "gap_cond_bpb": 0.0,
+      "disc_rate_pct": 0.0,
+      "d0_firing_pct": 0.0,
+      "ge90_d0_rules_pct": 0.0,
+      "shared_d0_dpos_pct": 0.0,
+      "h_cond_bits_per_firing": 0.0,
+      "ge50_d0_bit_share_pct": 0.0,
+      "dead_rule_pct": 0.0,
+      "n_stop_both": 0,
+      "has_the_of": false,
+      "n_contraction": 0,
+      "n_url_slash": 0,
+      "shadow": {
+        "p0.00_ge90_pct": 0.0,
+        "p0.05_ge90_pct": 0.0
+      },
+      "rt_fail": 0,
+      "oob_gaps": 0,
+      "wall_leak_rate": 0.0,
+      "mp_audit": {
+        "sv_partikelverb": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        },
+        "sv_double_def": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        },
+        "en_phrasal_corr": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        },
+        "balanced_delim": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        }
+      },
+      "ud_sv_pv": 0.0,
+      "ud_sv_dd": 0.0,
+      "ud_en_pv": 0.0,
+      "ud_sv_del": 0.0,
+      "ud_en_del": 0.0,
+      "top_rules": [],
+      "top_cost": [],
+      "enc_s": 11.1,
+      "train_s": 27.6
+    },
+    {
+      "name": "nl2bu_old_p0_s05",
+      "mode": "NL2b",
+      "v_total": 32767,
+      "v_base": 16384,
+      "n_contig": 14198,
+      "n_disc": 2185,
+      "params": {
+        "min_pmi": 0.0,
+        "min_split_pmi": null,
+        "min_split_frac": 0.05,
+        "max_gap_entropy": null,
+        "allow_d0": true
+      },
+      "b_per_tok_sv": 4.9071,
+      "b_per_tok_en": 4.9076,
+      "b_per_tok_all": 4.9074,
+      "g0_b_per_tok_sv": 5.0229,
+      "g0_b_per_tok_en": 4.4515,
+      "h1_total_bpb": 2.57178,
+      "kn_total_bpb": 2.13005,
+      "gap_cond_bpb": 0.01656,
+      "disc_rate_pct": 5.974,
+      "d0_firing_pct": 46.8,
+      "ge90_d0_rules_pct": 16.8,
+      "shared_d0_dpos_pct": 66.9,
+      "h_cond_bits_per_firing": 1.302,
+      "ge50_d0_bit_share_pct": 42.1,
+      "dead_rule_pct": 4.7,
+      "n_stop_both": 81,
+      "has_the_of": true,
+      "n_contraction": 3,
+      "n_url_slash": 19,
+      "shadow": {
+        "p0.00_ge90_pct": 1.44,
+        "p0.05_ge90_pct": 1.07
+      },
+      "rt_fail": 0,
+      "oob_gaps": 0,
+      "wall_leak_rate": 0.0,
+      "mp_audit": {
+        "sv_partikelverb": {
+          "diff_pairs": 25,
+          "good_only": 16,
+          "bad_only_hijack": 1,
+          "top_bad_hijacks": [
+            [
+              " ser| ut",
+              8
+            ],
+            [
+              " g\u00e5r| ut",
+              1
+            ]
+          ],
+          "top_good_hits": [
+            [
+              " tycker| om",
+              8
+            ],
+            [
+              " ser| fram emot",
+              8
+            ],
+            [
+              " tog| emot",
+              8
+            ]
+          ]
+        },
+        "sv_double_def": {
+          "diff_pairs": 8,
+          "good_only": 8,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " det|et",
+              8
+            ]
+          ]
+        },
+        "en_phrasal_corr": {
+          "diff_pairs": 56,
+          "good_only": 22,
+          "bad_only_hijack": 30,
+          "top_bad_hijacks": [
+            [
+              " the| of",
+              33
+            ],
+            [
+              " both| and",
+              1
+            ]
+          ],
+          "top_good_hits": [
+            [
+              " both| and",
+              8
+            ],
+            [
+              " neither| nor",
+              8
+            ],
+            [
+              " between| and",
+              6
+            ]
+          ]
+        },
+        "balanced_delim": {
+          "diff_pairs": 52,
+          "good_only": 52,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " (|)",
+              39
+            ],
+            [
+              " \"|\"",
+              13
+            ]
+          ]
+        }
+      },
+      "ud_sv_pv": 21.4,
+      "ud_sv_dd": 9.8,
+      "ud_en_pv": 11.1,
+      "ud_sv_del": 0.0,
+      "ud_en_del": 0.0,
+      "top_rules": [
+        [
+          3,
+          " f\u00f6r| att",
+          14304
+        ],
+        [
+          4,
+          " (|)",
+          8841
+        ],
+        [
+          6,
+          " \"|\"",
+          4237
+        ],
+        [
+          7,
+          " can| be",
+          3309
+        ],
+        [
+          8,
+          " such| as",
+          2474
+        ],
+        [
+          9,
+          " has| been",
+          2093
+        ],
+        [
+          10,
+          "[|]",
+          1456
+        ],
+        [
+          12,
+          "redigera| wikitext",
+          907
+        ],
+        [
+          14,
+          " more| than",
+          1958
+        ],
+        [
+          15,
+          " Det| \u00e4r",
+          2888
+        ],
+        [
+          16,
+          " is| a",
+          7052
+        ],
+        [
+          21,
+          " \u201c|\u201d",
+          1530
+        ]
+      ],
+      "top_cost": [
+        [
+          18375.5,
+          11125,
+          [
+            272,
+            6568,
+            2372,
+            1253,
+            660
+          ],
+          " the| of"
+        ],
+        [
+          12196.8,
+          6158,
+          [
+            2739,
+            1657,
+            827,
+            539,
+            396
+          ],
+          " to| the"
+        ],
+        [
+          7232.1,
+          3615,
+          [
+            18,
+            722,
+            1165,
+            1015,
+            695
+          ],
+          " (|)"
+        ],
+        [
+          6288.9,
+          3679,
+          [
+            75,
+            2020,
+            911,
+            428,
+            245
+          ],
+          " the| of the"
+        ],
+        [
+          5596.3,
+          3399,
+          [
+            42,
+            1888,
+            908,
+            342,
+            219
+          ],
+          " a| of"
+        ],
+        [
+          4953.1,
+          2775,
+          [
+            1611,
+            412,
+            344,
+            253,
+            155
+          ],
+          " is| a"
+        ],
+        [
+          4929.2,
+          6158,
+          [
+            5370,
+            264,
+            224,
+            182,
+            118
+          ],
+          " f\u00f6r| att"
+        ],
+        [
+          4386.9,
+          2233,
+          [
+            7,
+            792,
+            578,
+            510,
+            346
+          ],
+          ",|, and"
+        ]
+      ],
+      "enc_s": 20.0,
+      "train_s": 88.2
+    },
+    {
+      "name": "nl2bu_pmi2p0_s25",
+      "mode": "NL2b",
+      "v_total": 32767,
+      "v_base": 16384,
+      "n_contig": 15042,
+      "n_disc": 1341,
+      "params": {
+        "min_pmi": 2.0,
+        "min_split_pmi": null,
+        "min_split_frac": 0.25,
+        "max_gap_entropy": null,
+        "allow_d0": true
+      },
+      "b_per_tok_sv": 4.8915,
+      "b_per_tok_en": 4.8782,
+      "b_per_tok_all": 4.8849,
+      "g0_b_per_tok_sv": 4.9938,
+      "g0_b_per_tok_en": 4.4231,
+      "h1_total_bpb": 2.56946,
+      "kn_total_bpb": 2.11947,
+      "gap_cond_bpb": 0.00929,
+      "disc_rate_pct": 2.961,
+      "d0_firing_pct": 21.5,
+      "ge90_d0_rules_pct": 2.6,
+      "shared_d0_dpos_pct": 48.6,
+      "h_cond_bits_per_firing": 1.467,
+      "ge50_d0_bit_share_pct": 23.9,
+      "dead_rule_pct": 7.2,
+      "n_stop_both": 31,
+      "has_the_of": true,
+      "n_contraction": 3,
+      "n_url_slash": 17,
+      "shadow": {
+        "p0.00_ge90_pct": 1.43,
+        "p0.05_ge90_pct": 1.12
+      },
+      "rt_fail": 0,
+      "oob_gaps": 0,
+      "wall_leak_rate": 0.0,
+      "mp_audit": {
+        "sv_partikelverb": {
+          "diff_pairs": 8,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [
+            [
+              " ser| ut",
+              8
+            ]
+          ],
+          "top_good_hits": [
+            [
+              " ser| fram emot",
+              8
+            ]
+          ]
+        },
+        "sv_double_def": {
+          "diff_pairs": 8,
+          "good_only": 8,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " det|et",
+              8
+            ]
+          ]
+        },
+        "en_phrasal_corr": {
+          "diff_pairs": 56,
+          "good_only": 22,
+          "bad_only_hijack": 30,
+          "top_bad_hijacks": [
+            [
+              " the| of",
+              33
+            ],
+            [
+              " both| and",
+              1
+            ]
+          ],
+          "top_good_hits": [
+            [
+              " both| and",
+              8
+            ],
+            [
+              " neither| nor",
+              8
+            ],
+            [
+              " between| and",
+              6
+            ]
+          ]
+        },
+        "balanced_delim": {
+          "diff_pairs": 56,
+          "good_only": 56,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " (|)",
+              42
+            ],
+            [
+              " \"|\"",
+              14
+            ]
+          ]
+        }
+      },
+      "ud_sv_pv": 0.0,
+      "ud_sv_dd": 9.8,
+      "ud_en_pv": 11.1,
+      "ud_sv_del": 0.0,
+      "ud_en_del": 0.0,
+      "top_rules": [
+        [
+          4,
+          " (|)",
+          8841
+        ],
+        [
+          6,
+          " \"|\"",
+          4237
+        ],
+        [
+          9,
+          "[|]",
+          1456
+        ],
+        [
+          11,
+          "redigera| wikitext",
+          907
+        ],
+        [
+          14,
+          " more| than",
+          1958
+        ],
+        [
+          21,
+          " \u201c|\u201d",
+          1530
+        ],
+        [
+          22,
+          " mer| \u00e4n",
+          1179
+        ],
+        [
+          23,
+          " p\u00e5| s\u00e4tt",
+          1595
+        ],
+        [
+          24,
+          " en| del",
+          1748
+        ],
+        [
+          31,
+          " kan| vara",
+          1364
+        ],
+        [
+          37,
+          " har|at",
+          1778
+        ],
+        [
+          38,
+          " mellan| och",
+          1765
+        ]
+      ],
+      "top_cost": [
+        [
+          18394.6,
+          11153,
+          [
+            265,
+            6595,
+            2365,
+            1263,
+            665
+          ],
+          " the| of"
+        ],
+        [
+          7264.4,
+          3623,
+          [
+            19,
+            754,
+            1151,
+            1014,
+            685
+          ],
+          " (|)"
+        ],
+        [
+          6330.2,
+          3713,
+          [
+            72,
+            2054,
+            902,
+            427,
+            258
+          ],
+          " the| of the"
+        ],
+        [
+          6012.7,
+          3621,
+          [
+            46,
+            1990,
+            973,
+            374,
+            238
+          ],
+          " a| of"
+        ],
+        [
+          3181.5,
+          2050,
+          [
+            1232,
+            521,
+            170,
+            68,
+            59
+          ],
+          " kommer| att"
+        ],
+        [
+          2592.6,
+          1363,
+          [
+            1,
+            167,
+            430,
+            487,
+            278
+          ],
+          " \"|\""
+        ],
+        [
+          1865.5,
+          842,
+          [
+            171,
+            282,
+            171,
+            135,
+            83
+          ],
+          " de| som"
+        ],
+        [
+          1681.0,
+          848,
+          [
+            0,
+            181,
+            248,
+            242,
+            177
+          ],
+          " (|),"
+        ]
+      ],
+      "enc_s": 21.2,
+      "train_s": 62.3
+    },
+    {
+      "name": "nl2bu_pmi2p0_s35",
+      "mode": "NL2b",
+      "v_total": 32767,
+      "v_base": 16384,
+      "n_contig": 15210,
+      "n_disc": 1173,
+      "params": {
+        "min_pmi": 2.0,
+        "min_split_pmi": null,
+        "min_split_frac": 0.35,
+        "max_gap_entropy": null,
+        "allow_d0": true
+      },
+      "b_per_tok_sv": 4.89,
+      "b_per_tok_en": 4.8754,
+      "b_per_tok_all": 4.8827,
+      "g0_b_per_tok_sv": 4.9772,
+      "g0_b_per_tok_en": 4.4252,
+      "h1_total_bpb": 2.57007,
+      "kn_total_bpb": 2.11943,
+      "gap_cond_bpb": 0.00886,
+      "disc_rate_pct": 2.742,
+      "d0_firing_pct": 15.5,
+      "ge90_d0_rules_pct": 1.5,
+      "shared_d0_dpos_pct": 40.4,
+      "h_cond_bits_per_firing": 1.521,
+      "ge50_d0_bit_share_pct": 15.4,
+      "dead_rule_pct": 8.3,
+      "n_stop_both": 33,
+      "has_the_of": true,
+      "n_contraction": 3,
+      "n_url_slash": 15,
+      "shadow": {
+        "p0.00_ge90_pct": 1.48,
+        "p0.05_ge90_pct": 0.94
+      },
+      "rt_fail": 0,
+      "oob_gaps": 0,
+      "wall_leak_rate": 0.0,
+      "mp_audit": {
+        "sv_partikelverb": {
+          "diff_pairs": 8,
+          "good_only": 0,
+          "bad_only_hijack": 8,
+          "top_bad_hijacks": [
+            [
+              " ser| ut",
+              8
+            ]
+          ],
+          "top_good_hits": []
+        },
+        "sv_double_def": {
+          "diff_pairs": 8,
+          "good_only": 8,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " det|et",
+              8
+            ]
+          ]
+        },
+        "en_phrasal_corr": {
+          "diff_pairs": 56,
+          "good_only": 22,
+          "bad_only_hijack": 30,
+          "top_bad_hijacks": [
+            [
+              " the| of",
+              33
+            ],
+            [
+              " both| and",
+              1
+            ]
+          ],
+          "top_good_hits": [
+            [
+              " both| and",
+              8
+            ],
+            [
+              " neither| nor",
+              8
+            ],
+            [
+              " between| and",
+              6
+            ]
+          ]
+        },
+        "balanced_delim": {
+          "diff_pairs": 56,
+          "good_only": 56,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " (|)",
+              42
+            ],
+            [
+              " \"|\"",
+              14
+            ]
+          ]
+        }
+      },
+      "ud_sv_pv": 0.0,
+      "ud_sv_dd": 8.9,
+      "ud_en_pv": 11.1,
+      "ud_sv_del": 0.0,
+      "ud_en_del": 0.0,
+      "top_rules": [
+        [
+          4,
+          " (|)",
+          8841
+        ],
+        [
+          6,
+          " \"|\"",
+          4237
+        ],
+        [
+          9,
+          "[|]",
+          1456
+        ],
+        [
+          11,
+          "redigera| wikitext",
+          907
+        ],
+        [
+          21,
+          " \u201c|\u201d",
+          1530
+        ],
+        [
+          22,
+          " p\u00e5| s\u00e4tt",
+          1595
+        ],
+        [
+          25,
+          " en| av",
+          6411
+        ],
+        [
+          29,
+          " kan| vara",
+          1364
+        ],
+        [
+          36,
+          " har|at",
+          1778
+        ],
+        [
+          37,
+          " mellan| och",
+          1765
+        ],
+        [
+          40,
+          ",\"| said",
+          676
+        ],
+        [
+          51,
+          " '|'",
+          532
+        ]
+      ],
+      "top_cost": [
+        [
+          18392.1,
+          11153,
+          [
+            264,
+            6592,
+            2370,
+            1265,
+            662
+          ],
+          " the| of"
+        ],
+        [
+          7273.5,
+          3627,
+          [
+            18,
+            764,
+            1148,
+            1007,
+            690
+          ],
+          " (|)"
+        ],
+        [
+          6329.4,
+          3713,
+          [
+            72,
+            2055,
+            900,
+            429,
+            257
+          ],
+          " the| of the"
+        ],
+        [
+          5985.2,
+          3622,
+          [
+            40,
+            1995,
+            973,
+            376,
+            238
+          ],
+          " a| of"
+        ],
+        [
+          5709.3,
+          2609,
+          [
+            707,
+            813,
+            506,
+            370,
+            213
+          ],
+          " en| av"
+        ],
+        [
+          3175.9,
+          2050,
+          [
+            1233,
+            521,
+            171,
+            66,
+            59
+          ],
+          " kommer| att"
+        ],
+        [
+          2726.2,
+          1224,
+          [
+            241,
+            405,
+            244,
+            205,
+            129
+          ],
+          " de| som"
+        ],
+        [
+          2591.8,
+          1363,
+          [
+            1,
+            167,
+            430,
+            488,
+            277
+          ],
+          " \"|\""
+        ]
+      ],
+      "enc_s": 20.0,
+      "train_s": 60.9
+    },
+    {
+      "name": "nl2bu_pmi2p5_s35",
+      "mode": "NL2b",
+      "v_total": 32767,
+      "v_base": 16384,
+      "n_contig": 15273,
+      "n_disc": 1110,
+      "params": {
+        "min_pmi": 2.5,
+        "min_split_pmi": null,
+        "min_split_frac": 0.35,
+        "max_gap_entropy": null,
+        "allow_d0": true
+      },
+      "b_per_tok_sv": 4.8868,
+      "b_per_tok_en": 4.8599,
+      "b_per_tok_all": 4.8733,
+      "g0_b_per_tok_sv": 4.9735,
+      "g0_b_per_tok_en": 4.4135,
+      "h1_total_bpb": 2.56922,
+      "kn_total_bpb": 2.11334,
+      "gap_cond_bpb": 0.00544,
+      "disc_rate_pct": 1.803,
+      "d0_firing_pct": 17.5,
+      "ge90_d0_rules_pct": 1.7,
+      "shared_d0_dpos_pct": 38.0,
+      "h_cond_bits_per_firing": 1.39,
+      "ge50_d0_bit_share_pct": 20.7,
+      "dead_rule_pct": 8.5,
+      "n_stop_both": 15,
+      "has_the_of": false,
+      "n_contraction": 3,
+      "n_url_slash": 14,
+      "shadow": {
+        "p0.00_ge90_pct": 1.51,
+        "p0.05_ge90_pct": 1.1
+      },
+      "rt_fail": 0,
+      "oob_gaps": 0,
+      "wall_leak_rate": 0.0,
+      "mp_audit": {
+        "sv_partikelverb": {
+          "diff_pairs": 8,
+          "good_only": 0,
+          "bad_only_hijack": 8,
+          "top_bad_hijacks": [
+            [
+              " ser| ut",
+              8
+            ]
+          ],
+          "top_good_hits": []
+        },
+        "sv_double_def": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        },
+        "en_phrasal_corr": {
+          "diff_pairs": 27,
+          "good_only": 26,
+          "bad_only_hijack": 1,
+          "top_bad_hijacks": [
+            [
+              " both| and",
+              1
+            ]
+          ],
+          "top_good_hits": [
+            [
+              " both| and",
+              8
+            ],
+            [
+              " neither| nor",
+              8
+            ],
+            [
+              " between| and",
+              6
+            ]
+          ]
+        },
+        "balanced_delim": {
+          "diff_pairs": 56,
+          "good_only": 56,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " (|)",
+              42
+            ],
+            [
+              " \"|\"",
+              14
+            ]
+          ]
+        }
+      },
+      "ud_sv_pv": 0.0,
+      "ud_sv_dd": 6.5,
+      "ud_en_pv": 11.1,
+      "ud_sv_del": 0.0,
+      "ud_en_del": 0.0,
+      "top_rules": [
+        [
+          4,
+          " (|)",
+          8841
+        ],
+        [
+          6,
+          " \"|\"",
+          4237
+        ],
+        [
+          9,
+          "[|]",
+          1456
+        ],
+        [
+          11,
+          "redigera| wikitext",
+          907
+        ],
+        [
+          21,
+          " \u201c|\u201d",
+          1530
+        ],
+        [
+          22,
+          " p\u00e5| s\u00e4tt",
+          1595
+        ],
+        [
+          29,
+          " kan| vara",
+          1364
+        ],
+        [
+          36,
+          " har|at",
+          1778
+        ],
+        [
+          37,
+          " mellan| och",
+          1765
+        ],
+        [
+          40,
+          ",\"| said",
+          676
+        ],
+        [
+          52,
+          " '|'",
+          532
+        ],
+        [
+          61,
+          " ett| antal",
+          540
+        ]
+      ],
+      "top_cost": [
+        [
+          7269.9,
+          3627,
+          [
+            18,
+            765,
+            1145,
+            1017,
+            682
+          ],
+          " (|)"
+        ],
+        [
+          3156.1,
+          2049,
+          [
+            1237,
+            522,
+            167,
+            66,
+            57
+          ],
+          " kommer| att"
+        ],
+        [
+          2590.9,
+          1361,
+          [
+            1,
+            167,
+            428,
+            485,
+            280
+          ],
+          " \"|\""
+        ],
+        [
+          1684.5,
+          850,
+          [
+            0,
+            182,
+            251,
+            241,
+            176
+          ],
+          " (|),"
+        ],
+        [
+          1255.9,
+          675,
+          [
+            0,
+            63,
+            217,
+            243,
+            152
+          ],
+          " \u201c|\u201d"
+        ],
+        [
+          1197.8,
+          652,
+          [
+            1,
+            290,
+            169,
+            122,
+            70
+          ],
+          " mellan| och"
+        ],
+        [
+          1170.3,
+          613,
+          [
+            1,
+            231,
+            183,
+            116,
+            82
+          ],
+          " between| and"
+        ],
+        [
+          1136.4,
+          715,
+          [
+            0,
+            413,
+            163,
+            86,
+            53
+          ],
+          " har|at"
+        ]
+      ],
+      "enc_s": 20.4,
+      "train_s": 89.4
+    },
+    {
+      "name": "nl2bu_pmi2p5_s35_h1p5",
+      "mode": "NL2b",
+      "v_total": 32767,
+      "v_base": 16384,
+      "n_contig": 15516,
+      "n_disc": 867,
+      "params": {
+        "min_pmi": 2.5,
+        "min_split_pmi": null,
+        "min_split_frac": 0.35,
+        "max_gap_entropy": 1.5,
+        "allow_d0": true
+      },
+      "b_per_tok_sv": 4.8679,
+      "b_per_tok_en": 4.8398,
+      "b_per_tok_all": 4.8538,
+      "g0_b_per_tok_sv": 4.9633,
+      "g0_b_per_tok_en": 4.4005,
+      "h1_total_bpb": 2.57251,
+      "kn_total_bpb": 2.11108,
+      "gap_cond_bpb": 0.00131,
+      "disc_rate_pct": 0.715,
+      "d0_firing_pct": 12.7,
+      "ge90_d0_rules_pct": 2.2,
+      "shared_d0_dpos_pct": 22.6,
+      "h_cond_bits_per_firing": 0.771,
+      "ge50_d0_bit_share_pct": 21.7,
+      "dead_rule_pct": 11.3,
+      "n_stop_both": 4,
+      "has_the_of": false,
+      "n_contraction": 0,
+      "n_url_slash": 12,
+      "shadow": {
+        "p0.00_ge90_pct": 1.66,
+        "p0.05_ge90_pct": 1.19
+      },
+      "rt_fail": 0,
+      "oob_gaps": 0,
+      "wall_leak_rate": 0.0,
+      "mp_audit": {
+        "sv_partikelverb": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        },
+        "sv_double_def": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        },
+        "en_phrasal_corr": {
+          "diff_pairs": 4,
+          "good_only": 4,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " pick| up",
+              4
+            ]
+          ]
+        },
+        "balanced_delim": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        }
+      },
+      "ud_sv_pv": 0.0,
+      "ud_sv_dd": 0.0,
+      "ud_en_pv": 11.1,
+      "ud_sv_del": 0.0,
+      "ud_en_del": 0.0,
+      "top_rules": [
+        [
+          7,
+          "[|]",
+          1456
+        ],
+        [
+          9,
+          "redigera| wikitext",
+          907
+        ],
+        [
+          55,
+          " ett| antal",
+          540
+        ],
+        [
+          59,
+          " there| no",
+          517
+        ],
+        [
+          63,
+          " long|term",
+          264
+        ],
+        [
+          82,
+          "http|www",
+          172
+        ],
+        [
+          83,
+          " senaste| \u00e5ren",
+          223
+        ],
+        [
+          84,
+          " e|post",
+          219
+        ],
+        [
+          112,
+          " It| also",
+          337
+        ],
+        [
+          113,
+          " around| world",
+          194
+        ],
+        [
+          123,
+          " $| billion",
+          144
+        ],
+        [
+          126,
+          " efter| ha",
+          297
+        ]
+      ],
+      "top_cost": [
+        [
+          938.6,
+          719,
+          [
+            0,
+            509,
+            107,
+            57,
+            46
+          ],
+          " att|era"
+        ],
+        [
+          676.1,
+          502,
+          [
+            2,
+            355,
+            61,
+            52,
+            32
+          ],
+          " as| as"
+        ],
+        [
+          572.3,
+          377,
+          [
+            0,
+            235,
+            69,
+            45,
+            28
+          ],
+          " kan|as"
+        ],
+        [
+          527.6,
+          364,
+          [
+            6,
+            241,
+            64,
+            41,
+            12
+          ],
+          " the| of a"
+        ],
+        [
+          372.2,
+          217,
+          [
+            0,
+            115,
+            41,
+            40,
+            21
+          ],
+          "(|)"
+        ],
+        [
+          352.6,
+          286,
+          [
+            0,
+            209,
+            39,
+            25,
+            13
+          ],
+          " f\u00f6r att|a"
+        ],
+        [
+          345.9,
+          317,
+          [
+            0,
+            245,
+            39,
+            23,
+            10
+          ],
+          " f\u00f6r att|era"
+        ],
+        [
+          345.2,
+          412,
+          [
+            12,
+            354,
+            28,
+            12,
+            6
+          ],
+          " p\u00e5| s\u00e4tt"
+        ]
+      ],
+      "enc_s": 20.9,
+      "train_s": 62.0
+    },
+    {
+      "name": "nl2bu_pmi2p5_s50",
+      "mode": "NL2b",
+      "v_total": 32767,
+      "v_base": 16384,
+      "n_contig": 15409,
+      "n_disc": 974,
+      "params": {
+        "min_pmi": 2.5,
+        "min_split_pmi": null,
+        "min_split_frac": 0.5,
+        "max_gap_entropy": null,
+        "allow_d0": true
+      },
+      "b_per_tok_sv": 4.8826,
+      "b_per_tok_en": 4.8591,
+      "b_per_tok_all": 4.8708,
+      "g0_b_per_tok_sv": 4.967,
+      "g0_b_per_tok_en": 4.4121,
+      "h1_total_bpb": 2.56948,
+      "kn_total_bpb": 2.1124,
+      "gap_cond_bpb": 0.00437,
+      "disc_rate_pct": 1.468,
+      "d0_firing_pct": 6.9,
+      "ge90_d0_rules_pct": 0.8,
+      "shared_d0_dpos_pct": 27.3,
+      "h_cond_bits_per_firing": 1.373,
+      "ge50_d0_bit_share_pct": 2.7,
+      "dead_rule_pct": 9.9,
+      "n_stop_both": 14,
+      "has_the_of": false,
+      "n_contraction": 3,
+      "n_url_slash": 11,
+      "shadow": {
+        "p0.00_ge90_pct": 1.65,
+        "p0.05_ge90_pct": 1.2
+      },
+      "rt_fail": 0,
+      "oob_gaps": 0,
+      "wall_leak_rate": 0.0,
+      "mp_audit": {
+        "sv_partikelverb": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        },
+        "sv_double_def": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        },
+        "en_phrasal_corr": {
+          "diff_pairs": 27,
+          "good_only": 26,
+          "bad_only_hijack": 1,
+          "top_bad_hijacks": [
+            [
+              " both| and",
+              1
+            ]
+          ],
+          "top_good_hits": [
+            [
+              " both| and",
+              8
+            ],
+            [
+              " neither| nor",
+              8
+            ],
+            [
+              " between| and",
+              6
+            ]
+          ]
+        },
+        "balanced_delim": {
+          "diff_pairs": 56,
+          "good_only": 56,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " (|)",
+              42
+            ],
+            [
+              " \"|\"",
+              14
+            ]
+          ]
+        }
+      },
+      "ud_sv_pv": 0.0,
+      "ud_sv_dd": 7.3,
+      "ud_en_pv": 11.1,
+      "ud_sv_del": 0.0,
+      "ud_en_del": 0.0,
+      "top_rules": [
+        [
+          4,
+          " (|)",
+          8841
+        ],
+        [
+          6,
+          " \"|\"",
+          4237
+        ],
+        [
+          9,
+          "[|]",
+          1456
+        ],
+        [
+          11,
+          "redigera| wikitext",
+          907
+        ],
+        [
+          21,
+          " \u201c|\u201d",
+          1530
+        ],
+        [
+          22,
+          " p\u00e5| s\u00e4tt",
+          1595
+        ],
+        [
+          35,
+          " har|at",
+          1778
+        ],
+        [
+          36,
+          " mellan| och",
+          1765
+        ],
+        [
+          39,
+          ",\"| said",
+          676
+        ],
+        [
+          52,
+          " '|'",
+          532
+        ],
+        [
+          64,
+          " there| no",
+          517
+        ],
+        [
+          68,
+          " long|term",
+          264
+        ]
+      ],
+      "top_cost": [
+        [
+          7268.2,
+          3627,
+          [
+            18,
+            763,
+            1153,
+            1010,
+            683
+          ],
+          " (|)"
+        ],
+        [
+          2587.2,
+          1359,
+          [
+            1,
+            168,
+            429,
+            484,
+            277
+          ],
+          " \"|\""
+        ],
+        [
+          1682.1,
+          849,
+          [
+            0,
+            182,
+            253,
+            239,
+            175
+          ],
+          " (|),"
+        ],
+        [
+          1261.7,
+          676,
+          [
+            0,
+            65,
+            216,
+            242,
+            153
+          ],
+          " \u201c|\u201d"
+        ],
+        [
+          1194.6,
+          651,
+          [
+            1,
+            290,
+            169,
+            122,
+            69
+          ],
+          " mellan| och"
+        ],
+        [
+          1169.6,
+          613,
+          [
+            1,
+            233,
+            181,
+            116,
+            82
+          ],
+          " between| and"
+        ],
+        [
+          1139.9,
+          716,
+          [
+            0,
+            413,
+            164,
+            84,
+            55
+          ],
+          " har|at"
+        ],
+        [
+          1096.1,
+          562,
+          [
+            175,
+            242,
+            59,
+            53,
+            33
+          ],
+          " to| their"
+        ]
+      ],
+      "enc_s": 19.6,
+      "train_s": 60.7
+    },
+    {
+      "name": "nl2bu_pmi3p0_s35",
+      "mode": "NL2b",
+      "v_total": 32767,
+      "v_base": 16384,
+      "n_contig": 15312,
+      "n_disc": 1071,
+      "params": {
+        "min_pmi": 3.0,
+        "min_split_pmi": null,
+        "min_split_frac": 0.35,
+        "max_gap_entropy": null,
+        "allow_d0": true
+      },
+      "b_per_tok_sv": 4.8853,
+      "b_per_tok_en": 4.8539,
+      "b_per_tok_all": 4.8696,
+      "g0_b_per_tok_sv": 4.9688,
+      "g0_b_per_tok_en": 4.4067,
+      "h1_total_bpb": 2.56916,
+      "kn_total_bpb": 2.11169,
+      "gap_cond_bpb": 0.00482,
+      "disc_rate_pct": 1.63,
+      "d0_firing_pct": 16.3,
+      "ge90_d0_rules_pct": 1.6,
+      "shared_d0_dpos_pct": 35.6,
+      "h_cond_bits_per_firing": 1.356,
+      "ge50_d0_bit_share_pct": 19.7,
+      "dead_rule_pct": 8.9,
+      "n_stop_both": 13,
+      "has_the_of": false,
+      "n_contraction": 3,
+      "n_url_slash": 14,
+      "shadow": {
+        "p0.00_ge90_pct": 1.54,
+        "p0.05_ge90_pct": 1.05
+      },
+      "rt_fail": 0,
+      "oob_gaps": 0,
+      "wall_leak_rate": 0.0,
+      "mp_audit": {
+        "sv_partikelverb": {
+          "diff_pairs": 8,
+          "good_only": 0,
+          "bad_only_hijack": 8,
+          "top_bad_hijacks": [
+            [
+              " ser| ut",
+              8
+            ]
+          ],
+          "top_good_hits": []
+        },
+        "sv_double_def": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        },
+        "en_phrasal_corr": {
+          "diff_pairs": 27,
+          "good_only": 26,
+          "bad_only_hijack": 1,
+          "top_bad_hijacks": [
+            [
+              " both| and",
+              1
+            ]
+          ],
+          "top_good_hits": [
+            [
+              " both| and",
+              8
+            ],
+            [
+              " neither| nor",
+              8
+            ],
+            [
+              " between| and",
+              6
+            ]
+          ]
+        },
+        "balanced_delim": {
+          "diff_pairs": 56,
+          "good_only": 56,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " (|)",
+              42
+            ],
+            [
+              " \"|\"",
+              14
+            ]
+          ]
+        }
+      },
+      "ud_sv_pv": 0.0,
+      "ud_sv_dd": 7.3,
+      "ud_en_pv": 11.1,
+      "ud_sv_del": 0.0,
+      "ud_en_del": 0.0,
+      "top_rules": [
+        [
+          4,
+          " (|)",
+          8841
+        ],
+        [
+          6,
+          " \"|\"",
+          4237
+        ],
+        [
+          9,
+          "[|]",
+          1456
+        ],
+        [
+          11,
+          "redigera| wikitext",
+          907
+        ],
+        [
+          21,
+          " \u201c|\u201d",
+          1530
+        ],
+        [
+          22,
+          " p\u00e5| s\u00e4tt",
+          1595
+        ],
+        [
+          29,
+          " kan| vara",
+          1364
+        ],
+        [
+          36,
+          " har|at",
+          1778
+        ],
+        [
+          37,
+          " mellan| och",
+          1765
+        ],
+        [
+          40,
+          ",\"| said",
+          676
+        ],
+        [
+          52,
+          " '|'",
+          532
+        ],
+        [
+          61,
+          " ett| antal",
+          540
+        ]
+      ],
+      "top_cost": [
+        [
+          7261.0,
+          3626,
+          [
+            17,
+            762,
+            1148,
+            1016,
+            683
+          ],
+          " (|)"
+        ],
+        [
+          3163.5,
+          2049,
+          [
+            1231,
+            528,
+            167,
+            66,
+            57
+          ],
+          " kommer| att"
+        ],
+        [
+          2591.6,
+          1362,
+          [
+            1,
+            166,
+            428,
+            486,
+            281
+          ],
+          " \"|\""
+        ],
+        [
+          1684.1,
+          850,
+          [
+            0,
+            181,
+            250,
+            243,
+            176
+          ],
+          " (|),"
+        ],
+        [
+          1258.1,
+          676,
+          [
+            0,
+            63,
+            217,
+            243,
+            153
+          ],
+          " \u201c|\u201d"
+        ],
+        [
+          1195.1,
+          651,
+          [
+            1,
+            290,
+            168,
+            123,
+            69
+          ],
+          " mellan| och"
+        ],
+        [
+          1170.6,
+          613,
+          [
+            1,
+            230,
+            184,
+            116,
+            82
+          ],
+          " between| and"
+        ],
+        [
+          1142.2,
+          716,
+          [
+            0,
+            412,
+            164,
+            85,
+            55
+          ],
+          " har|at"
+        ]
+      ],
+      "enc_s": 21.1,
+      "train_s": 54.1
+    },
+    {
+      "name": "nl2bu_v20k_pmi2p5_s35",
+      "mode": "NL2b",
+      "v_total": 32767,
+      "v_base": 19660,
+      "n_contig": 12195,
+      "n_disc": 912,
+      "params": {
+        "min_pmi": 2.5,
+        "min_split_pmi": null,
+        "min_split_frac": 0.35,
+        "max_gap_entropy": null,
+        "allow_d0": true
+      },
+      "b_per_tok_sv": 4.9064,
+      "b_per_tok_en": 4.8764,
+      "b_per_tok_all": 4.8914,
+      "g0_b_per_tok_sv": 4.9901,
+      "g0_b_per_tok_en": 4.439,
+      "h1_total_bpb": 2.56816,
+      "kn_total_bpb": 2.10973,
+      "gap_cond_bpb": 0.00524,
+      "disc_rate_pct": 1.69,
+      "d0_firing_pct": 18.2,
+      "ge90_d0_rules_pct": 1.8,
+      "shared_d0_dpos_pct": 40.9,
+      "h_cond_bits_per_firing": 1.442,
+      "ge50_d0_bit_share_pct": 21.7,
+      "dead_rule_pct": 9.2,
+      "n_stop_both": 14,
+      "has_the_of": false,
+      "n_contraction": 3,
+      "n_url_slash": 13,
+      "shadow": {
+        "p0.00_ge90_pct": 1.5,
+        "p0.05_ge90_pct": 1.09
+      },
+      "rt_fail": 0,
+      "oob_gaps": 0,
+      "wall_leak_rate": 0.0,
+      "mp_audit": {
+        "sv_partikelverb": {
+          "diff_pairs": 16,
+          "good_only": 8,
+          "bad_only_hijack": 8,
+          "top_bad_hijacks": [
+            [
+              " ser| ut",
+              8
+            ]
+          ],
+          "top_good_hits": [
+            [
+              " tycker| om",
+              8
+            ]
+          ]
+        },
+        "sv_double_def": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        },
+        "en_phrasal_corr": {
+          "diff_pairs": 29,
+          "good_only": 28,
+          "bad_only_hijack": 1,
+          "top_bad_hijacks": [
+            [
+              " both| and",
+              1
+            ]
+          ],
+          "top_good_hits": [
+            [
+              " both| and",
+              9
+            ],
+            [
+              " neither| nor",
+              8
+            ],
+            [
+              " between| and",
+              7
+            ]
+          ]
+        },
+        "balanced_delim": {
+          "diff_pairs": 56,
+          "good_only": 56,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " (|)",
+              42
+            ],
+            [
+              " \"|\"",
+              14
+            ]
+          ]
+        }
+      },
+      "ud_sv_pv": 0.0,
+      "ud_sv_dd": 6.5,
+      "ud_en_pv": 11.1,
+      "ud_sv_del": 0.0,
+      "ud_en_del": 0.0,
+      "top_rules": [
+        [
+          4,
+          " (|)",
+          8966
+        ],
+        [
+          6,
+          " \"|\"",
+          4331
+        ],
+        [
+          9,
+          "[|]",
+          1460
+        ],
+        [
+          11,
+          "redigera| wikitext",
+          907
+        ],
+        [
+          14,
+          " more| than",
+          1974
+        ],
+        [
+          20,
+          " \u201c|\u201d",
+          1585
+        ],
+        [
+          22,
+          " p\u00e5| s\u00e4tt",
+          1608
+        ],
+        [
+          29,
+          " kan| vara",
+          1367
+        ],
+        [
+          34,
+          " mellan| och",
+          1794
+        ],
+        [
+          38,
+          " har|at",
+          1648
+        ],
+        [
+          41,
+          ",\"| said",
+          679
+        ],
+        [
+          52,
+          " '|'",
+          530
+        ]
+      ],
+      "top_cost": [
+        [
+          7229.9,
+          3614,
+          [
+            17,
+            730,
+            1154,
+            1019,
+            694
+          ],
+          " (|)"
+        ],
+        [
+          3163.8,
+          2050,
+          [
+            1238,
+            520,
+            165,
+            74,
+            53
+          ],
+          " kommer| att"
+        ],
+        [
+          2599.3,
+          1364,
+          [
+            1,
+            171,
+            434,
+            482,
+            276
+          ],
+          " \"|\""
+        ],
+        [
+          1705.5,
+          860,
+          [
+            0,
+            180,
+            254,
+            241,
+            185
+          ],
+          " (|),"
+        ],
+        [
+          1287.8,
+          688,
+          [
+            0,
+            68,
+            220,
+            244,
+            156
+          ],
+          " \u201c|\u201d"
+        ],
+        [
+          1284.1,
+          812,
+          [
+            517,
+            150,
+            60,
+            55,
+            30
+          ],
+          " more| than"
+        ],
+        [
+          1215.2,
+          657,
+          [
+            1,
+            289,
+            170,
+            121,
+            76
+          ],
+          " mellan| och"
+        ],
+        [
+          1173.2,
+          615,
+          [
+            1,
+            233,
+            181,
+            120,
+            80
+          ],
+          " between| and"
+        ]
+      ],
+      "enc_s": 19.2,
+      "train_s": 88.5
+    },
+    {
+      "name": "nl2bu_v20k_pmi2p5_s35_h1p5",
+      "mode": "NL2b",
+      "v_total": 32767,
+      "v_base": 19660,
+      "n_contig": 12431,
+      "n_disc": 676,
+      "params": {
+        "min_pmi": 2.5,
+        "min_split_pmi": null,
+        "min_split_frac": 0.35,
+        "max_gap_entropy": 1.5,
+        "allow_d0": true
+      },
+      "b_per_tok_sv": 4.8859,
+      "b_per_tok_en": 4.8559,
+      "b_per_tok_all": 4.8708,
+      "g0_b_per_tok_sv": 4.9799,
+      "g0_b_per_tok_en": 4.4272,
+      "h1_total_bpb": 2.57162,
+      "kn_total_bpb": 2.10754,
+      "gap_cond_bpb": 0.00117,
+      "disc_rate_pct": 0.604,
+      "d0_firing_pct": 12.1,
+      "ge90_d0_rules_pct": 2.2,
+      "shared_d0_dpos_pct": 24.6,
+      "h_cond_bits_per_firing": 0.826,
+      "ge50_d0_bit_share_pct": 19.3,
+      "dead_rule_pct": 12.3,
+      "n_stop_both": 4,
+      "has_the_of": false,
+      "n_contraction": 0,
+      "n_url_slash": 12,
+      "shadow": {
+        "p0.00_ge90_pct": 1.78,
+        "p0.05_ge90_pct": 1.39
+      },
+      "rt_fail": 0,
+      "oob_gaps": 0,
+      "wall_leak_rate": 0.0,
+      "mp_audit": {
+        "sv_partikelverb": {
+          "diff_pairs": 8,
+          "good_only": 8,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " tycker| om",
+              8
+            ]
+          ]
+        },
+        "sv_double_def": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        },
+        "en_phrasal_corr": {
+          "diff_pairs": 4,
+          "good_only": 4,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": [
+            [
+              " pick| up",
+              4
+            ]
+          ]
+        },
+        "balanced_delim": {
+          "diff_pairs": 0,
+          "good_only": 0,
+          "bad_only_hijack": 0,
+          "top_bad_hijacks": [],
+          "top_good_hits": []
+        }
+      },
+      "ud_sv_pv": 0.0,
+      "ud_sv_dd": 1.6,
+      "ud_en_pv": 11.1,
+      "ud_sv_del": 0.0,
+      "ud_en_del": 0.0,
+      "top_rules": [
+        [
+          7,
+          "[|]",
+          1460
+        ],
+        [
+          9,
+          "redigera| wikitext",
+          907
+        ],
+        [
+          55,
+          " ett| antal",
+          540
+        ],
+        [
+          59,
+          " there| no",
+          517
+        ],
+        [
+          62,
+          " long|term",
+          264
+        ],
+        [
+          83,
+          " senaste| \u00e5ren",
+          220
+        ],
+        [
+          84,
+          "http|www",
+          172
+        ],
+        [
+          85,
+          " e|post",
+          219
+        ],
+        [
+          113,
+          " It| also",
+          338
+        ],
+        [
+          114,
+          " around| world",
+          194
+        ],
+        [
+          121,
+          " $| billion",
+          144
+        ],
+        [
+          124,
+          " doesn|t",
+          197
+        ]
+      ],
+      "top_cost": [
+        [
+          862.0,
+          637,
+          [
+            0,
+            439,
+            103,
+            51,
+            44
+          ],
+          " att|era"
+        ],
+        [
+          691.9,
+          505,
+          [
+            2,
+            353,
+            64,
+            52,
+            34
+          ],
+          " as| as"
+        ],
+        [
+          531.1,
+          359,
+          [
+            0,
+            230,
+            60,
+            45,
+            24
+          ],
+          " kan|as"
+        ],
+        [
+          529.4,
+          365,
+          [
+            6,
+            241,
+            66,
+            40,
+            12
+          ],
+          " the| of a"
+        ],
+        [
+          359.4,
+          412,
+          [
+            12,
+            350,
+            32,
+            12,
+            6
+          ],
+          " p\u00e5| s\u00e4tt"
+        ],
+        [
+          358.0,
+          207,
+          [
+            0,
+            107,
+            40,
+            41,
+            19
+          ],
+          "(|)"
+        ],
+        [
+          300.7,
+          256,
+          [
+            0,
+            190,
+            37,
+            21,
+            8
+          ],
+          " f\u00f6r att|era"
+        ],
+        [
+          263.0,
+          199,
+          [
+            0,
+            133,
+            43,
+            17,
+            6
+          ],
+          " ska|as"
+        ]
+      ],
+      "enc_s": 20.1,
+      "train_s": 61.8
+    }
+  ]
+}

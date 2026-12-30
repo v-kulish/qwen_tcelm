@@ -639,11 +639,17 @@ def train(cfg: Config) -> dict:
         # E2 realized-dose logging (TASK_roadmap_2026-12-04 N1): on monitor steps the auxiliary gradient (lambda * aux,
         # or the weighted MTP term) is accumulated separately over the micro-batches, so the ratio is taken on the
         # global-batch mean gradients the optimizer uses; it is added back before clipping (same update up to fp order)
-        dose_step = (cfg.train.e2_monitor_every > 0 and (len(aux) > 0 or model.mtp is not None)
+        tc_cfg = cfg.model.two_clock
+        has_tc_aux = bool(
+            tc_cfg.enabled and tc_cfg.mode == "h3_dynamic" and float(tc_cfg.dyn_rate_loss_weight) > 0.0
+        )
+        dose_step = (cfg.train.e2_monitor_every > 0 and (len(aux) > 0 or model.mtp is not None or has_tc_aux)
                      and update % cfg.train.e2_monitor_every == 0)
         dose_acc = [torch.zeros_like(p, dtype=torch.float32) for p in shared_params] if dose_step else None
         ctrl_names = [n for n, m in aux.losses.items() if getattr(m, "controller", None)]
-        separate_ctrl_dose = bool(dose_step and ctrl_names and (len(aux) > 1 or model.mtp is not None))
+        separate_ctrl_dose = bool(
+            dose_step and ctrl_names and (len(aux) > 1 or model.mtp is not None or has_tc_aux)
+        )
         ctrl_dose_acc = (
             {cn: [torch.zeros_like(p, dtype=torch.float32) for p in shared_params] for cn in ctrl_names}
             if separate_ctrl_dose
@@ -653,8 +659,22 @@ def train(cfg: Config) -> dict:
         dose_mb: list = []  # per micro-batch {group: (ce_sq, aux_sq)} on dose steps
         # Loop per-step scheduling (Lesson 2: guaranteed k=1 in every optimizer step;
         # Self-Depth Distillation & training-time Last-Loop KV pass are parked/removed from pretraining).
-        tc_cfg = cfg.model.two_clock
         tc_loop_on = bool(tc_cfg.enabled and int(tc_cfg.loop_max_steps) > 1 and model.tc_loop is not None)
+        tc_dyn_cool = bool(
+            has_tc_aux
+            and (
+                bool(getattr(tc_cfg, "dyn_cooldown_decay", False))
+                or getattr(tc_cfg, "dyn_version", "v2") == "v4"
+            )
+        )
+        tc_aux_scale = (
+            wsd_cooldown_scale(
+                update, decay_start, total, cfg.train.peak_lr, cfg.train.min_lr, cfg.train.decay_shape,
+                cooldown_floor=0.0,
+            )
+            if tc_dyn_cool
+            else 1.0
+        )
         mb_loop_steps: list[int] | None = None
         if tc_loop_on and tc_cfg.loop_one_loop_microbatch:
             s_opts = [int(v) for v in (tc_cfg.loop_train_steps or [1])]
@@ -690,7 +710,8 @@ def train(cfg: Config) -> dict:
                                     return_hidden_layers=aux.hidden_layers or None,
                                     mtp_labels=mtp_labels_from(mb.labels, mb.cu_seqlens) if model.mtp else None,
                                     meta_ids=meta_ids_for(mb, cfg, update),
-                                    input_gaps=mb.input_gaps, target_gaps=mb.target_gaps)
+                                    input_gaps=mb.input_gaps, target_gaps=mb.target_gaps,
+                                    tc_aux_scale=tc_aux_scale)
                     loss = out.loss
                     if len(aux):
                         aux_total, parts = aux.compute(out, mb, update)
@@ -709,6 +730,8 @@ def train(cfg: Config) -> dict:
                     aux_part = aux_total
                     if out.mtp_loss is not None:
                         aux_part = out.mtp_loss if aux_part is None else aux_part + out.mtp_loss
+                    if out.tc_aux_loss is not None and out.tc_aux_loss.requires_grad:
+                        aux_part = out.tc_aux_loss if aux_part is None else aux_part + out.tc_aux_loss
                 ga, prev = None, None
                 if aux_part is not None and aux_part.requires_grad:
                     # logging only: the auxiliary gradient at the backbone (does not touch .grad); the update below is

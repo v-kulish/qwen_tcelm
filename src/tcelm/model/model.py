@@ -583,8 +583,8 @@ class TCELM(nn.Module):
         if tc.enabled and tc.mode == "h3_dynamic":
             from tcelm.model.twoclock import DynamicBoundaryGate
 
-            # v3 removes v2's -0.5 bias offset so free-choice boundaries fire from step 1 instead of 100% clipping
-            dyn_bias_off = 0.0 if getattr(tc, "dyn_version", "v2") == "v3" else -0.5
+            # v3/v4 removes v2's -0.5 bias offset so free-choice boundaries fire from step 1 instead of 100% clipping
+            dyn_bias_off = 0.0 if getattr(tc, "dyn_version", "v2") in ("v3", "v4") else -0.5
             self.tc_dyn_gate = DynamicBoundaryGate(
                 cfg.d_model,
                 cfg.norm_eps,
@@ -828,7 +828,7 @@ class TCELM(nn.Module):
 
     def _run_chunk_think_passes(self, x, pending, tc_plan, tc_ctx, t_steps: int, use_last_kv: bool,
                                 out_stats: dict | None = None, dyn_p_b: torch.Tensor | None = None,
-                                smooth_chunk: bool = False):
+                                smooth_chunk: bool = False, ste_smooth: bool = False):
         """Run T_think - 1 chunk-rate thinking passes for h3_dual / h3_dynamic (v2, v3 legacy, v4 bounded).
         Inference/eval-time Last-Loop KV runs only when not training (pretraining LLKV pass is parked)."""
         from tcelm.model.twoclock import TwoClockLoopModV3, TwoClockLoopModV4
@@ -858,7 +858,7 @@ class TCELM(nn.Module):
                 pb_p = dyn_p_b.detach() if dyn_p_b is not None else None
                 if pb_p is not None:
                     c_p0, c_pd0 = self.layers[tc.b_lo].init_chunk_state_dynamic(
-                        x_p, tc_plan, pb_p, p_p, return_delta=True, smooth_chunk=smooth_chunk
+                        x_p, tc_plan, pb_p, p_p, return_delta=True, smooth_chunk=smooth_chunk, ste_smooth=ste_smooth
                     )
                 else:
                     c_p0, c_pd0 = self.layers[tc.b_lo].init_chunk_state(x_p, tc_plan, p_p, return_delta=True)
@@ -904,7 +904,7 @@ class TCELM(nn.Module):
                     if pb_p is not None:
                         x_p, p_p, c_p = self.layers[li].forward_dynamic(
                             x_p, c_p, tc_plan, tc_ctx, pb_p, None, p_p,
-                            smooth_chunk=smooth_chunk, loop_film=film_f, final_bc_scale=bc_f,
+                            smooth_chunk=smooth_chunk, ste_smooth=ste_smooth, loop_film=film_f, final_bc_scale=bc_f,
                             capture_kv=cap, step_bias=sb_l, skip_pool=sk_p,
                         )
                     else:
@@ -917,7 +917,7 @@ class TCELM(nn.Module):
 
         if dyn_p_b is not None:
             c_0, c_d0 = self.layers[tc.b_lo].init_chunk_state_dynamic(
-                x, tc_plan, dyn_p_b, pending, return_delta=True, smooth_chunk=smooth_chunk
+                x, tc_plan, dyn_p_b, pending, return_delta=True, smooth_chunk=smooth_chunk, ste_smooth=ste_smooth
             )
         else:
             c_0, c_d0 = self.layers[tc.b_lo].init_chunk_state(x, tc_plan, pending, return_delta=True)
@@ -995,7 +995,7 @@ class TCELM(nn.Module):
     # ---------------------------------------------------------------------------------- forward
     def forward(self, input_ids, cu_seqlens, labels=None, position_ids=None, max_seqlen=None,
                 return_hidden_layers=None, z_coef: float = 0.0, ce_chunk: int = 8192, collect_diag: bool = False,
-                mtp_labels=None, meta_ids=None, input_gaps=None, target_gaps=None):
+                mtp_labels=None, meta_ids=None, input_gaps=None, target_gaps=None, tc_aux_scale: float = 1.0):
         """input_ids [N] (or [1, N]); labels [N] with IGNORE=-100 where no target.
 
         return_hidden_layers: iterable of ints in [0, n_layers]; 0 = embedding output,
@@ -1201,7 +1201,11 @@ class TCELM(nn.Module):
                     if i == tc.b_hi and tc.latent_tap == "exit" and c_stream is not None:
                         out.chunk_latents, out.chunk_cu_seqlens = c_stream, plan_cur.cu_chunks
                 elif tc.mode == "h3_dynamic":
-                    dyn_smooth = bool(getattr(tc, "dyn_smooth_chunk", False))
+                    dyn_ver = getattr(tc, "dyn_version", "v2")
+                    is_dyn_v4 = dyn_ver == "v4"
+                    dyn_ste_smooth = bool(getattr(tc, "dyn_ste_smooth", False) or is_dyn_v4)
+                    dyn_smooth = bool(getattr(tc, "dyn_smooth_chunk", False) or dyn_ste_smooth)
+                    dyn_aux_detach = bool(getattr(tc, "dyn_aux_detach_x", False) or is_dyn_v4)
                     if i == tc.b_lo:
                         if pending is not None:
                             x = x + pending
@@ -1216,24 +1220,32 @@ class TCELM(nn.Module):
                             use_triton=bool(getattr(tc, "dyn_use_triton_scan", False)),
                         )
                         dyn_ctx = make_chunk_context(dyn_plan, self.rot_dim, self.cfg.rope_theta)
-                        if getattr(tc, "dyn_version", "v2") == "v3":
+                        # Fix D2: gate-only aux detachment prevents l_rate/l_sharp/l_clip from distorting E
+                        # while keeping 100% of rate/sharp/clip gradients into tc_dyn_gate parameters.
+                        p_b_rate = (
+                            self.tc_dyn_gate(x.detach(), ctx.cu_seqlens)
+                            if (dyn_aux_detach and self.training and torch.is_grad_enabled())
+                            else dyn_p_b
+                        )
+                        if dyn_ver in ("v3", "v4"):
                             rate_loss, v3_stats = compute_dyn_rate_loss_v3(
-                                dyn_p_b,
+                                p_b_rate,
                                 dyn_plan,
                                 tc.dyn_target_stride,
                                 sharpness_weight=float(getattr(tc, "dyn_sharpness_weight", 0.02)),
                                 clip_penalty_weight=float(getattr(tc, "dyn_clip_penalty_weight", 0.10)),
                             )
                         else:
-                            rate_loss = compute_dyn_rate_loss(dyn_p_b, dyn_plan, tc.dyn_target_stride)
+                            rate_loss = compute_dyn_rate_loss(p_b_rate, dyn_plan, tc.dyn_target_stride)
                             v3_stats = {}
-                        out.tc_aux_loss = float(tc.dyn_rate_loss_weight) * rate_loss
+                        out.tc_aux_loss = (float(tc.dyn_rate_loss_weight) * float(tc_aux_scale)) * rate_loss
                         out.tc_stats = {
                             "dyn_mean_span": float(dyn_plan.mean_span),
                             "dyn_tick_rate": float(dyn_plan.n_chunks) / max(1, n),
                             "dyn_prob_mean": float(dyn_p_b.detach().mean().item()),
                             "dyn_clipped_frac": float(dyn_plan.clipped_frac),
                             "dyn_rate_loss": float(rate_loss.detach().item()),
+                            "dyn_aux_scale": float(tc_aux_scale),
                             **v3_stats,
                         }
                         if self.tc_loop is not None:
@@ -1255,7 +1267,8 @@ class TCELM(nn.Module):
                             out.tc_stats["loop_last_kv"] = 1.0 if (tc_use_llkv and t_steps > 1) else 0.0
                             c_stream, z_touch, lver = self._run_chunk_think_passes(
                                 x, pending, dyn_plan, dyn_ctx, t_steps, use_last_kv=tc_use_llkv,
-                                out_stats=out.tc_stats, dyn_p_b=dyn_p_b, smooth_chunk=dyn_smooth,
+                                out_stats=out.tc_stats, dyn_p_b=dyn_p_b,
+                                smooth_chunk=dyn_smooth, ste_smooth=dyn_ste_smooth,
                             )
                             if z_touch is not None:
                                 out.tc_aux_loss = z_touch if out.tc_aux_loss is None else (out.tc_aux_loss + z_touch)
@@ -1276,34 +1289,36 @@ class TCELM(nn.Module):
                         with torch.no_grad():
                             x, pending, c_stream = layer.forward_dynamic(
                                 x, c_stream, dyn_plan, dyn_ctx, dyn_p_b, d, pending,
-                                smooth_chunk=dyn_smooth, loop_film=film_f, final_bc_scale=tc_v3_bc_final,
-                                step_bias=sb_f, skip_pool=sk_pool,
+                                smooth_chunk=dyn_smooth, ste_smooth=dyn_ste_smooth, loop_film=film_f,
+                                final_bc_scale=tc_v3_bc_final, step_bias=sb_f, skip_pool=sk_pool,
                             )
                     elif self.activation_checkpointing and self.training and torch.is_grad_enabled():
                         if film_f is not None:
                             def _fwd_dyn_v3(xin, cin, pb, pin, sa, ba, ga, sm, bm, gm, bc,
-                                            _layer=layer, _d=d, _sm=dyn_smooth):
+                                            _layer=layer, _d=d, _sm=dyn_smooth, _ste=dyn_ste_smooth):
                                 return _layer.forward_dynamic(
                                     xin, cin, dyn_plan, dyn_ctx, pb, _d, pin,
-                                    smooth_chunk=_sm, loop_film=(sa, ba, ga, sm, bm, gm), final_bc_scale=bc,
+                                    smooth_chunk=_sm, ste_smooth=_ste, loop_film=(sa, ba, ga, sm, bm, gm),
+                                    final_bc_scale=bc,
                                 )
                             x, pending, c_stream = checkpoint(
                                 _fwd_dyn_v3, x, c_stream, dyn_p_b, pending, *film_f, tc_v3_bc_final,
                                 use_reentrant=False,
                             )
                         elif sb_f is not None:
-                            def _fwd_dyn_v4(xin, cin, pb, pin, sb, _layer=layer, _d=d, _sm=dyn_smooth, _sk=sk_pool):
+                            def _fwd_dyn_v4(xin, cin, pb, pin, sb, _layer=layer, _d=d, _sm=dyn_smooth,
+                                            _ste=dyn_ste_smooth, _sk=sk_pool):
                                 return _layer.forward_dynamic(
                                     xin, cin, dyn_plan, dyn_ctx, pb, _d, pin,
-                                    smooth_chunk=_sm, step_bias=sb, skip_pool=_sk,
+                                    smooth_chunk=_sm, ste_smooth=_ste, step_bias=sb, skip_pool=_sk,
                                 )
                             x, pending, c_stream = checkpoint(
                                 _fwd_dyn_v4, x, c_stream, dyn_p_b, pending, sb_f, use_reentrant=False
                             )
                         else:
-                            def _fwd_dyn(xin, cin, pb, pin, _layer=layer, _d=d, _sm=dyn_smooth):
+                            def _fwd_dyn(xin, cin, pb, pin, _layer=layer, _d=d, _sm=dyn_smooth, _ste=dyn_ste_smooth):
                                 return _layer.forward_dynamic(
-                                    xin, cin, dyn_plan, dyn_ctx, pb, _d, pin, smooth_chunk=_sm
+                                    xin, cin, dyn_plan, dyn_ctx, pb, _d, pin, smooth_chunk=_sm, ste_smooth=_ste
                                 )
                             x, pending, c_stream = checkpoint(
                                 _fwd_dyn, x, c_stream, dyn_p_b, pending, use_reentrant=False
@@ -1311,8 +1326,8 @@ class TCELM(nn.Module):
                     else:
                         x, pending, c_stream = layer.forward_dynamic(
                             x, c_stream, dyn_plan, dyn_ctx, dyn_p_b, d, pending,
-                            smooth_chunk=dyn_smooth, loop_film=film_f, final_bc_scale=tc_v3_bc_final,
-                            step_bias=sb_f, skip_pool=sk_pool,
+                            smooth_chunk=dyn_smooth, ste_smooth=dyn_ste_smooth, loop_film=film_f,
+                            final_bc_scale=tc_v3_bc_final, step_bias=sb_f, skip_pool=sk_pool,
                         )
                     if i == tc.b_lo and tc.latent_tap == "entry" and c_stream is not None:
                         out.chunk_latents, out.chunk_cu_seqlens = c_stream, dyn_plan.cu_chunks
@@ -1398,8 +1413,14 @@ class TCELM(nn.Module):
     def predict_gap_logits(self, h: torch.Tensor, tok_ids: torch.Tensor) -> torch.Tensor:
         """Factored NL2b gap distribution p(gap_{t+1} | h_t, emb(tok_{t+1})) [M, max_gap + 1]."""
         assert self.gap_head is not None
-        e_tok = self.embed_tokens(tok_ids).to(h.dtype)
-        inp = torch.cat([h, e_tok], dim=-1)
+        e_tok = self.embed_tokens(tok_ids)
+        if bool(getattr(self.cfg.nltok_gap, "norm_tok_emb", False)):
+            d = h.shape[-1]
+            h_in = F.rms_norm(h.float(), (d,), eps=self.cfg.norm_eps).to(h.dtype)
+            e_in = F.rms_norm(e_tok.float(), (d,), eps=self.cfg.norm_eps).to(h.dtype)
+            inp = torch.cat([h_in, e_in], dim=-1)
+        else:
+            inp = torch.cat([h, e_tok.to(h.dtype)], dim=-1)
         if not torch.is_autocast_enabled("cuda"):
             inp = inp.to(self.gap_head[0].weight.dtype)
         return self.gap_head(inp)

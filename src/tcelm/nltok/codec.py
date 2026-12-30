@@ -1759,6 +1759,7 @@ def _train_joint_elastic_stage2(
     n_rounds: int = 32,
     min_count: int = 5,
     min_pmi: float = 0.0,
+    min_split_pmi: float | None = None,
     max_gap_entropy: float | None = None,
     ban_punct_pairs: bool = True,
     scope_mode: str = "punct_clause",
@@ -1903,6 +1904,13 @@ def _train_joint_elastic_stage2(
                     n_slots = float(window_W + (1 if allow_d0 else 0))
                     pmi = np.log2((tot_c * N) / np.maximum(ca * cb * n_slots, 1.0))
                     keep_e = keep_e & (pmi >= min_pmi)
+                # Fix N1: when allow_d0=True, also gate the gapped (d >= 1) co-occurrence PMI itself
+                # so predominantly adjacent pairs/contractions cannot sneak in on c0 PMI alone, and
+                # high-frequency stopword pairs (e.g. 'the'...'of') with chance gapped rate are rejected.
+                eff_split_pmi = float(min_pmi) if (min_split_pmi is None and allow_d0) else float(min_split_pmi or 0.0)
+                if eff_split_pmi > 0.0:
+                    split_pmi = np.log2((split_c * N) / np.maximum(ca * cb * float(window_W), 1.0))
+                    keep_e = keep_e & (split_pmi >= eff_split_pmi)
                 if max_gap_entropy is not None:
                     h_gap = cond_gap_bits / np.maximum(tot_c, 1.0)
                     keep_e = keep_e & (h_gap <= max_gap_entropy)
@@ -2317,6 +2325,7 @@ def train_nl_tokenizer(
     clause_wall_chars: str = ".!?;\n\r",
     entropy_wall_frac: float = 0.06,
     min_pmi: float = 0.0,
+    min_split_pmi: float | None = None,
     max_gap_entropy: float | None = None,
     ban_punct_pairs: bool = False,
     stage2_rounds: int | None = None,
@@ -2481,6 +2490,7 @@ def train_nl_tokenizer(
             n_rounds=n_j_rounds,
             min_count=min_count,
             min_pmi=min_pmi,
+            min_split_pmi=min_split_pmi,
             max_gap_entropy=max_gap_entropy,
             ban_punct_pairs=ban_punct_pairs,
             scope_mode=scope_mode,
@@ -2508,6 +2518,7 @@ def train_nl_tokenizer(
                 "elastic_cap_frac": elastic_cap_frac,
                 "scope_mode": scope_mode,
                 "min_pmi": min_pmi,
+                "min_split_pmi": min_split_pmi,
                 "max_gap_entropy": max_gap_entropy,
                 "ban_punct_pairs": ban_punct_pairs,
                 "n_scope_walls": len(scope_wall_ids),

@@ -150,18 +150,21 @@ class TwoClockConfig:
     loop_last_kv_train_prob: float = 0.0 # parked: training-time LLKV pass removed from pretraining
     loop_last_kv_eval: bool = False      # inference/eval-time Last-Loop KV mode (1x KV cache; zero pretraining cost)
     # Phase 1B extension 3: Dynamic / entropy-gated causal boundaries
-    dyn_version: str = "v2"              # "v2" (existing) | "v3" (STE rate+sharp+clip, H-Net smooth, span_emb, Triton scan)
+    dyn_version: str = "v2"              # "v2" | "v3" | "v4" (v3 + zero-smear STE smooth, gate-only aux detach, WSD cooldown)
     dyn_target_stride: float = 4.0
     dyn_min_span: int = 1
     dyn_max_span: int = 12
     dyn_rate_loss_weight: float = 0.05
-    dyn_sharpness_weight: float = 0.0    # v3 bimodality E[p*(1-p)] on eligible tokens (recommended 0.02)
-    dyn_clip_penalty_weight: float = 0.0 # v3 push-up penalty on forced max_span clips (recommended 0.10)
-    dyn_smooth_chunk: bool = False       # v3 causal 1-step same-doc H-Net chunk smoothing + STE broadcast gate
-    dyn_span_emb: bool = False           # v3 learned zero-init chunk-length embedding [max_span, d_model]
-    dyn_use_triton_scan: bool = False    # v3 on-GPU Triton boundary prefix scan (removes GPU->CPU bool sync)
+    dyn_sharpness_weight: float = 0.0    # v3/v4 bimodality E[p*(1-p)] on eligible tokens (recommended 0.02-0.05)
+    dyn_clip_penalty_weight: float = 0.0 # v3/v4 push-up penalty on forced max_span clips (recommended 0.10)
+    dyn_smooth_chunk: bool = False       # v3/v4 causal 1-step same-doc H-Net chunk smoothing + STE broadcast gate
+    dyn_ste_smooth: bool = False         # v4 (or explicit): zero-smear STE smoothing (c_init==c_raw fwd, H-Net grad into p_b)
+    dyn_aux_detach_x: bool = False       # v4 (or explicit): detach E's hidden x entering rate/sharp/clip aux loss (gate-only)
+    dyn_cooldown_decay: bool = False     # v4 (or explicit): couple tc_aux_loss to WSD LR cooldown schedule (0.0 floor)
+    dyn_span_emb: bool = False           # v3/v4 learned zero-init chunk-length embedding [max_span, d_model]
+    dyn_use_triton_scan: bool = False    # v3/v4 on-GPU Triton boundary prefix scan (removes GPU->CPU bool sync)
     dyn_gate_temp: float = 1.0
-    dyn_gate_hidden: int = 0    # 0 = linear gate (v1); >0 = 2-layer causal [x_t, x_t - x_{t-1}] MLP (v2/v3)
+    dyn_gate_hidden: int = 0    # 0 = linear gate (v1); >0 = 2-layer causal [x_t, x_t - x_{t-1}] MLP (v2/v3/v4)
 
 
 @dataclass
@@ -190,6 +193,7 @@ class NLTokGapConfig:
     enabled: bool = False
     max_gap: int = 4
     hidden_dim: int = 384
+    norm_tok_emb: bool = False  # True (Fix N2): RMSNorm both h and emb(tok_{t+1}) before gap_head (fixes 5.5x scale mismatch)
 
 
 @dataclass

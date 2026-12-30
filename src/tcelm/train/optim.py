@@ -24,7 +24,7 @@ def param_groups(model: nn.Module, weight_decay: float, staging=None) -> list[di
     (`adapter_decay`, scaled by `adapter_lr_scale`). When `staging` is None or disabled, returns the exact
     legacy 2-group list (`decay`, `no_decay`)."""
     emb = {id(p) for n, p in model.named_parameters()
-           if n.endswith(("embed_tokens.weight", "genre_emb.weight", "era_emb.weight", ".offset_in", ".offset_out", ".span_emb"))
+           if n.endswith(("embed_tokens.weight", "genre_emb.weight", "era_emb.weight", "gap_emb.weight", ".offset_in", ".offset_out", ".span_emb"))
            or n.startswith(("lz_pre.ephn.hash_tables.", "lz_pre.ephn.len_emb.", "lz_pre.ephn.len_logit_bias"))}
     if staging is None or not staging.enabled:
         decay, no_decay = [], []
@@ -94,7 +94,7 @@ def load_optimizer_state_remapped(optimizer: torch.optim.Optimizer, saved_sd: di
 
     # Reconstruct parent 2-group param names (excluding new stage_adapter.* params, including currently frozen layers)
     emb = {id(p) for n, p in model.named_parameters()
-           if n.endswith(("embed_tokens.weight", "genre_emb.weight", "era_emb.weight", ".offset_in", ".offset_out", ".span_emb"))
+           if n.endswith(("embed_tokens.weight", "genre_emb.weight", "era_emb.weight", "gap_emb.weight", ".offset_in", ".offset_out", ".span_emb"))
            or n.startswith(("lz_pre.ephn.hash_tables.", "lz_pre.ephn.len_emb.", "lz_pre.ephn.len_logit_bias"))}
     p_decay, p_no = [], []
     for n, p in model.named_parameters():

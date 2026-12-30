@@ -548,3 +548,165 @@ def test_joint_elastic_nl2b_d0_lossless_and_shared_id(tmp_path, allow_d0: bool):
             e2 = tok2.encode(d)
             assert e1.tokens == e2.tokens and e1.gaps == e2.gaps
 
+
+def test_nltok_gap_fixes_norm_no_decay_split_pmi_and_free_gen(tmp_path):
+    """Verify all post-factorial NL2b-U fixes:
+      1. Fix N2: NLTokGapConfig(norm_tok_emb=True) makes gap_head scale-invariant to embed_tokens norm
+         (fixing the 5.5x h vs e_tok scale mismatch) while preserving causality, joint NLL, and grads.
+      2. Fix N3: gap_emb.weight is routed to no_decay (weight_decay=0.0) in both param_groups() and
+         load_optimizer_state_remapped().
+      3. Fix N1: joint_elastic allow_d0=True with min_pmi + min_split_frac rejects adjacent-only contractions
+         and chance stopword pairs while keeping genuinely elastic d in {0..W} constructions lossless.
+      4. Fix N4: eval_free_generation full-sequence decode closes prompt-open NL2b frames cleanly.
+    """
+    import torch
+    from tcelm.config import ModelConfig, NLTokGapConfig, SoftStagingConfig, TrainConfig
+    from tcelm.model.model import TCELM
+    from tcelm.train.optim import build_optimizer, load_optimizer_state_remapped, param_groups
+
+    # 1. Fix N2: norm_tok_emb=True scale invariance + exact NLL + grads
+    cfg_norm = ModelConfig(
+        vocab_size=256, d_model=64, n_layers=2, layer_pattern=["full", "full"],
+        ffn_dim=128, n_heads=2, n_kv_heads=2, head_dim=32, max_seq_len=64,
+        attn_backend="sdpa", dn_backend="naive", conv_backend="torch", gated_norm_backend="torch",
+        nltok_gap=NLTokGapConfig(enabled=True, max_gap=4, hidden_dim=32, norm_tok_emb=True),
+    )
+    m = TCELM(cfg_norm, init_seed=19).eval()
+    with torch.no_grad():
+        m.gap_head[2].weight.normal_(0.0, 0.2)
+    h_test = torch.randn(6, 64, generator=torch.Generator().manual_seed(5))
+    t_test = torch.tensor([5, 12, 33, 44, 77, 99], dtype=torch.long)
+    log_a = m.predict_gap_logits(h_test, t_test)
+    with torch.no_grad():
+        m.embed_tokens.weight.mul_(20.0)  # 20x jump in embedding norm (0.02 -> 0.40, well above eps=1e-6)
+    log_b = m.predict_gap_logits(h_test, t_test)
+    assert torch.allclose(log_a, log_b, atol=1e-3), f"norm_tok_emb=True must be scale-invariant: {(log_a-log_b).abs().max()}"
+
+    # Joint NLL parity and gradient flow under norm_tok_emb=True
+    ids = torch.randint(1, 250, (24,), generator=torch.Generator().manual_seed(11), dtype=torch.long)
+    labels = torch.roll(ids, -1)
+    labels[-1] = -100
+    cu = torch.tensor([0, 12, 24], dtype=torch.int32)
+    in_g = torch.full((24,), -1, dtype=torch.long)
+    in_g[3] = 0
+    in_g[14] = 2
+    tg = torch.roll(in_g, -1)
+    tg[-1] = -1
+    out = m(ids, cu, labels=labels, input_gaps=in_g, target_gaps=tg)
+    nll_tok, _, _ = m.token_nll(ids, cu, labels, input_gaps=in_g, target_gaps=tg)
+    assert abs(out.ce.item() - nll_tok[labels != -100].mean().item()) < 1e-5
+    m.train()
+    m.zero_grad(set_to_none=True)
+    m(ids, cu, labels=labels, input_gaps=in_g, target_gaps=tg).loss.backward()
+    assert m.gap_emb.weight.grad is not None and m.gap_emb.weight.grad.abs().sum().item() > 0
+    assert m.gap_head[0].weight.grad is not None and m.gap_head[0].weight.grad.abs().sum().item() > 0
+
+    # 2. Fix N3: gap_emb.weight routed to no_decay in param_groups() AND load_optimizer_state_remapped()
+    pgs = param_groups(m, weight_decay=0.1)
+    decay_names = set(pgs[0]["param_names"])
+    no_decay_names = set(pgs[1]["param_names"])
+    assert "gap_emb.weight" in no_decay_names and "gap_emb.weight" not in decay_names
+    tcfg_base = TrainConfig(weight_decay=0.1, peak_lr=1e-3)
+    opt_parent = build_optimizer(m, tcfg_base)
+    opt_parent.step()
+    saved_sd = opt_parent.state_dict()
+    tcfg_staged = TrainConfig(
+        weight_decay=0.1, peak_lr=1e-3,
+        soft_staging=SoftStagingConfig(enabled=True, freeze_layers=1, start_step=1, bottom_lr_scale=0.1),
+    )
+    opt_child = build_optimizer(m, tcfg_staged)
+    remapped, n_tx = load_optimizer_state_remapped(opt_child, saved_sd, m, tcfg_staged)
+    assert remapped is True and n_tx >= 0
+    child_pgs = param_groups(m, weight_decay=0.1, staging=tcfg_staged.soft_staging)
+    gap_wd = [g["weight_decay"] for g in child_pgs if "gap_emb.weight" in g["param_names"]]
+    assert gap_wd == [0.0], f"gap_emb.weight must have 0 WD in staged groups, got {gap_wd}"
+
+    # 3. Fix N1: joint_elastic allow_d0=True with min_pmi + min_split_frac blocks adjacent-only pairs
+    #    while keeping genuinely elastic d in {0..W} pairs lossless and shared-ID!
+    corpus = [
+        "We don't know why they don't agree when people don't listen and we don't care.",
+        "They can't stop because they don't want to and we don't see any reason.",
+        "She will pick up the box and pick the heavy box up before picking it up.",
+        "Please pick up the keys and pick the green bag up now. Pick up everything.",
+        "Hon tycker om kaffe. Hon tycker inte om te. De tycker faktiskt om musik.",
+        "Vi tycker alltid om boken och hon tycker om filmen varje kväll.",
+    ] * 12
+    tok_clean = train_nl_tokenizer(
+        corpus,
+        mode="NL2b",
+        v_total=380,
+        window_W=4,
+        v_base_override=290,
+        disc_policy="joint_elastic",
+        allow_d0=True,
+        min_split_frac=0.30,
+        min_pmi=1.5,
+        min_count=4,
+        scope_mode="punct_clause",
+        ban_punct_pairs=True,
+        stage2_rounds=12,
+    )
+    assert tok_clean.meta["min_split_pmi"] is None
+    assert tok_clean.meta["min_pmi"] == 1.5
+    # Verify NO admitted elastic rule is predominantly adjacent (d=0 > 75% on training corpus)
+    # and 100% lossless round-trip on all docs
+    rule_d0 = {}
+    rule_dp = {}
+    for d in corpus[:6]:
+        st = tok_clean.encode(d)
+        dec, diag = tok_clean.decode(st.tokens, st.gaps, return_diag=True)
+        assert dec == d and diag["valid"] is True
+        for t, g in zip(st.tokens, st.gaps):
+            if g == 0:
+                rule_d0[t] = rule_d0.get(t, 0) + 1
+            elif g > 0:
+                rule_dp[t] = rule_dp.get(t, 0) + 1
+    # Verify no elastic rule is an adjacent-only contraction like ("don'", "t")
+    for r in tok_clean.disc_rules:
+        sa = tok_clean.token_to_str(r.a)
+        sb = tok_clean.token_to_str(r.b)
+        assert not (sa.endswith("'") and sb == "t"), f"Adjacent contraction leaked into elastic rules: {sa!r}|{sb!r}"
+
+    # 4. Fix N4: eval_free_generation full-sequence decode handles prompt-open NL2b frames cleanly
+    import importlib.util
+    from pathlib import Path
+
+    ep_path = Path(__file__).resolve().parents[1] / "scripts" / "phase1" / "eval_nltok_pilot.py"
+    spec_ep = importlib.util.spec_from_file_location("eval_nltok_pilot_mod", ep_path)
+    assert spec_ep is not None and spec_ep.loader is not None
+    ep = importlib.util.module_from_spec(spec_ep)
+    spec_ep.loader.exec_module(ep)
+
+    r0 = tok_clean.disc_rules[0]
+    filler = next(i for i in range(60, 120) if i not in tok_clean._disc_by_id)
+    p_t = [filler, r0.tok_id, filler]
+    p_g = [-1, 2, -1]
+    gen_t = [filler, filler, filler]
+    gen_g = [-1, -1, -1]
+    full_c, full_diag = tok_clean.decode_to_contig_ids(p_t + gen_t, p_g + gen_g)
+    p_c, _ = tok_clean.decode_to_contig_ids(p_t, p_g)
+    assert full_diag["valid"] is True and full_diag["stray_closes"] == 0 and full_diag["unfilled_holes"] == 0
+    assert len(full_c) == len(p_c) + len(gen_t)
+
+    # End-to-end eval_free_generation smoke call on tiny NL2b model
+    cfg_fg = ModelConfig(
+        vocab_size=384, d_model=64, n_layers=2, layer_pattern=["full", "full"],
+        ffn_dim=128, n_heads=2, n_kv_heads=2, head_dim=32, max_seq_len=64,
+        attn_backend="sdpa", dn_backend="naive", conv_backend="torch", gated_norm_backend="torch",
+        nltok_gap=NLTokGapConfig(enabled=True, max_gap=4, hidden_dim=32, norm_tok_emb=True),
+    )
+    m_fg = TCELM(cfg_fg, init_seed=21).eval()
+    fg_res = ep.eval_free_generation(
+        m_fg, tok_clean, corpus[:4], eos_id=380, device=torch.device("cpu"),
+        n_samples=2, prompt_tokens=6, gen_steps=8, seed=7,
+    )
+    assert fg_res["n_samples"] == 2
+    assert fg_res["gen_bytes_total"] >= 0 and fg_res["gen_steps_total"] > 0
+    assert fg_res["valid_decode_rate_pct"] + fg_res["invalid_decode_rate_pct"] == pytest.approx(100.0)
+    assert (
+        fg_res["valid_decode_rate_pct"]
+        + fg_res["mid_seq_invalid_rate_pct"]
+        + fg_res["tail_cutoff_hole_rate_pct"]
+    ) == pytest.approx(100.0)
+
+

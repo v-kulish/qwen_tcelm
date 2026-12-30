@@ -1086,13 +1086,17 @@ class TwoClockDualLayer(nn.Module):
         p_b: torch.Tensor,
         need_base: bool,
         smooth_chunk: bool = False,
+        ste_smooth: bool = False,
     ) -> tuple[torch.Tensor | None, torch.Tensor]:
-        """Pool variable-length chunks [M, d] with optional v3 span_emb and causal H-Net smoothing."""
+        """Pool variable-length chunks [M, d] with optional v3 span_emb and causal H-Net smoothing.
+        When `ste_smooth=True` (v4 / Fix D1), forward stays crisp (`c_init == c_raw`, eliminating the
+        44-67% adjacent-chunk smear & -38% PR collapse) while preserving exact H-Net boundary gradients
+        `d(c_init)/d(p_end) = (c_raw - c_prev)` into `tc_dyn_gate`."""
         m = plan.n_chunks
         d = x.shape[-1]
         valid_pool = plan.tok_to_chunk >= 0
         m_idx = plan.tok_to_chunk[valid_pool]
-        # v3 uses wider [0.5, 1.5] boundary weighting; v2 preserves exact [1.0, 1.5]
+        # v3/v4 uses wider [0.5, 1.5] boundary weighting; v2 preserves exact [1.0, 1.5]
         w_raw = (0.5 + p_b[valid_pool].float()) if smooth_chunk else (1.0 + 0.5 * p_b[valid_pool].float())
         w_sum = torch.zeros(m, device=x.device, dtype=torch.float32)
         w_sum.index_add_(0, m_idx, w_raw)
@@ -1114,7 +1118,8 @@ class TwoClockDualLayer(nn.Module):
         c_raw = c_base + c_delta
         if smooth_chunk:
             # Strictly causal 1-step same-document H-Net chunk smoothing:
-            # c[m] = p_m * c_raw[m] + (1 - p_m) * c_raw[m - 1], with p_m = 1 and c_prev = 0 at doc starts.
+            # v3: c[m] = p_m * c_raw[m] + (1 - p_m) * c_raw[m - 1]
+            # v4 (ste_smooth=True): c[m] = c_raw[m] + (p_m - p_m.detach()) * (c_raw[m] - c_raw[m - 1]).detach()
             p_end = p_b[plan.chunk_tok_end].float()
             is_start = plan.chunk_is_doc_start
             if is_start is None:
@@ -1125,7 +1130,10 @@ class TwoClockDualLayer(nn.Module):
                 c_prev[1:] = c_raw[:-1]
             c_prev = torch.where(is_start[:, None], torch.zeros_like(c_raw), c_prev)
             p_mix = torch.where(is_start, torch.ones_like(p_end), p_end).to(c_raw.dtype)
-            c_init = p_mix[:, None] * c_raw + (1.0 - p_mix[:, None]) * c_prev
+            if ste_smooth:
+                c_init = c_raw + (p_mix - p_mix.detach())[:, None] * (c_raw - c_prev).detach()
+            else:
+                c_init = p_mix[:, None] * c_raw + (1.0 - p_mix[:, None]) * c_prev
             return c_init, c_delta
         return c_raw, c_delta
 
@@ -1137,8 +1145,9 @@ class TwoClockDualLayer(nn.Module):
         pending=None,
         return_delta: bool = False,
         smooth_chunk: bool = False,
+        ste_smooth: bool = False,
     ):
-        """Build initial variable-span chunk state c^(0) at entry to R (enables Dyn v3 + Loop v3 composition)."""
+        """Build initial variable-span chunk state c^(0) at entry to R (enables Dyn v3/v4 + Loop composition)."""
         from tcelm.model.model import add_rmsnorm_f, rmsnorm_f
 
         if plan.n_chunks == 0:
@@ -1149,7 +1158,7 @@ class TwoClockDualLayer(nn.Module):
         else:
             x_cur, n_x = add_rmsnorm_f(x, pending, self.input_layernorm.weight, self.eps)
         c_0, c_delta = self._pool_dynamic_chunk(
-            x_cur, n_x, plan, p_b, need_base=True, smooth_chunk=smooth_chunk
+            x_cur, n_x, plan, p_b, need_base=True, smooth_chunk=smooth_chunk, ste_smooth=ste_smooth
         )
         return (c_0, c_delta) if return_delta else c_0
 
@@ -1163,13 +1172,14 @@ class TwoClockDualLayer(nn.Module):
         diag=None,
         pending=None,
         smooth_chunk: bool = False,
+        ste_smooth: bool = False,
         loop_film: tuple[torch.Tensor, ...] | None = None,
         final_bc_scale: torch.Tensor | None = None,
         capture_kv: list | None = None,
         step_bias: torch.Tensor | None = None,
         skip_pool: bool = False,
     ):
-        """Variable-span causal dual-stream forward for `h3_dynamic` (v2, v3, and Dyn+Loop composition)."""
+        """Variable-span causal dual-stream forward for `h3_dynamic` (v2, v3, v4, and Dyn+Loop composition)."""
         from tcelm.model.model import add_rmsnorm_f, rmsnorm_f
 
         do_skip_pool = bool(skip_pool and chunk_state is not None and plan.n_chunks > 0)
@@ -1187,11 +1197,11 @@ class TwoClockDualLayer(nn.Module):
                 c = chunk_state
             elif chunk_state is None:
                 c, _ = self._pool_dynamic_chunk(
-                    x, n_x, plan, p_b, need_base=True, smooth_chunk=smooth_chunk
+                    x, n_x, plan, p_b, need_base=True, smooth_chunk=smooth_chunk, ste_smooth=ste_smooth
                 )
             else:
                 _, c_delta = self._pool_dynamic_chunk(
-                    x, n_x, plan, p_b, need_base=False, smooth_chunk=smooth_chunk
+                    x, n_x, plan, p_b, need_base=False, smooth_chunk=smooth_chunk, ste_smooth=ste_smooth
                 )
                 c = chunk_state + c_delta
 

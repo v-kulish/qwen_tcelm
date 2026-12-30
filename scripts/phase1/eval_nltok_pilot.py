@@ -354,22 +354,32 @@ def eval_free_generation(
             if all(done):
                 break
 
-        # Audit generated continuations (excluding the initial eos_id + prompt_tokens!)
+        # Audit generated continuations (excluding the initial eos_id; decode prompt + continuation
+        # together so frames opened near the end of the prompt close properly without stray-close artifacts!)
         for j in range(B):
+            p_t = cur_t[j][1 : 1 + prompt_tokens]
+            p_g = cur_g[j][1 : 1 + prompt_tokens] if cur_g is not None else None
             gen_t = cur_t[j][1 + prompt_tokens :]
             gen_g = cur_g[j][1 + prompt_tokens :] if cur_g is not None else None
-            if not gen_t:
-                continue
-            # Decode full sequence (prompt + continuation) so prompt-open frames close properly, AND check continuation validity
-            c_ids, diag = tok.decode_to_contig_ids(gen_t, gen_g)
-            base_ids: list[int] = []
-            for cid in c_ids:
-                base_ids.extend(tok.token_to_base_ids(cid))
-            text_out = tok.base_tok.decode(base_ids)
+            full_t = p_t + gen_t
+            full_g = (p_g + gen_g) if (p_g is not None and gen_g is not None) else None
+            full_c_ids, diag = tok.decode_to_contig_ids(full_t, full_g)
+            p_c_ids, _ = tok.decode_to_contig_ids(p_t, p_g)
+            full_base_ids: list[int] = []
+            for cid in full_c_ids:
+                full_base_ids.extend(tok.token_to_base_ids(cid))
+            p_base_ids: list[int] = []
+            for cid in p_c_ids:
+                p_base_ids.extend(tok.token_to_base_ids(cid))
+            text_full = tok.base_tok.decode(full_base_ids)
+            text_prompt = tok.base_tok.decode(p_base_ids)
+            gen_bytes = max(0, len(text_full.encode("utf-8")) - len(text_prompt.encode("utf-8")))
             if diag["valid"]:
                 n_valid += 1
             else:
-                cls = _classify_decode_failure(tok, gen_t, gen_g, diag, ended_with_eos=done[j], gen_steps=gen_steps)
+                cls = _classify_decode_failure(
+                    tok, full_t, full_g, diag, ended_with_eos=done[j], gen_steps=len(p_t) + gen_steps
+                )
                 if cls == "tail_cutoff":
                     n_tail_cutoff_only += 1
                 else:
@@ -377,7 +387,7 @@ def eval_free_generation(
             unclosed_tot += int(diag["unclosed_slots"])
             stray_tot += int(diag["stray_closes"])
             unfilled_tot += int(diag["unfilled_holes"])
-            gen_bytes_tot += len(text_out.encode("utf-8"))
+            gen_bytes_tot += gen_bytes
             gen_steps_tot += len(gen_t)
             gen_disc_tot += sum(1 for x in gen_t if x in disc_ids)
             lag_sum += compute_streaming_buffer_lag(tok, gen_t, gen_g)
