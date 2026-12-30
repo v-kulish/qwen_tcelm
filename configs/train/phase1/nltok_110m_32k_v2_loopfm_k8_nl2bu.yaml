@@ -1,0 +1,43 @@
+# 110M x 32k SV+EN Clean NL2b-U Wave (1x H200): LoopFM (F1a / A2: Loop v4 K=8 + FM v3 current_maxT-only exit tap + 20% T=1 freeze)
+# x clean NL2b-U (v20k_pmi2p5_s50, p=0.05). Preserves pure-FM H>1 autonomous latent rollouts.
+include: [nltok_110m_32k_v2_loop_v4_k8_nl2bu.yaml]
+run: {name: nltok_110m_32k_v2_loopfm_k8_nl2bu, out_dir: runs}
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.10
+    warmup_steps: 100
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.05
+      var_weight: 0.5
+      iso_weight: 0.15
+      channel_norm_curv: true
+      rms_cap: 32.0
+      rms_cap_weight: 0.05
+      controller:
+        lambda_ref: 0.40
+        target: 0.02
+        cooldown_decay: true
+        cooldown_floor: 0.0
+  - name: latent_fm
+    module: tcelm.hooks.latent_fm:LatentWorldFMLoss
+    weight: 0.05
+    warmup_steps: 100
+    cooldown_decay: true
+    cooldown_floor: 0.0
+    kwargs:
+      fm_version: v3
+      hidden_dim: 384
+      time_dim: 64
+      fm_weight: 1.0
+      dyn_weight: 0.5
+      backbone_grad_scale: 0.05
+      tau_schedule: logit_normal
+      tau_mean: 0.0
+      tau_std: 1.0
+      detach_fm_backbone: true
+      hist_lags: 4
+      only_max_loop_t: true
+      normalize_active_frac: true

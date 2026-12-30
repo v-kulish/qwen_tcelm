@@ -50,7 +50,9 @@ def _tc_mean_loops(tc) -> float:
     if int(getattr(tc, "loop_max_steps", 1)) <= 1:
         return 1.0
     opts = list(getattr(tc, "loop_train_steps", [1]) or [1])
-    return sum(float(v) for v in opts) / max(1, len(opts))
+    m_un = sum(float(v) for v in opts) / max(1, len(opts))
+    wf = min(1.0, max(0.0, float(getattr(tc, "loop_t1_warmup_frac", 0.0))))
+    return wf * 1.0 + (1.0 - wf) * m_un
 
 
 def model_flops_per_token(model: nn.Module, seq_len: int, mean_ctx: float | None = None) -> dict:

@@ -73,6 +73,8 @@ class LatentWorldFMLoss(AuxLoss):
         tau_std: float = 1.0,
         detach_fm_backbone: bool = True,
         hist_lags: int = 4,
+        only_max_loop_t: bool = False,
+        normalize_active_frac: bool = True,
     ):
         super().__init__()
         self.d_model = int(model_cfg.d_model) if model_cfg is not None else 768
@@ -93,6 +95,20 @@ class LatentWorldFMLoss(AuxLoss):
         self.tau_std = float(tau_std)
         self.detach_fm_backbone = bool(detach_fm_backbone)
         self.hist_lags = max(1, int(hist_lags))
+        self.only_max_loop_t = bool(only_max_loop_t)
+        self.normalize_active_frac = bool(normalize_active_frac)
+        self._flops_active_frac = 1.0
+        if (
+            self.only_max_loop_t
+            and model_cfg is not None
+            and model_cfg.two_clock.enabled
+            and int(getattr(model_cfg.two_clock, "loop_max_steps", 1)) > 1
+        ):
+            s_opts = [int(v) for v in (getattr(model_cfg.two_clock, "loop_train_steps", [1]) or [1])]
+            m_t = max(s_opts)
+            f_un = float(s_opts.count(m_t)) / float(max(1, len(s_opts)))
+            wf = min(1.0, max(0.0, float(getattr(model_cfg.two_clock, "loop_t1_warmup_frac", 0.0))))
+            self._flops_active_frac = wf * 1.0 + (1.0 - wf) * f_un
         self._call_count = 0
         self.log_items: dict = {}
 
@@ -426,16 +442,34 @@ class LatentWorldFMLoss(AuxLoss):
         }
 
     def flops_per_token(self) -> float:
-        # Runs once per chunk (1/stride of tokens); train = 3x forward
+        # Runs once per chunk (1/stride of tokens) on active microbatches; train = 3x forward
         mat_params = sum(p.numel() for p in self.parameters())
-        return 6.0 * mat_params / max(1, self.stride)
+        return 6.0 * mat_params * self._flops_active_frac / max(1, self.stride)
 
     def forward(self, out, batch, step: int) -> torch.Tensor:
+        active_scale = 1.0
+        if self.only_max_loop_t:
+            t_used = int(getattr(out, "tc_loop_steps_used", 1))
+            t_max = int(getattr(out, "tc_loop_current_max_t", t_used))
+            if t_used != t_max:
+                # F1a / A2: fire FM strictly on T == current_maxT; omit diluted FM metrics on skipped microbatches.
+                self.log_items = {"fm_active": 0.0}
+                return out.hidden.sum() * 0.0 + sum(p.sum() for p in self.parameters()) * 0.0
+            if self.normalize_active_frac:
+                f_act = max(1e-4, float(getattr(out, "tc_loop_max_t_frac", 1.0)))
+                active_scale = 1.0 / f_act
+
         z_raw = getattr(out, "chunk_latents", None)
         cu_c = getattr(out, "chunk_cu_seqlens", None)
         min_chunks = 2 if self.fm_version == "v3" else 4
         if z_raw is None or cu_c is None or z_raw.shape[0] < min_chunks:
-            self.log_items = {"fm_mse": 0.0, "dyn_h1_mse": 0.0, "dyn_h1_cos": 0.0, "n_pairs": 0.0}
+            self.log_items = {
+                "fm_mse": 0.0,
+                "dyn_h1_mse": 0.0,
+                "dyn_h1_cos": 0.0,
+                "n_pairs": 0.0,
+                **({"fm_active": 1.0} if self.only_max_loop_t else {}),
+            }
             return out.hidden.sum() * 0.0 + sum(p.sum() for p in self.parameters()) * 0.0
 
         m, d = z_raw.shape
@@ -494,8 +528,9 @@ class LatentWorldFMLoss(AuxLoss):
                     "dyn_h1_cos": cos_h1.detach(),
                     "dyn_h2_cos": cos_h2.detach(),
                     "n_pairs": float(v1.numel()),
+                    **({"fm_active": 1.0} if self.only_max_loop_t else {}),
                 }
-                return total
+                return total * active_scale
 
             # Legacy v2 forward (exact Wave 3 behavior)
             v1 = same_doc(cu_c, m, 2).nonzero().squeeze(1)  # index of m-1
@@ -549,8 +584,9 @@ class LatentWorldFMLoss(AuxLoss):
                 "dyn_h1_cos": cos_h1.detach(),
                 "dyn_h2_cos": cos_h2.detach(),
                 "n_pairs": float(v1.numel()),
+                **({"fm_active": 1.0} if self.only_max_loop_t else {}),
             }
-            return total
+            return total * active_scale
 
 
 def load_latent_fm_from_extra(extra_sd: dict, model_cfg, device: torch.device | str = "cpu") -> LatentWorldFMLoss | None:

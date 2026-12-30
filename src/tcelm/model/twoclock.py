@@ -420,6 +420,7 @@ class TwoClockLoopModV4(nn.Module):
         norm_eps: float = 1e-6,
         zero_init_exit: bool = False,
         rms_cap_ratio: float = 1.5,
+        damp_init_logit: float = -1.1,
     ):
         super().__init__()
         self.d_model = int(d_model)
@@ -430,6 +431,7 @@ class TwoClockLoopModV4(nn.Module):
         self.eps = float(norm_eps)
         self.zero_init_exit = bool(zero_init_exit)
         self.rms_cap_ratio = float(rms_cap_ratio)
+        self.damp_init_logit = float(damp_init_logit)
 
         half = self.enc_dim // 2
         freqs = torch.exp(math.log(100.0) * torch.arange(half, dtype=torch.float32) / max(1, half - 1))
@@ -438,9 +440,10 @@ class TwoClockLoopModV4(nn.Module):
         self.cond_in = nn.Linear(2 * self.enc_dim, self.cond_dim, bias=True)
         self.cond_out = nn.Linear(self.cond_dim, self.cond_dim, bias=True)
         self.layer_step_proj = nn.Linear(self.cond_dim, self.n_r_layers * self.d_model, bias=False)
-        # Per-layer bounded residual damping inside chunk_think_step (init sigmoid(-1.1) ~= 0.25, or -8.0 ~= 3.35e-4)
+        # Per-layer bounded residual damping inside chunk_think_step (init sigmoid(damp_init_logit), or -8.0 if zero_init_exit)
+        init_d = -8.0 if self.zero_init_exit else self.damp_init_logit
         self.layer_damp_logits = nn.Parameter(
-            torch.full((self.n_r_layers,), -8.0 if self.zero_init_exit else -1.1, dtype=torch.float32)
+            torch.full((self.n_r_layers,), init_d, dtype=torch.float32)
         )
         # Scalar convex grounding weight toward c_0 on loops i >= 2 (init sigmoid(-2.0) ~= 0.119)
         self.anchor_logit = nn.Parameter(torch.tensor(-2.0, dtype=torch.float32))
@@ -465,7 +468,7 @@ class TwoClockLoopModV4(nn.Module):
             if lin.bias is not None:
                 lin.bias.zero_()
         self.layer_step_proj.weight.zero_()
-        self.layer_damp_logits.fill_(-8.0 if self.zero_init_exit else -1.1)
+        self.layer_damp_logits.fill_(-8.0 if self.zero_init_exit else self.damp_init_logit)
         self.anchor_logit.fill_(-2.0)
         self._cond_cache.clear()
 

@@ -137,6 +137,9 @@ class TwoClockConfig:
     loop_cond_dim: int = 64              # conditioning MLP width for (tau_i, kappa)
     loop_delta_gate_rank: int = 64       # v3 legacy only (unused by v4)
     loop_zero_init_exit: bool = False    # False: damp~=0.25 (v4) / beta~=0.5 (v3); True: identity exit (parked Lesson 3)
+    loop_damp_init_logit: float = -1.1   # v4 initial layer_damp_logits when zero_init_exit=False (-1.1~=0.25; -3.0~=0.047 for T=1 warmup unlock)
+    loop_t1_warmup_frac: float = 0.0     # fraction of total_steps locked at T_think=1 from start (e.g. 0.20)
+    loop_t1_warmup_steps: int = 0        # optional explicit step override for initial T_think=1 lock (>0 overrides frac)
     loop_think_mlp: bool = False         # v4: False = pure chunk-attn thinking (no token-MLP pollution / rms explosion)
     loop_rms_cap_ratio: float = 1.5      # v4: soft per-chunk RMS ceiling <= ratio * rms(c_0) across all T (<=0 disables)
     loop_one_loop_microbatch: bool = False  # True: guarantee k=1 inside every optimizer step (zero one-loop tax)
@@ -161,6 +164,7 @@ class TwoClockConfig:
     dyn_ste_smooth: bool = False         # v4 (or explicit): zero-smear STE smoothing (c_init==c_raw fwd, H-Net grad into p_b)
     dyn_aux_detach_x: bool = False       # v4 (or explicit): detach E's hidden x entering rate/sharp/clip aux loss (gate-only)
     dyn_cooldown_decay: bool = False     # v4 (or explicit): couple tc_aux_loss to WSD LR cooldown schedule (0.0 floor)
+    dyn_loop_pb_grad_norm: bool = False  # D1 (Dyn+Loop): scale p_b grad entering init_chunk_state_dynamic by 1/T when T>1
     dyn_span_emb: bool = False           # v3/v4 learned zero-init chunk-length embedding [max_span, d_model]
     dyn_use_triton_scan: bool = False    # v3/v4 on-GPU Triton boundary prefix scan (removes GPU->CPU bool sync)
     dyn_gate_temp: float = 1.0

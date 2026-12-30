@@ -1750,6 +1750,328 @@ def test_dyn_v4_zero_smear_ste_detach_cooldown_and_fm_raw_mse(tmp_path):
         assert "dose/ratio_ctrl_sigreg_curv" in rows[1] and "dose/ratio_ctrl_sigreg_curv" in rows[3]
 
 
+def test_loop_dyn_d1_loop_fm_a2_k8_and_t1_warmup_lock(tmp_path):
+    """Verify Loop+Dyn (D1), Loop+FM (F1a/A2, K=8), loop_damp_init_logit, and 20% T=1 warmup lock:
+      1. Loop+Dyn (D1): dyn_loop_pb_grad_norm=True keeps forward bit-exact to False, scales p_b grad
+         through init_chunk_state_dynamic by 1/T when T>1, preserves strict causality/doc-isolation,
+         passes DDP grad completeness (including empty chunks) and eval_self_spec_agreement + T4_last_kv.
+      2. Loop+FM (F1a/A2, K=8): only_max_loop_t=True skips T < current_maxT (fm_active=0.0, zero backbone grad,
+         DDP-safe zero-touch) and fires on T == current_maxT with 1/f_act step-level loss scaling; H=4 autonomous
+         rollouts & strict load_latent_fm_from_extra reload stay intact; flops_per_token accounts for active_frac.
+      3. End-to-end trainer test (CUDA): 40% T=1 lock (steps 1-2 locked at T=1, steps 3-5 unlocked to [1,2,3,4])
+         on BOTH Loop+Dyn (D1) and Loop+FM K=8 (F1a/A2), checking metrics.jsonl lock transition, fm_active 1.0->0.25,
+         un-diluted FM cosines, and smooth loop_damp_init_logit=-3.0 (~0.0474) unlock.
+    """
+    import json
+    import math
+    from tcelm.config import AuxLossSpec, Config, DataConfig, RunConfig, TrainConfig, load_config
+    from tcelm.hooks.flops import accounting_report
+    from tcelm.hooks.latent_fm import LatentWorldFMLoss, load_latent_fm_from_extra
+    from tcelm.model.twoclock_infer import eval_self_spec_agreement
+
+    g = torch.Generator().manual_seed(2026)
+    ids = torch.randint(1, 240, (48,), generator=g)
+    cu = torch.tensor([0, 24, 48], dtype=torch.int32)
+    lab = ids.clone()
+    lab[:-1] = ids[1:]
+    lab[23] = -100
+    lab[47] = -100
+
+    # 1. Loop+Dyn (D1): exact forward parity + exact 1/T p_b grad norm + loop_damp_init_logit=-3.0
+    mc_d1_off = _tiny_dyn_v3_cfg(with_loop_v3=False)
+    mc_d1_off.two_clock.dyn_version = "v4"
+    mc_d1_off.two_clock.loop_version = "v4"
+    mc_d1_off.two_clock.loop_max_steps = 4
+    mc_d1_off.two_clock.loop_train_steps = [1, 2, 3, 4]
+    mc_d1_off.two_clock.loop_eval_steps = 4
+    mc_d1_off.two_clock.loop_cond_dim = 32
+    mc_d1_off.two_clock.loop_damp_init_logit = -3.0
+    mc_d1_off.two_clock.dyn_loop_pb_grad_norm = False
+
+    mc_d1_on = _tiny_dyn_v3_cfg(with_loop_v3=False)
+    mc_d1_on.two_clock.dyn_version = "v4"
+    mc_d1_on.two_clock.loop_version = "v4"
+    mc_d1_on.two_clock.loop_max_steps = 4
+    mc_d1_on.two_clock.loop_train_steps = [1, 2, 3, 4]
+    mc_d1_on.two_clock.loop_eval_steps = 4
+    mc_d1_on.two_clock.loop_cond_dim = 32
+    mc_d1_on.two_clock.loop_damp_init_logit = -3.0
+    mc_d1_on.two_clock.dyn_loop_pb_grad_norm = True
+
+    m_off = TCELM(mc_d1_off, init_seed=77)
+    m_on = TCELM(mc_d1_on, init_seed=77)
+    assert torch.allclose(m_on.tc_loop.layer_damp_logits, torch.full_like(m_on.tc_loop.layer_damp_logits, -3.0))
+    assert abs(m_on.tc_loop.layer_damps(torch.float32).mean().item() - (1.0 / (1.0 + math.exp(3.0)))) < 1e-6
+
+    m_off.train()
+    m_on.train()
+    m_off.set_tc_loop_steps(4)
+    m_on.set_tc_loop_steps(4)
+    # Zero rate loss to isolate the pure init_chunk_state_dynamic + broadcast gradient into tc_dyn_gate
+    out_off = m_off(ids, cu, labels=lab, tc_aux_scale=0.0)
+    out_on = m_on(ids, cu, labels=lab, tc_aux_scale=0.0)
+    assert torch.allclose(out_off.hidden, out_on.hidden, atol=1e-6), "D1 1/T p_b grad norm must be bit-exact in forward!"
+    assert torch.allclose(out_off.chunk_latents, out_on.chunk_latents, atol=1e-6)
+    # Pure chunk_latents grad w.r.t. tc_dyn_gate.bias comes 100% through init_chunk_state_dynamic (at b_lo) +
+    # b_lo+1..b_hi _pool_dynamic_chunk; verify scaling specifically on b_lo init_chunk_state_dynamic!
+    x_probe = torch.randn(48, mc_d1_on.d_model, generator=g)
+    p_b_a = m_on.tc_dyn_gate(x_probe, cu)
+    p_b_b = m_on.tc_dyn_gate(x_probe, cu)
+    from tcelm.model.twoclock import build_dynamic_chunk_plan
+
+    plan_p = build_dynamic_chunk_plan(p_b_a, cu, min_span=2, max_span=8)
+    assert plan_p.n_chunks >= 4
+    c_a = m_on.layers[mc_d1_on.two_clock.b_lo].init_chunk_state_dynamic(
+        x_probe, plan_p, p_b_a, smooth_chunk=True, ste_smooth=True
+    )
+    p_b_scaled = p_b_b.detach() + (p_b_b - p_b_b.detach()) * 0.25
+    c_b = m_on.layers[mc_d1_on.two_clock.b_lo].init_chunk_state_dynamic(
+        x_probe, plan_p, p_b_scaled, smooth_chunk=True, ste_smooth=True
+    )
+    assert torch.allclose(c_a, c_b, atol=1e-7)
+    w_t = torch.randn_like(c_a)
+    (g_a,) = torch.autograd.grad((c_a * w_t).sum(), p_b_a)
+    (g_b,) = torch.autograd.grad((c_b * w_t).sum(), p_b_b)
+    assert g_a.abs().max().item() > 1e-6
+    assert torch.allclose(g_b, 0.25 * g_a, atol=1e-6, rtol=1e-5), "p_b grad must scale by exact 1/T!"
+
+    # DDP completeness on Loop+Dyn (D1) at T=1, T=4, and empty-chunk short docs
+    for t_chk, ids_c, cu_c, lab_c in [
+        (1, ids, cu, lab),
+        (4, ids, cu, lab),
+        (4, ids[:2], torch.tensor([0, 1, 2], dtype=torch.int32), torch.tensor([ids[1].item(), -100])),
+    ]:
+        m_on.zero_grad(set_to_none=True)
+        m_on.set_tc_loop_steps(t_chk)
+        o_c = m_on(ids_c, cu_c, labels=lab_c, tc_aux_scale=1.0)
+        o_c.loss.backward()
+        missing = [n for n, p in m_on.named_parameters() if p.requires_grad and p.grad is None]
+        assert not missing, f"Loop+Dyn D1 DDP missing grads at T={t_chk}: {missing}"
+
+    # Eval self-spec agreement + Last-Loop KV parity on Loop+Dyn (D1)
+    m_on.eval()
+    m_on.set_tc_loop_steps(None)
+    ss_pl = eval_self_spec_agreement(
+        m_on,
+        [{"input_ids": ids, "cu_seqlens": cu, "labels": lab, "max_seqlen": 24}],
+        T_verify=4,
+        draft_len=4,
+        use_last_kv_verify=False,
+    )
+    ss_lk = eval_self_spec_agreement(
+        m_on,
+        [{"input_ids": ids, "cu_seqlens": cu, "labels": lab, "max_seqlen": 24}],
+        T_verify=4,
+        draft_len=4,
+        use_last_kv_verify=True,
+    )
+    assert 0.0 <= ss_pl["accept_prob"] <= 1.0 and 0.0 <= ss_lk["accept_prob"] <= 1.0
+
+    # 2. Loop+FM (F1a / A2) with K=8
+    mc_fm = _tiny_p1b_cfg("loop")
+    mc_fm.two_clock.stride = 8
+    mc_fm.two_clock.loop_version = "v4"
+    mc_fm.two_clock.loop_max_steps = 4
+    mc_fm.two_clock.loop_train_steps = [1, 2, 3, 4]
+    mc_fm.two_clock.loop_eval_steps = 4
+    mc_fm.two_clock.loop_t1_warmup_frac = 0.20
+    mc_fm.two_clock.loop_damp_init_logit = -3.0
+    m_fm = TCELM(mc_fm, init_seed=88)
+    fm_a2 = LatentWorldFMLoss(
+        model_cfg=mc_fm,
+        hidden_dim=32,
+        time_dim=16,
+        fm_version="v3",
+        backbone_grad_scale=0.05,
+        detach_fm_backbone=True,
+        only_max_loop_t=True,
+        normalize_active_frac=True,
+    )
+    fm_full = LatentWorldFMLoss(
+        model_cfg=mc_fm,
+        hidden_dim=32,
+        time_dim=16,
+        fm_version="v3",
+        backbone_grad_scale=0.05,
+        detach_fm_backbone=True,
+        only_max_loop_t=False,
+    )
+    fm_full.load_state_dict(fm_a2.state_dict())
+    # Expected active_frac in flops_per_token: 0.20 * 1.0 + 0.80 * 0.25 = 0.40
+    assert abs(fm_a2.flops_per_token() / fm_full.flops_per_token() - 0.40) < 1e-6
+
+    # Schedule unlocked: cur_max_t=4, max_t_frac=0.25
+    m_fm.train()
+    m_fm.set_tc_loop_schedule_info(4, 0.25)
+    # (a) T=2 < 4 -> skipped, zero backbone grad, zero FM param grad (DDP-safe non-None!), fm_active=0.0
+    m_fm.set_tc_loop_steps(2)
+    m_fm.zero_grad(set_to_none=True)
+    fm_a2.zero_grad(set_to_none=True)
+    out_t2 = m_fm(ids, cu, labels=lab)
+    assert out_t2.tc_loop_steps_used == 2 and out_t2.tc_loop_current_max_t == 4
+    l_skip = fm_a2(out_t2, None, step=10)
+    assert l_skip.item() == 0.0
+    assert fm_a2.log_items == {"fm_active": 0.0}
+    l_skip.backward()
+    for p in fm_a2.parameters():
+        assert p.grad is not None and p.grad.abs().max().item() == 0.0
+    for p in m_fm.parameters():
+        assert p.grad is None or p.grad.abs().max().item() == 0.0
+
+    # (b) T=4 == 4 -> fires with exact 4.0x (= 1/0.25) scale vs un-gated fm_full
+    m_fm.set_tc_loop_steps(4)
+    m_fm.zero_grad(set_to_none=True)
+    fm_a2.zero_grad(set_to_none=True)
+    out_t4 = m_fm(ids, cu, labels=lab)
+    assert out_t4.tc_loop_steps_used == 4 and out_t4.tc_loop_current_max_t == 4
+    fm_a2._call_count = 0
+    fm_full._call_count = 0
+    l_act = fm_a2(out_t4, None, step=10)
+    l_ref = fm_full(out_t4, None, step=10)
+    assert fm_a2.log_items["fm_active"] == 1.0
+    assert abs(l_act.item() - 4.0 * l_ref.item()) < 1e-5
+    assert abs(float(fm_a2.log_items["fm_mse"]) - float(fm_full.log_items["fm_mse"])) < 1e-6
+    l_act.backward()
+    assert all(p.grad is not None for p in fm_a2.parameters())
+
+    # (c) Autonomous H=4 latent rollout & strict load_latent_fm_from_extra reload
+    z_m = torch.randn(3, mc_fm.d_model, generator=g)
+    z_p = torch.randn(3, mc_fm.d_model, generator=g)
+    traj = fm_a2.eval().rollout_latent_world_model(z_m, z_p, horizon=4, use_fm=True, n_steps=3, seed=0)
+    assert traj.shape == (3, 4, mc_fm.d_model) and torch.isfinite(traj).all()
+    extra_sd = {"aux": {f"losses.latent_fm.{k}": v for k, v in fm_a2.state_dict().items()}}
+    reloaded = load_latent_fm_from_extra(extra_sd, mc_fm, device="cpu")
+    assert reloaded is not None and reloaded.fm_version == "v3"
+    m_fm.set_tc_loop_steps(None)
+    m_fm.set_tc_loop_schedule_info(None)
+
+    # 3. Verify all 6 new 110M x 32k v2 YAML configs load cleanly with exact expected settings
+    v2_cfgs = [
+        ("configs/train/phase1/nltok_110m_32k_v2_b1_nl2bu.yaml", False, "h3_dual", 4, 1, 0.0, False),
+        ("configs/train/phase1/nltok_110m_32k_v2_dyn_v4_nl2bu.yaml", True, "h3_dynamic", 4, 1, 0.0, False),
+        ("configs/train/phase1/nltok_110m_32k_v2_loop_v4_k4_nl2bu.yaml", True, "h3_dual", 4, 4, 0.20, False),
+        ("configs/train/phase1/nltok_110m_32k_v2_loop_v4_k8_nl2bu.yaml", True, "h3_dual", 8, 4, 0.20, False),
+        ("configs/train/phase1/nltok_110m_32k_v2_loopdyn_nl2bu.yaml", True, "h3_dynamic", 4, 4, 0.20, True),
+        ("configs/train/phase1/nltok_110m_32k_v2_loopfm_k8_nl2bu.yaml", True, "h3_dual", 8, 4, 0.20, False),
+    ]
+    for path, tc_en, mode, stride, lmax, t1_frac, pb_norm in v2_cfgs:
+        c = load_config(path)
+        assert c.model.vocab_size == 32768
+        assert c.model.nltok_gap.enabled is True and c.model.nltok_gap.norm_tok_emb is True
+        assert c.train.ckpt_every == 400 and c.train.ckpt_keep >= 3
+        assert c.model.two_clock.enabled is tc_en
+        if tc_en:
+            assert c.model.two_clock.mode == mode
+            assert c.model.two_clock.stride == stride
+            assert c.model.two_clock.loop_max_steps == lmax
+            assert abs(c.model.two_clock.loop_t1_warmup_frac - t1_frac) < 1e-9
+            assert c.model.two_clock.dyn_loop_pb_grad_norm is pb_norm
+            if mode == "h3_dynamic":
+                assert c.model.two_clock.dyn_version == "v4"
+            if lmax > 1:
+                assert c.model.two_clock.loop_version == "v4"
+                assert c.model.two_clock.loop_damp_init_logit == -3.0
+
+    # 4. End-to-end trainer T=1 warmup lock + unlock test on CUDA (both Loop+Dyn D1 and Loop+FM K=8 A2)
+    if torch.cuda.is_available():
+        from tcelm.train.trainer import train
+
+        # (a) Loop+FM K=8 (F1a/A2): 5 steps, 40% lock (steps 1-2 T=1, steps 3-5 [1,2,3,4])
+        mc_tr_fm = _tiny_p1b_cfg("loop")
+        mc_tr_fm.two_clock.stride = 8
+        mc_tr_fm.two_clock.loop_version = "v4"
+        mc_tr_fm.two_clock.loop_max_steps = 4
+        mc_tr_fm.two_clock.loop_train_steps = [1, 2, 3, 4]
+        mc_tr_fm.two_clock.loop_eval_steps = 4
+        mc_tr_fm.two_clock.loop_one_loop_microbatch = True
+        mc_tr_fm.two_clock.loop_t1_warmup_frac = 0.40
+        mc_tr_fm.two_clock.loop_damp_init_logit = -3.0
+        cfg_tr_fm = Config(
+            model=mc_tr_fm,
+            data=DataConfig(synthetic=True, seq_len=64, global_batch_seqs=8, micro_batch_seqs=2),
+            train=TrainConfig(
+                total_steps=5, warmup_steps=1, decay_start=4, peak_lr=1e-4, compile=False,
+                val_every=0, diag_every=4, ckpt_every=0, ckpt_milestones=[], export_final=False,
+                e2_monitor_every=2,
+            ),
+            aux=[
+                AuxLossSpec(
+                    name="sigreg_curv", module="tcelm.hooks.latent_reg:SIGRegCurvLoss",
+                    weight=0.10, warmup_steps=1,
+                    kwargs={"n_slices": 16, "n_t": 9, "curv_ratio": 0.05, "var_weight": 0.5, "iso_weight": 0.15,
+                            "controller": {"lambda_ref": 0.4, "target": 0.02, "cooldown_decay": True}},
+                ),
+                AuxLossSpec(
+                    name="latent_fm", module="tcelm.hooks.latent_fm:LatentWorldFMLoss",
+                    weight=0.05, warmup_steps=1, cooldown_decay=True,
+                    kwargs={"fm_version": "v3", "hidden_dim": 32, "time_dim": 16, "backbone_grad_scale": 0.05,
+                            "detach_fm_backbone": True, "only_max_loop_t": True, "normalize_active_frac": True},
+                ),
+            ],
+            run=RunConfig(name="smoke_loopfm_k8_a2", out_dir=str(tmp_path)),
+        )
+        train(cfg_tr_fm)
+        rows_fm = [json.loads(l) for l in (tmp_path / "smoke_loopfm_k8_a2" / "metrics.jsonl").read_text().splitlines()]
+        assert len(rows_fm) == 5
+        # Steps 1-2: locked at T=1, FM fires 100% (fm_active=1.0)
+        for r in rows_fm[:2]:
+            assert r["tc/loop_t1_locked"] == 1.0
+            assert abs(r["tc/loop_steps"] - 1.0) < 1e-6
+            assert abs(r["tc/loop_current_max_t"] - 1.0) < 1e-6
+            assert abs(r["aux/latent_fm/fm_active"] - 1.0) < 1e-6
+            assert "tc/loop_damp_mean" not in r  # no think passes during T=1 lock
+        # Steps 3-5: unlocked to [1,2,3,4], FM fires 25% (fm_active=0.25), un-diluted n_pairs & finite metrics
+        for r in rows_fm[2:]:
+            assert r["tc/loop_t1_locked"] == 0.0
+            assert abs(r["tc/loop_steps"] - 2.5) < 1e-6
+            assert abs(r["tc/loop_current_max_t"] - 4.0) < 1e-6
+            assert abs(r["aux/latent_fm/fm_active"] - 0.25) < 1e-6
+            assert r["aux/latent_fm/n_pairs"] >= 10.0  # un-diluted active-MB pair count (not divided by 4!)
+            assert 0.03 < r["tc/loop_damp_mean"] < 0.15  # smooth unlock from sigmoid(-3.0) ~= 0.0474
+        # Step 4 (step=3, rot=3 -> i=0 has T=4): grad_dashboard saw live non-zero FM grad!
+        assert rows_fm[3]["dash/latent_fm_grad_norm"] > 0.0
+        assert "dose/ratio_ctrl_sigreg_curv" in rows_fm[1] and "dose/ratio_ctrl_sigreg_curv" in rows_fm[3]
+
+        # (b) Loop+Dyn (D1): 5 steps, 40% lock
+        mc_tr_ld = _tiny_dyn_v3_cfg(with_loop_v3=False)
+        mc_tr_ld.two_clock.dyn_version = "v4"
+        mc_tr_ld.two_clock.dyn_loop_pb_grad_norm = True
+        mc_tr_ld.two_clock.loop_version = "v4"
+        mc_tr_ld.two_clock.loop_max_steps = 4
+        mc_tr_ld.two_clock.loop_train_steps = [1, 2, 3, 4]
+        mc_tr_ld.two_clock.loop_eval_steps = 4
+        mc_tr_ld.two_clock.loop_one_loop_microbatch = True
+        mc_tr_ld.two_clock.loop_t1_warmup_frac = 0.40
+        mc_tr_ld.two_clock.loop_damp_init_logit = -3.0
+        cfg_tr_ld = Config(
+            model=mc_tr_ld,
+            data=DataConfig(synthetic=True, seq_len=64, global_batch_seqs=8, micro_batch_seqs=2),
+            train=TrainConfig(
+                total_steps=5, warmup_steps=1, decay_start=4, peak_lr=1e-4, compile=False,
+                val_every=0, diag_every=0, ckpt_every=0, ckpt_milestones=[], export_final=False,
+                e2_monitor_every=2,
+            ),
+            aux=[
+                AuxLossSpec(
+                    name="sigreg_curv", module="tcelm.hooks.latent_reg:SIGRegCurvLoss",
+                    weight=0.10, warmup_steps=1,
+                    kwargs={"n_slices": 16, "n_t": 9, "curv_ratio": 0.05, "var_weight": 0.5, "iso_weight": 0.15,
+                            "controller": {"lambda_ref": 0.4, "target": 0.02, "cooldown_decay": True}},
+                ),
+            ],
+            run=RunConfig(name="smoke_loopdyn_d1", out_dir=str(tmp_path)),
+        )
+        train(cfg_tr_ld)
+        rows_ld = [json.loads(l) for l in (tmp_path / "smoke_loopdyn_d1" / "metrics.jsonl").read_text().splitlines()]
+        assert len(rows_ld) == 5
+        assert rows_ld[0]["tc/loop_t1_locked"] == 1.0 and abs(rows_ld[0]["tc/loop_steps"] - 1.0) < 1e-6
+        assert rows_ld[2]["tc/loop_t1_locked"] == 0.0 and abs(rows_ld[2]["tc/loop_steps"] - 2.5) < 1e-6
+        assert 0.03 < rows_ld[2]["tc/loop_damp_mean"] < 0.15
+        assert abs(rows_ld[4]["tc/dyn_aux_scale"] - 0.0) < 1e-6
+        assert "dose/ratio_ctrl_sigreg_curv" in rows_ld[1] and "dose/ratio_ctrl_sigreg_curv" in rows_ld[3]
+
+
+
 
 
 

@@ -394,6 +394,9 @@ class ModelOutput:
     chunk_cu_seqlens: torch.Tensor | None = None       # Track 2 TC-C1: int32 [S+1] chunk doc boundaries
     tc_aux_loss: torch.Tensor | None = None            # Track 2 Phase 1B: dynamic rate-balance loss (outside CE)
     tc_stats: dict = field(default_factory=dict)       # Track 2 Phase 1B: loop / dynamic clock diagnostics
+    tc_loop_steps_used: int = 1                        # Actual T_think used in this forward pass (F1a/A2 FM gating)
+    tc_loop_current_max_t: int = 1                     # Active maximum T_think under current schedule (1 during T=1 lock)
+    tc_loop_max_t_frac: float = 1.0                    # Fraction of microbatches at current_max_t (for F1a/A2 loss norm)
     lz_stats: dict = field(default_factory=dict)       # Track 3B LZ-Pre compression diagnostics
     gap_ce: torch.Tensor | None = None                 # Track 3C NL2b factored gap NLL per token step
 
@@ -560,6 +563,7 @@ class TCELM(nn.Module):
                     norm_eps=cfg.norm_eps,
                     zero_init_exit=bool(tc.loop_zero_init_exit),
                     rms_cap_ratio=float(getattr(tc, "loop_rms_cap_ratio", 1.5)),
+                    damp_init_logit=float(getattr(tc, "loop_damp_init_logit", -1.1)),
                 )
                 if init_seed is not None:
                     self.tc_loop.init(torch.Generator().manual_seed(init_seed + 8_000_003), cfg.init_std)
@@ -598,6 +602,8 @@ class TCELM(nn.Module):
         self._tc_loop_override: int | None = None
         self._tc_loop_call_idx: int = 0
         self._tc_last_kv_override: bool | None = None
+        self._tc_loop_current_max_t: int | None = None
+        self._tc_loop_max_t_frac: float = 1.0
         # optional modules are built after the base init with their own RNG streams, so enabling them
         # never perturbs base-model initialization (T10)
         self.mtp = None
@@ -825,6 +831,21 @@ class TCELM(nn.Module):
         """Override eval/inference-time Last-Loop KV Caching mode (None = config default).
         Note: training-time Last-Loop KV pass is parked/disabled during pretraining."""
         self._tc_last_kv_override = None if enabled is None else bool(enabled)
+
+    def set_tc_loop_schedule_info(self, current_max_t: int | None, max_t_frac: float = 1.0) -> None:
+        """Inform forward() of active max T_think and its microbatch fraction (used by F1a/A2 Loop+FM)."""
+        self._tc_loop_current_max_t = None if current_max_t is None else max(1, int(current_max_t))
+        self._tc_loop_max_t_frac = min(1.0, max(1e-4, float(max_t_frac)))
+
+    def _resolve_tc_loop_meta(self, t_steps: int) -> tuple[int, float]:
+        if self._tc_loop_current_max_t is not None:
+            return int(self._tc_loop_current_max_t), float(self._tc_loop_max_t_frac)
+        if self.training:
+            s_opts = [int(v) for v in (self.cfg.two_clock.loop_train_steps or [1])]
+            cur_max = max(s_opts)
+            frac = float(s_opts.count(cur_max)) / float(max(1, len(s_opts)))
+            return cur_max, frac
+        return int(t_steps), 1.0
 
     def _run_chunk_think_passes(self, x, pending, tc_plan, tc_ctx, t_steps: int, use_last_kv: bool,
                                 out_stats: dict | None = None, dyn_p_b: torch.Tensor | None = None,
@@ -1119,6 +1140,11 @@ class TCELM(nn.Module):
                             tc_use_llkv = False
                         out.tc_stats["loop_steps"] = float(t_steps)
                         out.tc_stats["loop_last_kv"] = 1.0 if (tc_use_llkv and t_steps > 1) else 0.0
+                        cur_max_t, max_t_frac = self._resolve_tc_loop_meta(t_steps)
+                        out.tc_loop_steps_used = int(t_steps)
+                        out.tc_loop_current_max_t = int(cur_max_t)
+                        out.tc_loop_max_t_frac = float(max_t_frac)
+                        out.tc_stats["loop_current_max_t"] = float(cur_max_t)
                         c_stream, z_touch, lver = self._run_chunk_think_passes(
                             x, pending, tc_plan, tc_ctx, t_steps, use_last_kv=tc_use_llkv, out_stats=out.tc_stats
                         )
@@ -1265,9 +1291,26 @@ class TCELM(nn.Module):
                                 tc_use_llkv = False
                             out.tc_stats["loop_steps"] = float(t_steps)
                             out.tc_stats["loop_last_kv"] = 1.0 if (tc_use_llkv and t_steps > 1) else 0.0
+                            cur_max_t, max_t_frac = self._resolve_tc_loop_meta(t_steps)
+                            out.tc_loop_steps_used = int(t_steps)
+                            out.tc_loop_current_max_t = int(cur_max_t)
+                            out.tc_loop_max_t_frac = float(max_t_frac)
+                            out.tc_stats["loop_current_max_t"] = float(cur_max_t)
+                            # D1 guardrail: normalize p_b grad entering init_chunk_state_dynamic by 1/T when T>1
+                            # (exact forward identity, zero torch.compile graph breaks) so tc_dyn_gate sees uniform
+                            # gradient scale across T in {1..4}.
+                            pb_for_loop = dyn_p_b
+                            if (
+                                t_steps > 1
+                                and bool(getattr(tc, "dyn_loop_pb_grad_norm", False))
+                                and self.training
+                                and torch.is_grad_enabled()
+                            ):
+                                pb_scale = 1.0 / float(t_steps)
+                                pb_for_loop = dyn_p_b.detach() + (dyn_p_b - dyn_p_b.detach()) * pb_scale
                             c_stream, z_touch, lver = self._run_chunk_think_passes(
                                 x, pending, dyn_plan, dyn_ctx, t_steps, use_last_kv=tc_use_llkv,
-                                out_stats=out.tc_stats, dyn_p_b=dyn_p_b,
+                                out_stats=out.tc_stats, dyn_p_b=pb_for_loop,
                                 smooth_chunk=dyn_smooth, ste_smooth=dyn_ste_smooth,
                             )
                             if z_touch is not None:

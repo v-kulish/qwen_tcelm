@@ -1,0 +1,45 @@
+# 110M x 32k SV+EN Clean NL2b-U Wave (1x H200): TC-C1-Loop v4 (K=4, T=4, 20% T=1 freeze) x clean NL2b-U (v20k_pmi2p5_s50, p=0.05).
+include: [nltok_110m_32k_v2_b1_nl2bu.yaml]
+run: {name: nltok_110m_32k_v2_loop_v4_k4_nl2bu, out_dir: runs}
+model:
+  two_clock:
+    enabled: true
+    mode: h3_dual
+    b_lo: 5
+    b_hi: 7
+    stride: 4
+    sink_tokens: 4
+    latent_tap: exit
+    loop_version: v4
+    loop_max_steps: 4
+    loop_train_steps: [1, 2, 3, 4]
+    loop_eval_steps: 4
+    loop_cond_dim: 64
+    loop_zero_init_exit: false
+    loop_damp_init_logit: -3.0
+    loop_t1_warmup_frac: 0.20
+    loop_think_mlp: false
+    loop_rms_cap_ratio: 1.5
+    loop_one_loop_microbatch: true
+    loop_last_kv_eval: false
+train:
+  e2_monitor_every: 50
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.10
+    warmup_steps: 100
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.05
+      var_weight: 0.5
+      iso_weight: 0.15
+      channel_norm_curv: true
+      rms_cap: 32.0
+      rms_cap_weight: 0.05
+      controller:
+        lambda_ref: 0.40
+        target: 0.02
+        cooldown_decay: true
+        cooldown_floor: 0.0

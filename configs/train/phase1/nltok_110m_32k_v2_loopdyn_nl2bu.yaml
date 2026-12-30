@@ -1,0 +1,19 @@
+# 110M x 32k SV+EN Clean NL2b-U Wave (1x H200): LoopDyn (D1: Dyn v4 + Loop v4 + 1/T p_b grad norm + 20% T=1 freeze)
+# x clean NL2b-U (v20k_pmi2p5_s50, p=0.05).
+include: [nltok_110m_32k_v2_dyn_v4_nl2bu.yaml]
+run: {name: nltok_110m_32k_v2_loopdyn_nl2bu, out_dir: runs}
+model:
+  two_clock:
+    dyn_loop_pb_grad_norm: true
+    loop_version: v4
+    loop_max_steps: 4
+    loop_train_steps: [1, 2, 3, 4]
+    loop_eval_steps: 4
+    loop_cond_dim: 64
+    loop_zero_init_exit: false
+    loop_damp_init_logit: -3.0
+    loop_t1_warmup_frac: 0.20
+    loop_think_mlp: false
+    loop_rms_cap_ratio: 1.5
+    loop_one_loop_microbatch: true
+    loop_last_kv_eval: false

@@ -629,6 +629,7 @@ def train(cfg: Config) -> dict:
         aux_acc: dict = {}
         aux_coef_used: dict = {}
         aux_items: dict = {}
+        aux_item_cnt: dict[str, int] = {}
         lz_acc: dict = {}
         lz_cnt: dict[str, int] = {}
         tc_acc: dict = {}
@@ -676,21 +677,46 @@ def train(cfg: Config) -> dict:
             else 1.0
         )
         mb_loop_steps: list[int] | None = None
-        if tc_loop_on and tc_cfg.loop_one_loop_microbatch:
+        tc_loop_t1_locked = False
+        if tc_loop_on:
+            t1_lock_steps = (
+                int(getattr(tc_cfg, "loop_t1_warmup_steps", 0))
+                if int(getattr(tc_cfg, "loop_t1_warmup_steps", 0)) > 0
+                else int(round(float(getattr(tc_cfg, "loop_t1_warmup_frac", 0.0)) * total))
+            )
+            tc_loop_t1_locked = bool(t1_lock_steps > 0 and update <= t1_lock_steps)
             s_opts = [int(v) for v in (tc_cfg.loop_train_steps or [1])]
-            if 1 in s_opts and len(mbs) >= len(s_opts):
-                # Exact balanced rotation across all loop counts (e.g. [1,2,3,4,1,2,3,4] for accum=8):
-                # guarantees k=1 in every optimizer step while preserving the exact uniform marginal.
-                mb_loop_steps = [s_opts[(step * len(mbs) + j) % len(s_opts)] for j in range(len(mbs))]
-            elif len(mbs) >= 2:
-                non_one = [v for v in s_opts if v > 1] or s_opts
-                n_rem = len(mbs) - 1
-                base_off = (step * n_rem) % len(non_one)
-                mb_loop_steps = [1] + [non_one[(base_off + j) % len(non_one)] for j in range(n_rem)]
-            elif world > 1 and (step % world) == rank:
-                mb_loop_steps = [1]
+            if tc_loop_t1_locked:
+                mb_loop_steps = [1] * len(mbs)
+                model.set_tc_loop_schedule_info(1, 1.0)
             else:
-                mb_loop_steps = [s_opts[step % len(s_opts)]]
+                cur_max_t = max(s_opts)
+                if tc_cfg.loop_one_loop_microbatch:
+                    if 1 in s_opts and len(mbs) >= len(s_opts):
+                        # Exact balanced rotation across all loop counts: guarantees k=1 in every optimizer step
+                        # while preserving exact uniform marginal AND rotating i=0 across T for diag_step.
+                        rot = step if (len(mbs) % len(s_opts) == 0) else (step * len(mbs))
+                        mb_loop_steps = [s_opts[(rot + j) % len(s_opts)] for j in range(len(mbs))]
+                        f_max = (
+                            float(mb_loop_steps.count(cur_max_t)) / float(len(mbs))
+                            if (len(mbs) % len(s_opts) == 0)
+                            else float(s_opts.count(cur_max_t)) / float(max(1, len(s_opts)))
+                        )
+                    elif len(mbs) >= 2:
+                        non_one = [v for v in s_opts if v > 1] or s_opts
+                        n_rem = len(mbs) - 1
+                        base_off = (step * n_rem) % len(non_one)
+                        mb_loop_steps = [1] + [non_one[(base_off + j) % len(non_one)] for j in range(n_rem)]
+                        f_max = float(non_one.count(cur_max_t) * n_rem) / float(len(non_one) * len(mbs))
+                    elif world > 1 and (step % world) == rank:
+                        mb_loop_steps = [1]
+                        f_max = float(s_opts.count(cur_max_t)) / float(max(1, len(s_opts)))
+                    else:
+                        mb_loop_steps = [s_opts[step % len(s_opts)]]
+                        f_max = float(s_opts.count(cur_max_t)) / float(max(1, len(s_opts)))
+                else:
+                    f_max = float(s_opts.count(cur_max_t)) / float(max(1, len(s_opts)))
+                model.set_tc_loop_schedule_info(cur_max_t, f_max)
         for i, mb in enumerate(mbs):
             aux_total = None
             parts = {}
@@ -722,7 +748,9 @@ def train(cfg: Config) -> dict:
                             aux_coef_used[k] = float(lam)
                         for _n, _m in aux.losses.items():
                             for _k, _v in getattr(_m, "log_items", {}).items():
-                                aux_items[f"{_n}/{_k}"] = aux_items.get(f"{_n}/{_k}", 0.0) + _v / len(mbs)
+                                _ak = f"{_n}/{_k}"
+                                aux_items[_ak] = aux_items.get(_ak, 0.0) + _v
+                                aux_item_cnt[_ak] = aux_item_cnt.get(_ak, 0) + 1
                         if diag_step and i == 0:
                             dash = AuxLossRegistry.grad_dashboard(out.loss, parts, shared_params)
                 aux_part = None
@@ -779,6 +807,7 @@ def train(cfg: Config) -> dict:
                 diag = out.diag
         if tc_loop_on:
             model.set_tc_loop_steps(None)
+            model.set_tc_loop_schedule_info(None)
         if aborted:
             optimizer.zero_grad(set_to_none=True)
             model.release_weights()
@@ -907,11 +936,13 @@ def train(cfg: Config) -> dict:
             rec[f"aux/{k}"] = float(v)
             rec[f"aux/{k}_coef"] = aux_coef_used.get(k, aux.schedules[k](update))
         for k, v in aux_items.items():
-            rec[f"aux/{k}"] = float(v)
+            rec[f"aux/{k}"] = float(v) / max(1, aux_item_cnt.get(k, 1))
         for k, v in lz_acc.items():
             rec[f"lz/{k}"] = float(v) / max(1, lz_cnt.get(k, 1))
         for k, v in tc_acc.items():
             rec[f"tc/{k}"] = float(v) / max(1, tc_cnt.get(k, 1))
+        if tc_loop_on:
+            rec["tc/loop_t1_locked"] = 1.0 if tc_loop_t1_locked else 0.0
         if monitor is not None and update % cfg.train.e2_monitor_every == 0:
             for _m in aux.losses.values():
                 if hasattr(_m, "heads"):
