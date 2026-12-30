@@ -141,3 +141,20 @@ Two clean incremental ablations extend `TC-C1-Loop v2` (both include the `D-062`
   - In Track 1 (`S2-Freeze`), freezing the bottom `6/28` layers during cooldown ran **16% faster** and beat the matched unfrozen fresh-AdamW control across all validation splits (`~−0.0011` bpb), meaning under **Iso-FLOP** the saved backward compute buys ~16% more tokens / optimizer steps for the slow band `R` and upper decoder `D`.
   - On `Two-Clock + NL2b`, freezing early fast-encoder layers `E` after lexical/morphological representations stabilize lets the extra Iso-FLOP budget go directly into slow-clock latent reasoning (`R`) and long-range discontinuous syntax (`SV-PV`, `SV-DD`, `EN-PC`) — and tests whether freezing `E` preserves or sharpens long-gap minimal-pair margins rather than hurting subword/gap sensitivity.
 - **Revisit trigger:** After the `280M` Wave 3 (`FM v2`, `Dyn v2`) + Wave 4 (`Loop v3-1`, `Loop v3-2`) leaderboard locks our winning candidates for Phase 2 (`0.5B+`).
+
+---
+
+## 9. `TC-Dyn v3` & `TC-C1-FM v3` Upgrades (and Parked `FM-6` Composition)
+
+*Implemented 2026-12-30 after Wave 3 diagnostics (`9b3d1f0` + `FM v3` commit).*
+
+- **`TC-Dyn v3` (`configs/train/phase1/nltok_280m_tc_dyn_v3_nl2b_drop15.yaml`):** Strictly non-negative STE rate + bimodality sharpness + clip push-up loss, H-Net causal 1-step chunk smoothing + STE broadcast gate, zero-init `span_emb` + `dyn_max_span: 8`, on-GPU Triton boundary scan, and full `TC-Dyn v3 + Loop v3` composition support.
+- **`TC-C1-FM v3` (`configs/train/phase1/nltok_280m_tc_fm_v3_nl2b_drop15.yaml`, Fixes 1–5):**
+  1. `x_1`-prediction reparameterization with exact full-rank per-channel `z_tau` skip (`g_z * (z_tau - anchor)`), eliminating `FM v2`'s rank-512 noise bottleneck (`fm_mse` stalled at `1.590 > pi/2 = 1.571`).
+  2. Learned `z_bos` document-start latent (`same_doc(..., 1)` includes `m=0` and short clauses) + detached noisy stochastic `l_fm` path (gentle `backbone_grad_scale = 0.05` kept only on clean deterministic `det_h1 / det_h2`).
+  3. Logit-normal `tau = sigmoid(N(0, 1))` sampling.
+  4. 4-lag causal same-document trajectory context `[z_m, z_m - z_{m-1}, z_hist]` + 2-block AdaLN-Zero modulation (aux head only — zero backbone `GatedAttention` layers replaced).
+  5. `K = 8` multi-sample ODE evaluation (`eval_pairs_audit`: mean cos/MSE, best-of-8 cos, pairwise diversity) + inference-time latent lookahead reranker (`rerank_candidates_latent_fm`).
+- **Parked — `FM-6` (`TC-Dyn v3 + FM v3` Composition):**
+  - `LatentWorldFMLoss` (`fm_version='v3'`) already accepts variable-span `out.chunk_latents` from `h3_dynamic` (`stride = round(dyn_target_stride)`), so composing `FM v3` on top of `TC-Dyn v3` requires only a YAML config once standalone `TC-Dyn v3` and `FM v3` validate individually and tokenizer design is finalized.
+

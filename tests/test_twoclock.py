@@ -574,6 +574,8 @@ def test_fast_dynamic_plan_matches_reference_and_v2_gate_causality(tmp_path, min
 
 def test_d062_wsd_cooldown_coupling():
     """Verify D-062 WSD-cooldown coupling on ControlledSchedule and CoefSchedule (including legacy invariance)."""
+    import math
+
     from tcelm.config import load_config
     from tcelm.hooks.aux import CoefSchedule, wsd_cooldown_scale
     from tcelm.train.trainer import ControlledSchedule
@@ -666,6 +668,8 @@ def test_h3_dynamic_and_fm_ddp_grad_completeness():
 def test_loop_v3_causality_zero_init_and_export_reload(tmp_path):
     """Loop v3-1/v3-2: bit-exact FP32 causality across T in {1,2,4} (both per-loop KV and Last-Loop KV),
     doc isolation, zero_init_exit step-0 identity (ready for Lesson 3), and M14 HF export/reload."""
+    import math
+
     from tcelm.config import load_config
 
     mc = _tiny_p1b_cfg("loop")
@@ -1132,6 +1136,8 @@ def test_dyn_v3_causality_loop_composition_and_export(tmp_path):
     m_full.set_tc_distill(0.0, None)
 
     # 3. 280M TC-Dyn v3 config resolves cleanly
+    import math
+
     from tcelm.config import load_config
 
     c_dyn3 = load_config("configs/train/phase1/nltok_280m_tc_dyn_v3_nl2b_drop15.yaml")
@@ -1140,6 +1146,145 @@ def test_dyn_v3_causality_loop_composition_and_export(tmp_path):
     assert tc3.dyn_min_span == 2 and tc3.dyn_max_span == 8
     assert tc3.dyn_smooth_chunk is True and tc3.dyn_span_emb is True and tc3.dyn_use_triton_scan is True
     assert tc3.dyn_sharpness_weight == 0.02 and tc3.dyn_clip_penalty_weight == 0.10
+
+
+# ======================================================================================
+# TC-C1-FM v3 (Fixes 1-5): x_1-pred Full-Rank Skip, z_bos + Detach l_fm, Logit-Normal tau,
+# 4-Lag Causal Context + AdaLN-Zero, K=8 Multi-Sample Audit & Latent Lookahead Reranker
+# ======================================================================================
+def test_fm_v3_all_fixes_and_reranker():
+    """Verify all 5 FM v3 fixes: zero rank-bottleneck noise trapping, doc-start z_bos isolation,
+    noisy l_fm backbone detachment, logit-normal tau, K=8 ODE audit, v2/v3 extra.pt auto-loader,
+    inference-time latent lookahead reranker, and 280M FM v3 YAML resolution."""
+    import math
+
+    from tcelm.config import load_config
+    from tcelm.hooks.latent_fm import (
+        LatentWorldFMLoss,
+        load_latent_fm_from_extra,
+        rerank_candidates_latent_fm,
+    )
+
+    cfg = _tiny_cfg(mode="h3_dual", n_layers=6, b_lo=2, b_hi=4, stride=4)  # d_model = 64
+    cfg.nltok_gap.enabled = True
+    cfg.nltok_gap.max_gap = 4
+    cfg.nltok_gap.hidden_dim = 32
+
+    # 1. FM-1: Harsh 4:1 bottleneck (h=16 << d=64) must still have ZERO trapped ODE noise at step 0!
+    fm_v3 = LatentWorldFMLoss(
+        model_cfg=cfg, hidden_dim=16, time_dim=16, fm_version="v3",
+        backbone_grad_scale=0.10, detach_fm_backbone=True, hist_lags=4,
+    )
+    gen = torch.Generator().manual_seed(303)
+    z_m = F.rms_norm(torch.randn((8, 64), generator=gen), (64,))
+    z_p = F.rms_norm(torch.randn((8, 64), generator=gen), (64,))
+    with torch.no_grad():
+        p1, _ = fm_v3.predict_det(z_m, z_p)
+        p1n = F.rms_norm(p1, (64,))
+        samps0 = fm_v3.sample_next_chunk_fm(z_m, z_p, n_steps=5, n_samples=4, seed=7)
+        cos0 = F.cosine_similarity(samps0[:, 0, :], p1n, dim=-1).mean().item()
+        assert cos0 > 0.995, f"FM-1 failed: step-0 Heun ODE trapped noise (cos={cos0} <= 0.995)"
+
+    # 2. FM-3: Logit-normal tau concentrates in [0.2, 0.8] strictly inside (0, 1)
+    taus = fm_v3._sample_tau(4096, torch.device("cpu"), torch.Generator().manual_seed(42))
+    assert float(taus.min()) > 0.0 and float(taus.max()) < 1.0
+    assert abs(float(taus.mean()) - 0.5) < 0.03
+    assert float(taus.std()) < 0.24, f"Expected logit-normal std < 0.24, got {float(taus.std())}"
+
+    # 3. FM-2 & FM-4: Doc-start m=0 included via z_bos, bit-exact doc isolation, l_fm detached from R
+    z_raw = torch.randn((10, 64), generator=gen, requires_grad=True)
+    cu_c = torch.tensor([0, 2, 10], dtype=torch.int32)  # doc 0 has only 2 chunks (m=0 -> 1)!
+    out_fake = types.SimpleNamespace(chunk_latents=z_raw, chunk_cu_seqlens=cu_c, hidden=z_raw)
+    batch_fake = types.SimpleNamespace(cu_seqlens=cu_c)
+
+    # Pure l_fm (dyn_weight=0) with detach_fm_backbone=True -> zero gradient into backbone z_raw!
+    fm_only = LatentWorldFMLoss(
+        model_cfg=cfg, hidden_dim=32, time_dim=16, fm_version="v3",
+        fm_weight=1.0, dyn_weight=0.0, backbone_grad_scale=0.10, detach_fm_backbone=True,
+    )
+    loss_fm_only = fm_only(out_fake, batch_fake, step=1)
+    assert fm_only.log_items["n_pairs"] == 8.0  # doc 0: 1 pair (0->1), doc 1: 7 pairs (2->3..8->9)
+    loss_fm_only.backward()
+    assert z_raw.grad is None or z_raw.grad.abs().max().item() == 0.0, "Noisy l_fm leaked grads to backbone!"
+
+    # Joint l_fm + l_dyn -> clean det_h1/h2 grads reach z_raw AND every FM v3 param gets non-zero grad on step 1!
+    z_raw2 = z_raw.detach().clone().requires_grad_(True)
+    out_fake2 = types.SimpleNamespace(chunk_latents=z_raw2, chunk_cu_seqlens=cu_c, hidden=z_raw2)
+    fm_joint = LatentWorldFMLoss(
+        model_cfg=cfg, hidden_dim=32, time_dim=16, fm_version="v3",
+        fm_weight=1.0, dyn_weight=0.5, backbone_grad_scale=0.10, detach_fm_backbone=True,
+    )
+    loss_j = fm_joint(out_fake2, batch_fake, step=1)
+    loss_j.backward()
+    assert z_raw2.grad is not None and z_raw2.grad.abs().max().item() > 0.0
+    missing = [n for n, p in fm_joint.named_parameters() if p.requires_grad and p.grad is None]
+    assert not missing, f"FM v3 unused params on step 1: {missing}"
+    for n, p in fm_joint.named_parameters():
+        assert torch.isfinite(p.grad).all(), f"Non-finite grad in FM v3 param {n}"
+
+    # Bit-exact doc isolation in _build_v3_lag_features
+    z_doc_a = F.rms_norm(torch.randn((10, 64), generator=gen), (64,))
+    z_doc_b = z_doc_a.clone()
+    z_doc_b[:2] = torch.randn((2, 64), generator=gen)  # mutate doc 0 completely
+    idx_d1 = torch.arange(2, 10, dtype=torch.long)
+    ca, pa, ha = fm_joint._build_v3_lag_features(z_doc_a, cu_c, idx_d1, grad_scale=0.0)
+    cb, pb, hb = fm_joint._build_v3_lag_features(z_doc_b, cu_c, idx_d1, grad_scale=0.0)
+    assert torch.equal(ca, cb) and torch.equal(pa, pb) and torch.equal(ha, hb)
+
+    # 4. Synthetic convergence check: FM v3 drives x_1 MSE well below v2 floor (1.57) and K=8 ODE beats persistence
+    fm_train = LatentWorldFMLoss(
+        model_cfg=cfg, hidden_dim=32, time_dim=16, fm_version="v3",
+        fm_weight=1.0, dyn_weight=0.5, backbone_grad_scale=0.0, detach_fm_backbone=True,
+    )
+    opt = torch.optim.AdamW(fm_train.parameters(), lr=3e-3)
+    # Build predictable linear AR(1) chunks with rotation matrix Q
+    q_mat, _ = torch.linalg.qr(torch.randn((64, 64), generator=gen))
+    zs_seq = [F.rms_norm(torch.randn((64,), generator=gen), (64,))]
+    for _ in range(39):
+        nxt = F.rms_norm(0.85 * (zs_seq[-1] @ q_mat) + 0.15 * torch.randn((64,), generator=gen), (64,))
+        zs_seq.append(nxt)
+    Z_syn = torch.stack(zs_seq, dim=0)
+    cu_syn = torch.tensor([0, 20, 40], dtype=torch.int32)
+    for st in range(1, 35):
+        opt.zero_grad()
+        loss_s = fm_train(types.SimpleNamespace(chunk_latents=Z_syn, chunk_cu_seqlens=cu_syn, hidden=Z_syn), batch_fake, step=st)
+        loss_s.backward()
+        opt.step()
+    audit = fm_train.eval_pairs_audit(Z_syn, cu_syn, max_pairs=64, n_steps=5, k_samples=8, seed=0)
+    assert audit["fm_version"] == "v3"
+    assert audit["fm_ode5_k8_mean_cos"] > audit["persistence_h1_cos"] + 0.2
+    assert audit["fm_ode5_k8_mean_mse"] < audit["persistence_h1_mse"] * 0.5
+    assert "fm_ode5_k8_best_cos" in audit and "fm_ode5_k8_pair_cos" in audit
+
+    # 5. FM-5: Auto-detect loader for BOTH v2 and v3 extra.pt + end-to-end latent lookahead reranker
+    fm_v2 = LatentWorldFMLoss(model_cfg=cfg, hidden_dim=32, time_dim=16, fm_version="v2")
+    for ver, mod in (("v2", fm_v2), ("v3", fm_train)):
+        loaded = load_latent_fm_from_extra({"aux": {f"losses.latent_fm.{k}": v for k, v in mod.state_dict().items()}}, cfg)
+        assert loaded is not None and loaded.fm_version == ver
+
+    m_tc = TCELM(cfg, init_seed=91).eval()
+    prompt_ids = torch.randint(1, 200, (12,), generator=gen, dtype=torch.long)  # 3 completed chunks
+    prompt_gaps = torch.full((12,), -1, dtype=torch.long)
+    cands = [torch.randint(1, 200, (4,), generator=gen, dtype=torch.long) for _ in range(3)]
+    cgaps = [torch.full((4,), -1, dtype=torch.long) for _ in range(3)]
+    rr = rerank_candidates_latent_fm(
+        m_tc, fm_train, prompt_ids, cands,
+        prompt_gaps=prompt_gaps, candidate_gaps=cgaps, fm_weight=1.0, n_steps=5, k_samples=8, seed=0,
+    )
+    assert len(rr["order"]) == 3 and rr["best_idx"] == rr["order"][0]
+    for c_res in rr["candidates"]:
+        assert math.isfinite(c_res["lm_logp"]) and math.isfinite(c_res["score"])
+        assert -1.01 <= c_res["fm_cos_mean"] <= 1.01 and -1.01 <= c_res["fm_cos_max"] <= 1.01
+        assert abs(c_res["fm_cos_max"]) > 0.0  # confirmed chunk m_p was closed & scored!
+
+    # 6. 280M FM v3 config resolves cleanly
+    c_fm3 = load_config("configs/train/phase1/nltok_280m_tc_fm_v3_nl2b_drop15.yaml")
+    fm_aux = [a for a in c_fm3.aux if a.name == "latent_fm"]
+    assert len(fm_aux) == 1 and fm_aux[0].kwargs["fm_version"] == "v3"
+    assert fm_aux[0].kwargs["tau_schedule"] == "logit_normal"
+    assert fm_aux[0].kwargs["detach_fm_backbone"] is True
+    assert fm_aux[0].kwargs["backbone_grad_scale"] == 0.05
+
 
 
 

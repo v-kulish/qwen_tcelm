@@ -691,45 +691,14 @@ def eval_tc_loop_audit(
     fm_audit: dict = {}
     if fm_extra_path and Path(fm_extra_path).exists() and z_parts:
         try:
-            extra_sd = torch.load(fm_extra_path, map_location="cpu", weights_only=False)
-            aux_sd = extra_sd.get("aux", {})
-            fm_sub = {k[len("losses.latent_fm."):]: v for k, v in aux_sd.items() if k.startswith("losses.latent_fm.")}
-            if fm_sub:
-                from tcelm.hooks.latent_fm import LatentWorldFMLoss
-                from tcelm.model.kernels import same_doc
+            from tcelm.hooks.latent_fm import load_latent_fm_from_extra
 
-                h_dim = int(fm_sub["ctx_enc.0.weight"].shape[0])
-                t_dim = int(fm_sub["fm_in.weight"].shape[1]) - 2 * int(model.cfg.d_model)
-                fm_mod = LatentWorldFMLoss(model_cfg=model.cfg, hidden_dim=h_dim, time_dim=t_dim).to(device).eval()
-                fm_mod.load_state_dict(fm_sub, strict=False)
-                Z_dev = F.rms_norm(Z_all.to(device), (int(model.cfg.d_model),))
+            extra_sd = torch.load(fm_extra_path, map_location="cpu", weights_only=False)
+            fm_mod = load_latent_fm_from_extra(extra_sd, model.cfg, device=device)
+            if fm_mod is not None:
+                Z_dev = Z_all.to(device)
                 cu_dev = torch.tensor(cu_parts, dtype=torch.int32, device=device)
-                m_tot = int(Z_dev.shape[0])
-                v2 = same_doc(cu_dev, m_tot, 3).nonzero().squeeze(1)
-                if v2.numel() >= 8:
-                    sel = v2[: min(2048, int(v2.numel()))]
-                    z_prev = Z_dev[sel]
-                    z_cur = Z_dev[sel + 1]
-                    z_t1 = Z_dev[sel + 2]
-                    z_t2 = Z_dev[sel + 3]
-                    with torch.no_grad():
-                        p1, p2 = fm_mod.predict_det(z_cur, z_prev)
-                        p1n = F.rms_norm(p1, (int(model.cfg.d_model),))
-                        p2n = F.rms_norm(p2, (int(model.cfg.d_model),))
-                        fm1 = fm_mod.sample_next_chunk_fm(z_cur, z_prev, n_steps=5, n_samples=1, seed=0)[:, 0, :]
-                    fm_audit = {
-                        "n_pairs": int(sel.numel()),
-                        "hidden_dim": h_dim,
-                        "time_dim": t_dim,
-                        "persistence_h1_cos": float(F.cosine_similarity(z_cur, z_t1, dim=-1).mean().item()),
-                        "persistence_h1_mse": float(F.mse_loss(z_cur, z_t1).item()),
-                        "det_h1_cos": float(F.cosine_similarity(p1n, z_t1, dim=-1).mean().item()),
-                        "det_h1_mse": float(F.mse_loss(p1n, z_t1).item()),
-                        "det_h2_cos": float(F.cosine_similarity(p2n, z_t2, dim=-1).mean().item()),
-                        "det_h2_mse": float(F.mse_loss(p2n, z_t2).item()),
-                        "fm_ode5_h1_cos": float(F.cosine_similarity(fm1, z_t1, dim=-1).mean().item()),
-                        "fm_ode5_h1_mse": float(F.mse_loss(fm1, z_t1).item()),
-                    }
+                fm_audit = fm_mod.eval_pairs_audit(Z_dev, cu_dev, max_pairs=2048, n_steps=5, k_samples=8, seed=0)
         except Exception as exc:
             fm_audit = {"error": str(exc)}
 
@@ -782,6 +751,10 @@ def eval_tc_loop_audit(
                 comb_bpb = (sum(sv_tn) + sum(en_tn)) / (LN2 * max(1, sum(sv_nb) + sum(en_nb)))
                 gap_bpb = (sum(sv_gn) + sum(en_gn)) / (LN2 * max(1, sum(sv_nb) + sum(en_nb)))
                 mp = eval_minimal_pairs(model, tok, eos_id, device)
+                by_L_ll = {}
+                for L_k in ("1", "3", "6", "10"):
+                    accs = [mp[s]["by_L"][L_k]["acc"] for s in ("sv_partikelverb", "sv_double_def", "en_phrasal_corr", "balanced_delim")]
+                    by_L_ll[L_k] = sum(accs) / len(accs)
                 sweep["T4_last_kv"] = {
                     "T_think": 4,
                     "use_last_kv": True,
@@ -792,6 +765,10 @@ def eval_tc_loop_audit(
                     "delta_vs_per_loop_bpb": comb_bpb - sweep["T4"]["combined_sub_bpb"],
                     "mp_overall_acc": mp["overall"]["acc"],
                     "mp_overall_margin_bits": mp["overall"]["mean_margin_bits"],
+                    "mp_by_suite_acc": {
+                        s: mp[s]["acc"] for s in ("sv_partikelverb", "sv_double_def", "en_phrasal_corr", "balanced_delim")
+                    },
+                    "mp_by_L_acc": by_L_ll,
                 }
             # Lesson 5b: Held-out T=1 -> T=4 self-speculative acceptance rate on 40 SV+EN docs
             from tcelm.model.twoclock_infer import eval_self_spec_agreement
@@ -935,7 +912,7 @@ def main():
                 flush=True,
             )
         ds = tc_audit.get("dyn_stats", {}).get("all", {})
-        if ds:
+        if "dyn_mean_span" in ds:
             print(
                 f"  tc_dyn: mean_span={ds.get('dyn_mean_span', 0):.3f}, "
                 f"clipped={100*ds.get('dyn_clipped_frac', 0):.2f}%, "
@@ -944,17 +921,24 @@ def main():
             )
         fm = tc_audit.get("fm_world_model", {})
         if fm and "det_h1_cos" in fm:
+            k8_str = (
+                f", k8_mean={fm['fm_ode5_k8_mean_cos']:.4f}, k8_best={fm['fm_ode5_k8_best_cos']:.4f}, "
+                f"k8_div={fm['fm_ode5_k8_pair_cos']:.4f}"
+                if "fm_ode5_k8_mean_cos" in fm
+                else ""
+            )
             print(
-                f"  tc_fm: persist_h1_cos={fm['persistence_h1_cos']:.4f}, "
+                f"  tc_fm ({fm.get('fm_version', 'v2')}): persist_h1_cos={fm['persistence_h1_cos']:.4f}, "
                 f"det_h1_cos={fm['det_h1_cos']:.4f}, det_h2_cos={fm['det_h2_cos']:.4f}, "
-                f"fm_ode5_h1_cos={fm['fm_ode5_h1_cos']:.4f}",
+                f"fm_ode5_h1_cos={fm['fm_ode5_h1_cos']:.4f}{k8_str}",
                 flush=True,
             )
         for tk, tv in tc_audit.get("loop_sweep", {}).items():
+            l10 = tv.get("mp_by_L_acc", {}).get("10")
+            l10_s = f", L10={100*l10:.1f}%" if l10 is not None else ""
             print(
                 f"  loop {tk}: comb_sub={tv['combined_sub_bpb']:.5f}, "
-                f"mp_acc={100*tv['mp_overall_acc']:.2f}% (margin={tv['mp_overall_margin_bits']:+.3f}b, "
-                f"L10={100*tv['mp_by_L_acc']['10']:.1f}%)",
+                f"mp_acc={100*tv['mp_overall_acc']:.2f}% (margin={tv['mp_overall_margin_bits']:+.3f}b{l10_s})",
                 flush=True,
             )
 
