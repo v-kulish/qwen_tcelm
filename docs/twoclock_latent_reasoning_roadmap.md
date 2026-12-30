@@ -186,4 +186,20 @@ Two clean incremental ablations extend `TC-C1-Loop v2` (both include the `D-062`
    - **Observation:** Across `L7–L10`, `TwoClockDualLayer` has no intra-chunk token mixer and outputs `delta_c = 0` for the first `K` tokens of each doc/clause (`tok_read_valid = False`).
    - **When to return:** Phase 2 (`0.5B+`) architectural ablation — e.g., lightweight causal depthwise conv or local sliding-window mixing on the fast `x` stream inside `R`, or pairing `TC-Dyn v3` (`min_span=2`) with `Loop v4`.
 
+---
+
+## 11. Parked Ideas — Inference KV-Cache Reduction for `Dyn` & `FM` (`Phase 2/3`, `0.5B–9B`)
+
+*Logged 2026-12-30 per user request. Targets the `~75%` of Two-Clock KV cache residing in outer `E`/`D` FullAttn layers plus `R`'s chunk KV (excluding SWA and split quantization from this architectural track).*
+
+1. **`Dyn` Track — `Dyn`-Driven DMC + Cross-Layer KV Sharing (`1 + 3`):**
+   - **DMC (`Nawrot et al., 2024`, `arXiv:2403.09636`):** Reuse `Dyn v3`'s causal boundary router `p_b(t)` (with optional per-head threshold offset) to merge aged outer FullAttn KV pairs beyond a recent exact window (`p_b < 0.5` merges into the running KV slot; `p_b ≥ 0.5` allocates a new slot).
+   - **Cross-Layer KV Sharing (`CLA`, `Brandon et al., 2024` / `Gemma 3n` / `YOCO` / `MiniCache`):** Share KV across adjacent layers inside `R` (and/or upper `D`), leveraging `SIGReg v2`'s smooth, low-curvature chunk manifold (`~2×` additional KV cut).
+2. **`FM` Track — `FM`-Surprise-Gated Fine KV + Cross-Layer KV Sharing (`5 + 3`):**
+   - **`FM`-Surprise NSA-Style Retention (`DeepSeek NSA 2025` / `ChunkKV` / `SNCM`):** Keep 100% of coarse chunk KV inside `R`, keep a local exact window in outer FullAttn, and beyond that window retain exact token-level outer KV **only for high world-model surprise chunks** (`s_m = ||z_m - z_hat_m||^2` from `FM v3`'s `det_h1`/ODE), evicting predictable boilerplate chunks.
+   - **Paired with Cross-Layer KV Sharing (`CLA-2` / `YOCO` / `MiniCache`)** inside `R` / upper `D`.
+3. **Standalone Clean Ablation on BOTH `Dyn` & `FM` — Multi-Head Latent Attention (`4`, `MLA` only):**
+   - Test **MLA** (*DeepSeek-V2/V3*, optionally *MTLA*) on the FullAttn layers **in isolation (without `1`, `3`, or `5`)** to measure pure low-rank KV compression (`~3.5×` KV cut at `9B` with `d_c = 512 + 64` while keeping 100% full-resolution `128k` attention on every FullAttn layer) cleanly against `1 + 3` and `5 + 3`.
+
+
 
