@@ -1,0 +1,45 @@
+# 110M x 32k SV+EN Factorial (1x H200): TC-Dyn v3 (R=L5..7, min=2, max=8) x B1-MW (v32k_b1mw_late).
+include: [nltok_110m_32k_b1_b1mw.yaml]
+run: {name: nltok_110m_32k_dyn_v3_b1mw, out_dir: runs}
+model:
+  two_clock:
+    enabled: true
+    mode: h3_dynamic
+    dyn_version: v3
+    b_lo: 5
+    b_hi: 7
+    stride: 4
+    sink_tokens: 4
+    latent_tap: exit
+    dyn_target_stride: 4.0
+    dyn_min_span: 2
+    dyn_max_span: 8
+    dyn_rate_loss_weight: 0.05
+    dyn_sharpness_weight: 0.02
+    dyn_clip_penalty_weight: 0.10
+    dyn_smooth_chunk: true
+    dyn_span_emb: true
+    dyn_use_triton_scan: true
+    dyn_gate_temp: 1.0
+    dyn_gate_hidden: 64
+train:
+  e2_monitor_every: 50
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.10
+    warmup_steps: 100
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.05
+      var_weight: 0.5
+      iso_weight: 0.15
+      channel_norm_curv: true
+      rms_cap: 32.0
+      rms_cap_weight: 0.05
+      controller:
+        lambda_ref: 0.40
+        target: 0.02
+        cooldown_decay: true
+        cooldown_floor: 0.0

@@ -1,0 +1,38 @@
+# 110M x 32k SV+EN Factorial (1x H200): B1 (3:1 GDN/Attn) x B1-MW (v32k_b1mw_late).
+# Exact Iso-Data = 10.00 GB SV+EN raw UTF-8 (~2.05B tok, ~1,955 steps @ 256 x 4096).
+# Exact total_steps & decay_start are supplied by sbatch_nltok_110m_32k_arm.sh from summary.json.
+include: [../../model/p1_110m_nltok_32k.yaml]
+run: {name: nltok_110m_32k_b1_b1mw, out_dir: runs}
+data:
+  train_dir: data/nltok_110m_32k/b1mw/train
+  val_dir: data/nltok_110m_32k/b1mw/val
+  manifest: data/nltok_110m_32k/b1mw/manifest.json
+  tokenizer: data/nltok_110m_32k/tokenizers/b1mw
+  seq_len: 4096
+  global_batch_seqs: 256
+  micro_batch_seqs: 16
+  val_sets: [val_sv, val_en]
+train:
+  total_steps: 1955
+  warmup_steps: 100
+  decay_start: 1564
+  decay_shape: 1-sqrt
+  peak_lr: 4.0e-3
+  beta1: 0.9
+  beta2: 0.95
+  eps: 1.0e-8
+  weight_decay: 0.1
+  grad_clip: 1.0
+  z_loss: 1.0e-4
+  ce_chunk_tokens: 4096
+  init_seed: 0
+  compile: true
+  ckpt_every: 500
+  ckpt_keep: 1
+  ckpt_milestones: []
+  export_every_tokens: 0.0
+  export_final: true
+  log_every: 1
+  diag_every: 200
+  val_every: 250
+  log_doc_masked_flops: true
