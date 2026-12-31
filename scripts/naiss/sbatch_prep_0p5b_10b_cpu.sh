@@ -3,7 +3,7 @@
 #SBATCH --partition=berzelius-hopper-cpu
 #SBATCH --job-name=p2-10b49k-prep
 #SBATCH --cpus-per-task=64
-#SBATCH --time=02:00:00
+#SBATCH --time=03:00:00
 #SBATCH --output=/proj/sellma/users/x_vadku/logs/slurm_%j_%x.out
 #SBATCH --error=/proj/sellma/users/x_vadku/logs/slurm_%j_%x.out
 
@@ -29,6 +29,11 @@ echo "[p2-10b49k-prep] host=$(hostname) job=${SLURM_JOB_ID:-local} cpus=${SLURM_
 
 # Step 1: Merge Spark SV+EN+Nordic+DE+FineMath bundle with Hopper local Code + Nemotron-Math-Textbooks
 if [[ ! -f "${RAW_OUT}/raw_manifest.json" ]]; then
+  RECOVER_FLAG=()
+  if [[ ! -f "${SPARK_BUNDLE}/spark_over.jsonl.zst" || ! -f "${SPARK_BUNDLE}/spark_tok.jsonl.zst" ]]; then
+    echo "[p2-10b49k-prep] Partial Spark bundle detected; enabling --recover-partial-spark (zero-upload Hopper top-up)"
+    RECOVER_FLAG=(--recover-partial-spark)
+  fi
   "$PYTHON" scripts/phase2/merge_0p5b_10b_hopper.py \
     --spark-bundle-dir "$SPARK_BUNDLE" \
     --locked-val-dir "${REPO}/data/nltok_pilot_128k/raw_val" \
@@ -36,7 +41,8 @@ if [[ ! -f "${RAW_OUT}/raw_manifest.json" ]]; then
     --code-iso-gb 3.20 \
     --nemotron-math-gb 0.96 \
     --over-frac 0.08 \
-    --zstd-level 5
+    --zstd-level 5 \
+    "${RECOVER_FLAG[@]}"
 else
   echo "[p2-10b49k-prep] Reusing existing ${RAW_OUT}/raw_manifest.json"
 fi
