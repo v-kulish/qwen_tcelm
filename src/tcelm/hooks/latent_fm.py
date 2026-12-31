@@ -610,6 +610,9 @@ def load_latent_fm_from_extra(extra_sd: dict, model_cfg, device: torch.device | 
     return fm_mod.to(device).eval()
 
 
+VALID_RERANK_ALIGN_MODES = ("det_h12", "det_h1", "fm_mean", "fm_max", "hybrid")
+
+
 @torch.no_grad()
 def rerank_candidates_latent_fm(
     model,
@@ -619,65 +622,120 @@ def rerank_candidates_latent_fm(
     *,
     prompt_gaps: torch.Tensor | None = None,
     candidate_gaps: list[torch.Tensor | None] | None = None,
-    fm_weight: float = 1.0,
+    fm_weight: float = 10.0,
+    align_mode: str = "det_h12",
+    scale_fm_by_len: bool = True,
     n_steps: int = 5,
     k_samples: int = 8,
-    use_max_mode: bool = True,
     seed: int = 0,
 ) -> dict:
     """FM-5 Inference-Time Latent Lookahead Reranker (non-greedy chunk-level planning).
 
     Given a prompt `prompt_ids [L_p]` (containing >= 1 completed chunk) and `C` multi-token
-    candidate continuations `[cand_0, ..., cand_{C-1}]`, forecasts `k_samples` future next-chunk
-    latents from `prompt_ids` via `fm_mod.sample_next_chunk_fm`, scores all `C` continuations in
-    ONE batched varlen forward pass through `model`, and ranks candidates by:
-        score(c) = lm_logp(c) + fm_weight * fm_align(c)
-    where `fm_align(c)` is cosine similarity between candidate c's realized next-chunk latent and
-    either the nearest FM trajectory (`use_max_mode=True`, multimodal) or FM ensemble mean.
+    candidate continuations `[cand_0, ..., cand_{C-1}]`, forecasts future chunk latents from
+    `prompt_ids`, scores all `C` continuations in ONE batched varlen forward pass through `model`,
+    and ranks candidates by:
+        score(c) = lm_logp(c) + eff_w * align(c)
+    where `eff_w = fm_weight * mean_cand_len` when `scale_fm_by_len=True` (making `fm_weight`
+    length-scale-invariant while preserving exact summed `lm_logp` ordering on variable-length
+    candidates when `fm_weight == 0`), or `eff_w = fm_weight` when `scale_fm_by_len=False`.
+
+    `align_mode` selects how `align(c)` is computed (all candidates must close chunk `m_p` for
+    alignment to apply, avoiding asymmetric chunk-closure bias; `h=2` is used only when all
+    candidates close chunk `m_p + 1`):
+      - `"det_h12"` (default): `0.5 * (cos(z_{m+1}, det_h1) + cos(z_{m+2}, det_h2))` if all
+        candidates span >= 2 chunks, else `cos(z_{m+1}, det_h1)`. Skips Heun ODE (~10x faster).
+      - `"det_h1"`: 1-chunk deterministic world-model cosine `cos(z_{m+1}, det_h1)`. Skips ODE.
+      - `"fm_mean"`: cosine against the RMS-normalized `K`-sample 5-step Heun ODE ensemble mean.
+      - `"fm_max"`: nearest-mode cosine `max_k cos(z_{m+1}, fm_sample_k)` (multimodal).
+      - `"hybrid"`: `0.5 * (det_term + fm_cos_max)`, combining `det_h12` anchor + multimodal ODE.
     """
     from tcelm.model.loss import token_logprobs
 
-    dev = prompt_ids.device
-    p_ids = prompt_ids.reshape(-1)
+    if align_mode not in VALID_RERANK_ALIGN_MODES:
+        raise ValueError(f"Invalid align_mode={align_mode!r}; expected one of {VALID_RERANK_ALIGN_MODES}")
+
+    dev = next(model.parameters()).device
+    p_ids = prompt_ids.reshape(-1).to(dev)
     L_p = int(p_ids.numel())
+    if L_p < 1:
+        raise ValueError("rerank_candidates_latent_fm requires non-empty prompt_ids")
     n_cand = len(candidate_ids)
-    assert n_cand >= 1, "rerank_candidates_latent_fm requires at least one candidate"
+    if n_cand < 1:
+        raise ValueError("rerank_candidates_latent_fm requires at least one candidate")
+    cand_tensors: list[torch.Tensor] = []
+    for ci, c_tok in enumerate(candidate_ids):
+        ct = c_tok.reshape(-1).to(dev)
+        if int(ct.numel()) < 1:
+            raise ValueError(f"rerank_candidates_latent_fm candidate {ci} is empty")
+        cand_tensors.append(ct)
+
+    if (prompt_gaps is None) != (candidate_gaps is None) and model.gap_head is not None:
+        raise ValueError("On gap-head models, prompt_gaps and candidate_gaps must either both be provided or both be None")
+    if candidate_gaps is not None and len(candidate_gaps) != n_cand:
+        raise ValueError(f"candidate_gaps length ({len(candidate_gaps)}) != candidate_ids length ({n_cand})")
+
+    has_gaps = prompt_gaps is not None and candidate_gaps is not None and model.gap_head is not None
+    p_gaps: torch.Tensor | None = None
+    if has_gaps:
+        p_gaps = prompt_gaps.reshape(-1).to(dev)
+        if int(p_gaps.numel()) != L_p:
+            raise ValueError(f"prompt_gaps length ({int(p_gaps.numel())}) != prompt_ids length ({L_p})")
+        for ci, (ct, cg) in enumerate(zip(cand_tensors, candidate_gaps)):
+            if cg is not None and int(cg.reshape(-1).numel()) != int(ct.numel()):
+                raise ValueError(
+                    f"candidate_gaps[{ci}] length ({int(cg.reshape(-1).numel())}) != candidate_ids[{ci}] length ({int(ct.numel())})"
+                )
+
     d = int(model.cfg.d_model)
     use_amp = dev.type == "cuda"
+    need_det = align_mode in ("det_h12", "det_h1", "hybrid")
+    need_fm = align_mode in ("fm_mean", "fm_max", "hybrid")
 
-    # 1. Extract prompt chunk latents and forecast K candidate next-chunk latents in latent space
+    # 1. Extract prompt chunk latents and forecast requested future chunk latents in latent space
     cu_p = torch.tensor([0, L_p], dtype=torch.int32, device=dev)
     with torch.amp.autocast(dev.type, dtype=torch.bfloat16, enabled=use_amp):
-        out_p = model(p_ids, cu_p, input_gaps=prompt_gaps.reshape(-1) if prompt_gaps is not None else None)
+        out_p = model(p_ids, cu_p, input_gaps=p_gaps)
     z_p_raw = getattr(out_p, "chunk_latents", None)
     m_p = int(z_p_raw.shape[0]) if z_p_raw is not None else 0
 
-    fm_preds = None
-    fm_mean = None
+    det1 = det2 = fm_preds = fm_mean = None
     if m_p >= 1:
-        z_p = F.rms_norm(z_p_raw.float(), (d,))
+        fm_param = next(fm_mod.parameters())
+        fm_dev, fm_dtype = fm_param.device, fm_param.dtype
+        z_p = F.rms_norm(z_p_raw.float(), (d,)).to(device=fm_dev)
         if fm_mod.fm_version == "v3":
-            idx_last = torch.tensor([m_p - 1], dtype=torch.long, device=dev)
-            cu_cp = torch.tensor([0, m_p], dtype=torch.int32, device=dev)
+            idx_last = torch.tensor([m_p - 1], dtype=torch.long, device=fm_dev)
+            cu_cp = torch.tensor([0, m_p], dtype=torch.int32, device=fm_dev)
             z_cur, z_prev, z_hist = fm_mod._build_v3_lag_features(z_p, cu_cp, idx_last, grad_scale=0.0)
         else:
             z_cur = z_p[-1:]
             z_prev = z_p[-2:-1] if m_p >= 2 else z_p[-1:]
             z_hist = None
-        fm_preds = fm_mod.sample_next_chunk_fm(
-            z_cur, z_prev, n_steps=n_steps, n_samples=max(1, int(k_samples)), seed=seed, z_hist=z_hist
-        )[0]  # [K, d]
-        fm_mean = F.rms_norm(fm_preds.mean(dim=0, keepdim=True), (d,))[0]  # [d]
+
+        z_cur_m = z_cur.to(dtype=fm_dtype)
+        z_prev_m = z_prev.to(dtype=fm_dtype)
+        z_hist_m = z_hist.to(dtype=fm_dtype) if z_hist is not None else None
+        if need_det:
+            p1, p2 = fm_mod.predict_det(z_cur_m, z_prev_m, z_hist=z_hist_m)
+            det1 = F.rms_norm(p1.float(), (d,))[0].to(dev)  # [d]
+            det2 = F.rms_norm(p2.float(), (d,))[0].to(dev)  # [d]
+        if need_fm:
+            # sample_next_chunk_fm runs Heun ODE in float32; use autocast only when fm_mod is low-precision
+            fm_lowp = (fm_dtype == torch.bfloat16) or (fm_dtype == torch.float16 and fm_dev.type == "cuda")
+            with torch.amp.autocast(fm_dev.type, dtype=fm_dtype, enabled=fm_lowp):
+                fm_preds_raw = fm_mod.sample_next_chunk_fm(
+                    z_cur_m, z_prev_m, n_steps=n_steps, n_samples=max(1, int(k_samples)), seed=seed, z_hist=z_hist_m
+                )[0]
+            fm_preds = fm_preds_raw.float().to(dev)  # [K, d]
+            fm_mean = F.rms_norm(fm_preds.mean(dim=0, keepdim=True), (d,))[0]  # [d]
 
     # 2. Score all C continuations in ONE packed varlen forward pass
     in_parts, lab_parts, ig_parts, tg_parts = [], [], [], []
     cu_list = [0]
     cand_lens = []
-    has_gaps = prompt_gaps is not None and candidate_gaps is not None and model.gap_head is not None
-    p_gaps = prompt_gaps.reshape(-1) if has_gaps else None
 
-    for ci, c_tok in enumerate(candidate_ids):
-        ct = c_tok.reshape(-1).to(dev)
+    for ci, ct in enumerate(cand_tensors):
         L_c = int(ct.numel())
         cand_lens.append(L_c)
         # Keep all L_p + L_c tokens in input so a K-token candidate closes chunk m_p; ignore last slot's LM loss.
@@ -717,29 +775,85 @@ def rerank_candidates_latent_fm(
     cu_cc = getattr(out_c, "chunk_cu_seqlens", None)
     cu_cc_l = cu_cc.tolist() if cu_cc is not None else None
 
-    # 3. Extract exact LM log-prob + FM latent alignment per candidate
+    # 3. Check uniform chunk closure across ALL candidates before applying alignment
+    can_score_chunks = m_p >= 1 and zc_all is not None and cu_cc_l is not None and len(cu_cc_l) > n_cand
+    has_h1_list = [
+        can_score_chunks and ((cu_cc_l[ci + 1] - cu_cc_l[ci]) > m_p)
+        for ci in range(n_cand)
+    ]
+    has_h2_list = [
+        can_score_chunks and ((cu_cc_l[ci + 1] - cu_cc_l[ci]) > (m_p + 1))
+        for ci in range(n_cand)
+    ]
+    all_have_h1 = all(has_h1_list)
+    all_have_h2 = all_have_h1 and all(has_h2_list)
+
+    mean_cand_len = sum(cand_lens) / float(n_cand)
+    eff_w = float(fm_weight) * (mean_cand_len if scale_fm_by_len else 1.0)
+
+    # 4. Extract exact LM log-prob + world-model / FM latent alignment per candidate
     results = []
     for ci in range(n_cand):
         s_tok, e_tok = cu_list[ci], cu_list[ci + 1]
         seg_nll = nll_all[s_tok + L_p - 1 : e_tok - 1].float()
         lm_logp = float(-seg_nll.sum().item())
+        det_cos_h1 = 0.0
+        det_cos_h2 = 0.0
+        det_cos_h12 = 0.0
         fm_cos_mean = 0.0
         fm_cos_max = 0.0
-        if fm_preds is not None and zc_all is not None and cu_cc_l is not None and (ci + 1) < len(cu_cc_l):
-            c_s, c_e = cu_cc_l[ci], cu_cc_l[ci + 1]
-            if (c_e - c_s) > m_p:
-                z_next = F.rms_norm(zc_all[c_s + m_p].float(), (d,))
-                fm_cos_mean = float(F.cosine_similarity(z_next, fm_mean, dim=0).item())
-                fm_cos_max = float(F.cosine_similarity(z_next[None, :], fm_preds, dim=-1).max().item())
-        align = fm_cos_max if use_max_mode else fm_cos_mean
-        combined = lm_logp + float(fm_weight) * align
+        align = 0.0
+
+        if all_have_h1:
+            c_s = cu_cc_l[ci]
+            z_next1 = F.rms_norm(zc_all[c_s + m_p].float(), (d,))
+            if need_det:
+                det_cos_h1 = float(F.cosine_similarity(z_next1, det1, dim=0).item())
+                if all_have_h2:
+                    z_next2 = F.rms_norm(zc_all[c_s + m_p + 1].float(), (d,))
+                    det_cos_h2 = float(F.cosine_similarity(z_next2, det2, dim=0).item())
+                    det_cos_h12 = 0.5 * (det_cos_h1 + det_cos_h2)
+                else:
+                    det_cos_h12 = det_cos_h1
+            if need_fm:
+                fm_cos_mean = float(F.cosine_similarity(z_next1, fm_mean, dim=0).item())
+                fm_cos_max = float(F.cosine_similarity(z_next1[None, :], fm_preds, dim=-1).max().item())
+
+            if align_mode == "det_h12":
+                align = det_cos_h12
+            elif align_mode == "det_h1":
+                align = det_cos_h1
+            elif align_mode == "fm_mean":
+                align = fm_cos_mean
+            elif align_mode == "fm_max":
+                align = fm_cos_max
+            else:  # "hybrid"
+                align = 0.5 * (det_cos_h12 + fm_cos_max)
+
+        combined = lm_logp + eff_w * align
         results.append({
             "idx": ci,
+            "cand_len": cand_lens[ci],
             "lm_logp": lm_logp,
+            "lm_mean_logp": lm_logp / float(cand_lens[ci]),
+            "det_cos_h1": det_cos_h1,
+            "det_cos_h2": det_cos_h2,
+            "det_cos_h12": det_cos_h12,
             "fm_cos_mean": fm_cos_mean,
             "fm_cos_max": fm_cos_max,
+            "align": align,
             "score": combined,
         })
 
     order = [r["idx"] for r in sorted(results, key=lambda r: r["score"], reverse=True)]
-    return {"order": order, "best_idx": order[0], "candidates": results}
+    return {
+        "order": order,
+        "best_idx": order[0],
+        "align_mode": align_mode,
+        "fm_weight": float(fm_weight),
+        "effective_fm_weight": eff_w,
+        "scale_fm_by_len": bool(scale_fm_by_len),
+        "all_have_h1": all_have_h1,
+        "all_have_h2": all_have_h2,
+        "candidates": results,
+    }

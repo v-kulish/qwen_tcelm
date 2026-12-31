@@ -1259,19 +1259,136 @@ def test_fm_v3_all_fixes_and_reranker():
         assert loaded is not None and loaded.fm_version == ver
 
     m_tc = TCELM(cfg, init_seed=91).eval()
-    prompt_ids = torch.randint(1, 200, (12,), generator=gen, dtype=torch.long)  # 3 completed chunks
+    prompt_ids = torch.randint(1, 200, (12,), generator=gen, dtype=torch.long)  # 3 completed chunks (K=4)
     prompt_gaps = torch.full((12,), -1, dtype=torch.long)
-    cands = [torch.randint(1, 200, (4,), generator=gen, dtype=torch.long) for _ in range(3)]
-    cgaps = [torch.full((4,), -1, dtype=torch.long) for _ in range(3)]
-    rr = rerank_candidates_latent_fm(
-        m_tc, fm_train, prompt_ids, cands,
-        prompt_gaps=prompt_gaps, candidate_gaps=cgaps, fm_weight=1.0, n_steps=5, k_samples=8, seed=0,
+
+    # 5a. 1-chunk continuations (4 tok = h1 only, all_have_h2=False): det_h12 falls back cleanly to det_h1
+    cands_1c = [torch.randint(1, 200, (4,), generator=gen, dtype=torch.long) for _ in range(3)]
+    cgaps_1c = [torch.full((4,), -1, dtype=torch.long) for _ in range(3)]
+    rr_d12_1c = rerank_candidates_latent_fm(
+        m_tc, fm_train, prompt_ids, cands_1c,
+        prompt_gaps=prompt_gaps, candidate_gaps=cgaps_1c, fm_weight=10.0, align_mode="det_h12", seed=0,
     )
-    assert len(rr["order"]) == 3 and rr["best_idx"] == rr["order"][0]
-    for c_res in rr["candidates"]:
-        assert math.isfinite(c_res["lm_logp"]) and math.isfinite(c_res["score"])
-        assert -1.01 <= c_res["fm_cos_mean"] <= 1.01 and -1.01 <= c_res["fm_cos_max"] <= 1.01
-        assert abs(c_res["fm_cos_max"]) > 0.0  # confirmed chunk m_p was closed & scored!
+    rr_d1_1c = rerank_candidates_latent_fm(
+        m_tc, fm_train, prompt_ids, cands_1c,
+        prompt_gaps=prompt_gaps, candidate_gaps=cgaps_1c, fm_weight=10.0, align_mode="det_h1", seed=0,
+    )
+    assert rr_d12_1c["all_have_h1"] is True and rr_d12_1c["all_have_h2"] is False
+    assert rr_d12_1c["effective_fm_weight"] == 40.0
+    for r12, r1 in zip(rr_d12_1c["candidates"], rr_d1_1c["candidates"]):
+        assert abs(r12["align"] - r1["det_cos_h1"]) < 1e-6
+        assert r12["det_cos_h2"] == 0.0 and r12["fm_cos_max"] == 0.0 and r12["fm_cos_mean"] == 0.0
+        assert abs(r12["align"]) > 0.0
+
+    # 5b. 2-chunk continuations (8 tok = h1 + h2, all_have_h2=True): test ALL FIVE align modes + v2 & v3
+    cands_2c = [torch.randint(1, 200, (8,), generator=gen, dtype=torch.long) for _ in range(3)]
+    cgaps_2c = [torch.full((8,), -1, dtype=torch.long) for _ in range(3)]
+    for ver, mod in (("v3", fm_train), ("v2", fm_v2)):
+        by_mode = {}
+        for mode in ("det_h12", "det_h1", "fm_mean", "fm_max", "hybrid"):
+            rr = rerank_candidates_latent_fm(
+                m_tc, mod, prompt_ids, cands_2c,
+                prompt_gaps=prompt_gaps, candidate_gaps=cgaps_2c,
+                fm_weight=10.0, align_mode=mode, scale_fm_by_len=True, n_steps=5, k_samples=8, seed=0,
+            )
+            assert rr["align_mode"] == mode and rr["all_have_h1"] is True and rr["all_have_h2"] is True
+            assert len(rr["order"]) == 3 and rr["best_idx"] == rr["order"][0]
+            assert rr["effective_fm_weight"] == 80.0
+            for c_res in rr["candidates"]:
+                assert math.isfinite(c_res["lm_logp"]) and math.isfinite(c_res["score"])
+                assert -1.01 <= c_res["align"] <= 1.01 and abs(c_res["align"]) > 0.0
+                expected_sc = c_res["lm_logp"] + rr["effective_fm_weight"] * c_res["align"]
+                assert abs(c_res["score"] - expected_sc) < 1e-5
+            by_mode[mode] = rr
+
+        # Exact mathematical identities across modes
+        for ci in range(3):
+            c_d12 = by_mode["det_h12"]["candidates"][ci]
+            c_d1 = by_mode["det_h1"]["candidates"][ci]
+            c_fmm = by_mode["fm_mean"]["candidates"][ci]
+            c_fmx = by_mode["fm_max"]["candidates"][ci]
+            c_hyb = by_mode["hybrid"]["candidates"][ci]
+            assert abs(c_d12["lm_logp"] - c_fmx["lm_logp"]) < 1e-4
+            assert abs(c_d12["det_cos_h1"] - c_d1["det_cos_h1"]) < 1e-6
+            assert abs(c_d12["align"] - 0.5 * (c_d12["det_cos_h1"] + c_d12["det_cos_h2"])) < 1e-6
+            assert abs(c_hyb["align"] - 0.5 * (c_d12["align"] + c_fmx["align"])) < 1e-6
+            assert abs(c_fmm["align"] - c_fmm["fm_cos_mean"]) < 1e-6
+            assert abs(c_fmx["align"] - c_fmx["fm_cos_max"]) < 1e-6
+            # Fast-path verification: det modes skip ODE; fm modes skip det
+            assert c_d12["fm_cos_max"] == 0.0 and c_d1["fm_cos_mean"] == 0.0
+            assert c_fmm["det_cos_h1"] == 0.0 and c_fmx["det_cos_h2"] == 0.0
+
+    # 5c. Asymmetric chunk closure (1 cand closes chunk m_p, 1 doesn't) -> uniform fallback align=0.0!
+    cands_asym = [
+        torch.randint(1, 200, (4,), generator=gen, dtype=torch.long),  # 12+4=16 -> closes chunk 3
+        torch.randint(1, 200, (2,), generator=gen, dtype=torch.long),  # 12+2=14 -> does NOT close chunk 3
+    ]
+    rr_asym = rerank_candidates_latent_fm(
+        m_tc, fm_train, prompt_ids, cands_asym, align_mode="det_h12", fm_weight=10.0,
+    )
+    assert rr_asym["all_have_h1"] is False and rr_asym["all_have_h2"] is False
+    for c_res in rr_asym["candidates"]:
+        assert c_res["align"] == 0.0 and abs(c_res["score"] - c_res["lm_logp"]) < 1e-6
+
+    # 5d. scale_fm_by_len=False, fm_weight=0.0, and invalid align_mode / empty input validation
+    rr_unscaled = rerank_candidates_latent_fm(
+        m_tc, fm_train, prompt_ids, cands_2c, fm_weight=10.0, align_mode="det_h12", scale_fm_by_len=False,
+    )
+    assert rr_unscaled["effective_fm_weight"] == 10.0
+    rr_zero = rerank_candidates_latent_fm(
+        m_tc, fm_train, prompt_ids, cands_2c, fm_weight=0.0, align_mode="det_h12",
+    )
+    for c_res in rr_zero["candidates"]:
+        assert abs(c_res["score"] - c_res["lm_logp"]) < 1e-6
+    for bad_kw in (
+        {"align_mode": "invalid_mode"},
+        {"prompt_ids": torch.empty((0,), dtype=torch.long)},
+        {"candidate_ids": []},
+        {"candidate_ids": [torch.empty((0,), dtype=torch.long)]},
+        {"prompt_gaps": prompt_gaps, "candidate_gaps": None},
+        {"prompt_gaps": None, "candidate_gaps": cgaps_2c},
+        {"prompt_gaps": torch.full((5,), -1, dtype=torch.long), "candidate_gaps": cgaps_2c},
+        {"prompt_gaps": prompt_gaps, "candidate_gaps": [torch.full((3,), -1, dtype=torch.long)] * 3},
+    ):
+        kw = {"prompt_ids": prompt_ids, "candidate_ids": cands_2c, **bad_kw}
+        try:
+            rerank_candidates_latent_fm(m_tc, fm_train, **kw)
+            raise AssertionError(f"Expected ValueError for {bad_kw}")
+        except ValueError:
+            pass
+
+    # 5e. Real non-negative gap targets + exact single-doc joint NLL parity + bf16 fm_mod parity
+    p_gaps_real = torch.tensor([-1, 0, -1, 2, -1, -1, 1, -1, -1, 3, -1, -1], dtype=torch.long)
+    c_gaps_real = [torch.tensor([-1, 2, -1, 0, -1, 4, -1, -1], dtype=torch.long) for _ in range(3)]
+    rr_gap = rerank_candidates_latent_fm(
+        m_tc, fm_train, prompt_ids, cands_2c,
+        prompt_gaps=p_gaps_real, candidate_gaps=c_gaps_real, fm_weight=0.0, align_mode="det_h12",
+    )
+    # Manually compute exact joint token + gap logp for candidate 0 in standalone single-seq pass
+    with torch.no_grad():
+        from tcelm.model.loss import token_logprobs
+        f0 = torch.cat([prompt_ids, cands_2c[0]], dim=0)
+        g0 = torch.cat([p_gaps_real, c_gaps_real[0]], dim=0)
+        out0 = m_tc(f0, torch.tensor([0, len(f0)], dtype=torch.int32), input_gaps=g0)
+        lab0 = torch.full((len(f0),), -100, dtype=torch.long)
+        lab0[len(prompt_ids) - 1 : len(f0) - 1] = cands_2c[0]
+        nll0, _, _ = token_logprobs(out0.hidden, m_tc.output_weight, lab0, bias=m_tc.logit_bias())
+        tg0 = torch.full((len(f0),), -1, dtype=torch.long)
+        tg0[len(prompt_ids) - 1 : len(f0) - 1] = c_gaps_real[0]
+        gm0 = (lab0 != -100) & (tg0 >= 0)
+        gl0 = m_tc.predict_gap_logits(out0.hidden[gm0], lab0[gm0]).float()
+        ref_lp0 = float(-(nll0[len(prompt_ids) - 1 : len(f0) - 1].float().sum() + F.cross_entropy(gl0, tg0[gm0], reduction="sum")).item())
+    assert abs(rr_gap["candidates"][0]["lm_logp"] - ref_lp0) < 1e-3, (
+        f"Gap-head lm_logp mismatch: {rr_gap['candidates'][0]['lm_logp']} vs {ref_lp0}"
+    )
+
+    import copy
+    fm_bf16 = copy.deepcopy(fm_train).to(torch.bfloat16)
+    rr_bf = rerank_candidates_latent_fm(
+        m_tc, fm_bf16, prompt_ids, cands_2c,
+        prompt_gaps=p_gaps_real, candidate_gaps=c_gaps_real, fm_weight=10.0, align_mode="hybrid",
+    )
+    assert all(math.isfinite(c["score"]) and abs(c["align"]) > 0.0 for c in rr_bf["candidates"])
 
     # 6. 280M FM v3 config resolves cleanly
     c_fm3 = load_config("configs/train/phase1/nltok_280m_tc_fm_v3_nl2b_drop15.yaml")
