@@ -119,7 +119,7 @@ def encode_two_zst_stream(
             nonlocal total_tokens, total_bytes, iso_data_tokens, iso_data_bytes, iso_data_docs, docs_seen, cur_gaps, cur_len
             if not pending_args:
                 return
-            for is_iso, (toks, gaps, dlens, nbytes, stats) in zip(pending_meta, pool.map(_encode_chunk_worker, pending_args)):
+            for is_iso, (_cid, toks, gaps, dlens, dnbytes, stats) in zip(pending_meta, pool.map(_encode_chunk_worker, pending_args)):
                 if gaps is not None and cur_gaps is None:
                     cur_gaps = []
                 off = total_tokens
@@ -127,12 +127,13 @@ def encode_two_zst_stream(
                     doc_starts.append(off)
                     off += int(dlen)
                 nt = int(len(toks))
+                nbytes = int(sum(dnbytes))
                 total_tokens += nt
-                total_bytes += int(nbytes)
+                total_bytes += nbytes
                 docs_seen += len(dlens)
                 if is_iso:
                     iso_data_tokens += nt
-                    iso_data_bytes += int(nbytes)
+                    iso_data_bytes += nbytes
                     iso_data_docs += len(dlens)
                 for k in agg_stats:
                     agg_stats[k] += int(stats[k])
@@ -160,7 +161,6 @@ def encode_two_zst_stream(
         drain()
 
     flush_shard()
-    doc_starts.append(total_tokens)
     np.save(out_dir / "doc_index.npy", np.asarray(doc_starts, dtype=np.int64))
     has_gaps = (out_dir / "gap_shard_00000.bin").exists()
     elapsed = round(time.time() - t0, 1)
@@ -293,7 +293,7 @@ def main() -> None:
             nb += len(doc.encode("utf-8"))
             nt += len(st.tokens)
             nd += sum(1 for t in st.tokens if t in tok._disc_by_id)
-            dec, d_diag = tok.decode(st.tokens, st.gaps)
+            dec, d_diag = tok.decode(st.tokens, st.gaps, return_diag=True)
             if dec != doc or not d_diag["valid"]:
                 rt_fail += 1
         domain_stats[dname] = {
@@ -340,7 +340,7 @@ def main() -> None:
         val_info[dname] = write_val_stream(val_dir, dname, tok, ddocs, eos_id=eos_id, verify_roundtrip=True)
         print(
             f"  encoded {dname}: {val_info[dname]['bytes_per_token']:.3f} B/tok "
-            f"(disc={val_info[dname]['disc_rate_pct']:.2f}%, {val_info[dname]['tokens']:,} tok)",
+            f"(disc={val_info[dname]['disc_rate_pct']:.2f}%, {val_info[dname]['n_tokens']:,} tok)",
             flush=True,
         )
 
