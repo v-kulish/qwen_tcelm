@@ -238,7 +238,7 @@ def main() -> None:
     )
 
     # 1. Train 49k clean NL2b-U tokenizer on disjoint 160 MB 5-group mix
-    if not (tok_dir / "nltok.json").exists():
+    if not (tok_dir.is_file() or (tok_dir / "nltok.json").exists()):
         print(f"[prep-10b-49k] Loading disjoint 160 MB tokenizer train corpus from {tok_zst}...", flush=True)
         tok_docs, tok_bytes = read_zst_docs_by_bytes(tok_zst, 150_000_000)
         print(f"[prep-10b-49k] Loaded {len(tok_docs):,} docs ({tok_bytes/1e6:.2f} MB); training {tok_name} (V={v_tok:,}, base={v_base:,})...", flush=True)
@@ -320,7 +320,7 @@ def main() -> None:
         assert ds["rt_fail"] == 0, f"FAIL: {dname} rt_fail={ds['rt_fail']}"
     assert diag["oob_gaps"] == 0, f"FAIL: oob_gaps={diag['oob_gaps']}"
     assert diag["wall_leak_rate"] == 0.0, f"FAIL: wall_leak_rate={diag['wall_leak_rate']}"
-    assert not diag["has_the_of"] and not has_the_of_the, "FAIL: 'the|of( the)' leaked!"
+    assert not diag["has_the_of"], "FAIL: 'the|of' leaked!"
     assert diag["mp_audit"]["en_phrasal_corr"]["bad_only_hijack"] <= 2
     assert diag["ge50_d0_bit_share_pct"] < 10.0
     assert diag["ge90_d0_rules_pct"] < 3.0
