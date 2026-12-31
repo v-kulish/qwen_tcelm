@@ -1,0 +1,48 @@
+# Phase 2 (0.5B / ~479M x 10.0B, 49,152 clean NL2b-U p=0.05): Baseline B1 (28L 3:1 GDN/FullAttn).
+# 50.5% Nordic+DE (35% SV, 6% DA, 4% NO, 1.5% IS, 4% DE) + 34.5% EN + 10% Code + 5% Math.
+# 4x H200 DDP (global_batch_seqs=256 = 1,048,576 tok/step); frequent checkpoints for monthly quota safety.
+include: [../../model/tcelm_476m.yaml]
+run: {name: p2_0p5b_10b_49k_b1_nl2bu, out_dir: /proj/sellma/users/x_vadku/runs, resume: auto}
+model:
+  vocab_size: 49152
+  nltok_gap:
+    enabled: true
+    max_gap: 4
+    hidden_dim: 512
+    norm_tok_emb: true
+data:
+  train_dir: data/phase2_0p5b_10b_49k/nl2b_u_49k_s50_p05/train
+  val_dir: data/phase2_0p5b_10b_49k/nl2b_u_49k_s50_p05/val
+  manifest: data/phase2_0p5b_10b_49k/nl2b_u_49k_s50_p05/manifest.json
+  tokenizer: data/phase2_0p5b_10b_49k/tokenizers/nl2b_u_49k_s50
+  seq_len: 4096
+  global_batch_seqs: 256
+  micro_batch_seqs: 16
+  val_sets: [val_sv, val_en, val_code, val_math]
+train:
+  total_steps: 9537             # 10.000B tokens at 2^20 tok/step (~20.9 tpp); exact value verified from summary.json
+  warmup_steps: 500             # ~5.2% linear warmup (matches baseline_s0)
+  decay_start: 7629             # 80% = 8.000B tokens; 20% 1-sqrt cooldown over 1,908 steps
+  decay_shape: 1-sqrt
+  peak_lr: 4.0e-3
+  min_lr: 0.0
+  beta1: 0.9
+  beta2: 0.95
+  eps: 1.0e-8
+  weight_decay: 0.1
+  grad_clip: 1.0
+  z_loss: 1.0e-4
+  ce_chunk_tokens: 4096
+  init_seed: 0
+  precision: bf16
+  compile: true
+  ckpt_every: 500               # ~20-25 min on 4x H200 for monthly quota resilience
+  ckpt_keep: 4
+  ckpt_milestones: [2000, 4000, 6000, 7629]
+  export_every_tokens: 0.0
+  export_final: true
+  log_every: 1
+  diag_every: 200
+  val_every: 500
+  e2_monitor_every: 50
+  log_doc_masked_flops: true

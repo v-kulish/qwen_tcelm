@@ -1,0 +1,71 @@
+# Phase 2 (0.5B x 10.0B, 49,152 clean NL2b-U p=0.05): Experiment 1 — LoopFM K=8 (F1a / A2).
+# Strictly backbone-param-matched to B1 (ffn_dim=2816), 8L slow-clock R=11..18, stride K=8,
+# Loop v4 (T_train in {1,2,3,4}, 20% T=1 warmup lock, damp_init=-3.0, rms_cap=1.5),
+# SIGReg v2 + LatentWorldFMLoss v3 (only_max_loop_t=true, backbone_grad_scale=0.02, fm_weight=1.0, dyn_weight=0.5).
+include: [p2_0p5b_10b_49k_b1_nl2bu.yaml]
+run: {name: p2_0p5b_10b_49k_loopfm_k8_nl2bu, out_dir: /proj/sellma/users/x_vadku/runs, resume: auto}
+model:
+  ffn_dim: 2816
+  two_clock:
+    enabled: true
+    mode: h3_dual
+    stride: 8
+    b_lo: 11
+    b_hi: 18
+    sink_tokens: 4
+    latent_tap: exit
+    loop_version: v4
+    loop_max_steps: 4
+    loop_train_steps: [1, 2, 3, 4]
+    loop_eval_steps: 4
+    loop_cond_dim: 64
+    loop_delta_gate_rank: 64
+    loop_zero_init_exit: false
+    loop_damp_init_logit: -3.0
+    loop_t1_warmup_frac: 0.20
+    loop_rms_cap_ratio: 1.5
+    loop_one_loop_microbatch: true
+    loop_distill_weight: 0.0
+    loop_last_kv_train_prob: 0.0
+    loop_last_kv_eval: false
+data:
+  micro_batch_seqs: 8           # grad_accum=8 on 4x H200 (exact 2x each of T in {1,2,3,4} per step; safe VRAM)
+aux:
+  - name: sigreg_curv
+    module: tcelm.hooks.latent_reg:SIGRegCurvLoss
+    weight: 0.10
+    warmup_steps: 500
+    kwargs:
+      n_slices: 64
+      n_t: 17
+      curv_ratio: 0.05
+      var_weight: 0.5
+      iso_weight: 0.15
+      channel_norm_curv: true
+      rms_cap: 32.0
+      rms_cap_weight: 0.05
+      controller:
+        lambda_ref: 0.40
+        target: 0.02
+        cooldown_decay: true
+        cooldown_floor: 0.0
+  - name: latent_fm
+    module: tcelm.hooks.latent_fm:LatentWorldFMLoss
+    weight: 0.05
+    warmup_steps: 500
+    cooldown_decay: true
+    cooldown_floor: 0.0
+    kwargs:
+      fm_version: v3
+      hidden_dim: 512
+      time_dim: 64
+      fm_weight: 1.0
+      dyn_weight: 0.5
+      backbone_grad_scale: 0.02
+      tau_schedule: logit_normal
+      tau_mean: 0.0
+      tau_std: 1.0
+      detach_fm_backbone: true
+      hist_lags: 4
+      only_max_loop_t: true
+      normalize_active_frac: true

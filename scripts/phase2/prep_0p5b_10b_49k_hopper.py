@@ -218,7 +218,8 @@ def main() -> None:
     v_base = int(round(0.60 * v_tok))  # 60% base BPE (29,491 at 49,152) — proven V_init sweet spot!
     tps = 4096 * 256  # 1,048,576 tok/step
 
-    tok_name = f"nl2b_u_{v_model // 1024}k_s50"
+    k_tag = "49k" if v_model == 49152 else f"{round(v_model / 1000)}k"
+    tok_name = f"nl2b_u_{k_tag}_s50"
     arm_name = f"{tok_name}_p05"
     tok_dir = tok_root / tok_name
     train_kw = dict(
