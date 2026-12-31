@@ -1,0 +1,270 @@
+{
+  "name": "nl2b_u_v20k_s50",
+  "mode": "NL2b",
+  "v_total": 32767,
+  "v_base": 19660,
+  "n_contig": 12399,
+  "n_disc": 708,
+  "params": {
+    "min_pmi": 3.0,
+    "min_split_pmi": null,
+    "min_split_frac": 0.5,
+    "max_gap_entropy": null,
+    "allow_d0": true
+  },
+  "b_per_tok_sv": 4.9388,
+  "b_per_tok_en": 4.8462,
+  "b_per_tok_all": 4.8921,
+  "g0_b_per_tok_sv": 5.0319,
+  "g0_b_per_tok_en": 4.6331,
+  "h1_total_bpb": 2.5631,
+  "kn_total_bpb": 2.1156,
+  "gap_cond_bpb": 0.00393,
+  "disc_rate_pct": 1.285,
+  "d0_firing_pct": 6.9,
+  "ge90_d0_rules_pct": 1.2,
+  "shared_d0_dpos_pct": 32.6,
+  "h_cond_bits_per_firing": 1.42,
+  "ge50_d0_bit_share_pct": 3.8,
+  "dead_rule_pct": 5.9,
+  "n_stop_both": 13,
+  "has_the_of": false,
+  "n_contraction": 3,
+  "n_url_slash": 6,
+  "shadow": {
+    "p0.00_ge90_pct": 2.27,
+    "p0.05_ge90_pct": 1.87
+  },
+  "rt_fail": 0,
+  "oob_gaps": 0,
+  "wall_leak_rate": 0.0,
+  "mp_audit": {
+    "sv_partikelverb": {
+      "diff_pairs": 8,
+      "good_only": 0,
+      "bad_only_hijack": 8,
+      "top_bad_hijacks": [
+        [
+          " ser| ut",
+          8
+        ]
+      ],
+      "top_good_hits": []
+    },
+    "sv_double_def": {
+      "diff_pairs": 0,
+      "good_only": 0,
+      "bad_only_hijack": 0,
+      "top_bad_hijacks": [],
+      "top_good_hits": []
+    },
+    "en_phrasal_corr": {
+      "diff_pairs": 25,
+      "good_only": 24,
+      "bad_only_hijack": 1,
+      "top_bad_hijacks": [
+        [
+          " both| and",
+          1
+        ]
+      ],
+      "top_good_hits": [
+        [
+          " both| and",
+          8
+        ],
+        [
+          " between| and",
+          6
+        ],
+        [
+          " neither| nor",
+          6
+        ]
+      ]
+    },
+    "balanced_delim": {
+      "diff_pairs": 64,
+      "good_only": 64,
+      "bad_only_hijack": 0,
+      "top_bad_hijacks": [],
+      "top_good_hits": [
+        [
+          " (|)",
+          48
+        ],
+        [
+          " \"|\"",
+          16
+        ]
+      ]
+    }
+  },
+  "ud_sv_pv": 0.0,
+  "ud_sv_dd": 0.0,
+  "ud_en_pv": 0.0,
+  "ud_sv_del": 0.0,
+  "ud_en_del": 0.0,
+  "top_rules": [
+    [
+      4,
+      " (|)",
+      16587
+    ],
+    [
+      8,
+      " \"|\"",
+      5363
+    ],
+    [
+      12,
+      " \u201c|\u201d",
+      4077
+    ],
+    [
+      22,
+      " don|t",
+      1739
+    ],
+    [
+      31,
+      " [|]",
+      1334
+    ],
+    [
+      32,
+      " p\u00e5| s\u00e4tt",
+      2740
+    ],
+    [
+      37,
+      " har|at",
+      3204
+    ],
+    [
+      42,
+      " between| and",
+      3173
+    ],
+    [
+      44,
+      " b\u00e5de| och",
+      2102
+    ],
+    [
+      50,
+      " e|post",
+      732
+    ],
+    [
+      51,
+      " '|'",
+      979
+    ],
+    [
+      55,
+      " there| no",
+      1021
+    ]
+  ],
+  "top_cost": [
+    [
+      7232.0,
+      3630,
+      [
+        16,
+        701,
+        1191,
+        1026,
+        696
+      ],
+      " (|)"
+    ],
+    [
+      2701.6,
+      1417,
+      [
+        1,
+        175,
+        446,
+        500,
+        295
+      ],
+      " \"|\""
+    ],
+    [
+      1759.6,
+      895,
+      [
+        0,
+        170,
+        298,
+        236,
+        191
+      ],
+      " (|),"
+    ],
+    [
+      1274.5,
+      683,
+      [
+        0,
+        67,
+        201,
+        258,
+        157
+      ],
+      " \u201c|\u201d"
+    ],
+    [
+      1254.3,
+      653,
+      [
+        1,
+        240,
+        187,
+        140,
+        85
+      ],
+      " between| and"
+    ],
+    [
+      1199.5,
+      653,
+      [
+        2,
+        291,
+        174,
+        120,
+        66
+      ],
+      " mellan| och"
+    ],
+    [
+      1073.3,
+      685,
+      [
+        0,
+        392,
+        174,
+        75,
+        44
+      ],
+      " har|at"
+    ],
+    [
+      1023.6,
+      603,
+      [
+        23,
+        349,
+        133,
+        62,
+        36
+      ],
+      " \u00e4r det| att"
+    ]
+  ],
+  "enc_s": 23.3,
+  "has_the_of_the": false
+}

@@ -1,0 +1,65 @@
+{
+  "v_total_model": 32768,
+  "eos_id": 32767,
+  "tokens_per_step": 1048576,
+  "iso_target_gb": 10.0,
+  "total_target_gb": 10.6,
+  "ref_b1mw_iso_flop_steps": 1936,
+  "iso_flop_steps": 1936,
+  "iso_flop_decay_start": 1549,
+  "tokenizer_diag_path": "data/nltok_110m_32k_v2/tokenizer_diag.json",
+  "arms": {
+    "nl2b_u_v20k_s50_p05": {
+      "arm": "nl2b_u_v20k_s50_p05",
+      "tokenizer": "data/nltok_110m_32k_v2/tokenizers/nl2b_u_v20k_s50",
+      "mode": "NL2b",
+      "derivation_dropout": 0.05,
+      "v_total_model": 32768,
+      "eos_id": 32767,
+      "train": {
+        "n_docs": 2865638,
+        "n_shards": 9,
+        "total_tokens": 2137648617,
+        "total_bytes": 10600041800,
+        "bytes_per_token": 4.958739109740224,
+        "iso_data_docs": 2703840,
+        "iso_data_bytes": 10000002523,
+        "iso_data_tokens": 2016785820,
+        "iso_data_bytes_per_token": 4.958385974272667,
+        "disc_rate_pct": 1.2340427603588695,
+        "n_crossing_pairs": 447855,
+        "stream_sha256": "78937633eb80f150a4be447731f698df3f80c3c214a55dea737be3c95bc60b27",
+        "elapsed_s": 692.7
+      },
+      "val": {
+        "val_sv": {
+          "n_docs": 2428,
+          "n_tokens": 1625351,
+          "n_bytes": 8015298,
+          "bytes_per_token": 4.931425888931067,
+          "disc_rate_pct": 1.3985286870343698,
+          "n_crossing_pairs": 327,
+          "roundtrip_exact": "2428/2428"
+        },
+        "val_en": {
+          "n_docs": 1749,
+          "n_tokens": 1652687,
+          "n_bytes": 8000788,
+          "bytes_per_token": 4.841078800765057,
+          "disc_rate_pct": 1.1694289360296293,
+          "n_crossing_pairs": 290,
+          "roundtrip_exact": "1749/1749"
+        }
+      }
+    }
+  },
+  "schedules": {
+    "nl2b_u_v20k_s50_p05": {
+      "iso_flop_steps": 1936,
+      "iso_flop_decay_start": 1549,
+      "iso_data_steps": 1923,
+      "iso_data_decay_start": 1538,
+      "max_available_steps": 2038
+    }
+  }
+}
