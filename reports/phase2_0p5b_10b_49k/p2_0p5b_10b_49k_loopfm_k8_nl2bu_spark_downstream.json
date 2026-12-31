@@ -1,0 +1,161 @@
+{
+  "mode": "spark-downstream",
+  "ckpt": "runs/p2_0p5b_10b_49k_loopfm_k8_nl2bu/exports/final_10.0003B_decayed_step009537",
+  "tokenizer": "data/phase2_0p5b_10b_49k/tokenizers/nl2b_u_49k_s50",
+  "tok_mode": "NL2b",
+  "eos_id": 49151,
+  "downstream": {
+    "en_lm_eval": {
+      "seconds": 1035.9,
+      "tasks": {
+        "hellaswag": {
+          "acc": 0.31617207727544316,
+          "acc_norm": 0.37024497112129057,
+          "perplexity": null,
+          "stderr": 0.004818833521340235
+        },
+        "arc_easy": {
+          "acc": 0.5176767676767676,
+          "acc_norm": 0.4633838383838384,
+          "perplexity": null,
+          "stderr": 0.010232235063932931
+        },
+        "arc_challenge": {
+          "acc": 0.2295221843003413,
+          "acc_norm": 0.2551194539249147,
+          "perplexity": null,
+          "stderr": 0.012739038695202038
+        },
+        "piqa": {
+          "acc": 0.6403699673558215,
+          "acc_norm": 0.6343852013057671,
+          "perplexity": null,
+          "stderr": 0.01123657167900628
+        },
+        "winogrande": {
+          "acc": 0.5256511444356748,
+          "acc_norm": null,
+          "perplexity": null,
+          "stderr": 0.014033980956108428
+        },
+        "openbookqa": {
+          "acc": 0.202,
+          "acc_norm": 0.322,
+          "perplexity": null,
+          "stderr": 0.020916668330019865
+        },
+        "lambada_openai": {
+          "acc": 0.4395497768290316,
+          "acc_norm": null,
+          "perplexity": 21.66224700919414,
+          "stderr": 0.006914879684265017
+        },
+        "sciq": {
+          "acc": 0.835,
+          "acc_norm": 0.748,
+          "perplexity": null,
+          "stderr": 0.013736254390651213
+        }
+      }
+    },
+    "swe_bench": {
+      "seconds": 463.6,
+      "tasks": {
+        "swe_hellaswag": {
+          "acc": 0.298,
+          "acc_norm": 0.3655,
+          "stderr": 0.01077092760354095
+        },
+        "swe_goldenswag": {
+          "acc": 0.33195307108350586,
+          "acc_norm": 0.23464458247066944,
+          "stderr": 0.011136598565805806
+        },
+        "swe_arc": {
+          "acc": 0.2112420670897552,
+          "acc_norm": 0.29827742520398914,
+          "stderr": 0.013781678664215449
+        },
+        "swe_belebele": {
+          "acc": 0.3477751756440281,
+          "acc_norm": 0.3255269320843091,
+          "stderr": 0.01604357886229053
+        },
+        "swe_winogrande": {
+          "acc": 0.5298840321141838,
+          "acc_norm": null,
+          "stderr": 0.014913648609357517
+        },
+        "swe_swesat_synonyms": {
+          "acc": 0.4295874822190612,
+          "acc_norm": 0.4182076813655761,
+          "stderr": 0.018617074562342927
+        },
+        "swe_swesat10_ord": {
+          "acc": 0.5229357798165137,
+          "acc_norm": 0.5412844036697247,
+          "stderr": 0.047948235785491275
+        },
+        "swe_swenli": {
+          "acc": 0.5798611111111112,
+          "acc_norm": 0.3159722222222222,
+          "stderr": 0.027442291493074086
+        },
+        "swe_mmlu": {
+          "acc": 0.2435,
+          "acc_norm": 0.2705,
+          "stderr": 0.009935503616629508
+        },
+        "swe_skolprov": {
+          "acc": 0.21862348178137653,
+          "acc_norm": 0.25303643724696356,
+          "stderr": 0.019580229642281437
+        }
+      }
+    },
+    "swe_blimp": {
+      "seconds": 5.2,
+      "overall": {
+        "n": 2400,
+        "acc": 0.82,
+        "se": 0.007842193570679062
+      },
+      "categories": {
+        "agreement_definiteness": {
+          "n": 1000,
+          "acc": 0.927,
+          "se": 0.008226238508577293
+        },
+        "order_dependencies": {
+          "n": 1400,
+          "acc": 0.7435714285714285,
+          "se": 0.011670260101877808
+        }
+      },
+      "all": {
+        "n": 2600,
+        "acc": 0.8007692307692308,
+        "se": 0.007833308315296566
+      }
+    },
+    "fm_rerank_swe_hellaswag": {
+      "n_items": 300,
+      "fm_eligible": 293,
+      "lm_acc_pct": 35.0,
+      "lm_acc_norm_pct": 39.33,
+      "with_det_h12_w5_pct": 39.0,
+      "with_det_h12_w10_pct": 36.33,
+      "seconds": 71.2
+    },
+    "fm_rerank_swe_goldenswag": {
+      "n_items": 300,
+      "fm_eligible": 297,
+      "lm_acc_pct": 35.0,
+      "lm_acc_norm_pct": 26.33,
+      "with_det_h12_w5_pct": 27.33,
+      "with_det_h12_w10_pct": 28.33,
+      "seconds": 32.7
+    }
+  },
+  "elapsed_s": 1613.1
+}

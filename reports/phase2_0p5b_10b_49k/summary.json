@@ -1,0 +1,84 @@
+{
+  "v_total_model": 49152,
+  "eos_id": 49151,
+  "tokens_per_step": 1048576,
+  "tokenizer_diag_path": "/proj/sellma/users/x_vadku/pretrain1/data/phase2_0p5b_10b_49k/tokenizer_diag.json",
+  "arms": {
+    "nl2b_u_49k_s50_p05": {
+      "arm": "nl2b_u_49k_s50_p05",
+      "tokenizer": "/proj/sellma/users/x_vadku/pretrain1/data/phase2_0p5b_10b_49k/tokenizers/nl2b_u_49k_s50",
+      "mode": "NL2b",
+      "derivation_dropout": 0.05,
+      "v_total_model": 49152,
+      "eos_id": 49151,
+      "train": {
+        "n_shards": 44,
+        "has_gaps": true,
+        "total_tokens": 11077485065,
+        "total_bytes": 51019019436,
+        "total_docs": 10882023,
+        "bytes_per_token": 4.605650031269079,
+        "iso_data_tokens": 10260023331,
+        "iso_data_bytes": 47239124348,
+        "iso_data_docs": 9946528,
+        "iso_data_bytes_per_token": 4.60419268300005,
+        "disc_rate_pct": 2.01728859654301,
+        "stats": {
+          "n_disc": 223464843,
+          "n_cross": 12303768,
+          "n_base": 12963609395,
+          "n_contig": 11290067885
+        },
+        "fingerprint_sha256": "30aa4863eb6549b4da1d344d7e240185bb241d8e9c1096112560c259882fd175",
+        "elapsed_s": 1571.1
+      },
+      "val": {
+        "val_sv": {
+          "n_docs": 2428,
+          "n_tokens": 1633782,
+          "n_bytes": 8015298,
+          "bytes_per_token": 4.90597766409472,
+          "disc_rate_pct": 1.5454938296541398,
+          "n_crossing_pairs": 443,
+          "roundtrip_exact": "2428/2428"
+        },
+        "val_en": {
+          "n_docs": 1749,
+          "n_tokens": 1623302,
+          "n_bytes": 8000788,
+          "bytes_per_token": 4.928711971031884,
+          "disc_rate_pct": 1.594774108576223,
+          "n_crossing_pairs": 350,
+          "roundtrip_exact": "1749/1749"
+        },
+        "val_code": {
+          "n_docs": 1554,
+          "n_tokens": 2108895,
+          "n_bytes": 8063365,
+          "bytes_per_token": 3.8235023554989698,
+          "disc_rate_pct": 5.66495724064024,
+          "n_crossing_pairs": 10622,
+          "roundtrip_exact": "1554/1554"
+        },
+        "val_math": {
+          "n_docs": 1337,
+          "n_tokens": 1802500,
+          "n_bytes": 8009422,
+          "bytes_per_token": 4.443507350901526,
+          "disc_rate_pct": 5.59500693481276,
+          "n_crossing_pairs": 14316,
+          "roundtrip_exact": "1337/1337"
+        }
+      },
+      "schedule": {
+        "tokens_per_step": 1048576,
+        "iso_data_steps": 9784,
+        "iso_data_decay_start": 7827,
+        "target_10b_steps": 9537,
+        "target_10b_decay_start": 7630,
+        "max_available_steps": 10564
+      }
+    }
+  },
+  "elapsed_s": 1636.8
+}

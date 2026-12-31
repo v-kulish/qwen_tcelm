@@ -1,0 +1,246 @@
+{
+  "mode": "hopper-core",
+  "ckpt": "/proj/sellma/users/x_vadku/runs/p2_0p5b_10b_49k_b1_nl2bu/exports/final_10.0003B_decayed_step009537",
+  "tokenizer": "data/phase2_0p5b_10b_49k/tokenizers/nl2b_u_49k_s50",
+  "tok_mode": "NL2b",
+  "eos_id": 49151,
+  "val": {
+    "val_sv": {
+      "n_docs": 2428,
+      "n_tokens": 1631354,
+      "n_bytes": 8015298,
+      "bytes_per_token": 4.9133,
+      "total_bpb": 0.88013,
+      "token_bpb": 0.87612,
+      "gap_bpb": 0.00402
+    },
+    "val_en": {
+      "n_docs": 1749,
+      "n_tokens": 1621553,
+      "n_bytes": 8000788,
+      "bytes_per_token": 4.934,
+      "total_bpb": 0.90795,
+      "token_bpb": 0.9038,
+      "gap_bpb": 0.00415
+    },
+    "val_code": {
+      "n_docs": 1554,
+      "n_tokens": 2107341,
+      "n_bytes": 8063365,
+      "bytes_per_token": 3.8263,
+      "total_bpb": 0.46137,
+      "token_bpb": 0.45125,
+      "gap_bpb": 0.01012
+    },
+    "val_math": {
+      "n_docs": 1337,
+      "n_tokens": 1801163,
+      "n_bytes": 8009422,
+      "bytes_per_token": 4.4468,
+      "total_bpb": 0.6067,
+      "token_bpb": 0.59714,
+      "gap_bpb": 0.00956
+    },
+    "combined_all": {
+      "total_bpb": 0.71359,
+      "token_bpb": 0.70663,
+      "gap_bpb": 0.00697,
+      "bytes_per_token": 4.4808
+    },
+    "combined_sven": {
+      "total_bpb": 0.89403,
+      "token_bpb": 0.88994,
+      "gap_bpb": 0.00409
+    }
+  },
+  "minimal_pairs": {
+    "sv_partikelverb": {
+      "n_pairs": 128,
+      "acc": 0.9375,
+      "mean_margin_bits": 11.45980432437009,
+      "by_L": {
+        "1": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 13.819551294393104
+        },
+        "3": {
+          "n": 32,
+          "acc": 0.96875,
+          "mean_margin_bits": 13.0517530926407
+        },
+        "6": {
+          "n": 32,
+          "acc": 0.9375,
+          "mean_margin_bits": 10.94960344750121
+        },
+        "10": {
+          "n": 32,
+          "acc": 0.84375,
+          "mean_margin_bits": 8.018309462945345
+        }
+      }
+    },
+    "sv_double_def": {
+      "n_pairs": 128,
+      "acc": 1.0,
+      "mean_margin_bits": 11.459033319848078,
+      "by_L": {
+        "1": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 13.001582089347387
+        },
+        "3": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 12.231364698339274
+        },
+        "6": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 11.319437207937801
+        },
+        "10": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 9.283749283767854
+        }
+      }
+    },
+    "en_phrasal_corr": {
+      "n_pairs": 128,
+      "acc": 0.9296875,
+      "mean_margin_bits": 7.495639368039452,
+      "by_L": {
+        "1": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 10.349369401649744
+        },
+        "3": {
+          "n": 32,
+          "acc": 0.96875,
+          "mean_margin_bits": 8.090100526371875
+        },
+        "6": {
+          "n": 32,
+          "acc": 0.9375,
+          "mean_margin_bits": 7.05321095057951
+        },
+        "10": {
+          "n": 32,
+          "acc": 0.8125,
+          "mean_margin_bits": 4.489876593556678
+        }
+      }
+    },
+    "balanced_delim": {
+      "n_pairs": 128,
+      "acc": 1.0,
+      "mean_margin_bits": 13.583439174082594,
+      "by_L": {
+        "1": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 15.032484043023823
+        },
+        "3": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 14.34933670234706
+        },
+        "6": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 12.420118084900727
+        },
+        "10": {
+          "n": 32,
+          "acc": 1.0,
+          "mean_margin_bits": 12.531817866058768
+        }
+      }
+    },
+    "overall": {
+      "n_pairs": 512,
+      "acc": 0.966796875,
+      "mean_margin_bits": 10.999479046585053
+    }
+  },
+  "free_generation_prose": {
+    "n_samples": 128,
+    "gen_steps_total": 14845,
+    "gen_bytes_total": 73750,
+    "valid_decode_rate_pct": 99.21875,
+    "invalid_decode_rate_pct": 0.78125,
+    "mid_seq_invalid_rate_pct": 0.0,
+    "tail_cutoff_hole_rate_pct": 0.78125,
+    "mean_unclosed_slots": 0.0,
+    "mean_stray_closes": 0.0,
+    "mean_unfilled_holes": 0.015625,
+    "mean_buffer_lag_tokens": 0.018939247587016837,
+    "bytes_per_step": 4.968002694509936,
+    "bytes_per_sec": 2619.677977951237,
+    "disc_firing_rate_pct": 1.1923206466823846,
+    "elapsed_s": 28.15
+  },
+  "free_generation_code": {
+    "n_samples": 64,
+    "gen_steps_total": 7990,
+    "gen_bytes_total": 29931,
+    "valid_decode_rate_pct": 87.5,
+    "invalid_decode_rate_pct": 12.5,
+    "mid_seq_invalid_rate_pct": 0.0,
+    "tail_cutoff_hole_rate_pct": 12.5,
+    "mean_unclosed_slots": 0.0,
+    "mean_stray_closes": 0.0,
+    "mean_unfilled_holes": 0.234375,
+    "mean_buffer_lag_tokens": 0.11274896699561117,
+    "bytes_per_step": 3.7460575719649563,
+    "bytes_per_sec": 2133.0085427748113,
+    "disc_firing_rate_pct": 7.446808510638298,
+    "elapsed_s": 14.03
+  },
+  "copy_and_kv": {
+    "copy_strata": {
+      "val_sv": {
+        "noncopy_nll": 3.1476,
+        "copy_short_nll": 0.3042,
+        "copy_long_nll": 0.5537,
+        "copy_long_frac_pct": 2.25,
+        "noncopy_est_bpb": 1.0177,
+        "copy_long_est_bpb": 0.179
+      },
+      "val_en": {
+        "noncopy_nll": 3.258,
+        "copy_short_nll": 0.3041,
+        "copy_long_nll": 0.2948,
+        "copy_long_frac_pct": 2.02,
+        "noncopy_est_bpb": 0.976,
+        "copy_long_est_bpb": 0.0883
+      },
+      "val_code": {
+        "noncopy_nll": 1.7837,
+        "copy_short_nll": 0.1551,
+        "copy_long_nll": 0.1901,
+        "copy_long_frac_pct": 10.02,
+        "noncopy_est_bpb": 0.6453,
+        "copy_long_est_bpb": 0.0688
+      }
+    },
+    "kv_lookup": {
+      "ctx_1024": {
+        "n_prompts": 48,
+        "exact_match_pct": 72.92,
+        "mean_value_nll": 1.0357
+      },
+      "ctx_3840": {
+        "n_prompts": 48,
+        "exact_match_pct": 16.67,
+        "mean_value_nll": 3.6992
+      }
+    }
+  },
+  "elapsed_s": 163.1
+}

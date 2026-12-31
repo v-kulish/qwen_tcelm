@@ -1,0 +1,240 @@
+{
+  "stage": "merged_0p5b_10b_raw",
+  "seed": 20261231,
+  "scale": 1.0,
+  "recover_partial_spark": true,
+  "recovery_info": {
+    "name": "spark_partial_recovered",
+    "tok_docs": 25980,
+    "tok_bytes": 128424238,
+    "iso_docs": 7397017,
+    "iso_bytes": 36308966510,
+    "blocked_hits": 0,
+    "dup_hits": 0,
+    "bad_tail_lines": 1,
+    "zstd_rc": -15
+  },
+  "totals_utf8_bytes": {
+    "tok": 160495059,
+    "iso": 47239124348,
+    "over": 3779895088
+  },
+  "spark_bundle_manifest": null,
+  "hopper_sources": [
+    {
+      "name": "topup_sven_280m_pool",
+      "tok_bytes": 0,
+      "val_bytes": 0,
+      "iso_bytes": 5416027381,
+      "over_bytes": 2757600313,
+      "docs": [
+        0,
+        0,
+        1620553,
+        822289
+      ],
+      "dup_hits": 3299819,
+      "blocked_hits": 0,
+      "shortfall_iso_mb": 0.0,
+      "shortfall_over_mb": 0.0
+    },
+    {
+      "name": "topup_da_finepdfs",
+      "tok_bytes": 0,
+      "val_bytes": 0,
+      "iso_bytes": 677007679,
+      "over_bytes": 344709753,
+      "docs": [
+        0,
+        0,
+        43929,
+        20250
+      ],
+      "shortfall_iso_mb": 0.0
+    },
+    {
+      "name": "topup_de_finepdfs",
+      "tok_bytes": 0,
+      "val_bytes": 0,
+      "iso_bytes": 528119534,
+      "over_bytes": 268898157,
+      "docs": [
+        0,
+        0,
+        38244,
+        12477
+      ],
+      "shortfall_iso_mb": 0.0
+    },
+    {
+      "name": "topup_math_finemath4p",
+      "tok_bytes": 0,
+      "val_bytes": 4000507,
+      "iso_bytes": 148942545,
+      "over_bytes": 75836556,
+      "docs": [
+        0,
+        816,
+        29639,
+        14729
+      ],
+      "shortfall_iso_mb": 0.0
+    },
+    {
+      "name": "code_ultradata_python",
+      "tok_bytes": 9603389,
+      "val_bytes": 3208686,
+      "iso_bytes": 1280002936,
+      "over_bytes": 102403813,
+      "docs": [
+        1585,
+        560,
+        253300,
+        20245
+      ],
+      "shortfall_iso_mb": 0.0
+    },
+    {
+      "name": "code_ultradata_cpp",
+      "tok_bytes": 3613822,
+      "val_bytes": 1202342,
+      "iso_bytes": 480001952,
+      "over_bytes": 38416516,
+      "docs": [
+        813,
+        182,
+        95388,
+        8640
+      ],
+      "shortfall_iso_mb": 0.0
+    },
+    {
+      "name": "code_ultradata_javascript",
+      "tok_bytes": 3618966,
+      "val_bytes": 1204426,
+      "iso_bytes": 480008388,
+      "over_bytes": 38410721,
+      "docs": [
+        636,
+        199,
+        79343,
+        5917
+      ],
+      "shortfall_iso_mb": 0.0
+    },
+    {
+      "name": "code_ultradata_rust",
+      "tok_bytes": 1946630,
+      "val_bytes": 673058,
+      "iso_bytes": 256035225,
+      "over_bytes": 20481452,
+      "docs": [
+        380,
+        142,
+        48614,
+        3468
+      ],
+      "shortfall_iso_mb": 0.0
+    },
+    {
+      "name": "code_ultradata_go",
+      "tok_bytes": 1680241,
+      "val_bytes": 560435,
+      "iso_bytes": 224000452,
+      "over_bytes": 17925167,
+      "docs": [
+        945,
+        198,
+        106556,
+        8298
+      ],
+      "shortfall_iso_mb": 0.0
+    },
+    {
+      "name": "code_ultradata_java",
+      "tok_bytes": 1200163,
+      "val_bytes": 407907,
+      "iso_bytes": 160003173,
+      "over_bytes": 12802363,
+      "docs": [
+        296,
+        77,
+        31845,
+        2582
+      ],
+      "shortfall_iso_mb": 0.0
+    },
+    {
+      "name": "code_ultradata_shell",
+      "tok_bytes": 1200731,
+      "val_bytes": 402084,
+      "iso_bytes": 160000545,
+      "over_bytes": 12802560,
+      "docs": [
+        420,
+        132,
+        48523,
+        4412
+      ],
+      "shortfall_iso_mb": 0.0
+    },
+    {
+      "name": "code_nemotron_scicoding",
+      "tok_bytes": 1204603,
+      "val_bytes": 404427,
+      "iso_bytes": 160003045,
+      "over_bytes": 12802779,
+      "docs": [
+        212,
+        64,
+        28216,
+        2166
+      ],
+      "shortfall_iso_mb": 0.0
+    },
+    {
+      "name": "math_nemotron_textbooks",
+      "tok_bytes": 8002276,
+      "val_bytes": 4008915,
+      "iso_bytes": 960004983,
+      "over_bytes": 76804938,
+      "docs": [
+        1044,
+        521,
+        125361,
+        10022
+      ],
+      "shortfall_iso_mb": 0.0
+    }
+  ],
+  "val_counts": {
+    "val_code_docs": 1554,
+    "val_code_bytes": 8063365,
+    "val_math_docs": 1337,
+    "val_math_bytes": 8009422
+  },
+  "zst": {
+    "tok": {
+      "path": "/proj/sellma/users/x_vadku/pretrain1/data/phase2_0p5b_10b_raw/tok_train_160mb.jsonl.zst",
+      "n_docs": 32311,
+      "zst_bytes": 58018296,
+      "sha256": "49bd7fd1c44ae232cd674061fc9db1dbc0f9698a5cadb0ed87f8b89a40124fba",
+      "elapsed_s": 0.7
+    },
+    "iso": {
+      "path": "/proj/sellma/users/x_vadku/pretrain1/data/phase2_0p5b_10b_raw/raw_iso_10b.jsonl.zst",
+      "n_docs": 9946528,
+      "zst_bytes": 17466328189,
+      "sha256": "6be9d91b19adf65955dfdd9dcc4c6796b4b1284b5893b8895ee94b973a5834df",
+      "elapsed_s": 142.9
+    },
+    "over": {
+      "path": "/proj/sellma/users/x_vadku/pretrain1/data/phase2_0p5b_10b_raw/raw_over_10b.jsonl.zst",
+      "n_docs": 935495,
+      "zst_bytes": 1352596109,
+      "sha256": "5b818601946e0f133243e8c225d8fed81a6bb4e579fe1f5aa6af5f5d7becf360",
+      "elapsed_s": 13.3
+    }
+  },
+  "elapsed_s": 729.7
+}

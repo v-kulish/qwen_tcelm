@@ -1,0 +1,296 @@
+{
+  "name": "nl2b_u_49k_s50",
+  "mode": "NL2b",
+  "v_total": 49151,
+  "v_base": 29491,
+  "n_contig": 17550,
+  "n_disc": 2110,
+  "params": {
+    "min_pmi": 3.0,
+    "min_split_pmi": null,
+    "min_split_frac": 0.5,
+    "max_gap_entropy": null,
+    "allow_d0": true
+  },
+  "b_per_tok_sv": 4.9133,
+  "b_per_tok_en": 4.934,
+  "b_per_tok_all": 4.9236,
+  "g0_b_per_tok_sv": 4.9778,
+  "g0_b_per_tok_en": 4.6712,
+  "h1_total_bpb": 2.6102,
+  "kn_total_bpb": 2.19565,
+  "gap_cond_bpb": 0.0053,
+  "disc_rate_pct": 1.572,
+  "d0_firing_pct": 7.6,
+  "ge90_d0_rules_pct": 2.1,
+  "shared_d0_dpos_pct": 30.1,
+  "h_cond_bits_per_firing": 1.565,
+  "ge50_d0_bit_share_pct": 1.6,
+  "dead_rule_pct": 57.7,
+  "n_stop_both": 21,
+  "has_the_of": false,
+  "n_contraction": 44,
+  "n_url_slash": 19,
+  "shadow": {
+    "p0.00_ge90_pct": 6.04,
+    "p0.05_ge90_pct": 4.99
+  },
+  "rt_fail": 0,
+  "oob_gaps": 0,
+  "wall_leak_rate": 0.0,
+  "mp_audit": {
+    "sv_partikelverb": {
+      "diff_pairs": 0,
+      "good_only": 0,
+      "bad_only_hijack": 0,
+      "top_bad_hijacks": [],
+      "top_good_hits": []
+    },
+    "sv_double_def": {
+      "diff_pairs": 1,
+      "good_only": 0,
+      "bad_only_hijack": 1,
+      "top_bad_hijacks": [
+        [
+          "a| b",
+          1
+        ]
+      ],
+      "top_good_hits": []
+    },
+    "en_phrasal_corr": {
+      "diff_pairs": 24,
+      "good_only": 23,
+      "bad_only_hijack": 1,
+      "top_bad_hijacks": [
+        [
+          " both| and",
+          1
+        ]
+      ],
+      "top_good_hits": [
+        [
+          " both| and",
+          9
+        ],
+        [
+          " between| and",
+          7
+        ],
+        [
+          " neither| nor",
+          7
+        ]
+      ]
+    },
+    "balanced_delim": {
+      "diff_pairs": 56,
+      "good_only": 56,
+      "bad_only_hijack": 0,
+      "top_bad_hijacks": [],
+      "top_good_hits": [
+        [
+          " (|)",
+          42
+        ],
+        [
+          " \"|\"",
+          14
+        ]
+      ]
+    }
+  },
+  "ud_sv_pv": 0.0,
+  "ud_sv_dd": 0.0,
+  "ud_en_pv": 0.0,
+  "ud_sv_del": 0.0,
+  "ud_en_del": 0.0,
+  "top_rules": [
+    [
+      4,
+      "[|]",
+      19633
+    ],
+    [
+      5,
+      " (|)",
+      42810
+    ],
+    [
+      12,
+      " \"|\"",
+      12831
+    ],
+    [
+      13,
+      "}{|}",
+      7586
+    ],
+    [
+      19,
+      "def|_",
+      9080
+    ],
+    [
+      21,
+      " '|',",
+      6360
+    ],
+    [
+      23,
+      " knulla| omedelbart",
+      2758
+    ],
+    [
+      24,
+      "<|>",
+      5004
+    ],
+    [
+      26,
+      " \u201c|\u201d",
+      4555
+    ],
+    [
+      39,
+      " v|uint",
+      2363
+    ],
+    [
+      42,
+      "['|']",
+      2098
+    ],
+    [
+      43,
+      "x|x",
+      4837
+    ]
+  ],
+  "top_cost": [
+    [
+      7332.0,
+      3722,
+      [
+        1,
+        810,
+        1254,
+        940,
+        717
+      ],
+      " (|)"
+    ],
+    [
+      6888.0,
+      3130,
+      [
+        883,
+        849,
+        682,
+        480,
+        236
+      ],
+      " \u00e4r| att"
+    ],
+    [
+      6416.1,
+      3932,
+      [
+        19,
+        2215,
+        965,
+        452,
+        281
+      ],
+      " the| of the"
+    ],
+    [
+      2708.9,
+      1393,
+      [
+        0,
+        256,
+        450,
+        438,
+        249
+      ],
+      " \"|\""
+    ],
+    [
+      1838.2,
+      935,
+      [
+        0,
+        195,
+        318,
+        235,
+        187
+      ],
+      " (|),"
+    ],
+    [
+      1381.0,
+      719,
+      [
+        0,
+        107,
+        247,
+        227,
+        138
+      ],
+      " \u201c|\u201d"
+    ],
+    [
+      1235.6,
+      666,
+      [
+        1,
+        284,
+        187,
+        115,
+        79
+      ],
+      " mellan| och"
+    ],
+    [
+      1184.1,
+      587,
+      [
+        177,
+        237,
+        79,
+        57,
+        37
+      ],
+      " to| their"
+    ]
+  ],
+  "enc_s": 14.1,
+  "has_the_of_the": true,
+  "val_4domain": {
+    "val_sv": {
+      "n_docs": 2428,
+      "bytes_per_token": 4.9133,
+      "disc_rate_pct": 1.548,
+      "rt_fail": 0
+    },
+    "val_en": {
+      "n_docs": 1749,
+      "bytes_per_token": 4.934,
+      "disc_rate_pct": 1.596,
+      "rt_fail": 0
+    },
+    "val_code": {
+      "n_docs": 1554,
+      "bytes_per_token": 3.8263,
+      "disc_rate_pct": 5.669,
+      "rt_fail": 0
+    },
+    "val_math": {
+      "n_docs": 1337,
+      "bytes_per_token": 4.4468,
+      "disc_rate_pct": 5.599,
+      "rt_fail": 0
+    }
+  }
+}
